@@ -102,13 +102,7 @@ export function validateGraph(
   }
 
   const add: AddIssue = (code, message, extra) => {
-    const issue: Issue = { code, message, ...extra }
-
-    if (WARNING_CODES.has(code)) {
-      warnings.push(issue)
-    } else {
-      errors.push(issue)
-    }
+    addIssue(WARNING_CODES.has(code) ? warnings : errors)(code, message, extra)
   }
 
   collect({ template, portsFn, opts }, add)

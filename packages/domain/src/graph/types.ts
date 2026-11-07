@@ -11,6 +11,19 @@ export interface Issue {
   incomplete?: boolean
 }
 
+/** Ports only when V4 already resolved them — unresolved/unported nodes are V4's issue. */
+export const resolvedPorts = (
+  portsOf: (nodeId: string) => PortsResolution | undefined,
+  nodeId: string,
+): PortsResolution | undefined => {
+  const ports = portsOf(nodeId)
+
+  return ports !== undefined && ports.ported ? ports : undefined
+}
+
+export const findPort = (ports: readonly Port[] | undefined, portId: string): Port | undefined =>
+  ports?.find((port) => port.id === portId)
+
 export type AddIssue = (
   code: string,
   message: string,

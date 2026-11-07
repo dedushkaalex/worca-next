@@ -1,20 +1,11 @@
-import {
-  OUTPUT_WHEN,
-  type GraphNode,
-  type GraphWire,
-  type Port,
-  type PortType,
-} from "@worca-next/contracts"
-import type { AddIssue, PortsResolution, ValidationLimits } from "./types.ts"
+import { OUTPUT_WHEN, type GraphNode, type GraphWire, type PortType } from "@worca-next/contracts"
+import { findPort, type AddIssue, type PortsResolution, type ValidationLimits } from "./types.ts"
 
 /** The flow cards whose input count is `config.arity` (baseline V12's local set). */
 const ARITY_KINDS = new Set<string>(["and", "or", "combine"])
 const WHENS = new Set<string>(OUTPUT_WHEN)
 
 type PortsOf = (nodeId: string) => PortsResolution | undefined
-
-const findPort = (ports: readonly Port[] | undefined, portId: string): Port | undefined =>
-  ports?.find((port) => port.id === portId)
 
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)

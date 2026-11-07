@@ -5,21 +5,11 @@ import {
   type GraphWire,
   type Port,
 } from "@worca-next/contracts"
-import type { AddIssue, PortsResolution } from "./types.ts"
+import { findPort, resolvedPorts, type AddIssue, type PortsResolution } from "./types.ts"
 
 type PortsOf = (nodeId: string) => PortsResolution | undefined
 
 const KEYED = new Set<string>(KEYED_KINDS)
-
-const findPort = (ports: readonly Port[] | undefined, portId: string): Port | undefined =>
-  ports?.find((port) => port.id === portId)
-
-/** The ports only when V4 already resolved them — an unresolved node is its issue, not ours. */
-const resolvedPorts = (portsOf: PortsOf, nodeId: string): PortsResolution | undefined => {
-  const ports = portsOf(nodeId)
-
-  return ports !== undefined && ports.ported ? ports : undefined
-}
 
 /** An entry is a ported node declaring no inputs; an unresolved node is never an entry. */
 const isEntry = (portsOf: PortsOf, nodeId: string): boolean => {

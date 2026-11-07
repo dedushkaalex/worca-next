@@ -130,3 +130,49 @@ describe("validateGraph", () => {
     expect(issue?.portId).toBe("plan")
   })
 })
+
+describe("validateGraph issue sinks", () => {
+  const agent = { id: "n_agent", kind: "agent" as const, key: "a", x: 20, y: 0 }
+  const withExpands =
+    (type: "md" | "json"): PortsFn =>
+    (id) => {
+      if (id === "n_agent") {
+        return {
+          known: true,
+          ported: true,
+          inputs: [{ id: "in", type, expands: true }],
+          outputs: [],
+        }
+      }
+      return ports(id)
+    }
+  const template = {
+    version: 2,
+    nodes: [task, end, agent],
+    wires: [
+      { id: "w1", from: { node: "n_task", port: "task" }, to: { node: "n_end", port: "result" } },
+    ],
+  }
+
+  it("routes V14 to errors and V15 to warnings", () => {
+    const result = validateGraph(template, withExpands("md"))
+
+    expect(result.errors.map((issue) => issue.code)).toContain("V14")
+    expect(result.warnings.map((issue) => issue.code)).toContain("V15")
+    expect(result.ok).toBe(false)
+  })
+
+  it("keeps a json expands input as a warning-only graph", () => {
+    const result = validateGraph(template, withExpands("json"))
+
+    expect(result.errors).toEqual([])
+    expect(result.warnings.map((issue) => issue.code)).toContain("V15")
+    expect(result.ok).toBe(true)
+  })
+
+  it("treats an unported node as unreachable, not as an entry", () => {
+    const result = validateGraph(template, (id) => (id === "n_agent" ? null : ports(id)))
+
+    expect(result.warnings.map((issue) => issue.code)).toContain("V15")
+  })
+})

@@ -1,17 +1,7 @@
 import { KEYED_KINDS, type GraphNode } from "@worca-next/contracts"
-import type { AddIssue, PortsResolution } from "./types.ts"
+import { resolvedPorts, type AddIssue, type PortsResolution } from "./types.ts"
 
 const KEYED = new Set<string>(KEYED_KINDS)
-
-/** The ports only when V4 already resolved them — an unresolved node is its issue, not ours. */
-const resolvedPorts = (
-  portsOf: (nodeId: string) => PortsResolution | undefined,
-  nodeId: string,
-): PortsResolution | undefined => {
-  const ports = portsOf(nodeId)
-
-  return ports !== undefined && ports.ported ? ports : undefined
-}
 
 /** V14: an `expands` input fans a decomposition out, so it can only carry json. */
 export const checkExpands = (
@@ -29,7 +19,7 @@ export const checkExpands = (
     }
 
     for (const port of ports.inputs) {
-      if (port.expands === true && port.type !== "json") {
+      if (Boolean(port.expands) && port.type !== "json") {
         add(
           "V14",
           `input '${node.id}.${port.id}' declares expands but is '${port.type}' — expands inputs must be json`,
