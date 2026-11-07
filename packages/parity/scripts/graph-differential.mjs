@@ -269,6 +269,10 @@ const fixtures = [
     ...SRC_BLOCKING,
   }),
   fx("clean V23/V31 agent config", tplV23Clean),
+  fx("clean V18 task-sourced input without awaitAll", {
+    ...valid,
+    wires: [wire("w1", "n_task", "task", "n_agent", "task")],
+  }),
 ]
 
 // The baseline's `metaOf()` IS the resolved object, so it reads

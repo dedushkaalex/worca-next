@@ -23,7 +23,7 @@ export { isObject } from "./types.ts"
 const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
 
-export const isGraphNode = (value: unknown): value is GraphNode =>
+const isGraphNode = (value: unknown): value is GraphNode =>
   isObject(value) &&
   typeof value.id === "string" &&
   typeof value.kind === "string" &&

@@ -27,10 +27,11 @@ const ports = (
   input: {
     readonly inputs?: readonly Port[]
     readonly outputs?: readonly Port[]
+    readonly known?: boolean
     readonly ported?: boolean
   } = {},
 ): PortsResolution => ({
-  known: input.ported ?? true,
+  known: input.known ?? input.ported ?? true,
   ported: input.ported ?? true,
   inputs: input.inputs ?? [],
   outputs: input.outputs ?? [],
@@ -282,6 +283,23 @@ describe("checkEndNode (V21)", () => {
 
   it("skips port-level checks for an unresolved end node", () => {
     const issues = endIssues({ nodes: [node("n_end", "end")], entries: {} })
+
+    expect(issues).toEqual([])
+  })
+})
+
+describe("terminal rules and unresolved vs known-but-unported nodes", () => {
+  it("skips port checks for a known-but-unported task/end (V4 owns the resolution)", () => {
+    const nodes = [node("n_task", "task"), node("n_end", "end")]
+    const taskPorts = ports({ inputs: [port("x")], outputs: [port("task")], ported: false })
+    const endPorts = ports({ inputs: [], outputs: [port("o")], ported: false })
+    const taskTable = lookup({ n_task: taskPorts, n_end: endPorts })
+    const endTable = lookup({ n_task: taskPorts, n_end: endPorts })
+    const wired: ReadonlySet<string> = new Set<string>()
+    const issues = collect((add) => {
+      checkTaskNode({ nodes, portsOf: taskTable, liveWires: [] }, add)
+      checkEndNode({ nodes, portsOf: endTable, wiredInputs: wired }, add)
+    })
 
     expect(issues).toEqual([])
   })

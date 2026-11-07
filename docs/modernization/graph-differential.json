@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T21:49:44.137Z",
+  "generatedAt": "2026-11-07T22:00:51.468Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -36,9 +36,9 @@
     ]
   },
   "summary": {
-    "fixtures": 38,
+    "fixtures": 39,
     "failed": 0,
-    "passed": 38
+    "passed": 39
   },
   "rows": [
     {
@@ -419,6 +419,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V18 task-sourced input without awaitAll",
+      "baseline": ["V21"],
+      "expectedImplemented": ["V21"],
+      "ours": ["V21"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     }
   ]

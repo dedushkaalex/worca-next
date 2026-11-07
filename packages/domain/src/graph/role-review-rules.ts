@@ -1,26 +1,23 @@
 import {
   COVERAGE_ROLE_KEY,
-  LABEL_MAX,
-  MAX_ROLES,
   ROLE_KEY_RE,
-  ROLE_KEYS,
   ROLE_REVIEW_CHECKLISTS,
+  ROLE_REVIEW_LABEL_MAX,
+  ROLE_REVIEW_MAX_ROLES,
+  ROLE_REVIEW_ROLE_KEYS,
   ROLE_REVIEW_SINKS,
   ROLE_REVIEW_SOURCES,
+  ROLE_REVIEW_SPEC_KEYS,
   ROLE_REVIEW_TARGETS,
-  SPEC_KEYS,
   type GraphNode,
 } from "@worca-next/contracts"
-import type { AddIssue } from "./types.ts"
+import { isObject, type AddIssue } from "./types.ts"
 
-const KNOWN_TARGETS = [...ROLE_REVIEW_TARGETS].join(" or ")
-const KNOWN_SINKS = [...ROLE_REVIEW_SINKS].join(" or ")
-const KNOWN_CHECKLISTS = [...ROLE_REVIEW_CHECKLISTS].join(", ")
-const KNOWN_SPEC_KEYS = [...SPEC_KEYS].join(", ")
-const KNOWN_ROLE_KEYS = [...ROLE_KEYS].join(", ")
-
-const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
+const KNOWN_TARGETS = ROLE_REVIEW_TARGETS.join(" or ")
+const KNOWN_SINKS = ROLE_REVIEW_SINKS.join(" or ")
+const KNOWN_CHECKLISTS = ROLE_REVIEW_CHECKLISTS.join(", ")
+const KNOWN_SPEC_KEYS = ROLE_REVIEW_SPEC_KEYS.join(", ")
+const KNOWN_ROLE_KEYS = ROLE_REVIEW_ROLE_KEYS.join(", ")
 
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value)
 
@@ -35,7 +32,7 @@ const specKeyIssues = (spec: Readonly<Record<string, unknown>>): string[] => {
   const issues: string[] = []
 
   for (const key of Object.keys(spec)) {
-    if (!SPEC_KEYS.has(key)) {
+    if (!ROLE_REVIEW_SPEC_KEYS.includes(key)) {
       issues.push(`roleReview.${key.slice(0, 32)} is unknown (known: ${KNOWN_SPEC_KEYS})`)
     }
   }
@@ -48,7 +45,7 @@ const targetIssues = (target: unknown): string[] => {
     return [`roleReview.target is required (${KNOWN_TARGETS})`]
   }
 
-  if (typeof target === "string" && ROLE_REVIEW_TARGETS.has(target)) {
+  if (typeof target === "string" && ROLE_REVIEW_TARGETS.includes(target)) {
     return []
   }
 
@@ -56,7 +53,7 @@ const targetIssues = (target: unknown): string[] => {
 }
 
 const sinkIssues = (sink: unknown): string[] => {
-  if (typeof sink === "string" && ROLE_REVIEW_SINKS.has(sink)) {
+  if (typeof sink === "string" && ROLE_REVIEW_SINKS.includes(sink)) {
     return []
   }
 
@@ -68,7 +65,10 @@ const sinkIssues = (sink: unknown): string[] => {
 }
 
 const sourceIssues = (source: unknown): string[] => {
-  if (source === undefined || (typeof source === "string" && ROLE_REVIEW_SOURCES.has(source))) {
+  if (
+    source === undefined ||
+    (typeof source === "string" && ROLE_REVIEW_SOURCES.includes(source))
+  ) {
     return []
   }
 
@@ -78,7 +78,7 @@ const sourceIssues = (source: unknown): string[] => {
 const checklistIssues = (checklist: unknown): string[] => {
   if (
     checklist === undefined ||
-    (typeof checklist === "string" && ROLE_REVIEW_CHECKLISTS.has(checklist))
+    (typeof checklist === "string" && ROLE_REVIEW_CHECKLISTS.includes(checklist))
   ) {
     return []
   }
@@ -101,11 +101,11 @@ const roleKeyIssues = (key: unknown, at: string, seen: Set<string>): string[] =>
 }
 
 const roleLabelIssues = (label: unknown, at: string): string[] => {
-  if (typeof label === "string" && label.trim() !== "" && label.length <= LABEL_MAX) {
+  if (typeof label === "string" && label.trim() !== "" && label.length <= ROLE_REVIEW_LABEL_MAX) {
     return []
   }
 
-  return [`${at}.label must be 1–${LABEL_MAX} characters`]
+  return [`${at}.label must be 1–${ROLE_REVIEW_LABEL_MAX} characters`]
 }
 
 const roleStringIssues = (role: Readonly<Record<string, unknown>>, at: string): string[] => {
@@ -132,7 +132,7 @@ const roleEntryIssues = (role: unknown, index: number, seen: Set<string>): strin
   const issues: string[] = []
 
   for (const key of Object.keys(role)) {
-    if (!ROLE_KEYS.has(key)) {
+    if (!ROLE_REVIEW_ROLE_KEYS.includes(key)) {
       issues.push(`${at}.${key.slice(0, 32)} is unknown (known: ${KNOWN_ROLE_KEYS})`)
     }
   }
@@ -205,8 +205,8 @@ const rolesIssues = (spec: Readonly<Record<string, unknown>>): string[] => {
     return []
   }
 
-  if (!isList(roles) || roles.length === 0 || roles.length > MAX_ROLES) {
-    return [`roleReview.roles must be a list of 1–${MAX_ROLES} roles`]
+  if (!isList(roles) || roles.length === 0 || roles.length > ROLE_REVIEW_MAX_ROLES) {
+    return [`roleReview.roles must be a list of 1–${ROLE_REVIEW_MAX_ROLES} roles`]
   }
 
   const report = roleListIssues(roles)

@@ -1,8 +1,13 @@
-import { AWAIT_PORT_ID, KEYED_KINDS, type GraphNode, type GraphWire } from "@worca-next/contracts"
+import {
+  AWAIT_PORT_ID,
+  IN_PORT_RE,
+  KEYED_KINDS,
+  type GraphNode,
+  type GraphWire,
+} from "@worca-next/contracts"
 import { findPort, resolvedPorts, type AddIssue, type PortsResolution } from "./types.ts"
 
 /** Baseline's `inK` gate inputs: a blocking wire into an AND/OR valve is by design. */
-const IN_PORT_RE = /^in\d+$/u
 const KEYED = new Set<string>(KEYED_KINDS)
 
 /** Where a blocking source may legally land: a loop input or an explicit flow sink. */

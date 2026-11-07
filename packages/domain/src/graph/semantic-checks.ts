@@ -8,7 +8,7 @@ import { checkBlockingTerminals, checkEndNode, checkTaskNode } from "./terminal-
 import type { LoopClassification } from "./loops.ts"
 import type { AddIssue, PortsResolution } from "./types.ts"
 
-/** V14–V18: expands inputs, reachability, awaitAll barriers, config vocabulary, double-fire. */
+/** V14–V24 and V31: inputs, reachability, barriers, config vocabulary, double-fire, terminals, agent config, role reviews. */
 export const runSemanticChecks = (
   input: {
     nodes: GraphNode[]
