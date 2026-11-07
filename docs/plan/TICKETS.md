@@ -54,7 +54,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M · **done (PR #2)** |
 | T1.3 | Домен: V14–V18 (expands, reachability, awaitAll, unknown config, double-fire) + фикстуры | T1.2 | M · **done (PR #3)** |
 | T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M · **done (PR #4)** |
-| T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M |
+| T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **in review (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
