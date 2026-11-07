@@ -65,7 +65,7 @@ export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/u
 export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/u
 export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/u
 export const MAX_PORTS_PER_SIDE = 8
-/** Default loop budget of a self-loop wire; a limit, not a default. */
+/** Baseline default loop budget (the `LIMITS.maxCycles` cap is a separate ceiling). */
 export const DEFAULT_MAX_CYCLES = 3
 
 export const LIMITS = Object.freeze({

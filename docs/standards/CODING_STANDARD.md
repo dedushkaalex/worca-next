@@ -72,7 +72,7 @@ contracts  ←  domain  ←  application  ←  infrastructure / api
 - Брендированные id — один паттерн: `Schema.String.pipe(Schema.brand("RunId"))`,
   тип `typeof X.Type`; декодирование на границе.
 - Константы и regex (kinds, port types, limits, id-паттерны) — **один** дом в
-  contracts; в domain/validation их дублировать нельзя (сейчас дублируются).
+  `packages/contracts`; в domain/validation их дублировать нельзя (T1.1).
 - Дискриминант → `Schema.Union` по `_tag`/`name`, не «широкая база с optional».
   Каrv-out: заведомо непрозрачные payload'ы (`Record<string, unknown>`) —
   только у границы, с комментарием почему.
@@ -260,9 +260,9 @@ README/ADR/STATUS синхронизированы. Два документир�
 `worca/padding-around-multiline-statements` (off только для диагностических
 скриптов `packages/*/scripts/**`).
 
-**B. Контракты и ошибки (1–2 PR):** перенести `Health`/`CreateRunInput` в
-contracts; убрать дубли kinds/regex/limits; `RunNotFound` + error-схемы, 404
-вместо `null`; envelope; `orDie` только для дефектов.
+**B. Контракты и ошибки (1–2 PR):** `Health`/`CreateRunInput` в contracts —
+сделано; дубли kinds/regex/limits убраны в T1.1; `RunNotFound` + 404 — сделано;
+error envelope и сужение `orDie` — остаток.
 
 **C. Данные (1 PR):** `TIMESTAMPTZ`, `TEXT+CHECK`, row-хелпер, applied-set check.
 
