@@ -1,0 +1,73 @@
+name: Sych review
+
+# Advisory review of every pull request until Sych >= 1.0 and a real-model
+# profile with budgets are configured. Pinned to tag v0.2.0, built from source
+# because v0.2.0 has no prebuilt release assets yet.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: sych-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sych:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch base branch
+        run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.94.1"
+      - name: Cache cargo registry and build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cargo/bin/sych
+          key: sych-0.2.0-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+      - name: Install Sych (pinned v0.2.0)
+        run: |
+          if ! command -v sych >/dev/null 2>&1; then
+            cargo install --git https://github.com/bondiano/sych --tag v0.2.0 --locked sych-app
+          fi
+          sych --version
+      - name: Migrate local store
+        run: sych db migrate
+      - name: "Review diff (fake models: no paid calls)"
+        run: |
+          sych review --repo . --base "origin/${{ github.base_ref }}" --head "${{ github.sha }}" \
+            --models fake --format markdown --output sych-review.md || true
+      - name: Post or update sticky PR comment
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- sych-review -->';
+            const body = fs.existsSync('sych-review.md')
+              ? fs.readFileSync('sych-review.md', 'utf8')
+              : '_Sych produced no output._';
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const text = `${marker}\n### Sych review (advisory)\n\n${body}`;
+            const comments = await github.rest.issues.listComments({ owner, repo, issue_number });
+            const existing = comments.data.find((c) => c.body && c.body.includes(marker));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body: text });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body: text });
+            }
