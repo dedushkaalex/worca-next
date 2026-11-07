@@ -8,6 +8,8 @@ name: Sych review
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -28,6 +30,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Fetch base branch
+        if: github.event_name != 'push'
         run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -39,19 +42,34 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ~/.cargo/bin/sych
-          key: sych-0.2.0-${{ runner.os }}-${{ hashFiles('**/Cargo.lock') }}
+          key: sych-0.2.0-${{ runner.os }}-rust-1.94.1-${{ hashFiles('**/Cargo.lock') || 'no-lock' }}
+          restore-keys: |
+            sych-0.2.0-${{ runner.os }}-rust-1.94.1-
+            sych-0.2.0-${{ runner.os }}-
       - name: Install Sych (pinned v0.2.0)
         run: |
-          if ! command -v sych >/dev/null 2>&1; then
+          if command -v sych >/dev/null 2>&1; then
+            echo "sych restored from the Actions cache"
+          else
+            echo "cache miss: building sych v0.2.0 from source"
             cargo install --git https://github.com/bondiano/sych --tag v0.2.0 --locked sych-app
           fi
           sych --version
       - name: Migrate local store
-        run: sych db migrate
-      - name: "Review diff (fake models: no paid calls)"
+        if: github.event_name != 'push'
+        env:
+          SYCH_DATABASE_URL: sqlite:${{ runner.temp }}/sych.db
+        run: sych db migrate --config docs/review/sych.ci.yaml
+      - name: Review diff (DeepSeek Flash via OpenCode Go)
+        if: github.event_name != 'push'
+        env:
+          SYCH_OPENCODE_GO_KEY: ${{ secrets.SYCH_OPENCODE_GO_KEY }}
+          SYCH_DATABASE_URL: sqlite:${{ runner.temp }}/sych.db
         run: |
-          sych review --repo . --base "origin/${{ github.base_ref }}" --head "${{ github.sha }}" \
-            --models fake --format markdown --output sych-review.md || true
+          sych review --config docs/review/sych.ci.yaml --repo . \
+            --base "origin/${{ github.event.pull_request.base.ref || github.ref_name }}" \
+            --head "${{ github.sha }}" \
+            --models deepseek_flash --semantic off --format markdown --output sych-review.md || true
       - name: Post or update sticky PR comment
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v7
