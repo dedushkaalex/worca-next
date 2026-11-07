@@ -268,14 +268,24 @@ const fixtures = [
     v22Spec(scriptMeta(V22_REQUIRED)),
   ),
   fx(
-    "V22 bad paramsPort, config.ports, mock and timeout",
-    tplV22({
-      paramsPort: true,
-      ports: { inputs: [], outputs: [] },
-      mock: { summary: 1, outputs: { missing: { text: "x" } } },
-      timeoutMs: 90000000,
-    }),
+    "V22 bad paramsPort over a declared params input",
+    tplV22({ paramsPort: true }),
     v22Spec(scriptMeta([{ id: "q", type: "string" }]), [port("params", "json")]),
+  ),
+  fx(
+    "V22 config.ports on a sidecar script",
+    tplV22({ ports: { inputs: [], outputs: [] } }),
+    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
+  ),
+  fx(
+    "V22 bad mock summary and output",
+    tplV22({ mock: { summary: 1, outputs: { missing: { text: "x" } } } }),
+    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
+  ),
+  fx(
+    "V22 timeout above the 24h cap",
+    tplV22({ timeoutMs: 90000000 }),
+    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
   ),
   fx(
     "V22 bad mock against declared outputs",

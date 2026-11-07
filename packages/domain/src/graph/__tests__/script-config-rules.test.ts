@@ -41,11 +41,6 @@ const OPTIONAL_COUNT: ScriptParamDecl = { id: "count", type: "number", required:
 const NOTE: ScriptParamDecl = { id: "note", type: "string", required: false, default: "hi" }
 const CMD: ScriptParamDecl = { id: "cmd", type: "command", required: true }
 
-const lookup =
-  (entries: Readonly<Record<string, ScriptPorts>>) =>
-  (id: string): ScriptPorts | undefined =>
-    entries[id]
-
 const collect = (run: (add: AddIssue) => void): Issue[] => {
   const issues: Issue[] = []
 
@@ -63,7 +58,7 @@ const scriptIssues = (input: {
     checkScriptConfig(
       {
         nodes: input.nodes,
-        portsOf: lookup(input.entries),
+        portsOf: (id) => input.entries[id],
         wiredInputs: input.wiredKeys ?? new Set<string>(),
       },
       add,
@@ -155,24 +150,21 @@ describe("checkScriptConfig (V22) params", () => {
     expect(issues).toEqual([])
   })
 
-  it("does not report a required enum param that declares a default", () => {
-    const meta = metaOf({ id: "mode", type: "enum", required: true, options: ["a"], default: "a" })
-    const issues = scriptIssues({ nodes: [node("n_s")], entries: { n_s: ports({ meta }) } })
-
-    expect(issues).toEqual([])
-  })
-
   it("reports missing required params as incomplete, honoring defaults and wires", () => {
     const issues = scriptIssues({
       nodes: [
         node("n_bare"),
         node("n_default", { params: { count: 1 } }),
         node("n_wired", { paramsPort: true }),
+        node("n_enum"),
       ],
       entries: {
         n_bare: ports({ meta: metaOf(COUNT) }),
         n_default: ports({ meta: metaOf(COUNT, NOTE) }),
         n_wired: ports({ inputs: [PARAMS_PORT], meta: metaOf(COUNT, CMD) }),
+        n_enum: ports({
+          meta: metaOf({ id: "mode", type: "enum", required: true, options: ["a"], default: "a" }),
+        }),
       },
       wiredKeys: new Set(["n_wired.params"]),
     })
@@ -209,10 +201,22 @@ describe("checkScriptConfig (V22) paramsPort, ports, mock, timeout", () => {
       },
     })
 
-    expect(issues.map((issue) => issue.message)).toEqual([
-      `script node 'n_bad' config.paramsPort must be true or false`,
-      `script node 'n_collision' enables paramsPort but script "job" already declares an input named 'params'`,
-      `script node 'n_none' enables paramsPort but script "job" declares no param a wire can set`,
+    expect(issues).toEqual([
+      {
+        code: "V22",
+        message: `script node 'n_bad' config.paramsPort must be true or false`,
+        nodeId: "n_bad",
+      },
+      {
+        code: "V22",
+        message: `script node 'n_collision' enables paramsPort but script "job" already declares an input named 'params'`,
+        nodeId: "n_collision",
+      },
+      {
+        code: "V22",
+        message: `script node 'n_none' enables paramsPort but script "job" declares no param a wire can set`,
+        nodeId: "n_none",
+      },
     ])
   })
 
@@ -254,10 +258,12 @@ describe("checkScriptConfig (V22) paramsPort, ports, mock, timeout", () => {
             outputs: { missing: { text: "" }, done: {}, report: "x" },
           },
         }),
+        node("n_ok", { mock: { summary: "ok", outputs: { report: { text: "x" } } } }),
       ],
       entries: {
         n_plain: ports({ outputs: [REPORT] }),
         n_bad: ports({ outputs: [REPORT, DONE] }),
+        n_ok: ports({ outputs: [REPORT] }),
       },
     })
 
@@ -269,19 +275,6 @@ describe("checkScriptConfig (V22) paramsPort, ports, mock, timeout", () => {
       "script node 'n_bad' config.mock: mock.outputs.done: void ports carry no text",
       "script node 'n_bad' config.mock: mock.outputs.report: must be { text: string }",
     ])
-  })
-
-  it("accepts a clean mock", () => {
-    const issues = scriptIssues({
-      nodes: [
-        node("n_s", {
-          mock: { summary: "ok", verdict: { issues: [] }, outputs: { report: { text: "x" } } },
-        }),
-      ],
-      entries: { n_s: ports({ outputs: [REPORT] }) },
-    })
-
-    expect(issues).toEqual([])
   })
 
   it("reports timeoutMs outside [1 s, 24 h]", () => {
@@ -307,7 +300,7 @@ describe("checkScriptConfig (V22) paramsPort, ports, mock, timeout", () => {
     ])
   })
 
-  it("skips non-script, keyless and unresolved-key nodes", () => {
+  it("skips non-script/keyless/unresolved nodes but still checks an unported sidecar", () => {
     const issues = scriptIssues({
       nodes: [
         { id: "n_agent", kind: "agent", key: "a", x: 0, y: 0 },
@@ -315,17 +308,12 @@ describe("checkScriptConfig (V22) paramsPort, ports, mock, timeout", () => {
         { id: "n_empty", kind: "script", key: "", x: 0, y: 0 },
         node("n_unresolved", { params: { nope: 1 } }),
         node("n_unknown", { params: { nope: 1 } }),
+        node("n_unported", { params: { nope: 1 } }),
       ],
-      entries: { n_unknown: ports({ known: false }) },
-    })
-
-    expect(issues).toEqual([])
-  })
-
-  it("still validates config for an unported sidecar (V4 owns only the key)", () => {
-    const issues = scriptIssues({
-      nodes: [node("n_unported", { params: { nope: 1 } })],
-      entries: { n_unported: ports({ known: true, ported: false, meta: metaOf(COUNT) }) },
+      entries: {
+        n_unknown: ports({ known: false }),
+        n_unported: ports({ known: true, ported: false, meta: metaOf(COUNT) }),
+      },
     })
 
     expect(issues.map((issue) => issue.message)).toEqual([

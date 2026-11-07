@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:12:35.590Z",
+  "generatedAt": "2026-11-07T23:18:50.678Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -37,9 +37,9 @@
     ]
   },
   "summary": {
-    "fixtures": 43,
+    "fixtures": 46,
     "failed": 0,
-    "passed": 43
+    "passed": 46
   },
   "rows": [
     {
@@ -363,13 +363,43 @@
       "ok": true
     },
     {
-      "fixture": "V22 bad paramsPort, config.ports, mock and timeout",
+      "fixture": "V22 bad paramsPort over a declared params input",
       "baseline": ["V22"],
       "expectedImplemented": ["V22"],
       "ours": ["V22"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "V22 config.ports on a sidecar script",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad mock summary and output",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 timeout above the 24h cap",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
