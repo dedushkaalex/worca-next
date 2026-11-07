@@ -14,3 +14,9 @@ test-results/
 !.env.example
 .DS_Store
 Thumbs.db
+# Sych local store and outputs
+.sych-data/
+.sych-output/
+sych-review.md
+# Local tool installs (cargo home for the pinned Sych build)
+.tools/
