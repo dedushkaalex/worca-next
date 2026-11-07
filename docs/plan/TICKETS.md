@@ -1,6 +1,8 @@
 # Ticket backlog — atomic work units
 
-Правило: **один тикет = один PR**. Тикет считается готовым, когда:
+Правило: **один тикет = один worktree = одна ветка = один PR**, ревью — Sych,
+мерж — только после зелёного CI и разобранных findings (см. `AGENTS.md`).
+Тикет считается готовым, когда:
 
 1. `pnpm verify` зелёный (typecheck + lint-gate + Effect diagnostics + tests).
 2. Есть тесты на новое поведение (unit/integration), а для паритета — фикстура
