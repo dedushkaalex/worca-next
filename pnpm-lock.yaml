@@ -125,6 +125,9 @@ importers:
 
   packages/domain:
     dependencies:
+      '@worca-next/contracts':
+        specifier: workspace:*
+        version: link:../contracts
       effect:
         specifier: 'catalog:'
         version: 4.1.2

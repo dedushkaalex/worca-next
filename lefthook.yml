@@ -7,6 +7,7 @@ pre-commit:
 
     - name: oxfmt
       glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,yaml,yml}"
+      exclude: "pnpm-lock.yaml"
       run: pnpm exec oxfmt {staged_files}
       stage_fixed: true
 
