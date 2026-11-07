@@ -1,0 +1,124 @@
+# Ticket backlog — atomic work units
+
+Правило: **один тикет = один PR**. Тикет считается готовым, когда:
+
+1. `pnpm verify` зелёный (typecheck + lint-gate + Effect diagnostics + tests).
+2. Есть тесты на новое поведение (unit/integration), а для паритета — фикстура
+   в `packages/parity` или записанный корпус.
+3. Доки обновлены, если тикет меняет правило/контракт.
+4. Write scope не пересекается с другим открытым тикетом.
+
+Размеры: **S** ≤ полдня, **M** ≤ 2 дня, **L** дробить дальше. Зависимости — ID
+тикетов; `—` значит можно брать сразу.
+
+## Epic 0 — Foundations (готово)
+
+| ID | Тикет | S | Статус |
+|---|---|---|---|
+| T0.1 | Монорепо, стек, контракты, walking skeleton | M | done |
+| T0.2 | Линт/формат/хуки/CI, zero-warning gate | M | done |
+| T0.3 | Coding standard + research | M | done |
+| T0.4 | Graph differential (V1–V9, 18/18) | S | done |
+
+## Epic 1 — Contracts и домен
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S |
+| T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M |
+| T1.3 | Домен: V14–V18 (loop entry, OR/AND, wire-правила) + фикстуры | T1.2 | M |
+| T1.4 | Домен: V19–V24 и V31 (sessions, role reviews) + фикстуры | T1.3 | M |
+| T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
+| T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
+| T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
+| T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M |
+| T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S |
+| T1.10 | Project/workspace контракты + доменные политики | T1.1 | M |
+
+## Epic 2 — Данные (PGlite + Postgres)
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S |
+| T2.2 | Схема `projects` + `project_config` + репозиторий | T2.1 | M |
+| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
+| T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
+| T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S |
+| T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
+| T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
+
+## Epic 3 — HTTP API
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M |
+| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
+| T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
+| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
+| T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
+| T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
+| T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
+
+## Epic 4 — CLI
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T4.1 | CLI skeleton: `effect/cli`, version/help, коды выхода 0/1/2/3 | T1.8 | S |
+| T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
+| T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
+| T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |
+| T4.5 | CLI golden-тесты: stdout JSON, exit codes, side effects | T4.4 | M |
+| T4.6 | CLI parity-корпус baseline → сравнение | T4.5 | M |
+
+## Epic 5 — Движки и guardrails
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M |
+| T5.2 | Claude adapter: spawn, stream-события, resume сессии | T5.1 | L |
+| T5.3 | Guardrails compiler: Permissive/Normal/Strict → deny/env | T5.1 | M |
+| T5.4 | Codex/Copilot/Cursor адаптеры + capability-матрица | T5.2 | L |
+
+## Epic 6 — UI
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M |
+| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M |
+| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
+| T6.4 | Workflow editor (canvas, library) | T6.3 | L |
+| T6.5 | Chat (home, run cards, commands) | T6.2 | L |
+| T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
+| T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
+
+## Epic 7 — Cutover
+
+| ID | Тикет | Deps | Size |
+|---|---|---|---|
+| T7.1 | Shadow-режим и feature flags | T3.7, T4.6 | M |
+| T7.2 | Docker/релиз 2.0, миграция документации | T7.1 | M |
+| T7.3 | Финальный VERIFICATION + sign-off | T6.7, T7.2 | M |
+
+## Порядок исполнения
+
+`T1.1 → T1.2 → T1.3 → T1.4` (домен графа, паритет),
+параллельно `T2.1 → T2.2 → T2.3`, затем `T3.2`, `T4.1 → T4.2`, `T5.1`.
+UI стартует после стабильного API (`T3.6`).
+
+## Шаблон тикета (GitHub Issue)
+
+```md
+### Scope
+<пакеты/файлы>
+
+### Acceptance criteria
+- [ ] поведение X
+- [ ] тест Y
+- [ ] parity-фикстура Z (если применимо)
+
+### Evidence
+`pnpm verify` + ссылка на фикстуру/корпус
+
+### Deps / write scope
+Deps: T…; Scope: packages/…
+```
