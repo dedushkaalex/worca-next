@@ -1,0 +1,64 @@
+import { Schema } from "effect"
+
+/** v2 workflow graph contracts. Mirrors the baseline wire format
+ *  (template version 2, kinds, port types) so old graphs stay decodable. */
+
+export const NODE_KINDS = ["agent", "script", "task", "end", "and", "or", "combine"] as const
+export const KEYED_KINDS = ["agent", "script"] as const
+export const PORT_TYPES = ["md", "json", "void", "any"] as const
+
+export const NodeKindSchema = Schema.Literals(NODE_KINDS)
+export const PortTypeSchema = Schema.Literals(PORT_TYPES)
+
+export const PortSchema = Schema.Struct({
+  id: Schema.String,
+  type: PortTypeSchema,
+  required: Schema.optional(Schema.Boolean),
+  loop: Schema.optional(Schema.Boolean),
+  synthetic: Schema.optional(Schema.Boolean),
+})
+
+export const GraphNodeSchema = Schema.Struct({
+  id: Schema.String,
+  kind: NodeKindSchema,
+  key: Schema.optional(Schema.String),
+  x: Schema.Finite,
+  y: Schema.Finite,
+  config: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+})
+
+export const EndpointSchema = Schema.Struct({
+  node: Schema.String,
+  port: Schema.String,
+})
+
+export const GraphWireSchema = Schema.Struct({
+  id: Schema.String,
+  from: EndpointSchema,
+  to: EndpointSchema,
+  config: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+})
+
+export const GraphTemplateSchema = Schema.Struct({
+  version: Schema.Literal(2),
+  name: Schema.optional(Schema.String),
+  nodes: Schema.Array(GraphNodeSchema),
+  wires: Schema.Array(GraphWireSchema),
+})
+
+export type NodeKind = Schema.Schema.Type<typeof NodeKindSchema>
+export type PortType = Schema.Schema.Type<typeof PortTypeSchema>
+export type Port = Schema.Schema.Type<typeof PortSchema>
+export type GraphNode = Schema.Schema.Type<typeof GraphNodeSchema>
+export type GraphWire = Schema.Schema.Type<typeof GraphWireSchema>
+export type GraphTemplate = Schema.Schema.Type<typeof GraphTemplateSchema>
+
+export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/
+export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/
+export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/
+export const LIMITS = Object.freeze({
+  maxNodes: 80,
+  maxWires: 200,
+  maxPortsPerSide: 8,
+  maxCycles: 20,
+})

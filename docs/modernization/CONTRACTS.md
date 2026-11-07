@@ -24,12 +24,12 @@ purge/enable/disable/doctor/link/reimport/init/new-script/validate/exec/channel)
 
 Коды выхода (контракт для CI):
 
-| Код | Значение |
-|---|---|
-| 0 | прогон завершён; интерактивный прогон поставлен на паузу |
-| 1 | жёсткая ошибка, stop, или пауза, вызванная ошибкой |
-| 2 | ошибка использования (usage) |
-| 3 | пауза под `--yes`: прогон запаркован, резюмировать некому |
+| Код | Значение                                                  |
+| --- | --------------------------------------------------------- |
+| 0   | прогон завершён; интерактивный прогон поставлен на паузу  |
+| 1   | жёсткая ошибка, stop, или пауза, вызванная ошибкой        |
+| 2   | ошибка использования (usage)                              |
+| 3   | пауза под `--yes`: прогон запаркован, резюмировать некому |
 
 Флаги: 200+ вхождений; ключевые — `--project`, `--prompt`, `--file`, `--title`,
 `--workflow`, `--engine`, `--model`, `--mock`, `--yes/--non-interactive`,
@@ -71,17 +71,17 @@ Live-обновления: WebSocket-канал с событиями run/progre
 
 Домены:
 
-| Домен | Таблицы |
-|---|---|
-| Прогоны | `pipelines`, `pipeline_steps`, `pipeline_phases`, `pipeline_tasks`, `pipeline_events`, `pipeline_commands`, `pipeline_member_prs`, `reviews`, `artifacts`, `step_questions`, `clarify`, `skips`, `sub_agents`, `run_groups`, `run_group_members`, `run_labels`, `run_tags`, `run_tag_events`, `run_presets`, `pr_watches`, `pr_watch_runs` |
-| Ask/Chat | `ask_threads`, `ask_messages`, `ask_attachments`, `ask_card_comments`, `ask_chat_groups`, `ask_run_links`, `ask_worktrees`, `ask_cost_ledger`, `chat_conversations`, `chat_deliveries`, `chat_inbound_seen`, `chat_controls` |
-| Workflows/конфиг | `workflows`, `config_workflow_nodes`, `config_workflow_wires`, `config_workflow_feedbacks`, `project_config`, `settings`, `store_meta`, `guardrail_sets` |
-| Проекты/воркспейсы | `projects`, `workspaces`, `workspace_projects`, `source_bindings` |
-| Расписания | `schedules`, `scheduled_runs` |
-| Shape/Requirements | `shape_features`, `shape_feature_slices`, `shape_feature_notes`, `shape_plans`, `req_features`, `req_turns`, `req_briefs`, `req_contexts`, `req_attachments`, `req_export_links`, `req_export_setups`, `req_starts`, `req_helper_messages`, `req_cost_ledger` |
-| MCP/плагины/скиллы | `mcp_*` (реестр в коде), `plugins`-состояние в `store_meta`, skills |
-| Терминал/Actions | `terminal_sessions`, `terminal_blocks`, `terminal_audit`, `terminal_worktrees` |
-| Метрики/политика/память | `cost_ledger`, `utility_cost_ledger`, `model_cost_flags`, `night_decisions`, `notifications`, `notification_reads`, `diff_comments`, `automation_rules`, `automation_events`, `automation_deliveries`, `automation_cursors` |
+| Домен                   | Таблицы                                                                                                                                                                                                                                                                                                                                    |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Прогоны                 | `pipelines`, `pipeline_steps`, `pipeline_phases`, `pipeline_tasks`, `pipeline_events`, `pipeline_commands`, `pipeline_member_prs`, `reviews`, `artifacts`, `step_questions`, `clarify`, `skips`, `sub_agents`, `run_groups`, `run_group_members`, `run_labels`, `run_tags`, `run_tag_events`, `run_presets`, `pr_watches`, `pr_watch_runs` |
+| Ask/Chat                | `ask_threads`, `ask_messages`, `ask_attachments`, `ask_card_comments`, `ask_chat_groups`, `ask_run_links`, `ask_worktrees`, `ask_cost_ledger`, `chat_conversations`, `chat_deliveries`, `chat_inbound_seen`, `chat_controls`                                                                                                               |
+| Workflows/конфиг        | `workflows`, `config_workflow_nodes`, `config_workflow_wires`, `config_workflow_feedbacks`, `project_config`, `settings`, `store_meta`, `guardrail_sets`                                                                                                                                                                                   |
+| Проекты/воркспейсы      | `projects`, `workspaces`, `workspace_projects`, `source_bindings`                                                                                                                                                                                                                                                                          |
+| Расписания              | `schedules`, `scheduled_runs`                                                                                                                                                                                                                                                                                                              |
+| Shape/Requirements      | `shape_features`, `shape_feature_slices`, `shape_feature_notes`, `shape_plans`, `req_features`, `req_turns`, `req_briefs`, `req_contexts`, `req_attachments`, `req_export_links`, `req_export_setups`, `req_starts`, `req_helper_messages`, `req_cost_ledger`                                                                              |
+| MCP/плагины/скиллы      | `mcp_*` (реестр в коде), `plugins`-состояние в `store_meta`, skills                                                                                                                                                                                                                                                                        |
+| Терминал/Actions        | `terminal_sessions`, `terminal_blocks`, `terminal_audit`, `terminal_worktrees`                                                                                                                                                                                                                                                             |
+| Метрики/политика/память | `cost_ledger`, `utility_cost_ledger`, `model_cost_flags`, `night_decisions`, `notifications`, `notification_reads`, `diff_comments`, `automation_rules`, `automation_events`, `automation_deliveries`, `automation_cursors`                                                                                                                |
 
 Целевая схема — Postgres/PGlite и проектируется **с нуля** (решение: чистый
 старт, brief §5.2); импортёр `v88 → Postgres` не пишем. Правила типов:
@@ -135,15 +135,15 @@ model `id|label|efforts|env|cost|upstream|engine`.
 
 ## 5. Матрица паритета
 
-| Контракт | Как проверяем | Оракул |
-|---|---|---|
-| CLI | оба бинаря на фикстурах; stdout `--json`, stderr, exit code, side effects | старый `worca` (после `npm ci`) |
-| HTTP | записанный корпус запросов → оба сервера; status/body/headers (маскируя id/время) | старый сервер |
-| WS | запись фреймов старого сервера, replay в новый, сравнение последовательностей | старый сервер |
-| БД | импорт v88 → PG; счётчики строк + контрольные выборки + инварианты | дамп SQLite |
-| Форматы | round-trip: читаем старые файлы, пишем новые, сравниваем нормализованно | файлы репозитория/фикстуры |
-| UI | Playwright: DOM/a11y + скриншоты, пороги | старый UI |
-| Plugin API v5 | сторонний плагин из `plugins/` ставится и работает | `plugins/github-source` и др. |
+| Контракт      | Как проверяем                                                                     | Оракул                          |
+| ------------- | --------------------------------------------------------------------------------- | ------------------------------- |
+| CLI           | оба бинаря на фикстурах; stdout `--json`, stderr, exit code, side effects         | старый `worca` (после `npm ci`) |
+| HTTP          | записанный корпус запросов → оба сервера; status/body/headers (маскируя id/время) | старый сервер                   |
+| WS            | запись фреймов старого сервера, replay в новый, сравнение последовательностей     | старый сервер                   |
+| БД            | импорт v88 → PG; счётчики строк + контрольные выборки + инварианты                | дамп SQLite                     |
+| Форматы       | round-trip: читаем старые файлы, пишем новые, сравниваем нормализованно           | файлы репозитория/фикстуры      |
+| UI            | Playwright: DOM/a11y + скриншоты, пороги                                          | старый UI                       |
+| Plugin API v5 | сторонний плагин из `plugins/` ставится и работает                                | `plugins/github-source` и др.   |
 
 ## 6. Открытые пункты P0
 

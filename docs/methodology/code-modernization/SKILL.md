@@ -28,18 +28,18 @@ blank and named as waiting for a person.
 
 Run the steps in order; each stands alone and can be reviewed.
 
-| # | Step | Command (natural language) | Artifact |
-|---|------|----------------------------|----------|
-| 0 | Intent | "modernize <system>: <what you want>" | `INTENT.md` |
-| 1 | Preflight | "run preflight for <system>" | `PREFLIGHT.md` (Answers + checks) |
-| 2 | Assess | "assess <system>" | `ASSESSMENT.md` |
-| 3 | Map | "map <system>" | `TOPOLOGY.json`, `TOPOLOGY.md` |
-| 4 | Rules | "extract rules for <system>" | `BUSINESS_RULES.md` |
-| 4b | Review | "review the rules of <system>" (human confirms/corrects) | reviewed rules |
-| 5 | Brief | "write the modernization brief for <system>" | `MODERNIZATION_BRIEF.md` — **human approves** |
-| 6 | Build | `transform` (rewrite, module by module) / `uplift` (same stack, newer version) / `reimagine` (new architecture) | `modernized/<system>/` |
-| 7 | Verify | "verify <system>" — run in a **fresh** subagent/session | `VERIFICATION.md`, `VERIFICATION.json` |
-| 8 | Harden | "harden <system>" | `SECURITY_FINDINGS.md` + reviewable patch |
+| #   | Step      | Command (natural language)                                                                                      | Artifact                                      |
+| --- | --------- | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| 0   | Intent    | "modernize <system>: <what you want>"                                                                           | `INTENT.md`                                   |
+| 1   | Preflight | "run preflight for <system>"                                                                                    | `PREFLIGHT.md` (Answers + checks)             |
+| 2   | Assess    | "assess <system>"                                                                                               | `ASSESSMENT.md`                               |
+| 3   | Map       | "map <system>"                                                                                                  | `TOPOLOGY.json`, `TOPOLOGY.md`                |
+| 4   | Rules     | "extract rules for <system>"                                                                                    | `BUSINESS_RULES.md`                           |
+| 4b  | Review    | "review the rules of <system>" (human confirms/corrects)                                                        | reviewed rules                                |
+| 5   | Brief     | "write the modernization brief for <system>"                                                                    | `MODERNIZATION_BRIEF.md` — **human approves** |
+| 6   | Build     | `transform` (rewrite, module by module) / `uplift` (same stack, newer version) / `reimagine` (new architecture) | `modernized/<system>/`                        |
+| 7   | Verify    | "verify <system>" — run in a **fresh** subagent/session                                                         | `VERIFICATION.md`, `VERIFICATION.json`        |
+| 8   | Harden    | "harden <system>"                                                                                               | `SECURITY_FINDINGS.md` + reviewable patch     |
 
 "Status" at any time: read the artifacts present and name the exact next step.
 State lives in files, not in the conversation, so a later session can continue.
@@ -51,7 +51,7 @@ Details for every step: `references/pipeline.md`. Proof rules:
 
 - Default: `legacy/<system>` is a symlink (or a copy) to the real source.
   Create it with `--source <path>`; never copy a huge repository.
-- **Exception for this repository:** when the system under modernization *is*
+- **Exception for this repository:** when the system under modernization _is_
   the workspace root, do not create a self-referential `legacy/` link. Use the
   root in place and record that decision in `INTENT.md`.
 - Never modify anything under `legacy/` (or the in-place root). Write only to
@@ -74,16 +74,16 @@ tick its box.
 
 ## Harness mapping (what replaces Claude Code features)
 
-| Claude Code | Here |
-|---|---|
-| Slash commands `/code-modernization:*` | This skill + the steps in `references/pipeline.md` |
-| `AskUserQuestion` pop-up | `ask_user_question` |
-| Subagents / `Task` | `subagent` (fresh context) — use for independent work and for verification |
-| Many agents at once (fan-out) | `workflow` tool, or `spawn_teammate` (Agent Teams) for long parallel lanes |
-| Background long steps | `bash` with `run_in_background` + `job_output` |
-| `CLAUDE_PLUGIN_ROOT/scripts/*.py` | Vendor the upstream scripts under `modernization/_tools/` (Apache-2.0) or run them from a checkout; `python3` 3.8+ is required |
-| `permissions.deny` for legacy | DSH sandbox (`workspace-write`) + explicit "never write legacy" discipline + `git status` guard |
-| Live pane / telemetry / Workflow JS | Not ported; use the report artifacts and `VERIFICATION.json` instead |
+| Claude Code                            | Here                                                                                                                           |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Slash commands `/code-modernization:*` | This skill + the steps in `references/pipeline.md`                                                                             |
+| `AskUserQuestion` pop-up               | `ask_user_question`                                                                                                            |
+| Subagents / `Task`                     | `subagent` (fresh context) — use for independent work and for verification                                                     |
+| Many agents at once (fan-out)          | `workflow` tool, or `spawn_teammate` (Agent Teams) for long parallel lanes                                                     |
+| Background long steps                  | `bash` with `run_in_background` + `job_output`                                                                                 |
+| `CLAUDE_PLUGIN_ROOT/scripts/*.py`      | Vendor the upstream scripts under `modernization/_tools/` (Apache-2.0) or run them from a checkout; `python3` 3.8+ is required |
+| `permissions.deny` for legacy          | DSH sandbox (`workspace-write`) + explicit "never write legacy" discipline + `git status` guard                                |
+| Live pane / telemetry / Workflow JS    | Not ported; use the report artifacts and `VERIFICATION.json` instead                                                           |
 
 ## Size discipline
 

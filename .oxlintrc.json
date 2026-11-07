@@ -1,6 +1,145 @@
 {
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "plugins": ["typescript", "oxc", "import", "unicorn", "promise"],
+  "jsPlugins": ["./tools/oxlint-plugin/src/index.js"],
   "categories": {
     "correctness": "error",
-    "suspicious": "warn"
-  }
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "warn"
+  },
+  "rules": {
+    "worca/padding-around-multiline-statements": "warn",
+    "curly": ["error", "all"],
+    "eqeqeq": ["error", "always"],
+    "no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
+    "no-param-reassign": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-var": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "prefer-template": "error",
+    "complexity": [
+      "warn",
+      {
+        "max": 10
+      }
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-lines": [
+      "warn",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-lines-per-function": [
+      "warn",
+      {
+        "max": 60,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-statements": [
+      "warn",
+      {
+        "max": 15
+      }
+    ],
+    "import/first": "error",
+    "import/newline-after-import": "error",
+    "import/max-dependencies": [
+      "error",
+      {
+        "max": 15,
+        "ignoreTypeImports": true
+      }
+    ],
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports"
+      }
+    ],
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-require-imports": "error",
+    "unicorn/max-nested-calls": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/prefer-module": "error",
+    "unicorn/prefer-node-protocol": "error"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/.tools/**",
+    "**/.sych-data/**",
+    "**/coverage/**"
+  ],
+  "overrides": [
+    {
+      "files": ["**/__tests__/**/*.ts", "**/*.test.ts"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "max-statements": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "worca/padding-around-multiline-statements": "off"
+      }
+    },
+    {
+      "files": ["tools/oxlint-plugin/**/*.{js,ts}"],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/prefer-readonly-parameter-types": "off",
+        "typescript/strict-void-return": "off"
+      }
+    }
+  ]
 }

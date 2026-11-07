@@ -5,23 +5,23 @@
 
 ## 1. Стек (утверждён)
 
-| Слой | Выбор | Версия (проверена в npm 2026-11-07) |
-|---|---|---|
-| Язык | TypeScript, `strict` | **7.0.2** (нативный компилятор, `tsc` + платформенные бинарники) |
-| Runtime | Node 24 LTS | 24.22.2 локально; engines всех пакетов выполнены |
-| Пакеты | pnpm workspaces | 10.33.0 |
-| Backend | **Effect TS** | **4.1.2** — монолит: `effect/http`, `effect/http-api`, `effect/schema`, `effect/sql`, `effect/cli`, `effect/rpc`, `effect/socket`, `effect/workflow` |
-| Node-адаптеры | `@effect/platform-node` | **4.1.2** (peer `effect ^4.1.2`, engines node ≥22.19) |
-| CLI | `effect/cli` (внутри `effect@4.1.2`) | **не** `@effect/cli` — тот остался на Effect 3 (peer `effect ^3.22.2`) |
-| БД | **PostgreSQL** (hosted) + **PGlite** (local, embedded Postgres WASM) | `@effect/sql-pg` **4.1.2** + `@effect/sql-pglite` **4.1.2** (peer `effect ^4.1.2`; тянет `@electric-sql/pglite` ^0.5.14, latest 0.5.15) |
-| UI | React + Vite + TypeScript + shadcn/ui | react **19.3.1**, vite **8.3.6**, `@vitejs/plugin-react` **6.2.1**, tailwindcss **4.3.5**, shadcn CLI latest (копируемые Radix+Tailwind компоненты) |
-| Тесты | Vitest + `@effect/vitest` | vitest **5.1.0**; `@effect/vitest` **4.1.2** (peer `vitest >=5 <6` ✅) |
-| E2E | Playwright | `@playwright/test` **1.65.0** |
-| Мутационные | Stryker | `@stryker-mutator/core` **10.1.1** + `vitest-runner` **10.1.1** (peer `vitest >=2`) |
-| Линт | oxlint | **1.92.0** |
-| Формат | oxfmt | **0.77.0** |
-| Сборка | `tsc`/`tsdown` (пакеты), `vite build` (UI), Docker multi-stage | — |
-| HTTP-слой | `effect/http-api` (**Effect Schema**, не Zod) — Express/Fastify/Drizzle **не используем** | встроено в effect 4.1.2 |
+| Слой          | Выбор                                                                                     | Версия (проверена в npm 2026-11-07)                                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Язык          | TypeScript, `strict`                                                                      | **7.0.2** (нативный компилятор, `tsc` + платформенные бинарники)                                                                                     |
+| Runtime       | Node 24 LTS                                                                               | 24.22.2 локально; engines всех пакетов выполнены                                                                                                     |
+| Пакеты        | pnpm workspaces                                                                           | 10.33.0                                                                                                                                              |
+| Backend       | **Effect TS**                                                                             | **4.1.2** — монолит: `effect/http`, `effect/http-api`, `effect/schema`, `effect/sql`, `effect/cli`, `effect/rpc`, `effect/socket`, `effect/workflow` |
+| Node-адаптеры | `@effect/platform-node`                                                                   | **4.1.2** (peer `effect ^4.1.2`, engines node ≥22.19)                                                                                                |
+| CLI           | `effect/cli` (внутри `effect@4.1.2`)                                                      | **не** `@effect/cli` — тот остался на Effect 3 (peer `effect ^3.22.2`)                                                                               |
+| БД            | **PostgreSQL** (hosted) + **PGlite** (local, embedded Postgres WASM)                      | `@effect/sql-pg` **4.1.2** + `@effect/sql-pglite` **4.1.2** (peer `effect ^4.1.2`; тянет `@electric-sql/pglite` ^0.5.14, latest 0.5.15)              |
+| UI            | React + Vite + TypeScript + shadcn/ui                                                     | react **19.3.1**, vite **8.3.6**, `@vitejs/plugin-react` **6.2.1**, tailwindcss **4.3.5**, shadcn CLI latest (копируемые Radix+Tailwind компоненты)  |
+| Тесты         | Vitest + `@effect/vitest`                                                                 | vitest **5.1.0**; `@effect/vitest` **4.1.2** (peer `vitest >=5 <6` ✅)                                                                               |
+| E2E           | Playwright                                                                                | `@playwright/test` **1.65.0**                                                                                                                        |
+| Мутационные   | Stryker                                                                                   | `@stryker-mutator/core` **10.1.1** + `vitest-runner` **10.1.1** (peer `vitest >=2`)                                                                  |
+| Линт          | oxlint                                                                                    | **1.92.0**                                                                                                                                           |
+| Формат        | oxfmt                                                                                     | **0.77.0**                                                                                                                                           |
+| Сборка        | `tsc`/`tsdown` (пакеты), `vite build` (UI), Docker multi-stage                            | —                                                                                                                                                    |
+| HTTP-слой     | `effect/http-api` (**Effect Schema**, не Zod) — Express/Fastify/Drizzle **не используем** | встроено в effect 4.1.2                                                                                                                              |
 
 **Почему так:** Effect даёт типизированные ошибки, DI через Layer, конкурентность
 и наблюдаемость «из коробки» — это ровно те места, где старый движок держался на
@@ -30,18 +30,18 @@ React+shadcn — предсказуемая компонентная модел�
 
 ## 2. Совместимость и подводные камни (проверено)
 
-| Находка | Последствие / решение |
-|---|---|
-| `@effect/cli@0.77.2` пирится на `effect ^3.22.2` | **не используем**; CLI пишем на `effect/cli` из core 4.1.2 |
-| `@effect/platform@0.97.2` — это v3 | в v4 платформа влита в `effect`; для Node берём только `@effect/platform-node` |
-| `@effect/vitest@4.1.2` требует vitest `>=5 <6` | vitest 5.1.0 — ок |
-| `@stryker-mutator/vitest-runner@10.1.1` собран/тестирован с vitest 4.1.11 | peer допускает 5.x, но не проверен: сначала прогон мутаций на одном маленьком пакете |
-| TS 7 — нативный компилятор | type-check через `tsc`/`tsgo`; **typescript-eslint/type-aware правила пока не берём**, линт — oxlint (без проверки типов) |
-| oxfmt 0.77 — до 1.0 | возможны изменения форматирования между минорами; пин точной версии, при блокере — Prettier как fallback |
-| Effect 4.1.2 — молодая мажорная версия | примеры/статьи в сети часто про v3; сверяемся по Context7 MCP и исходникам; версии пинуем точно |
-| `@effect/sql-pg` 4.1.2 | драйвер поставляется внутри; `pg` как отдельную зависимость не тащим без проверки |
-| `@effect/sql-pglite` 4.1.2 | first-party адаптер Effect SQL к PGlite — вариант B не требует самописного клиента |
-| PGlite ограничения | не все расширения Postgres доступны; миграции программные, без `pg_dump`; один процесс/один писатель |
+| Находка                                                                   | Последствие / решение                                                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `@effect/cli@0.77.2` пирится на `effect ^3.22.2`                          | **не используем**; CLI пишем на `effect/cli` из core 4.1.2                                                                |
+| `@effect/platform@0.97.2` — это v3                                        | в v4 платформа влита в `effect`; для Node берём только `@effect/platform-node`                                            |
+| `@effect/vitest@4.1.2` требует vitest `>=5 <6`                            | vitest 5.1.0 — ок                                                                                                         |
+| `@stryker-mutator/vitest-runner@10.1.1` собран/тестирован с vitest 4.1.11 | peer допускает 5.x, но не проверен: сначала прогон мутаций на одном маленьком пакете                                      |
+| TS 7 — нативный компилятор                                                | type-check через `tsc`/`tsgo`; **typescript-eslint/type-aware правила пока не берём**, линт — oxlint (без проверки типов) |
+| oxfmt 0.77 — до 1.0                                                       | возможны изменения форматирования между минорами; пин точной версии, при блокере — Prettier как fallback                  |
+| Effect 4.1.2 — молодая мажорная версия                                    | примеры/статьи в сети часто про v3; сверяемся по Context7 MCP и исходникам; версии пинуем точно                           |
+| `@effect/sql-pg` 4.1.2                                                    | драйвер поставляется внутри; `pg` как отдельную зависимость не тащим без проверки                                         |
+| `@effect/sql-pglite` 4.1.2                                                | first-party адаптер Effect SQL к PGlite — вариант B не требует самописного клиента                                        |
+| PGlite ограничения                                                        | не все расширения Postgres доступны; миграции программные, без `pg_dump`; один процесс/один писатель                      |
 
 ## 3. Структура репозитория
 
@@ -85,16 +85,16 @@ modernization/worca артефакты методики
 
 ## 4. Фазы и exit criteria
 
-| Фаза | Содержание | Exit criteria |
-|---|---|---|
-| **P0. Baseline & contracts** | тег baseline; CLI-матрица (28 субкоманд), API-инвентарь (**465 маршрутов** — уже извлечено, см. `api-inventory.json`), DDL v88 → модель Postgres, форматы agents/workflows/plugins/scripts; карта зависимостей (`TOPOLOGY.json`: 1061 модуль, 4725 рёбер, 6 циклов) | `CONTRACTS.md` + `PARITY_HARNESS.md`; brief утверждён |
-| **P1. Foundations** | pnpm-монорепо, TS7 strict, oxlint/oxfmt, Vitest 5 + @effect/vitest, PGlite (local) + Postgres (hosted) layers, Docker compose, CI, релиз | зелёный CI на скелете; `tsc --noEmit`, `vitest`, `vite build`, `oxlint` зелёные; Postgres поднимается одной командой |
-| **P2. Walking skeleton (пилот)** | `packages/contracts` (Effect Schema), граф-модель+валидация, mock-движок, минимальная run state machine, `effect/sql-pg` схема, `worca run --mock`, `POST /api/run` через HttpApi | пилот **PROVEN**: валидация графа совпадает с оракулом, форма записи прогона в Postgres, коды выхода CLI |
-| **P3. Core domain** | полный graph engine, artifacts, схема Postgres/PGlite (чистый старт), settings/config cascade, guardrails | parity по модулям; импорт данных без потерь |
-| **P4. Интеграции** | движки (claude первым), worktrees/folder-copy, MCP, broker, plugin host v5, memory, schedules/away | сторонний плагин API v5 ставится и работает |
-| **P5. API + CLI parity** | весь HttpApi + WS, CLI целиком | авто-дифф ответов старый-vs-новый; коды 0/1/2/3 |
-| **P6. UI** | React-шелл, маршрут за маршрутом, дизайн-токены | Playwright: DOM/a11y + скриншоты ключевых экранов |
-| **P7. Cutover** | shadow, паритет-гейты, релиз 2.0 (без миграции данных — чистый старт) | 2 недели shadow без расхождений; подпись VERIFICATION |
+| Фаза                             | Содержание                                                                                                                                                                                                                                                          | Exit criteria                                                                                                        |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| **P0. Baseline & contracts**     | тег baseline; CLI-матрица (28 субкоманд), API-инвентарь (**465 маршрутов** — уже извлечено, см. `api-inventory.json`), DDL v88 → модель Postgres, форматы agents/workflows/plugins/scripts; карта зависимостей (`TOPOLOGY.json`: 1061 модуль, 4725 рёбер, 6 циклов) | `CONTRACTS.md` + `PARITY_HARNESS.md`; brief утверждён                                                                |
+| **P1. Foundations**              | pnpm-монорепо, TS7 strict, oxlint/oxfmt, Vitest 5 + @effect/vitest, PGlite (local) + Postgres (hosted) layers, Docker compose, CI, релиз                                                                                                                            | зелёный CI на скелете; `tsc --noEmit`, `vitest`, `vite build`, `oxlint` зелёные; Postgres поднимается одной командой |
+| **P2. Walking skeleton (пилот)** | `packages/contracts` (Effect Schema), граф-модель+валидация, mock-движок, минимальная run state machine, `effect/sql-pg` схема, `worca run --mock`, `POST /api/run` через HttpApi                                                                                   | пилот **PROVEN**: валидация графа совпадает с оракулом, форма записи прогона в Postgres, коды выхода CLI             |
+| **P3. Core domain**              | полный graph engine, artifacts, схема Postgres/PGlite (чистый старт), settings/config cascade, guardrails                                                                                                                                                           | parity по модулям; импорт данных без потерь                                                                          |
+| **P4. Интеграции**               | движки (claude первым), worktrees/folder-copy, MCP, broker, plugin host v5, memory, schedules/away                                                                                                                                                                  | сторонний плагин API v5 ставится и работает                                                                          |
+| **P5. API + CLI parity**         | весь HttpApi + WS, CLI целиком                                                                                                                                                                                                                                      | авто-дифф ответов старый-vs-новый; коды 0/1/2/3                                                                      |
+| **P6. UI**                       | React-шелл, маршрут за маршрутом, дизайн-токены                                                                                                                                                                                                                     | Playwright: DOM/a11y + скриншоты ключевых экранов                                                                    |
+| **P7. Cutover**                  | shadow, паритет-гейты, релиз 2.0 (без миграции данных — чистый старт)                                                                                                                                                                                               | 2 недели shadow без расхождений; подпись VERIFICATION                                                                |
 
 ## 5. Решения, требующие утверждения
 
@@ -143,11 +143,11 @@ Effect SQL (peer `effect ^4.1.2`, тянет `@electric-sql/pglite ^0.5.14`),
 v0.3.0). Установка — Marketplace/`worca plugin install`, согласие привязано к
 коммиту, секреты хранятся отдельно (0600), обновления ревьюятся.
 
-| | Вариант | Объём | Следствие |
-|---|---|---|---|
-| a | Полный v5 (форматы + JS-модули) | максимальный | 100% паритет экосистемы |
-| b | Форматы данных (agents/scripts/workflows/manifest/ask) — v5; JS-модули (task sources/channels/MCP) — новый API v6 | средний | 12 официальных портируем сами, сторонним — migration guide |
-| c | Ломать всё | минимальный | экосистема сбрасывается |
+|     | Вариант                                                                                                           | Объём        | Следствие                                                  |
+| --- | ----------------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------- |
+| a   | Полный v5 (форматы + JS-модули)                                                                                   | максимальный | 100% паритет экосистемы                                    |
+| b   | Форматы данных (agents/scripts/workflows/manifest/ask) — v5; JS-модули (task sources/channels/MCP) — новый API v6 | средний      | 12 официальных портируем сами, сторонним — migration guide |
+| c   | Ломать всё                                                                                                        | минимальный  | экосистема сбрасывается                                    |
 
 **Решение (2026-11-07):** вариант **c** — совместимость с API v5 не сохраняем.
 Проектируем собственную архитектуру плагинов в новой кодовой базе. Официальные
@@ -166,16 +166,16 @@ workflows) остаются полезными как вход для собст
 
 ## 6. Риски
 
-| Риск | Митигация |
-|---|---|
-| Объём 332k строк | только по модулям + пилот; никакого big-bang |
-| Effect 4 молодой | Context7 MCP для актуальных доков; пин версий; пилот проверяет стек до масштабирования |
-| TS 7 / oxlint / oxfmt — новые | зафиксировать в P1; type-aware линт отложен до зрелости экосистемы |
-| Stryker + vitest 5 | сначала один пакет, nightly, incremental |
-| Postgres ломает local-first UX | решение §5.1 до P1 |
-| Активный upstream | baseline заморожен; только security-фиксы |
-| 20 664 старых теста не переносятся | используем как оракул/спеку |
-| Стоимость мутационных прогонов | nightly + только изменённые пакеты |
+| Риск                               | Митигация                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| Объём 332k строк                   | только по модулям + пилот; никакого big-bang                                           |
+| Effect 4 молодой                   | Context7 MCP для актуальных доков; пин версий; пилот проверяет стек до масштабирования |
+| TS 7 / oxlint / oxfmt — новые      | зафиксировать в P1; type-aware линт отложен до зрелости экосистемы                     |
+| Stryker + vitest 5                 | сначала один пакет, nightly, incremental                                               |
+| Postgres ломает local-first UX     | решение §5.1 до P1                                                                     |
+| Активный upstream                  | baseline заморожен; только security-фиксы                                              |
+| 20 664 старых теста не переносятся | используем как оракул/спеку                                                            |
+| Стоимость мутационных прогонов     | nightly + только изменённые пакеты                                                     |
 
 ## 7. Утверждение
 

@@ -51,3 +51,25 @@
 2. P1: pnpm-монорепо, TS7 strict, oxlint/oxfmt, Vitest 5 + @effect/vitest,
    Docker Postgres, CI; доказать стек на скелете.
 3. P0-добор: DDL/WS/env/settings — после `npm ci`.
+
+## P1 — foundations (2026-11-07)
+
+Готово:
+
+- pnpm-монорепо (`apps/*`, `packages/*`, `tools/*`) + pnpm catalog для Effect-версий.
+- TS 7.0.2 strict + `@effect/tsgo` 0.67.5: `effect-tsgo tsc` и
+  `effect-tsgo diagnostics --strict` (0 ошибок).
+- oxlint 1.92 (type-aware через `oxlint-tsgolint` 7.0.2006) + Effect-пресет
+  `@effect/tsgo/oxlint-presets/recommended.json` + кастомный плагин
+  `tools/oxlint-plugin` (правило `worca/padding-around-multiline-statements`).
+- oxfmt 0.77 (`.oxfmtrc.json`: printWidth 100, без точек с запятой).
+- Lefthook: pre-commit (oxlint+oxfmt только staged-файлов) и pre-push
+  (typecheck + Effect diagnostics). Per-edit: `pnpm check:file <path>` +
+  инструкция в `AGENTS.md` (в DSH нет нативного post-edit hook-плагина).
+- Контракты на **Effect Schema** (`packages/contracts`): graph v2, agent meta.
+- DDD: ADR-0001, `packages/domain/src/graph` (чистая доменная валидация V1–V9).
+- 25 тестов (Vitest 5) зелёные, формат/линт/типы зелёные, lockfile закоммичен.
+
+Дальше: PGlite+Postgres слои, `apps/server` (HttpApi) + `apps/cli` (effect/cli)
+walking skeleton, затем пилот PROVEN.
+

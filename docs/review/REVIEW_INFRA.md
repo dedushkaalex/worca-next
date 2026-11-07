@@ -28,7 +28,7 @@ sych review --repo . --base origin/main --head HEAD --models fake --format markd
   (oxfmt), tests (vitest), build. Active once `pnpm-lock.yaml` exists (P1).
 - `.github/workflows/sych-review.yml` — Sych CLI on every PR, markdown result
   posted as one sticky comment. Advisory (`continue-on-error`) until Sych is
-  >= 1.0 and a real-model profile is configured.
+  > = 1.0 and a real-model profile is configured.
 
 ### 3. Self-hosted GitHub App (later)
 

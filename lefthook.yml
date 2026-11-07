@@ -1,0 +1,20 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: oxlint
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      run: pnpm exec effect-tsgo oxlint {staged_files}
+
+    - name: oxfmt
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,yaml,yml}"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: typecheck
+      run: pnpm typecheck
+
+    - name: lint:effect
+      run: pnpm lint:effect

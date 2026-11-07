@@ -1,2796 +1,2796 @@
 {
- "generatedFrom": "ui/routes/**/*.mjs + ui/server.mjs",
- "count": 465,
- "routes": [
-  {
-   "method": "POST",
-   "path": "/api/actions/instances/:instanceId/stop",
-   "file": "ui/routes/actions/launchers.mjs",
-   "line": 65
-  },
-  {
-   "method": "GET",
-   "path": "/api/actions/launchers",
-   "file": "ui/routes/actions/launchers.mjs",
-   "line": 14
-  },
-  {
-   "method": "POST",
-   "path": "/api/actions/launchers/browse",
-   "file": "ui/routes/actions/launchers.mjs",
-   "line": 24
-  },
-  {
-   "method": "POST",
-   "path": "/api/actions/launchers/try",
-   "file": "ui/routes/actions/launchers.mjs",
-   "line": 37
-  },
-  {
-   "method": "GET",
-   "path": "/api/actions/running",
-   "file": "ui/routes/actions/launchers.mjs",
-   "line": 54
-  },
-  {
-   "method": "GET",
-   "path": "/api/agents",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 16
-  },
-  {
-   "method": "POST",
-   "path": "/api/agents",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 95
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/agents/:key",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 116
-  },
-  {
-   "method": "GET",
-   "path": "/api/agents/:key",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 83
-  },
-  {
-   "method": "PUT",
-   "path": "/api/agents/:key",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 105
-  },
-  {
-   "method": "POST",
-   "path": "/api/agents/generate",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 44
-  },
-  {
-   "method": "POST",
-   "path": "/api/agents/generate/stop",
-   "file": "ui/routes/workflows/agents.mjs",
-   "line": 73
-  },
-  {
-   "method": "POST",
-   "path": "/api/answer",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 22
-  },
-  {
-   "method": "GET",
-   "path": "/api/answerer",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 70
-  },
-  {
-   "method": "PUT",
-   "path": "/api/answerer",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 73
-  },
-  {
-   "method": "GET",
-   "path": "/api/app/update",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 42
-  },
-  {
-   "method": "POST",
-   "path": "/api/app/update",
-   "file": "ui/server.mjs",
-   "line": 7903
-  },
-  {
-   "method": "POST",
-   "path": "/api/app/update/dismiss",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 64
-  },
-  {
-   "method": "GET",
-   "path": "/api/app/update/preview",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 57
-  },
-  {
-   "method": "GET",
-   "path": "/api/app/update/versions",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 52
-  },
-  {
-   "method": "GET",
-   "path": "/api/app/version",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 33
-  },
-  {
-   "method": "POST",
-   "path": "/api/app/version/check",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 36
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/commands",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 23
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/commands/status",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 37
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/groups",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 14
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/groups",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 18
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/ask/groups/:id",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 91
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/ask/groups/:id",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 31
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/groups/:id/archive",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 69
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/groups/:id/threads",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 41
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/ask/groups/:id/threads/:threadId",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 55
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/groups/suggest-name",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 118
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/groups/undo",
-   "file": "ui/routes/chat/groups.mjs",
-   "line": 106
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/history",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 102
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/mcp-preview",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 246
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/models",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 235
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/proxy",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 81
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/refs/resolve",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 206
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/relay",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 41
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/reveal",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 229
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/runs/:id",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 162
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/ask/threads",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 104
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/threads",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 47
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 131
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/ask/threads/:id",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 254
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/threads/:id",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 154
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/ask/threads/:id",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 180
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/threads/:id/attachments/:attId",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 285
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/attachments/:attId/reveal",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 340
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/cards/:cardId",
-   "file": "ui/routes/chat/thread-cards.mjs",
-   "line": 763
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/changes",
-   "file": "ui/routes/chat/thread-turns.mjs",
-   "line": 270
-  },
-  {
-   "method": "GET",
-   "path": "/api/ask/threads/:id/commands/:blockId",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 23
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/directions",
-   "file": "ui/routes/chat/thread-turns.mjs",
-   "line": 298
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/engine",
-   "file": "ui/routes/chat/thread-turns.mjs",
-   "line": 98
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/messages",
-   "file": "ui/routes/chat/thread-turns.mjs",
-   "line": 143
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/messages",
-   "file": "ui/server.mjs",
-   "line": 1972
-  },
-  {
-   "method": "POST",
-   "path": "/api/ask/threads/:id/stop",
-   "file": "ui/routes/chat/thread-turns.mjs",
-   "line": 247
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/ask/threads/:id/worktrees/:wtId",
-   "file": "ui/routes/chat/threads.mjs",
-   "line": 270
-  },
-  {
-   "method": "GET",
-   "path": "/api/automations",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 51
-  },
-  {
-   "method": "PUT",
-   "path": "/api/automations/auto-handle",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 120
-  },
-  {
-   "method": "POST",
-   "path": "/api/automations/events/:id/approve",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 134
-  },
-  {
-   "method": "POST",
-   "path": "/api/automations/events/:id/remove",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 151
-  },
-  {
-   "method": "POST",
-   "path": "/api/automations/events/:id/start",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 141
-  },
-  {
-   "method": "POST",
-   "path": "/api/automations/poll",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 158
-  },
-  {
-   "method": "POST",
-   "path": "/api/automations/rules",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 77
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/automations/rules/:id",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 114
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/automations/rules/:id",
-   "file": "ui/routes/git-automations/automations.mjs",
-   "line": 92
-  },
-  {
-   "method": "GET",
-   "path": "/api/away-mode",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 48
-  },
-  {
-   "method": "GET",
-   "path": "/api/branches",
-   "file": "ui/routes/history/branches-and-push.mjs",
-   "line": 56
-  },
-  {
-   "method": "GET",
-   "path": "/api/budget",
-   "file": "ui/routes/runs/drain-and-budget.mjs",
-   "line": 22
-  },
-  {
-   "method": "POST",
-   "path": "/api/chains/:id/ship",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 14
-  },
-  {
-   "method": "GET",
-   "path": "/api/chat-home/pins",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 58
-  },
-  {
-   "method": "PUT",
-   "path": "/api/chat-home/pins",
-   "file": "ui/routes/chat/ask.mjs",
-   "line": 61
-  },
-  {
-   "method": "GET",
-   "path": "/api/chat/status",
-   "file": "ui/routes/chat/status.mjs",
-   "line": 31
-  },
-  {
-   "method": "POST",
-   "path": "/api/chat/test",
-   "file": "ui/routes/chat/status.mjs",
-   "line": 39
-  },
-  {
-   "method": "GET",
-   "path": "/api/config",
-   "file": "ui/routes/settings/config.mjs",
-   "line": 21
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/config",
-   "file": "ui/routes/settings/config.mjs",
-   "line": 94
-  },
-  {
-   "method": "POST",
-   "path": "/api/config",
-   "file": "ui/routes/settings/config.mjs",
-   "line": 63
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/config/models",
-   "file": "ui/routes/settings/config.mjs",
-   "line": 182
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/config/workflow",
-   "file": "ui/routes/settings/config.mjs",
-   "line": 165
-  },
-  {
-   "method": "GET",
-   "path": "/api/counts",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 20
-  },
-  {
-   "method": "GET",
-   "path": "/api/credentials",
-   "file": "ui/routes/settings/settings.mjs",
-   "line": 203
-  },
-  {
-   "method": "GET",
-   "path": "/api/diff-comments/counts",
-   "file": "ui/routes/history/history.mjs",
-   "line": 135
-  },
-  {
-   "method": "POST",
-   "path": "/api/drain",
-   "file": "ui/routes/runs/drain-and-budget.mjs",
-   "line": 13
-  },
-  {
-   "method": "GET",
-   "path": "/api/engine-locks",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 164
-  },
-  {
-   "method": "GET",
-   "path": "/api/engines",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 43
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/actions/match",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 13
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/hello",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 51
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/install",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 98
-  },
-  {
-   "method": "POST",
-   "path": "/api/extension/pair",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 56
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/pair/:requestId",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 67
-  },
-  {
-   "method": "POST",
-   "path": "/api/extension/pair/:requestId/:verdict",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 73
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/pairings",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 88
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/extension/pairings/:id",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 102
-  },
-  {
-   "method": "GET",
-   "path": "/api/extension/status",
-   "file": "ui/routes/browser-extension/pairing.mjs",
-   "line": 115
-  },
-  {
-   "method": "GET",
-   "path": "/api/flags",
-   "file": "ui/routes/feature-flags/flags.mjs",
-   "line": 16
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/flags",
-   "file": "ui/routes/feature-flags/flags.mjs",
-   "line": 17
-  },
-  {
-   "method": "GET",
-   "path": "/api/fs/dirs",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 34
-  },
-  {
-   "method": "GET",
-   "path": "/api/fs/pick-folder",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 16
-  },
-  {
-   "method": "POST",
-   "path": "/api/fs/pick-folder",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 19
-  },
-  {
-   "method": "GET",
-   "path": "/api/git",
-   "file": "ui/routes/history/branches-and-push.mjs",
-   "line": 118
-  },
-  {
-   "method": "GET",
-   "path": "/api/guardrails",
-   "file": "ui/routes/guardrails/guardrails.mjs",
-   "line": 28
-  },
-  {
-   "method": "POST",
-   "path": "/api/guardrails",
-   "file": "ui/routes/guardrails/guardrails.mjs",
-   "line": 49
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/guardrails/:id",
-   "file": "ui/routes/guardrails/guardrails.mjs",
-   "line": 95
-  },
-  {
-   "method": "GET",
-   "path": "/api/guardrails/:id",
-   "file": "ui/routes/guardrails/guardrails.mjs",
-   "line": 39
-  },
-  {
-   "method": "PUT",
-   "path": "/api/guardrails/:id",
-   "file": "ui/routes/guardrails/guardrails.mjs",
-   "line": 72
-  },
-  {
-   "method": "GET",
-   "path": "/api/health",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 46
-  },
-  {
-   "method": "GET",
-   "path": "/api/history",
-   "file": "ui/routes/history/history.mjs",
-   "line": 14
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id",
-   "file": "ui/routes/history/history.mjs",
-   "line": 55
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/artifact",
-   "file": "ui/routes/history/history.mjs",
-   "line": 170
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/artifact-raw/*splat",
-   "file": "ui/routes/history/history.mjs",
-   "line": 197
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/ask-files/:askId/:index",
-   "file": "ui/routes/history/history.mjs",
-   "line": 185
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/comments",
-   "file": "ui/routes/history/history.mjs",
-   "line": 107
-  },
-  {
-   "method": "POST",
-   "path": "/api/history/:key/:id/comments",
-   "file": "ui/routes/history/history.mjs",
-   "line": 111
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/history/:key/:id/comments/:cid",
-   "file": "ui/routes/history/history.mjs",
-   "line": 120
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/history/:key/:id/comments/:cid",
-   "file": "ui/routes/history/history.mjs",
-   "line": 115
-  },
-  {
-   "method": "POST",
-   "path": "/api/history/:key/:id/comments/:cid/replies",
-   "file": "ui/routes/history/history.mjs",
-   "line": 125
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/diff",
-   "file": "ui/routes/history/history.mjs",
-   "line": 153
-  },
-  {
-   "method": "GET",
-   "path": "/api/history/:key/:id/log",
-   "file": "ui/routes/history/history.mjs",
-   "line": 71
-  },
-  {
-   "method": "POST",
-   "path": "/api/history/pr",
-   "file": "ui/routes/history/history.mjs",
-   "line": 41
-  },
-  {
-   "method": "POST",
-   "path": "/api/ingress/azure",
-   "file": "ui/server.mjs",
-   "line": 1789
-  },
-  {
-   "method": "POST",
-   "path": "/api/ingress/github",
-   "file": "ui/server.mjs",
-   "line": 1764
-  },
-  {
-   "method": "POST",
-   "path": "/api/ingress/teams/:plugin/:channelId/:token",
-   "file": "ui/server.mjs",
-   "line": 1715
-  },
-  {
-   "method": "POST",
-   "path": "/api/install",
-   "file": "ui/routes/shell/app-update.mjs",
-   "line": 17
-  },
-  {
-   "method": "GET",
-   "path": "/api/labels",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 53
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/labels/:label",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 107
-  },
-  {
-   "method": "POST",
-   "path": "/api/labels/rename",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 98
-  },
-  {
-   "method": "GET",
-   "path": "/api/marketplaces",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 146
-  },
-  {
-   "method": "POST",
-   "path": "/api/marketplaces",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 226
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/marketplaces/:id",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 268
-  },
-  {
-   "method": "POST",
-   "path": "/api/marketplaces/:id/refresh",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 260
-  },
-  {
-   "method": "GET",
-   "path": "/api/marketplaces/jobs/:id",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 246
-  },
-  {
-   "method": "GET",
-   "path": "/api/marketplaces/publish-targets",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 155
-  },
-  {
-   "method": "POST",
-   "path": "/api/marketplaces/refresh",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 254
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/preview",
-   "file": "ui/routes/mcp-servers/preview.mjs",
-   "line": 12
-  },
-  {
-   "method": "GET",
-   "path": "/api/mcp/projects/:key",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 209
-  },
-  {
-   "method": "PUT",
-   "path": "/api/mcp/projects/:key",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 214
-  },
-  {
-   "method": "GET",
-   "path": "/api/mcp/projects/:key/mcpjson",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 228
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/projects/:key/mcpjson/approve",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 233
-  },
-  {
-   "method": "GET",
-   "path": "/api/mcp/servers",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 36
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/servers",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 56
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/mcp/servers/:id",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 76
-  },
-  {
-   "method": "PUT",
-   "path": "/api/mcp/servers/:id",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 65
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/servers/validate",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 41
-  },
-  {
-   "method": "GET",
-   "path": "/api/mcp/sets",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 90
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/sets",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 94
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/mcp/sets/:id",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 114
-  },
-  {
-   "method": "GET",
-   "path": "/api/mcp/sets/:id",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 98
-  },
-  {
-   "method": "PUT",
-   "path": "/api/mcp/sets/:id",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 108
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/sets/:id/duplicate",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 120
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/mcp/sets/:id/members/:serverId",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 152
-  },
-  {
-   "method": "PUT",
-   "path": "/api/mcp/sets/:id/members/:serverId",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 130
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/sets/:id/members/:serverId/test",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 160
-  },
-  {
-   "method": "POST",
-   "path": "/api/mcp/teams/:home/forget",
-   "file": "ui/routes/mcp-servers/servers.mjs",
-   "line": 267
-  },
-  {
-   "method": "GET",
-   "path": "/api/memory/health",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 15
-  },
-  {
-   "method": "GET",
-   "path": "/api/memory/proposals",
-   "file": "ui/routes/settings/settings.mjs",
-   "line": 41
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/proposals/:id/:action",
-   "file": "ui/routes/settings/settings.mjs",
-   "line": 51
-  },
-  {
-   "method": "GET",
-   "path": "/api/memory/team/:key",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 35
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/available/dismiss",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 133
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/memory/team/:key/notes/:name",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 50
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/resolve",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 101
-  },
-  {
-   "method": "GET",
-   "path": "/api/memory/team/:key/seed",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 81
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/seed",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 90
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/seed/dismiss",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 123
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/seed/undo",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 112
-  },
-  {
-   "method": "POST",
-   "path": "/api/memory/team/:key/sync",
-   "file": "ui/routes/settings/memory.mjs",
-   "line": 39
-  },
-  {
-   "method": "GET",
-   "path": "/api/models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 88
-  },
-  {
-   "method": "POST",
-   "path": "/api/models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 103
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/models/:id",
-   "file": "ui/routes/models/models.mjs",
-   "line": 276
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/models/:id",
-   "file": "ui/routes/models/models.mjs",
-   "line": 236
-  },
-  {
-   "method": "GET",
-   "path": "/api/models/:id/env-value",
-   "file": "ui/routes/models/models.mjs",
-   "line": 267
-  },
-  {
-   "method": "GET",
-   "path": "/api/models/:id/refs",
-   "file": "ui/routes/models/models.mjs",
-   "line": 258
-  },
-  {
-   "method": "POST",
-   "path": "/api/models/:id/test",
-   "file": "ui/routes/models/models.mjs",
-   "line": 288
-  },
-  {
-   "method": "POST",
-   "path": "/api/models/export-plugin",
-   "file": "ui/routes/models/export-plugin.mjs",
-   "line": 22
-  },
-  {
-   "method": "POST",
-   "path": "/api/models/promote",
-   "file": "ui/routes/models/models.mjs",
-   "line": 223
-  },
-  {
-   "method": "GET",
-   "path": "/api/naming/config",
-   "file": "ui/routes/runs/naming.mjs",
-   "line": 13
-  },
-  {
-   "method": "POST",
-   "path": "/api/naming/suggest",
-   "file": "ui/routes/runs/naming.mjs",
-   "line": 21
-  },
-  {
-   "method": "GET",
-   "path": "/api/night-decisions",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 151
-  },
-  {
-   "method": "GET",
-   "path": "/api/notifications",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 14
-  },
-  {
-   "method": "POST",
-   "path": "/api/notifications/:id/read",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 34
-  },
-  {
-   "method": "POST",
-   "path": "/api/notifications/read-all",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 27
-  },
-  {
-   "method": "GET",
-   "path": "/api/onboarding",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 80
-  },
-  {
-   "method": "POST",
-   "path": "/api/onboarding",
-   "file": "ui/routes/settings/notifications-and-onboarding.mjs",
-   "line": 84
-  },
-  {
-   "method": "GET",
-   "path": "/api/openrouter/free-daily",
-   "file": "ui/routes/models/providers.mjs",
-   "line": 16
-  },
-  {
-   "method": "POST",
-   "path": "/api/pause",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 166
-  },
-  {
-   "method": "POST",
-   "path": "/api/pinpoint",
-   "file": "ui/routes/chat/pinpoint.mjs",
-   "line": 40
-  },
-  {
-   "method": "GET",
-   "path": "/api/pipelines/:id/pr-auto",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 556
-  },
-  {
-   "method": "POST",
-   "path": "/api/pipelines/:id/preset",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 561
-  },
-  {
-   "method": "POST",
-   "path": "/api/pipelines/:id/report",
-   "file": "ui/routes/runs/report.mjs",
-   "line": 56
-  },
-  {
-   "method": "POST",
-   "path": "/api/pipelines/:id/report-issue",
-   "file": "ui/routes/runs/report.mjs",
-   "line": 78
-  },
-  {
-   "method": "POST",
-   "path": "/api/pipelines/:id/report-result",
-   "file": "ui/routes/runs/report.mjs",
-   "line": 17
-  },
-  {
-   "method": "GET",
-   "path": "/api/pipelines/:id/setup",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 549
-  },
-  {
-   "method": "GET",
-   "path": "/api/plugins",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 95
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/plugins/:name",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 352
-  },
-  {
-   "method": "GET",
-   "path": "/api/plugins/:name",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 109
-  },
-  {
-   "method": "GET",
-   "path": "/api/plugins/:name/config",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 401
-  },
-  {
-   "method": "PUT",
-   "path": "/api/plugins/:name/config",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 537
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/plugins/:name/data",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 372
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/:name/doctor",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 386
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/:name/enable",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 333
-  },
-  {
-   "method": "GET",
-   "path": "/api/plugins/:name/model-env",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 608
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/:name/profiles",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 463
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/plugins/:name/profiles/:id",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 498
-  },
-  {
-   "method": "GET",
-   "path": "/api/plugins/:name/references",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 125
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/:name/update",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 312
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/install",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 279
-  },
-  {
-   "method": "POST",
-   "path": "/api/plugins/link",
-   "file": "ui/routes/marketplace/plugins.mjs",
-   "line": 184
-  },
-  {
-   "method": "GET",
-   "path": "/api/policy",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 43
-  },
-  {
-   "method": "PUT",
-   "path": "/api/policy",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 106
-  },
-  {
-   "method": "POST",
-   "path": "/api/policy/discover",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 125
-  },
-  {
-   "method": "GET",
-   "path": "/api/policy/notes",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 70
-  },
-  {
-   "method": "GET",
-   "path": "/api/policy/scopes",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 19
-  },
-  {
-   "method": "POST",
-   "path": "/api/policy/validate",
-   "file": "ui/routes/team-policy/policy.mjs",
-   "line": 120
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 101
-  },
-  {
-   "method": "GET",
-   "path": "/api/pr/checks",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 244
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr/crosslink",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 389
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr/describe",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 305
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr/mergeable",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 343
-  },
-  {
-   "method": "GET",
-   "path": "/api/pr/remotes",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 45
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr/resolve",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 278
-  },
-  {
-   "method": "GET",
-   "path": "/api/pr/watch",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 237
-  },
-  {
-   "method": "POST",
-   "path": "/api/pr/watch",
-   "file": "ui/routes/history/pull-requests.mjs",
-   "line": 251
-  },
-  {
-   "method": "GET",
-   "path": "/api/presets",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 10
-  },
-  {
-   "method": "POST",
-   "path": "/api/presets",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 14
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/presets/:id",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 42
-  },
-  {
-   "method": "PUT",
-   "path": "/api/presets/:id",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 24
-  },
-  {
-   "method": "POST",
-   "path": "/api/presets/:id/check",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 48
-  },
-  {
-   "method": "POST",
-   "path": "/api/presets/:id/duplicate",
-   "file": "ui/routes/run-presets/presets.mjs",
-   "line": 38
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/projects",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 210
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 36
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 45
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/actions",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 82
-  },
-  {
-   "method": "PUT",
-   "path": "/api/projects/:key/actions",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 91
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/actions/:actionId/try",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 103
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/git-init",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 258
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/house-brief",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 111
-  },
-  {
-   "method": "PUT",
-   "path": "/api/projects/:key/house-brief/pinned",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 117
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/house-brief/refresh",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 125
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/policy",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 144
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/policy/enable",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 150
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/settings",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 134
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/projects/:key/settings",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 138
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/sync",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 66
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/sync",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 72
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/sync/settings",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 90
-  },
-  {
-   "method": "PUT",
-   "path": "/api/projects/:key/sync/settings",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 76
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/tags/defaults",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 96
-  },
-  {
-   "method": "PUT",
-   "path": "/api/projects/:key/tags/defaults",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 100
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/team-metrics",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 34
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/projects/:key/team-metrics",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 40
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/team-metrics/enable",
-   "file": "ui/routes/projects/project-settings.mjs",
-   "line": 48
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/:key/terminal",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 19
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/:key/terminal",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 32
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/projects/:key/terminal/worktrees",
-   "file": "ui/routes/projects/terminal-and-actions.mjs",
-   "line": 63
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/bulk",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 83
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/clone",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 153
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/clone/:id",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 163
-  },
-  {
-   "method": "POST",
-   "path": "/api/projects/create",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 122
-  },
-  {
-   "method": "GET",
-   "path": "/api/projects/probe",
-   "file": "ui/routes/projects/projects.mjs",
-   "line": 140
-  },
-  {
-   "method": "GET",
-   "path": "/api/providers",
-   "file": "ui/routes/models/providers.mjs",
-   "line": 29
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/providers/:name",
-   "file": "ui/routes/models/models.mjs",
-   "line": 135
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/:name/test",
-   "file": "ui/routes/models/providers.mjs",
-   "line": 37
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/copilot/import-models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 208
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/copilot/login",
-   "file": "ui/routes/models/models.mjs",
-   "line": 145
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/copilot/login/:deviceCode",
-   "file": "ui/routes/models/models.mjs",
-   "line": 155
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/copilot/logout",
-   "file": "ui/routes/models/models.mjs",
-   "line": 165
-  },
-  {
-   "method": "GET",
-   "path": "/api/providers/copilot/models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 175
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/openai/import-models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 197
-  },
-  {
-   "method": "GET",
-   "path": "/api/providers/openai/models",
-   "file": "ui/routes/models/models.mjs",
-   "line": 187
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/providers/speech",
-   "file": "ui/routes/models/models.mjs",
-   "line": 125
-  },
-  {
-   "method": "POST",
-   "path": "/api/providers/speech/test",
-   "file": "ui/routes/models/providers.mjs",
-   "line": 24
-  },
-  {
-   "method": "GET",
-   "path": "/api/proxy/detect",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 32
-  },
-  {
-   "method": "POST",
-   "path": "/api/proxy/login",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 39
-  },
-  {
-   "method": "POST",
-   "path": "/api/proxy/logout",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 59
-  },
-  {
-   "method": "PUT",
-   "path": "/api/proxy/settings",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 76
-  },
-  {
-   "method": "GET",
-   "path": "/api/proxy/status",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 29
-  },
-  {
-   "method": "POST",
-   "path": "/api/proxy/test",
-   "file": "ui/routes/network-proxy/proxy.mjs",
-   "line": 68
-  },
-  {
-   "method": "POST",
-   "path": "/api/push",
-   "file": "ui/routes/history/branches-and-push.mjs",
-   "line": 22
-  },
-  {
-   "method": "POST",
-   "path": "/api/resume",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 184
-  },
-  {
-   "method": "POST",
-   "path": "/api/run",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 16
-  },
-  {
-   "method": "POST",
-   "path": "/api/run",
-   "file": "ui/server.mjs",
-   "line": 1975
-  },
-  {
-   "method": "GET",
-   "path": "/api/run-defaults",
-   "file": "ui/routes/new-run/run-defaults.mjs",
-   "line": 13
-  },
-  {
-   "method": "GET",
-   "path": "/api/run-groups",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 145
-  },
-  {
-   "method": "POST",
-   "path": "/api/run-groups",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 146
-  },
-  {
-   "method": "GET",
-   "path": "/api/run-groups/:id/combine",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 123
-  },
-  {
-   "method": "POST",
-   "path": "/api/run-groups/:id/members",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 157
-  },
-  {
-   "method": "POST",
-   "path": "/api/run-groups/:id/ship",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 132
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/run-groups/members/:pipelineId",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 178
-  },
-  {
-   "method": "POST",
-   "path": "/api/run-groups/suggest-name",
-   "file": "ui/routes/runs/naming.mjs",
-   "line": 48
-  },
-  {
-   "method": "POST",
-   "path": "/api/run-groups/undo",
-   "file": "ui/routes/runs/run-groups.mjs",
-   "line": 169
-  },
-  {
-   "method": "GET",
-   "path": "/api/run-links/:runId",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 213
-  },
-  {
-   "method": "POST",
-   "path": "/api/run/night",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 138
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 31
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/runs/:id",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 219
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 80
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/actions",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 307
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/actions/:actionId/start",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 189
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/actions/:actionId/stop",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 200
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/answer",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 42
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/apply-plan",
-   "file": "ui/routes/runs/folder-apply.mjs",
-   "line": 54
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/apply-retained",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 365
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/artifact",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 26
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/artifact-raw/*splat",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 103
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/artifacts",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 60
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/ask-files/:askId/:index",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 95
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/base-check",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 401
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/builtins/:builtin",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 284
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/changes",
-   "file": "ui/routes/runs/folder-apply.mjs",
-   "line": 36
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/changes/patch",
-   "file": "ui/routes/runs/folder-apply.mjs",
-   "line": 45
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/runs/:id/checkout",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 131
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/checkout",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 90
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/checkout/diff",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 148
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/directions",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 207
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/discard-worktree",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 331
-  },
-  {
-   "method": "PUT",
-   "path": "/api/runs/:id/labels",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 60
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/live-diff",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 110
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/overview",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 161
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/plan",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 67
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/plan/save",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 82
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/publish",
-   "file": "ui/routes/runs/publish.mjs",
-   "line": 57
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/publish",
-   "file": "ui/routes/runs/publish.mjs",
-   "line": 73
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/recovery-patch",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 126
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/resolve-pipeline",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 432
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/resolve-terminal",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 500
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/restore",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 285
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/sessions",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 96
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/sessions/:sid/trace",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 107
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/setup",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 174
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/stacks/:stackId/start",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 209
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/stacks/:stackId/stop",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 271
-  },
-  {
-   "method": "PUT",
-   "path": "/api/runs/:id/tags",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 36
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/telemetry",
-   "file": "ui/routes/runs/artifacts.mjs",
-   "line": 41
-  },
-  {
-   "method": "GET",
-   "path": "/api/runs/:id/terminal",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 43
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/terminal",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 49
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/:id/update-branch",
-   "file": "ui/routes/runs/checkout-and-actions.mjs",
-   "line": 421
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/bulk",
-   "file": "ui/routes/runs/runs.mjs",
-   "line": 169
-  },
-  {
-   "method": "POST",
-   "path": "/api/runs/bulk/labels",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 71
-  },
-  {
-   "method": "GET",
-   "path": "/api/schedules",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 44
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/schedules/:id",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 259
-  },
-  {
-   "method": "GET",
-   "path": "/api/schedules/:id",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 244
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/schedules/:id",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 253
-  },
-  {
-   "method": "POST",
-   "path": "/api/schedules/:id/run-now",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 265
-  },
-  {
-   "method": "GET",
-   "path": "/api/schedules/after-candidates",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 170
-  },
-  {
-   "method": "GET",
-   "path": "/api/schedules/after/:id",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 223
-  },
-  {
-   "method": "GET",
-   "path": "/api/schedules/dependents",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 151
-  },
-  {
-   "method": "POST",
-   "path": "/api/schedules/preview",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 63
-  },
-  {
-   "method": "POST",
-   "path": "/api/schedules/resume",
-   "file": "ui/routes/scheduled-runs/schedules.mjs",
-   "line": 78
-  },
-  {
-   "method": "GET",
-   "path": "/api/scripts",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 29
-  },
-  {
-   "method": "POST",
-   "path": "/api/scripts",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 142
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/scripts/:key",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 166
-  },
-  {
-   "method": "GET",
-   "path": "/api/scripts/:key",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 110
-  },
-  {
-   "method": "PUT",
-   "path": "/api/scripts/:key",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 153
-  },
-  {
-   "method": "PUT",
-   "path": "/api/scripts/:key/cases",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 192
-  },
-  {
-   "method": "PUT",
-   "path": "/api/scripts/:key/cases",
-   "file": "ui/server.mjs",
-   "line": 1978
-  },
-  {
-   "method": "POST",
-   "path": "/api/scripts/:key/duplicate",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 178
-  },
-  {
-   "method": "POST",
-   "path": "/api/scripts/bench",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 57
-  },
-  {
-   "method": "GET",
-   "path": "/api/scripts/bench/:benchId/output/:port",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 83
-  },
-  {
-   "method": "POST",
-   "path": "/api/scripts/bench/stop",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 70
-  },
-  {
-   "method": "GET",
-   "path": "/api/scripts/runtimes",
-   "file": "ui/routes/scripts/scripts.mjs",
-   "line": 42
-  },
-  {
-   "method": "GET",
-   "path": "/api/settings",
-   "file": "ui/routes/settings/settings.mjs",
-   "line": 228
-  },
-  {
-   "method": "POST",
-   "path": "/api/settings",
-   "file": "ui/routes/settings/settings.mjs",
-   "line": 233
-  },
-  {
-   "method": "POST",
-   "path": "/api/setup/apply",
-   "file": "ui/server.mjs",
-   "line": 8352
-  },
-  {
-   "method": "GET",
-   "path": "/api/setup/apply/:id",
-   "file": "ui/routes/setup-assistant/setup.mjs",
-   "line": 49
-  },
-  {
-   "method": "GET",
-   "path": "/api/setup/detect",
-   "file": "ui/routes/setup-assistant/setup.mjs",
-   "line": 16
-  },
-  {
-   "method": "GET",
-   "path": "/api/setup/team",
-   "file": "ui/routes/setup-assistant/setup.mjs",
-   "line": 25
-  },
-  {
-   "method": "POST",
-   "path": "/api/setup/team/draft",
-   "file": "ui/routes/setup-assistant/setup.mjs",
-   "line": 38
-  },
-  {
-   "method": "GET",
-   "path": "/api/shape/features/:id",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 29
-  },
-  {
-   "method": "PUT",
-   "path": "/api/shape/features/:id/acceptance",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 133
-  },
-  {
-   "method": "POST",
-   "path": "/api/shape/features/:id/approve-each",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 111
-  },
-  {
-   "method": "POST",
-   "path": "/api/shape/features/:id/cancel",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 67
-  },
-  {
-   "method": "POST",
-   "path": "/api/shape/features/:id/replan",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 98
-  },
-  {
-   "method": "POST",
-   "path": "/api/shape/features/:id/resume",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 77
-  },
-  {
-   "method": "POST",
-   "path": "/api/shape/features/:id/ship",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 120
-  },
-  {
-   "method": "GET",
-   "path": "/api/shape/pipelines/:pid/card",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 58
-  },
-  {
-   "method": "GET",
-   "path": "/api/shape/pipelines/:pid/slice",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 48
-  },
-  {
-   "method": "GET",
-   "path": "/api/shape/plans",
-   "file": "ui/routes/shape/features.mjs",
-   "line": 159
-  },
-  {
-   "method": "POST",
-   "path": "/api/shutdown",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 69
-  },
-  {
-   "method": "GET",
-   "path": "/api/skills",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 100
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/skills/:id",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 190
-  },
-  {
-   "method": "GET",
-   "path": "/api/skills/:id/skill-md",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 117
-  },
-  {
-   "method": "POST",
-   "path": "/api/skills/:id/update",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 222
-  },
-  {
-   "method": "POST",
-   "path": "/api/skills/:id/update/preview",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 203
-  },
-  {
-   "method": "GET",
-   "path": "/api/skills/home",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 113
-  },
-  {
-   "method": "POST",
-   "path": "/api/skills/import",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 158
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/skills/import/:stage",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 181
-  },
-  {
-   "method": "POST",
-   "path": "/api/skills/import/preview",
-   "file": "ui/routes/skills/skills.mjs",
-   "line": 142
-  },
-  {
-   "method": "GET",
-   "path": "/api/source-bindings",
-   "file": "ui/routes/new-run/sources.mjs",
-   "line": 38
-  },
-  {
-   "method": "PUT",
-   "path": "/api/source-bindings",
-   "file": "ui/routes/new-run/sources.mjs",
-   "line": 63
-  },
-  {
-   "method": "GET",
-   "path": "/api/sources",
-   "file": "ui/routes/new-run/sources.mjs",
-   "line": 91
-  },
-  {
-   "method": "POST",
-   "path": "/api/sources/call",
-   "file": "ui/routes/new-run/sources.mjs",
-   "line": 109
-  },
-  {
-   "method": "GET",
-   "path": "/api/speech",
-   "file": "ui/routes/speech/speech.mjs",
-   "line": 18
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/speech/cache",
-   "file": "ui/routes/speech/speech.mjs",
-   "line": 26
-  },
-  {
-   "method": "POST",
-   "path": "/api/speech/synthesize",
-   "file": "ui/routes/speech/speech.mjs",
-   "line": 46
-  },
-  {
-   "method": "POST",
-   "path": "/api/speech/transcribe",
-   "file": "ui/routes/speech/speech.mjs",
-   "line": 35
-  },
-  {
-   "method": "GET",
-   "path": "/api/stats",
-   "file": "ui/routes/statistics/stats.mjs",
-   "line": 14
-  },
-  {
-   "method": "GET",
-   "path": "/api/stats/review-quality",
-   "file": "ui/routes/statistics/stats.mjs",
-   "line": 43
-  },
-  {
-   "method": "POST",
-   "path": "/api/stop",
-   "file": "ui/routes/runs/control.mjs",
-   "line": 105
-  },
-  {
-   "method": "GET",
-   "path": "/api/sync",
-   "file": "ui/routes/history/sync.mjs",
-   "line": 12
-  },
-  {
-   "method": "POST",
-   "path": "/api/sync",
-   "file": "ui/routes/history/sync.mjs",
-   "line": 24
-  },
-  {
-   "method": "POST",
-   "path": "/api/sync/all",
-   "file": "ui/routes/history/sync.mjs",
-   "line": 39
-  },
-  {
-   "method": "GET",
-   "path": "/api/sync/projects",
-   "file": "ui/routes/history/sync.mjs",
-   "line": 33
-  },
-  {
-   "method": "GET",
-   "path": "/api/tag-dimensions",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 126
-  },
-  {
-   "method": "GET",
-   "path": "/api/tags",
-   "file": "ui/routes/runs/labels-and-tags.mjs",
-   "line": 118
-  },
-  {
-   "method": "GET",
-   "path": "/api/team-metrics",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 18
-  },
-  {
-   "method": "POST",
-   "path": "/api/team-metrics/discover",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 116
-  },
-  {
-   "method": "POST",
-   "path": "/api/team-metrics/flush",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 89
-  },
-  {
-   "method": "GET",
-   "path": "/api/team-metrics/pr-events",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 73
-  },
-  {
-   "method": "POST",
-   "path": "/api/team-metrics/prs",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 59
-  },
-  {
-   "method": "GET",
-   "path": "/api/team-metrics/scopes",
-   "file": "ui/routes/team-metrics/team-metrics.mjs",
-   "line": 13
-  },
-  {
-   "method": "GET",
-   "path": "/api/terminal",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 10
-  },
-  {
-   "method": "GET",
-   "path": "/api/terminal/audit",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 35
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/terminal/sessions/:id",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 51
-  },
-  {
-   "method": "GET",
-   "path": "/api/terminal/sessions/:id",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 17
-  },
-  {
-   "method": "GET",
-   "path": "/api/terminal/sessions/:id/blocks/:seq",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 28
-  },
-  {
-   "method": "POST",
-   "path": "/api/terminal/sessions/:id/stop",
-   "file": "ui/routes/terminal/terminal.mjs",
-   "line": 44
-  },
-  {
-   "method": "GET",
-   "path": "/api/whoami",
-   "file": "ui/routes/shell/health-and-folders.mjs",
-   "line": 64
-  },
-  {
-   "method": "GET",
-   "path": "/api/workflows",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 61
-  },
-  {
-   "method": "POST",
-   "path": "/api/workflows",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 112
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/workflows/:id",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 198
-  },
-  {
-   "method": "GET",
-   "path": "/api/workflows/:id",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 80
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/workflows/:id/defaults",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 175
-  },
-  {
-   "method": "POST",
-   "path": "/api/workflows/:id/export",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 225
-  },
-  {
-   "method": "GET",
-   "path": "/api/workflows/:id/json",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 157
-  },
-  {
-   "method": "POST",
-   "path": "/api/workflows/import-json",
-   "file": "ui/routes/workflows/workflows.mjs",
-   "line": 139
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 100
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 120
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/workspaces/:id",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 242
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 108
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/workspaces/:id",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 141
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/actions",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 46
-  },
-  {
-   "method": "PUT",
-   "path": "/api/workspaces/:id/actions",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 56
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/map",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 276
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/map/edges",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 302
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/workspaces/:id/map/edges/:edgeId",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 318
-  },
-  {
-   "method": "PUT",
-   "path": "/api/workspaces/:id/map/edges/:edgeId",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 288
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/map/render",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 330
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/members",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 204
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/members/remove-impact",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 184
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/metrics-route",
-   "file": "ui/routes/workspace-map/team-sync.mjs",
-   "line": 41
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/policy-route",
-   "file": "ui/routes/workspace-map/team-sync.mjs",
-   "line": 68
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 17
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId/artifact",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 58
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId/artifact-raw/*splat",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 82
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId/comments",
-   "file": "ui/routes/workspace-map/run-comments.mjs",
-   "line": 12
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/runs/:runId/comments",
-   "file": "ui/routes/workspace-map/run-comments.mjs",
-   "line": 16
-  },
-  {
-   "method": "DELETE",
-   "path": "/api/workspaces/:id/runs/:runId/comments/:cid",
-   "file": "ui/routes/workspace-map/run-comments.mjs",
-   "line": 25
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/workspaces/:id/runs/:runId/comments/:cid",
-   "file": "ui/routes/workspace-map/run-comments.mjs",
-   "line": 20
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/runs/:runId/comments/:cid/replies",
-   "file": "ui/routes/workspace-map/run-comments.mjs",
-   "line": 30
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId/diff",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 44
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/runs/:runId/log",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 29
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/scan",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 382
-  },
-  {
-   "method": "PUT",
-   "path": "/api/workspaces/:id/scan-models",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 429
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/settings",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 71
-  },
-  {
-   "method": "PATCH",
-   "path": "/api/workspaces/:id/settings",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 77
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:id/sync",
-   "file": "ui/routes/workspace-map/team-sync.mjs",
-   "line": 46
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/:id/sync",
-   "file": "ui/routes/workspace-map/team-sync.mjs",
-   "line": 55
-  },
-  {
-   "method": "GET",
-   "path": "/api/workspaces/:wid/runs/:id/ask-files/:askId/:index",
-   "file": "ui/routes/workspace-map/runs.mjs",
-   "line": 72
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/import-candidates",
-   "file": "ui/routes/workspace-map/scan-and-map.mjs",
-   "line": 17
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/metrics-scan",
-   "file": "ui/routes/workspace-map/team-sync.mjs",
-   "line": 18
-  },
-  {
-   "method": "POST",
-   "path": "/api/workspaces/scan",
-   "file": "ui/routes/workspace-map/workspaces.mjs",
-   "line": 354
-  },
-  {
-   "method": "GET",
-   "path": "/vendor/dompurify/purify.es.mjs",
-   "file": "ui/server.mjs",
-   "line": 2053
-  },
-  {
-   "method": "GET",
-   "path": "/vendor/hljs/core.min.js",
-   "file": "ui/server.mjs",
-   "line": 2024
-  },
-  {
-   "method": "GET",
-   "path": "/vendor/hljs/languages/:file",
-   "file": "ui/server.mjs",
-   "line": 2025
-  },
-  {
-   "method": "GET",
-   "path": "/vendor/marked/marked.esm.js",
-   "file": "ui/server.mjs",
-   "line": 2050
-  },
-  {
-   "method": "GET",
-   "path": "/vendor/speech/lib/:name",
-   "file": "ui/server.mjs",
-   "line": 2117
-  }
- ]
+  "generatedFrom": "ui/routes/**/*.mjs + ui/server.mjs",
+  "count": 465,
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/actions/instances/:instanceId/stop",
+      "file": "ui/routes/actions/launchers.mjs",
+      "line": 65
+    },
+    {
+      "method": "GET",
+      "path": "/api/actions/launchers",
+      "file": "ui/routes/actions/launchers.mjs",
+      "line": 14
+    },
+    {
+      "method": "POST",
+      "path": "/api/actions/launchers/browse",
+      "file": "ui/routes/actions/launchers.mjs",
+      "line": 24
+    },
+    {
+      "method": "POST",
+      "path": "/api/actions/launchers/try",
+      "file": "ui/routes/actions/launchers.mjs",
+      "line": 37
+    },
+    {
+      "method": "GET",
+      "path": "/api/actions/running",
+      "file": "ui/routes/actions/launchers.mjs",
+      "line": 54
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 95
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/agents/:key",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 116
+    },
+    {
+      "method": "GET",
+      "path": "/api/agents/:key",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 83
+    },
+    {
+      "method": "PUT",
+      "path": "/api/agents/:key",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 105
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/generate",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 44
+    },
+    {
+      "method": "POST",
+      "path": "/api/agents/generate/stop",
+      "file": "ui/routes/workflows/agents.mjs",
+      "line": 73
+    },
+    {
+      "method": "POST",
+      "path": "/api/answer",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 22
+    },
+    {
+      "method": "GET",
+      "path": "/api/answerer",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 70
+    },
+    {
+      "method": "PUT",
+      "path": "/api/answerer",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 73
+    },
+    {
+      "method": "GET",
+      "path": "/api/app/update",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 42
+    },
+    {
+      "method": "POST",
+      "path": "/api/app/update",
+      "file": "ui/server.mjs",
+      "line": 7903
+    },
+    {
+      "method": "POST",
+      "path": "/api/app/update/dismiss",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 64
+    },
+    {
+      "method": "GET",
+      "path": "/api/app/update/preview",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 57
+    },
+    {
+      "method": "GET",
+      "path": "/api/app/update/versions",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/app/version",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 33
+    },
+    {
+      "method": "POST",
+      "path": "/api/app/version/check",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 36
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/commands",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 23
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/commands/status",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 37
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/groups",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 14
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/groups",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 18
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ask/groups/:id",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 91
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/ask/groups/:id",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 31
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/groups/:id/archive",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 69
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/groups/:id/threads",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 41
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ask/groups/:id/threads/:threadId",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 55
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/groups/suggest-name",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 118
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/groups/undo",
+      "file": "ui/routes/chat/groups.mjs",
+      "line": 106
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/history",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 102
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/mcp-preview",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 246
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/models",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 235
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/proxy",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 81
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/refs/resolve",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 206
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/relay",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 41
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/reveal",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 229
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/runs/:id",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 162
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ask/threads",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 104
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/threads",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 47
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 131
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ask/threads/:id",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 254
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/threads/:id",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 154
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/ask/threads/:id",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 180
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/threads/:id/attachments/:attId",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 285
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/attachments/:attId/reveal",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 340
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/cards/:cardId",
+      "file": "ui/routes/chat/thread-cards.mjs",
+      "line": 763
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/changes",
+      "file": "ui/routes/chat/thread-turns.mjs",
+      "line": 270
+    },
+    {
+      "method": "GET",
+      "path": "/api/ask/threads/:id/commands/:blockId",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 23
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/directions",
+      "file": "ui/routes/chat/thread-turns.mjs",
+      "line": 298
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/engine",
+      "file": "ui/routes/chat/thread-turns.mjs",
+      "line": 98
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/messages",
+      "file": "ui/routes/chat/thread-turns.mjs",
+      "line": 143
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/messages",
+      "file": "ui/server.mjs",
+      "line": 1972
+    },
+    {
+      "method": "POST",
+      "path": "/api/ask/threads/:id/stop",
+      "file": "ui/routes/chat/thread-turns.mjs",
+      "line": 247
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/ask/threads/:id/worktrees/:wtId",
+      "file": "ui/routes/chat/threads.mjs",
+      "line": 270
+    },
+    {
+      "method": "GET",
+      "path": "/api/automations",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 51
+    },
+    {
+      "method": "PUT",
+      "path": "/api/automations/auto-handle",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 120
+    },
+    {
+      "method": "POST",
+      "path": "/api/automations/events/:id/approve",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 134
+    },
+    {
+      "method": "POST",
+      "path": "/api/automations/events/:id/remove",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 151
+    },
+    {
+      "method": "POST",
+      "path": "/api/automations/events/:id/start",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 141
+    },
+    {
+      "method": "POST",
+      "path": "/api/automations/poll",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 158
+    },
+    {
+      "method": "POST",
+      "path": "/api/automations/rules",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 77
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/automations/rules/:id",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 114
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/automations/rules/:id",
+      "file": "ui/routes/git-automations/automations.mjs",
+      "line": 92
+    },
+    {
+      "method": "GET",
+      "path": "/api/away-mode",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/branches",
+      "file": "ui/routes/history/branches-and-push.mjs",
+      "line": 56
+    },
+    {
+      "method": "GET",
+      "path": "/api/budget",
+      "file": "ui/routes/runs/drain-and-budget.mjs",
+      "line": 22
+    },
+    {
+      "method": "POST",
+      "path": "/api/chains/:id/ship",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 14
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat-home/pins",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 58
+    },
+    {
+      "method": "PUT",
+      "path": "/api/chat-home/pins",
+      "file": "ui/routes/chat/ask.mjs",
+      "line": 61
+    },
+    {
+      "method": "GET",
+      "path": "/api/chat/status",
+      "file": "ui/routes/chat/status.mjs",
+      "line": 31
+    },
+    {
+      "method": "POST",
+      "path": "/api/chat/test",
+      "file": "ui/routes/chat/status.mjs",
+      "line": 39
+    },
+    {
+      "method": "GET",
+      "path": "/api/config",
+      "file": "ui/routes/settings/config.mjs",
+      "line": 21
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/config",
+      "file": "ui/routes/settings/config.mjs",
+      "line": 94
+    },
+    {
+      "method": "POST",
+      "path": "/api/config",
+      "file": "ui/routes/settings/config.mjs",
+      "line": 63
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/config/models",
+      "file": "ui/routes/settings/config.mjs",
+      "line": 182
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/config/workflow",
+      "file": "ui/routes/settings/config.mjs",
+      "line": 165
+    },
+    {
+      "method": "GET",
+      "path": "/api/counts",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 20
+    },
+    {
+      "method": "GET",
+      "path": "/api/credentials",
+      "file": "ui/routes/settings/settings.mjs",
+      "line": 203
+    },
+    {
+      "method": "GET",
+      "path": "/api/diff-comments/counts",
+      "file": "ui/routes/history/history.mjs",
+      "line": 135
+    },
+    {
+      "method": "POST",
+      "path": "/api/drain",
+      "file": "ui/routes/runs/drain-and-budget.mjs",
+      "line": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/engine-locks",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 164
+    },
+    {
+      "method": "GET",
+      "path": "/api/engines",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 43
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/actions/match",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/hello",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/install",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 98
+    },
+    {
+      "method": "POST",
+      "path": "/api/extension/pair",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 56
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/pair/:requestId",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 67
+    },
+    {
+      "method": "POST",
+      "path": "/api/extension/pair/:requestId/:verdict",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 73
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/pairings",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 88
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/extension/pairings/:id",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 102
+    },
+    {
+      "method": "GET",
+      "path": "/api/extension/status",
+      "file": "ui/routes/browser-extension/pairing.mjs",
+      "line": 115
+    },
+    {
+      "method": "GET",
+      "path": "/api/flags",
+      "file": "ui/routes/feature-flags/flags.mjs",
+      "line": 16
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/flags",
+      "file": "ui/routes/feature-flags/flags.mjs",
+      "line": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/fs/dirs",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 34
+    },
+    {
+      "method": "GET",
+      "path": "/api/fs/pick-folder",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/fs/pick-folder",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 19
+    },
+    {
+      "method": "GET",
+      "path": "/api/git",
+      "file": "ui/routes/history/branches-and-push.mjs",
+      "line": 118
+    },
+    {
+      "method": "GET",
+      "path": "/api/guardrails",
+      "file": "ui/routes/guardrails/guardrails.mjs",
+      "line": 28
+    },
+    {
+      "method": "POST",
+      "path": "/api/guardrails",
+      "file": "ui/routes/guardrails/guardrails.mjs",
+      "line": 49
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/guardrails/:id",
+      "file": "ui/routes/guardrails/guardrails.mjs",
+      "line": 95
+    },
+    {
+      "method": "GET",
+      "path": "/api/guardrails/:id",
+      "file": "ui/routes/guardrails/guardrails.mjs",
+      "line": 39
+    },
+    {
+      "method": "PUT",
+      "path": "/api/guardrails/:id",
+      "file": "ui/routes/guardrails/guardrails.mjs",
+      "line": 72
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 46
+    },
+    {
+      "method": "GET",
+      "path": "/api/history",
+      "file": "ui/routes/history/history.mjs",
+      "line": 14
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id",
+      "file": "ui/routes/history/history.mjs",
+      "line": 55
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/artifact",
+      "file": "ui/routes/history/history.mjs",
+      "line": 170
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/artifact-raw/*splat",
+      "file": "ui/routes/history/history.mjs",
+      "line": 197
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/ask-files/:askId/:index",
+      "file": "ui/routes/history/history.mjs",
+      "line": 185
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/comments",
+      "file": "ui/routes/history/history.mjs",
+      "line": 107
+    },
+    {
+      "method": "POST",
+      "path": "/api/history/:key/:id/comments",
+      "file": "ui/routes/history/history.mjs",
+      "line": 111
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/history/:key/:id/comments/:cid",
+      "file": "ui/routes/history/history.mjs",
+      "line": 120
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/history/:key/:id/comments/:cid",
+      "file": "ui/routes/history/history.mjs",
+      "line": 115
+    },
+    {
+      "method": "POST",
+      "path": "/api/history/:key/:id/comments/:cid/replies",
+      "file": "ui/routes/history/history.mjs",
+      "line": 125
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/diff",
+      "file": "ui/routes/history/history.mjs",
+      "line": 153
+    },
+    {
+      "method": "GET",
+      "path": "/api/history/:key/:id/log",
+      "file": "ui/routes/history/history.mjs",
+      "line": 71
+    },
+    {
+      "method": "POST",
+      "path": "/api/history/pr",
+      "file": "ui/routes/history/history.mjs",
+      "line": 41
+    },
+    {
+      "method": "POST",
+      "path": "/api/ingress/azure",
+      "file": "ui/server.mjs",
+      "line": 1789
+    },
+    {
+      "method": "POST",
+      "path": "/api/ingress/github",
+      "file": "ui/server.mjs",
+      "line": 1764
+    },
+    {
+      "method": "POST",
+      "path": "/api/ingress/teams/:plugin/:channelId/:token",
+      "file": "ui/server.mjs",
+      "line": 1715
+    },
+    {
+      "method": "POST",
+      "path": "/api/install",
+      "file": "ui/routes/shell/app-update.mjs",
+      "line": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/labels",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 53
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/labels/:label",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 107
+    },
+    {
+      "method": "POST",
+      "path": "/api/labels/rename",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 98
+    },
+    {
+      "method": "GET",
+      "path": "/api/marketplaces",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 146
+    },
+    {
+      "method": "POST",
+      "path": "/api/marketplaces",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 226
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/marketplaces/:id",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 268
+    },
+    {
+      "method": "POST",
+      "path": "/api/marketplaces/:id/refresh",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 260
+    },
+    {
+      "method": "GET",
+      "path": "/api/marketplaces/jobs/:id",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 246
+    },
+    {
+      "method": "GET",
+      "path": "/api/marketplaces/publish-targets",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 155
+    },
+    {
+      "method": "POST",
+      "path": "/api/marketplaces/refresh",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 254
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/preview",
+      "file": "ui/routes/mcp-servers/preview.mjs",
+      "line": 12
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/projects/:key",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 209
+    },
+    {
+      "method": "PUT",
+      "path": "/api/mcp/projects/:key",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 214
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/projects/:key/mcpjson",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 228
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/projects/:key/mcpjson/approve",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 233
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/servers",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 36
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/servers",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 56
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/mcp/servers/:id",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 76
+    },
+    {
+      "method": "PUT",
+      "path": "/api/mcp/servers/:id",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 65
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/servers/validate",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 41
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/sets",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 90
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/sets",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 94
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/mcp/sets/:id",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 114
+    },
+    {
+      "method": "GET",
+      "path": "/api/mcp/sets/:id",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 98
+    },
+    {
+      "method": "PUT",
+      "path": "/api/mcp/sets/:id",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 108
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/sets/:id/duplicate",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 120
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/mcp/sets/:id/members/:serverId",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 152
+    },
+    {
+      "method": "PUT",
+      "path": "/api/mcp/sets/:id/members/:serverId",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 130
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/sets/:id/members/:serverId/test",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 160
+    },
+    {
+      "method": "POST",
+      "path": "/api/mcp/teams/:home/forget",
+      "file": "ui/routes/mcp-servers/servers.mjs",
+      "line": 267
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/health",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 15
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/proposals",
+      "file": "ui/routes/settings/settings.mjs",
+      "line": 41
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/proposals/:id/:action",
+      "file": "ui/routes/settings/settings.mjs",
+      "line": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/team/:key",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 35
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/available/dismiss",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 133
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/memory/team/:key/notes/:name",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 50
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/resolve",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 101
+    },
+    {
+      "method": "GET",
+      "path": "/api/memory/team/:key/seed",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 81
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/seed",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 90
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/seed/dismiss",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 123
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/seed/undo",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 112
+    },
+    {
+      "method": "POST",
+      "path": "/api/memory/team/:key/sync",
+      "file": "ui/routes/settings/memory.mjs",
+      "line": 39
+    },
+    {
+      "method": "GET",
+      "path": "/api/models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 88
+    },
+    {
+      "method": "POST",
+      "path": "/api/models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 103
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/models/:id",
+      "file": "ui/routes/models/models.mjs",
+      "line": 276
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/models/:id",
+      "file": "ui/routes/models/models.mjs",
+      "line": 236
+    },
+    {
+      "method": "GET",
+      "path": "/api/models/:id/env-value",
+      "file": "ui/routes/models/models.mjs",
+      "line": 267
+    },
+    {
+      "method": "GET",
+      "path": "/api/models/:id/refs",
+      "file": "ui/routes/models/models.mjs",
+      "line": 258
+    },
+    {
+      "method": "POST",
+      "path": "/api/models/:id/test",
+      "file": "ui/routes/models/models.mjs",
+      "line": 288
+    },
+    {
+      "method": "POST",
+      "path": "/api/models/export-plugin",
+      "file": "ui/routes/models/export-plugin.mjs",
+      "line": 22
+    },
+    {
+      "method": "POST",
+      "path": "/api/models/promote",
+      "file": "ui/routes/models/models.mjs",
+      "line": 223
+    },
+    {
+      "method": "GET",
+      "path": "/api/naming/config",
+      "file": "ui/routes/runs/naming.mjs",
+      "line": 13
+    },
+    {
+      "method": "POST",
+      "path": "/api/naming/suggest",
+      "file": "ui/routes/runs/naming.mjs",
+      "line": 21
+    },
+    {
+      "method": "GET",
+      "path": "/api/night-decisions",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 151
+    },
+    {
+      "method": "GET",
+      "path": "/api/notifications",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 14
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/:id/read",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 34
+    },
+    {
+      "method": "POST",
+      "path": "/api/notifications/read-all",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 27
+    },
+    {
+      "method": "GET",
+      "path": "/api/onboarding",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 80
+    },
+    {
+      "method": "POST",
+      "path": "/api/onboarding",
+      "file": "ui/routes/settings/notifications-and-onboarding.mjs",
+      "line": 84
+    },
+    {
+      "method": "GET",
+      "path": "/api/openrouter/free-daily",
+      "file": "ui/routes/models/providers.mjs",
+      "line": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/pause",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 166
+    },
+    {
+      "method": "POST",
+      "path": "/api/pinpoint",
+      "file": "ui/routes/chat/pinpoint.mjs",
+      "line": 40
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/:id/pr-auto",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 556
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/:id/preset",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 561
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/:id/report",
+      "file": "ui/routes/runs/report.mjs",
+      "line": 56
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/:id/report-issue",
+      "file": "ui/routes/runs/report.mjs",
+      "line": 78
+    },
+    {
+      "method": "POST",
+      "path": "/api/pipelines/:id/report-result",
+      "file": "ui/routes/runs/report.mjs",
+      "line": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/pipelines/:id/setup",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 549
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 95
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/plugins/:name",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 352
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins/:name",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 109
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins/:name/config",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 401
+    },
+    {
+      "method": "PUT",
+      "path": "/api/plugins/:name/config",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 537
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/plugins/:name/data",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 372
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/:name/doctor",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 386
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/:name/enable",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 333
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins/:name/model-env",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 608
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/:name/profiles",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 463
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/plugins/:name/profiles/:id",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 498
+    },
+    {
+      "method": "GET",
+      "path": "/api/plugins/:name/references",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 125
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/:name/update",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 312
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/install",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 279
+    },
+    {
+      "method": "POST",
+      "path": "/api/plugins/link",
+      "file": "ui/routes/marketplace/plugins.mjs",
+      "line": 184
+    },
+    {
+      "method": "GET",
+      "path": "/api/policy",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 43
+    },
+    {
+      "method": "PUT",
+      "path": "/api/policy",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 106
+    },
+    {
+      "method": "POST",
+      "path": "/api/policy/discover",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 125
+    },
+    {
+      "method": "GET",
+      "path": "/api/policy/notes",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 70
+    },
+    {
+      "method": "GET",
+      "path": "/api/policy/scopes",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 19
+    },
+    {
+      "method": "POST",
+      "path": "/api/policy/validate",
+      "file": "ui/routes/team-policy/policy.mjs",
+      "line": 120
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 101
+    },
+    {
+      "method": "GET",
+      "path": "/api/pr/checks",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 244
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr/crosslink",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 389
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr/describe",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 305
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr/mergeable",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 343
+    },
+    {
+      "method": "GET",
+      "path": "/api/pr/remotes",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 45
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr/resolve",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 278
+    },
+    {
+      "method": "GET",
+      "path": "/api/pr/watch",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 237
+    },
+    {
+      "method": "POST",
+      "path": "/api/pr/watch",
+      "file": "ui/routes/history/pull-requests.mjs",
+      "line": 251
+    },
+    {
+      "method": "GET",
+      "path": "/api/presets",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 10
+    },
+    {
+      "method": "POST",
+      "path": "/api/presets",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 14
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/presets/:id",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 42
+    },
+    {
+      "method": "PUT",
+      "path": "/api/presets/:id",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 24
+    },
+    {
+      "method": "POST",
+      "path": "/api/presets/:id/check",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 48
+    },
+    {
+      "method": "POST",
+      "path": "/api/presets/:id/duplicate",
+      "file": "ui/routes/run-presets/presets.mjs",
+      "line": 38
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/projects",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 210
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 36
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 45
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/actions",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 82
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects/:key/actions",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 91
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/actions/:actionId/try",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 103
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/git-init",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 258
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/house-brief",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 111
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects/:key/house-brief/pinned",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 117
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/house-brief/refresh",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 125
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/policy",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 144
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/policy/enable",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 150
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/settings",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 134
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/projects/:key/settings",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 138
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/sync",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 66
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/sync",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 72
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/sync/settings",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 90
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects/:key/sync/settings",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 76
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/tags/defaults",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 96
+    },
+    {
+      "method": "PUT",
+      "path": "/api/projects/:key/tags/defaults",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 100
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/team-metrics",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 34
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/projects/:key/team-metrics",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 40
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/team-metrics/enable",
+      "file": "ui/routes/projects/project-settings.mjs",
+      "line": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/:key/terminal",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 19
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/:key/terminal",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 32
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/projects/:key/terminal/worktrees",
+      "file": "ui/routes/projects/terminal-and-actions.mjs",
+      "line": 63
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/bulk",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 83
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/clone",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 153
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/clone/:id",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 163
+    },
+    {
+      "method": "POST",
+      "path": "/api/projects/create",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 122
+    },
+    {
+      "method": "GET",
+      "path": "/api/projects/probe",
+      "file": "ui/routes/projects/projects.mjs",
+      "line": 140
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers",
+      "file": "ui/routes/models/providers.mjs",
+      "line": 29
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/providers/:name",
+      "file": "ui/routes/models/models.mjs",
+      "line": 135
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/:name/test",
+      "file": "ui/routes/models/providers.mjs",
+      "line": 37
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/copilot/import-models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 208
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/copilot/login",
+      "file": "ui/routes/models/models.mjs",
+      "line": 145
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/copilot/login/:deviceCode",
+      "file": "ui/routes/models/models.mjs",
+      "line": 155
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/copilot/logout",
+      "file": "ui/routes/models/models.mjs",
+      "line": 165
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers/copilot/models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 175
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/openai/import-models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 197
+    },
+    {
+      "method": "GET",
+      "path": "/api/providers/openai/models",
+      "file": "ui/routes/models/models.mjs",
+      "line": 187
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/providers/speech",
+      "file": "ui/routes/models/models.mjs",
+      "line": 125
+    },
+    {
+      "method": "POST",
+      "path": "/api/providers/speech/test",
+      "file": "ui/routes/models/providers.mjs",
+      "line": 24
+    },
+    {
+      "method": "GET",
+      "path": "/api/proxy/detect",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 32
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy/login",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 39
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy/logout",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 59
+    },
+    {
+      "method": "PUT",
+      "path": "/api/proxy/settings",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 76
+    },
+    {
+      "method": "GET",
+      "path": "/api/proxy/status",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 29
+    },
+    {
+      "method": "POST",
+      "path": "/api/proxy/test",
+      "file": "ui/routes/network-proxy/proxy.mjs",
+      "line": 68
+    },
+    {
+      "method": "POST",
+      "path": "/api/push",
+      "file": "ui/routes/history/branches-and-push.mjs",
+      "line": 22
+    },
+    {
+      "method": "POST",
+      "path": "/api/resume",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 184
+    },
+    {
+      "method": "POST",
+      "path": "/api/run",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/run",
+      "file": "ui/server.mjs",
+      "line": 1975
+    },
+    {
+      "method": "GET",
+      "path": "/api/run-defaults",
+      "file": "ui/routes/new-run/run-defaults.mjs",
+      "line": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/run-groups",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 145
+    },
+    {
+      "method": "POST",
+      "path": "/api/run-groups",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 146
+    },
+    {
+      "method": "GET",
+      "path": "/api/run-groups/:id/combine",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 123
+    },
+    {
+      "method": "POST",
+      "path": "/api/run-groups/:id/members",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 157
+    },
+    {
+      "method": "POST",
+      "path": "/api/run-groups/:id/ship",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 132
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/run-groups/members/:pipelineId",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 178
+    },
+    {
+      "method": "POST",
+      "path": "/api/run-groups/suggest-name",
+      "file": "ui/routes/runs/naming.mjs",
+      "line": 48
+    },
+    {
+      "method": "POST",
+      "path": "/api/run-groups/undo",
+      "file": "ui/routes/runs/run-groups.mjs",
+      "line": 169
+    },
+    {
+      "method": "GET",
+      "path": "/api/run-links/:runId",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 213
+    },
+    {
+      "method": "POST",
+      "path": "/api/run/night",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 138
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 31
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/runs/:id",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 219
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 80
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/actions",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 307
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/actions/:actionId/start",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 189
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/actions/:actionId/stop",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 200
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/answer",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 42
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/apply-plan",
+      "file": "ui/routes/runs/folder-apply.mjs",
+      "line": 54
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/apply-retained",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 365
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/artifact",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 26
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/artifact-raw/*splat",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 103
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/artifacts",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 60
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/ask-files/:askId/:index",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 95
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/base-check",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 401
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/builtins/:builtin",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 284
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/changes",
+      "file": "ui/routes/runs/folder-apply.mjs",
+      "line": 36
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/changes/patch",
+      "file": "ui/routes/runs/folder-apply.mjs",
+      "line": 45
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/runs/:id/checkout",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 131
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/checkout",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 90
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/checkout/diff",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 148
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/directions",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 207
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/discard-worktree",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 331
+    },
+    {
+      "method": "PUT",
+      "path": "/api/runs/:id/labels",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 60
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/live-diff",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 110
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/overview",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 161
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/plan",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 67
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/plan/save",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 82
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/publish",
+      "file": "ui/routes/runs/publish.mjs",
+      "line": 57
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/publish",
+      "file": "ui/routes/runs/publish.mjs",
+      "line": 73
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/recovery-patch",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 126
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/resolve-pipeline",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 432
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/resolve-terminal",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 500
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/restore",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 285
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/sessions",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 96
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/sessions/:sid/trace",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 107
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/setup",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 174
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/stacks/:stackId/start",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 209
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/stacks/:stackId/stop",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 271
+    },
+    {
+      "method": "PUT",
+      "path": "/api/runs/:id/tags",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 36
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/telemetry",
+      "file": "ui/routes/runs/artifacts.mjs",
+      "line": 41
+    },
+    {
+      "method": "GET",
+      "path": "/api/runs/:id/terminal",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 43
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/terminal",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 49
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/:id/update-branch",
+      "file": "ui/routes/runs/checkout-and-actions.mjs",
+      "line": 421
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/bulk",
+      "file": "ui/routes/runs/runs.mjs",
+      "line": 169
+    },
+    {
+      "method": "POST",
+      "path": "/api/runs/bulk/labels",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 71
+    },
+    {
+      "method": "GET",
+      "path": "/api/schedules",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 44
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/schedules/:id",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 259
+    },
+    {
+      "method": "GET",
+      "path": "/api/schedules/:id",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 244
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/schedules/:id",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 253
+    },
+    {
+      "method": "POST",
+      "path": "/api/schedules/:id/run-now",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 265
+    },
+    {
+      "method": "GET",
+      "path": "/api/schedules/after-candidates",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 170
+    },
+    {
+      "method": "GET",
+      "path": "/api/schedules/after/:id",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 223
+    },
+    {
+      "method": "GET",
+      "path": "/api/schedules/dependents",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 151
+    },
+    {
+      "method": "POST",
+      "path": "/api/schedules/preview",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 63
+    },
+    {
+      "method": "POST",
+      "path": "/api/schedules/resume",
+      "file": "ui/routes/scheduled-runs/schedules.mjs",
+      "line": 78
+    },
+    {
+      "method": "GET",
+      "path": "/api/scripts",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 29
+    },
+    {
+      "method": "POST",
+      "path": "/api/scripts",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 142
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/scripts/:key",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 166
+    },
+    {
+      "method": "GET",
+      "path": "/api/scripts/:key",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 110
+    },
+    {
+      "method": "PUT",
+      "path": "/api/scripts/:key",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 153
+    },
+    {
+      "method": "PUT",
+      "path": "/api/scripts/:key/cases",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 192
+    },
+    {
+      "method": "PUT",
+      "path": "/api/scripts/:key/cases",
+      "file": "ui/server.mjs",
+      "line": 1978
+    },
+    {
+      "method": "POST",
+      "path": "/api/scripts/:key/duplicate",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 178
+    },
+    {
+      "method": "POST",
+      "path": "/api/scripts/bench",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 57
+    },
+    {
+      "method": "GET",
+      "path": "/api/scripts/bench/:benchId/output/:port",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 83
+    },
+    {
+      "method": "POST",
+      "path": "/api/scripts/bench/stop",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 70
+    },
+    {
+      "method": "GET",
+      "path": "/api/scripts/runtimes",
+      "file": "ui/routes/scripts/scripts.mjs",
+      "line": 42
+    },
+    {
+      "method": "GET",
+      "path": "/api/settings",
+      "file": "ui/routes/settings/settings.mjs",
+      "line": 228
+    },
+    {
+      "method": "POST",
+      "path": "/api/settings",
+      "file": "ui/routes/settings/settings.mjs",
+      "line": 233
+    },
+    {
+      "method": "POST",
+      "path": "/api/setup/apply",
+      "file": "ui/server.mjs",
+      "line": 8352
+    },
+    {
+      "method": "GET",
+      "path": "/api/setup/apply/:id",
+      "file": "ui/routes/setup-assistant/setup.mjs",
+      "line": 49
+    },
+    {
+      "method": "GET",
+      "path": "/api/setup/detect",
+      "file": "ui/routes/setup-assistant/setup.mjs",
+      "line": 16
+    },
+    {
+      "method": "GET",
+      "path": "/api/setup/team",
+      "file": "ui/routes/setup-assistant/setup.mjs",
+      "line": 25
+    },
+    {
+      "method": "POST",
+      "path": "/api/setup/team/draft",
+      "file": "ui/routes/setup-assistant/setup.mjs",
+      "line": 38
+    },
+    {
+      "method": "GET",
+      "path": "/api/shape/features/:id",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 29
+    },
+    {
+      "method": "PUT",
+      "path": "/api/shape/features/:id/acceptance",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 133
+    },
+    {
+      "method": "POST",
+      "path": "/api/shape/features/:id/approve-each",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 111
+    },
+    {
+      "method": "POST",
+      "path": "/api/shape/features/:id/cancel",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 67
+    },
+    {
+      "method": "POST",
+      "path": "/api/shape/features/:id/replan",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 98
+    },
+    {
+      "method": "POST",
+      "path": "/api/shape/features/:id/resume",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 77
+    },
+    {
+      "method": "POST",
+      "path": "/api/shape/features/:id/ship",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 120
+    },
+    {
+      "method": "GET",
+      "path": "/api/shape/pipelines/:pid/card",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 58
+    },
+    {
+      "method": "GET",
+      "path": "/api/shape/pipelines/:pid/slice",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/shape/plans",
+      "file": "ui/routes/shape/features.mjs",
+      "line": 159
+    },
+    {
+      "method": "POST",
+      "path": "/api/shutdown",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 69
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 100
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/skills/:id",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 190
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/:id/skill-md",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 117
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/:id/update",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 222
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/:id/update/preview",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 203
+    },
+    {
+      "method": "GET",
+      "path": "/api/skills/home",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 113
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/import",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 158
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/skills/import/:stage",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 181
+    },
+    {
+      "method": "POST",
+      "path": "/api/skills/import/preview",
+      "file": "ui/routes/skills/skills.mjs",
+      "line": 142
+    },
+    {
+      "method": "GET",
+      "path": "/api/source-bindings",
+      "file": "ui/routes/new-run/sources.mjs",
+      "line": 38
+    },
+    {
+      "method": "PUT",
+      "path": "/api/source-bindings",
+      "file": "ui/routes/new-run/sources.mjs",
+      "line": 63
+    },
+    {
+      "method": "GET",
+      "path": "/api/sources",
+      "file": "ui/routes/new-run/sources.mjs",
+      "line": 91
+    },
+    {
+      "method": "POST",
+      "path": "/api/sources/call",
+      "file": "ui/routes/new-run/sources.mjs",
+      "line": 109
+    },
+    {
+      "method": "GET",
+      "path": "/api/speech",
+      "file": "ui/routes/speech/speech.mjs",
+      "line": 18
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/speech/cache",
+      "file": "ui/routes/speech/speech.mjs",
+      "line": 26
+    },
+    {
+      "method": "POST",
+      "path": "/api/speech/synthesize",
+      "file": "ui/routes/speech/speech.mjs",
+      "line": 46
+    },
+    {
+      "method": "POST",
+      "path": "/api/speech/transcribe",
+      "file": "ui/routes/speech/speech.mjs",
+      "line": 35
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats",
+      "file": "ui/routes/statistics/stats.mjs",
+      "line": 14
+    },
+    {
+      "method": "GET",
+      "path": "/api/stats/review-quality",
+      "file": "ui/routes/statistics/stats.mjs",
+      "line": 43
+    },
+    {
+      "method": "POST",
+      "path": "/api/stop",
+      "file": "ui/routes/runs/control.mjs",
+      "line": 105
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync",
+      "file": "ui/routes/history/sync.mjs",
+      "line": 12
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync",
+      "file": "ui/routes/history/sync.mjs",
+      "line": 24
+    },
+    {
+      "method": "POST",
+      "path": "/api/sync/all",
+      "file": "ui/routes/history/sync.mjs",
+      "line": 39
+    },
+    {
+      "method": "GET",
+      "path": "/api/sync/projects",
+      "file": "ui/routes/history/sync.mjs",
+      "line": 33
+    },
+    {
+      "method": "GET",
+      "path": "/api/tag-dimensions",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 126
+    },
+    {
+      "method": "GET",
+      "path": "/api/tags",
+      "file": "ui/routes/runs/labels-and-tags.mjs",
+      "line": 118
+    },
+    {
+      "method": "GET",
+      "path": "/api/team-metrics",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 18
+    },
+    {
+      "method": "POST",
+      "path": "/api/team-metrics/discover",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 116
+    },
+    {
+      "method": "POST",
+      "path": "/api/team-metrics/flush",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 89
+    },
+    {
+      "method": "GET",
+      "path": "/api/team-metrics/pr-events",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 73
+    },
+    {
+      "method": "POST",
+      "path": "/api/team-metrics/prs",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 59
+    },
+    {
+      "method": "GET",
+      "path": "/api/team-metrics/scopes",
+      "file": "ui/routes/team-metrics/team-metrics.mjs",
+      "line": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/audit",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 35
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/terminal/sessions/:id",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions/:id",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/terminal/sessions/:id/blocks/:seq",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 28
+    },
+    {
+      "method": "POST",
+      "path": "/api/terminal/sessions/:id/stop",
+      "file": "ui/routes/terminal/terminal.mjs",
+      "line": 44
+    },
+    {
+      "method": "GET",
+      "path": "/api/whoami",
+      "file": "ui/routes/shell/health-and-folders.mjs",
+      "line": 64
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 61
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 112
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workflows/:id",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 198
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/:id",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 80
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/workflows/:id/defaults",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 175
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows/:id/export",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 225
+    },
+    {
+      "method": "GET",
+      "path": "/api/workflows/:id/json",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 157
+    },
+    {
+      "method": "POST",
+      "path": "/api/workflows/import-json",
+      "file": "ui/routes/workflows/workflows.mjs",
+      "line": 139
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 100
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 120
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workspaces/:id",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 242
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 108
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/workspaces/:id",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 141
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/actions",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 46
+    },
+    {
+      "method": "PUT",
+      "path": "/api/workspaces/:id/actions",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 56
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/map",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 276
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/map/edges",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 302
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workspaces/:id/map/edges/:edgeId",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 318
+    },
+    {
+      "method": "PUT",
+      "path": "/api/workspaces/:id/map/edges/:edgeId",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 288
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/map/render",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 330
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/members",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 204
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/members/remove-impact",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 184
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/metrics-route",
+      "file": "ui/routes/workspace-map/team-sync.mjs",
+      "line": 41
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/policy-route",
+      "file": "ui/routes/workspace-map/team-sync.mjs",
+      "line": 68
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId/artifact",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 58
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId/artifact-raw/*splat",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 82
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId/comments",
+      "file": "ui/routes/workspace-map/run-comments.mjs",
+      "line": 12
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/runs/:runId/comments",
+      "file": "ui/routes/workspace-map/run-comments.mjs",
+      "line": 16
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/workspaces/:id/runs/:runId/comments/:cid",
+      "file": "ui/routes/workspace-map/run-comments.mjs",
+      "line": 25
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/workspaces/:id/runs/:runId/comments/:cid",
+      "file": "ui/routes/workspace-map/run-comments.mjs",
+      "line": 20
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/runs/:runId/comments/:cid/replies",
+      "file": "ui/routes/workspace-map/run-comments.mjs",
+      "line": 30
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId/diff",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 44
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/runs/:runId/log",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 29
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/scan",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 382
+    },
+    {
+      "method": "PUT",
+      "path": "/api/workspaces/:id/scan-models",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 429
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/settings",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 71
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/workspaces/:id/settings",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 77
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:id/sync",
+      "file": "ui/routes/workspace-map/team-sync.mjs",
+      "line": 46
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/:id/sync",
+      "file": "ui/routes/workspace-map/team-sync.mjs",
+      "line": 55
+    },
+    {
+      "method": "GET",
+      "path": "/api/workspaces/:wid/runs/:id/ask-files/:askId/:index",
+      "file": "ui/routes/workspace-map/runs.mjs",
+      "line": 72
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/import-candidates",
+      "file": "ui/routes/workspace-map/scan-and-map.mjs",
+      "line": 17
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/metrics-scan",
+      "file": "ui/routes/workspace-map/team-sync.mjs",
+      "line": 18
+    },
+    {
+      "method": "POST",
+      "path": "/api/workspaces/scan",
+      "file": "ui/routes/workspace-map/workspaces.mjs",
+      "line": 354
+    },
+    {
+      "method": "GET",
+      "path": "/vendor/dompurify/purify.es.mjs",
+      "file": "ui/server.mjs",
+      "line": 2053
+    },
+    {
+      "method": "GET",
+      "path": "/vendor/hljs/core.min.js",
+      "file": "ui/server.mjs",
+      "line": 2024
+    },
+    {
+      "method": "GET",
+      "path": "/vendor/hljs/languages/:file",
+      "file": "ui/server.mjs",
+      "line": 2025
+    },
+    {
+      "method": "GET",
+      "path": "/vendor/marked/marked.esm.js",
+      "file": "ui/server.mjs",
+      "line": 2050
+    },
+    {
+      "method": "GET",
+      "path": "/vendor/speech/lib/:name",
+      "file": "ui/server.mjs",
+      "line": 2117
+    }
+  ]
 }
