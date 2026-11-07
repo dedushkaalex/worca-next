@@ -137,11 +137,7 @@ const tplV24 = { ...valid, wires: trunkWires({ onExhausted: "sometimes" }) }
 const tplV31 = withAgent(BAD_ROLE_REVIEW)
 const tplV22 = g([{ ...scriptNode, config: { params: "bad" } }])
 
-/** The clean counterpart for V14–V21 + V23/V24/V31 in one connected graph:
- *  json expands input (V14), connected graph (V15), awaitAll with two wired
- *  inputs (V16), known config keys (V17), task-sourced input (V18), blocking
- *  output into the End exempt terminal (V19), valid terminals (V20/V21), good
- *  agent config (V23), onExhausted on a self-loop wire (V24), valid roleReview (V31). */
+/** One connected clean graph covering the clean path of V14–V21, V23, V24 and V31. */
 const cleanTemplate = {
   ...valid,
   nodes: [

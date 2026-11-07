@@ -293,12 +293,11 @@ describe("terminal rules and unresolved vs known-but-unported nodes", () => {
     const nodes = [node("n_task", "task"), node("n_end", "end")]
     const taskPorts = ports({ inputs: [port("x")], outputs: [port("task")], ported: false })
     const endPorts = ports({ inputs: [], outputs: [port("o")], ported: false })
-    const taskTable = lookup({ n_task: taskPorts, n_end: endPorts })
-    const endTable = lookup({ n_task: taskPorts, n_end: endPorts })
+    const table = lookup({ n_task: taskPorts, n_end: endPorts })
     const wired: ReadonlySet<string> = new Set<string>()
     const issues = collect((add) => {
-      checkTaskNode({ nodes, portsOf: taskTable, liveWires: [] }, add)
-      checkEndNode({ nodes, portsOf: endTable, wiredInputs: wired }, add)
+      checkTaskNode({ nodes, portsOf: table, liveWires: [] }, add)
+      checkEndNode({ nodes, portsOf: table, wiredInputs: wired }, add)
     })
 
     expect(issues).toEqual([])
