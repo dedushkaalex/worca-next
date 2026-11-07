@@ -42,3 +42,10 @@ safety net.
 - `tsc`/`effect-tsgo` strict; no `any` without a written reason.
 - Tests: Vitest 5 (`@effect/vitest` for Effect code), Playwright for UI,
   Stryker for mutation testing of critical modules.
+
+## Imports and aliases
+
+Cross-package imports use the workspace package names (`@worca-next/contracts`,
+`@worca-next/domain`, `@worca-next/db`). They resolve three ways and must stay in
+sync: pnpm workspaces, `tsconfig.base.json` `paths`, and `vitest.config.ts`
+`resolve.alias`. Add a new package to all three.

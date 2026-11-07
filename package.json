@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "mutation": "stryker run",
-    "build": "pnpm -r build",
+    "build": "pnpm -r --if-present build",
     "typecheck:vanilla": "tsc -p tsconfig.json",
     "check:file": "node scripts/check-file.mjs",
     "prepare": "lefthook install",

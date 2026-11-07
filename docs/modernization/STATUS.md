@@ -73,3 +73,19 @@
 Дальше: PGlite+Postgres слои, `apps/server` (HttpApi) + `apps/cli` (effect/cli)
 walking skeleton, затем пилот PROVEN.
 
+
+## P2 — walking skeleton (2026-11-07, round 3)
+
+- `packages/domain`: `Run` schema (branded id, status, DateTimeUtc) + `newRun`.
+- `packages/db`: PGlite/PG layers with inline migrations, `RunsRepository`
+  (SQL + in-memory test implementation).
+- `apps/server`: Effect `HttpApi` — `GET /api/health`, `POST /api/runs`,
+  `GET /api/runs/:id`, `GET /api/runs` + OpenAPI and Scalar docs; served by
+  `NodeHttpServer`.
+- Tests: 28 green (contracts, graph V1–V9, repository on in-memory PGlite,
+  HTTP through `HttpApiTest`).
+- Quality: 0 TS errors, 0 lint errors, `effect-tsgo diagnostics --strict`
+  0 errors; oxlint rule `max-lines-per-function` = 80 (error) — validator split
+  into 9 rule functions.
+- Aliases: `@worca-next/*` workspace packages + `tsconfig` paths + Vitest
+  `resolve.alias`.

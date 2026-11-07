@@ -54,3 +54,30 @@ decide model budgets; it needs public TLS and a GitHub App registration.
   answered in the PR description.
 - Secrets never enter the repo: `SYCH_OPENROUTER_API_KEY` only from CI secrets
   or the local shell; `.psych-data/`, `.sych-output/` are gitignored.
+
+## Which model does the review use?
+
+**Today: none.** The CLI and CI run `sych review --models fake`, which makes no
+external calls; assessed obligations stay `UNKNOWN` / `NOT_ASSESSED` on purpose
+(that proves the harness, not review quality). `--models` is a required flag:
+`fake`, `roles` (route each role through `models.roles` + fallback chains) or a
+pinned profile name from the config.
+
+Real reviews need a personal server config (`~/.config/sych/sych.yaml`):
+
+```sh
+mkdir -p ~/.config/sych/config && cd ~/.config/sych
+sych config init --personal
+curl -fsSL -o config/prices.json \
+  https://raw.githubusercontent.com/bondiano/sych/v0.2.0/examples/personal/config/prices.json
+export SYCH_DATABASE_URL=sqlite:.sych-data/sych.db
+export SYCH_OPENROUTER_API_KEY=...          # never committed
+sych db migrate --config ~/.config/sych/sych.yaml
+sych doctor --config ~/.config/sych/sych.yaml
+sych review --config ~/.config/sych/sych.yaml --models cheap_api --base origin/main --format markdown
+```
+
+Metered profiles need a price catalog and budgets (`docs/MODELS.md` upstream).
+For CI, the same config can be committed with `api_key_env:
+SYCH_OPENROUTER_API_KEY` and the key stored as a repository secret; until then
+the workflow stays advisory and fake.

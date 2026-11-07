@@ -6,6 +6,18 @@ settings:
 
 catalogs:
   default:
+    '@effect/platform-node':
+      specifier: 4.1.2
+      version: 4.1.2
+    '@effect/sql-pg':
+      specifier: 4.1.2
+      version: 4.1.2
+    '@effect/sql-pglite':
+      specifier: 4.1.2
+      version: 4.1.2
+    '@effect/vitest':
+      specifier: 4.1.2
+      version: 4.1.2
     effect:
       specifier: 4.1.2
       version: 4.1.2
@@ -67,17 +79,52 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@types/node@24.13.3)(vite@8.3.6(@types/node@24.13.3))
 
+  apps/server:
+    dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.1.2(effect@4.1.2)(redis@6.3.1)
+      '@worca-next/db':
+        specifier: workspace:*
+        version: link:../../packages/db
+      '@worca-next/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.2
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.2(effect@4.1.2)(vitest@5.1.0(@types/node@24.13.3)(vite@8.3.6(@types/node@24.13.3)))
+
   packages/contracts:
     dependencies:
       effect:
         specifier: 'catalog:'
         version: 4.1.2
 
+  packages/db:
+    dependencies:
+      '@effect/sql-pg':
+        specifier: 'catalog:'
+        version: 4.1.2(effect@4.1.2)
+      '@effect/sql-pglite':
+        specifier: 'catalog:'
+        version: 4.1.2(effect@4.1.2)
+      '@worca-next/domain':
+        specifier: workspace:*
+        version: link:../domain
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.2
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.1.2(effect@4.1.2)(vitest@5.1.0(@types/node@24.13.3)(vite@8.3.6(@types/node@24.13.3)))
+
   packages/domain:
     dependencies:
-      '@worca-next/contracts':
-        specifier: workspace:*
-        version: link:../contracts
       effect:
         specifier: 'catalog:'
         version: 4.1.2

@@ -17,8 +17,17 @@
     "allowImportingTsExtensions": true,
     "plugins": [
       {
-        "name": "@effect/language-service"
+        "name": "@effect/language-service",
+        "diagnosticSeverity": {
+          "unstableApiUsage": "off",
+          "schemaClassMissingBrand": "off"
+        }
       }
-    ]
+    ],
+    "paths": {
+      "@worca-next/contracts": ["./packages/contracts/src/index.ts"],
+      "@worca-next/domain": ["./packages/domain/src/index.ts"],
+      "@worca-next/db": ["./packages/db/src/index.ts"]
+    }
   }
 }
