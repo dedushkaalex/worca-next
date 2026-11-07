@@ -8,6 +8,8 @@
 2. Есть тесты на новое поведение (unit/integration), а для паритета — фикстура
    в `packages/parity` или записанный корпус.
 3. Доки обновлены, если тикет меняет правило/контракт.
+5. Пройдено двухосевое ревью `review-change` (Standards + Spec), findings
+   исправлены или объяснены в PR.
 4. Write scope не пересекается с другим открытым тикетом.
 
 Размеры: **S** ≤ полдня, **M** ≤ 2 дня, **L** дробить дальше. Зависимости — ID
@@ -119,7 +121,10 @@ UI стартует после стабильного API (`T3.6`).
 - [ ] parity-фикстура Z (если применимо)
 
 ### Evidence
-`pnpm verify` + ссылка на фикстуру/корпус
+- [ ] `pnpm verify` зелёный
+- [ ] `review-change` (Standards + Spec), findings разобраны
+- [ ] Sych verdict и gaps в PR
+- [ ] parity-фикстура/корпус (если применимо)
 
 ### Deps / write scope
 Deps: T…; Scope: packages/…
