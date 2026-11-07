@@ -27,9 +27,13 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.1 — done:** PR #1 (squash `12b0e12`); реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope`, `CompleteForScope`; two-axis review findings fixed;
+`pnpm verify` + single-source guard green.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S |
+| T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
 | T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M |
 | T1.3 | Домен: V14–V18 (loop entry, OR/AND, wire-правила) + фикстуры | T1.2 | M |
 | T1.4 | Домен: V19–V24 и V31 (sessions, role reviews) + фикстуры | T1.3 | M |

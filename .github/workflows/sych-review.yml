@@ -1,8 +1,9 @@
 name: Sych review
 
-# Advisory review of every pull request until Sych >= 1.0 and a real-model
-# profile with budgets are configured. Pinned to tag v0.2.0, built from source
-# because v0.2.0 has no prebuilt release assets yet.
+# Advisory review of every pull request with the DeepSeek Flash profile
+# (`deepseek_flash`, OpenCode Go). The key is a repository secret; the config is
+# docs/review/sych.ci.yaml. Pinned to tag v0.2.0, built from source because
+# v0.2.0 has no prebuilt release assets yet.
 
 on:
   pull_request:
