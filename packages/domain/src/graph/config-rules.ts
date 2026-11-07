@@ -5,8 +5,8 @@ import {
   type GraphNode,
   type GraphWire,
 } from "@worca-next/contracts"
-import type { SessionSpec } from "./sessions.ts"
-import { isObject, type AddIssue } from "./types.ts"
+import { rawSessionSettings, type SessionSpec } from "./sessions.ts"
+import type { AddIssue } from "./types.ts"
 
 /** Session membership is owned by the session checks, not by the per-kind table. */
 const SESSION_CONFIG_KEY = "session"
@@ -68,9 +68,9 @@ const checkSessionConfig = (
   add: AddIssue,
 ): void => {
   for (const session of input.sessions) {
-    const raw = Object.hasOwn(input.settings, session.sid) ? input.settings[session.sid] : undefined
+    const raw = rawSessionSettings(input.settings, session.sid)
 
-    if (!isObject(raw)) {
+    if (raw === null) {
       continue
     }
 

@@ -1,9 +1,17 @@
 import { describe, expect, it } from "vitest"
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
-import { classifyLoops } from "../loops.ts"
 import { consecutiveIssue, sessionsOf, settingsOf } from "../sessions.ts"
 import type { PortsResolution } from "../types.ts"
-import { OTHER_SID, SID, lookup, node, port, ports, wire } from "./session-fixtures.ts"
+import {
+  OTHER_SID,
+  SID,
+  chainPorts,
+  node,
+  port,
+  ports,
+  ruleInput,
+  wire,
+} from "./session-fixtures.ts"
 
 const model = (input: {
   readonly nodes: readonly GraphNode[]
@@ -11,19 +19,10 @@ const model = (input: {
   readonly entries: Readonly<Record<string, PortsResolution>>
   readonly settings?: Readonly<Record<string, unknown>>
 }) => {
-  const wires = input.wires ?? []
-  const portsOf = lookup(input.entries)
+  const base = ruleInput(input)
 
-  return {
-    nodes: input.nodes,
-    wires,
-    loops: classifyLoops(input.nodes, wires, portsOf),
-    settings: input.settings ?? {},
-  }
+  return { nodes: base.nodes, wires: base.wires, loops: base.loops, settings: base.settings }
 }
-
-const chainPorts = (): PortsResolution =>
-  ports({ inputs: [port("in", "md")], outputs: [port("out", "md")] })
 
 const seededAgents = (): GraphNode[] => [
   node("n_task", "task"),

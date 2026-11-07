@@ -10,8 +10,13 @@ import {
 } from "@worca-next/contracts"
 import type { LoopClassification } from "./loops.ts"
 import { hasValidRoleReview } from "./role-review-rules.ts"
-import { consecutiveIssue, type SessionModelInput, type SessionSpec } from "./sessions.ts"
-import { isObject, type AddIssue, type PortsResolution } from "./types.ts"
+import {
+  consecutiveIssue,
+  rawSessionSettings,
+  type SessionModelInput,
+  type SessionSpec,
+} from "./sessions.ts"
+import type { AddIssue, PortsResolution } from "./types.ts"
 
 const KINDS = new Set<string>(NODE_KINDS)
 
@@ -275,12 +280,6 @@ export const checkSessionFansOut = (
 
 type RawSettings = Readonly<Record<string, unknown>>
 
-const rawSettingsOf = (settings: RawSettings, sid: string): RawSettings | null => {
-  const raw = Object.hasOwn(settings, sid) ? settings[sid] : undefined
-
-  return isObject(raw) ? raw : null
-}
-
 const isSet = (raw: RawSettings, key: string): boolean =>
   raw[key] !== undefined && raw[key] !== null
 
@@ -313,7 +312,7 @@ export const checkSessionSettings = (
   add: AddIssue,
 ): void => {
   for (const session of input.sessions) {
-    const raw = rawSettingsOf(input.settings, session.sid)
+    const raw = rawSessionSettings(input.settings, session.sid)
 
     if (raw === null) {
       continue

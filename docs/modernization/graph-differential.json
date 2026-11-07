@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:37:33.377Z",
+  "generatedAt": "2026-11-07T23:44:16.235Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 61,
+    "fixtures": 62,
     "failed": 0,
-    "passed": 61
+    "passed": 62
   },
   "rows": [
     {
@@ -620,6 +620,16 @@
     },
     {
       "fixture": "non-object sessions map is ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "empty sessions map is ignored (baseline parity)",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],

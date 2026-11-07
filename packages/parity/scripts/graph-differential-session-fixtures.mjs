@@ -211,11 +211,24 @@ const sessionFixtures = [
       ...valid,
       nodes: [...valid.nodes, sessionAgent("n_o1", SID_ONE), sessionAgent("n_o2", SID_ONE)],
       wires: [...valid.wires, wire("wo1", "n_o1", "out", "n_o2", "in")],
-      sessions: [],
+      sessions: 5,
     },
     {
       n_o1: ports([], [out("out", "md")]),
       n_o2: ports([md("in")], PLAN),
+    },
+  ),
+  fx(
+    "empty sessions map is ignored (baseline parity)",
+    {
+      ...valid,
+      nodes: [...valid.nodes, sessionAgent("n_e1", SID_ONE), sessionAgent("n_e2", SID_ONE)],
+      wires: [...valid.wires, wire("we1", "n_e1", "out", "n_e2", "in")],
+      sessions: {},
+    },
+    {
+      n_e1: ports([], [out("out", "md")]),
+      n_e2: ports([md("in")], PLAN),
     },
   ),
   fx(

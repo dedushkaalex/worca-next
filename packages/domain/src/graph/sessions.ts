@@ -69,8 +69,16 @@ export const settingsOf = (raw: unknown): SessionSettings => {
   }
 }
 
-const rawSettingsOf = (settings: Readonly<Record<string, unknown>>, sid: string): unknown =>
-  Object.hasOwn(settings, sid) ? settings[sid] : null
+/** The raw `template.sessions[sid]` object, or null when it is absent or not an
+ *  object — the one lookup V17 and V30 read their values from. */
+export const rawSessionSettings = (
+  settings: Readonly<Record<string, unknown>>,
+  sid: string,
+): Readonly<Record<string, unknown>> | null => {
+  const raw = Object.hasOwn(settings, sid) ? settings[sid] : undefined
+
+  return isObject(raw) ? raw : null
+}
 
 const toSpec = (
   graph: SessionGraph,
@@ -82,7 +90,7 @@ const toSpec = (
 ): SessionSpec => ({
   ...closureOf(graph, input.memberIds),
   sid: input.sid,
-  settings: settingsOf(rawSettingsOf(input.settings, input.sid)),
+  settings: settingsOf(rawSessionSettings(input.settings, input.sid)),
 })
 
 /** Baseline `sessionsOf`: one spec per well-formed sid at least one AGENT card
