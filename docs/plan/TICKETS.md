@@ -27,6 +27,12 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.4a — done:** PR #4 (squash `5cd1e74`); V19–V21, V23–V24, V31 портированы,
+parity **39/39** (V1–V24/V31; V22 — явная фильтр-строка «не реализовано»),
+errors/warnings sinks сравниваются раздельно; реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`; CI sych-джоб с реальным
+профилем зелёный; **124 теста**. V22 и сессии вынесены в T1.4b/T1.4c.
+
 **T1.3 — done:** PR #3 (squash PR merge); V14–V18, warnings/errors sinks как в
 baseline, parity **33/33** на V1–V18; реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope`; CI sych-джоб зелёный (10м16с); 78 тестов.
@@ -47,7 +53,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
 | T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M · **done (PR #2)** |
 | T1.3 | Домен: V14–V18 (expands, reachability, awaitAll, unknown config, double-fire) + фикстуры | T1.2 | M · **done (PR #3)** |
-| T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M |
+| T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M · **done (PR #4)** |
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
