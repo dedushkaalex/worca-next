@@ -72,7 +72,7 @@ contracts  ←  domain  ←  application  ←  infrastructure / api
 - Брендированные id — один паттерн: `Schema.String.pipe(Schema.brand("RunId"))`,
   тип `typeof X.Type`; декодирование на границе.
 - Константы и regex (kinds, port types, limits, id-паттерны) — **один** дом в
-  contracts; в domain/validation их дублировать нельзя (сейчас дублируются).
+  `packages/contracts`; в domain/validation их дублировать нельзя (T1.1).
 - Дискриминант → `Schema.Union` по `_tag`/`name`, не «широкая база с optional».
   Каrv-out: заведомо непрозрачные payload'ы (`Record<string, unknown>`) —
   только у границы, с комментарием почему.

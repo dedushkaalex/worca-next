@@ -31,7 +31,7 @@ export interface ValidationResult {
   warnings: Issue[]
 }
 
-export const DEFAULT_LIMITS: ValidationLimits = {
+export const DEFAULT_LIMITS: ValidationLimits = Object.freeze({
   maxNodes: LIMITS.maxNodes,
   maxWires: LIMITS.maxWires,
-}
+})

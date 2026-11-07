@@ -3,9 +3,25 @@ import { Schema } from "effect"
 /** v2 workflow graph contracts. Mirrors the baseline wire format
  *  (template version 2, kinds, port types) so old graphs stay decodable. */
 
-export const NODE_KINDS = ["agent", "script", "task", "end", "and", "or", "combine"] as const
-export const KEYED_KINDS = ["agent", "script"] as const
-export const PORT_TYPES = ["md", "json", "void", "any"] as const
+export const NODE_KINDS = Object.freeze([
+  "agent",
+  "script",
+  "task",
+  "end",
+  "and",
+  "or",
+  "combine",
+] as const)
+export const KEYED_KINDS = Object.freeze(["agent", "script"] as const)
+export const PORT_TYPES = Object.freeze(["md", "json", "void", "any"] as const)
+export const FLOW_KINDS = Object.freeze(["task", "end", "and", "or", "combine"] as const)
+export const FLOW_LABEL = Object.freeze({
+  task: "Task",
+  end: "End",
+  and: "AND",
+  or: "OR",
+  combine: "Combine",
+} as const)
 
 export const NodeKindSchema = Schema.Literals(NODE_KINDS)
 export const PortTypeSchema = Schema.Literals(PORT_TYPES)
@@ -56,9 +72,16 @@ export type GraphTemplate = Schema.Schema.Type<typeof GraphTemplateSchema>
 export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/u
 export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/u
 export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/u
+export const MAX_PORTS_PER_SIDE = 8
+/** Baseline default loop budget (the `LIMITS.maxCycles` cap is a separate ceiling). */
+export const DEFAULT_MAX_CYCLES = 3
+
 export const LIMITS = Object.freeze({
   maxNodes: 80,
   maxWires: 200,
-  maxPortsPerSide: 8,
+  maxPortsPerSide: MAX_PORTS_PER_SIDE,
+  minArity: 2,
+  maxArity: MAX_PORTS_PER_SIDE,
   maxCycles: 20,
+  maxNameLen: 80,
 })
