@@ -20,7 +20,7 @@ export type {
 export { DEFAULT_LIMITS } from "./types.ts"
 
 /** Baseline rule levels: V15–V18 are warnings (the graph is legal, but suspicious). */
-const WARNING_CODES: ReadonlySet<string> = new Set(["V15", "V16", "V17", "V18"])
+const WARNING_CODES: ReadonlySet<string> = new Set(["V15", "V16", "V17", "V18", "V19"])
 
 interface GraphContext {
   readonly tpl: Record<string, unknown>

@@ -10,6 +10,7 @@ import { classifyLoops } from "./loops.ts"
 import { runSemanticChecks } from "./semantic-checks.ts"
 import {
   findPort,
+  isObject,
   type AddIssue,
   type Issue,
   type PortsResolution,
@@ -17,14 +18,12 @@ import {
 } from "./types.ts"
 
 export type { AddIssue } from "./types.ts"
+export { isObject } from "./types.ts"
 
 const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
 
-export const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
-const isGraphNode = (value: unknown): value is GraphNode =>
+export const isGraphNode = (value: unknown): value is GraphNode =>
   isObject(value) &&
   typeof value.id === "string" &&
   typeof value.kind === "string" &&

@@ -1,7 +1,10 @@
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
 import { checkUnknownConfig } from "./config-rules.ts"
 import { checkAwaitAll, checkExpands } from "./inputs-rules.ts"
+import { checkAgentConfig, checkOnExhausted } from "./agent-config-rules.ts"
 import { checkDoubleFire, checkReachability } from "./reachability-rules.ts"
+import { checkRoleReview } from "./role-review-rules.ts"
+import { checkBlockingTerminals, checkEndNode, checkTaskNode } from "./terminal-rules.ts"
 import type { LoopClassification } from "./loops.ts"
 import type { AddIssue, PortsResolution } from "./types.ts"
 
@@ -23,4 +26,20 @@ export const runSemanticChecks = (
   checkAwaitAll({ nodes, portsOf, wiredInputs, loopInputs: loops.loopInputs }, add)
   checkUnknownConfig({ nodes, wires }, add)
   checkDoubleFire({ nodes, portsOf, inbound: loops.inbound, loopInputs: loops.loopInputs }, add)
+
+  checkBlockingTerminals(
+    {
+      liveWires: loops.liveWires,
+      nodeById: loops.nodeById,
+      portsOf,
+      loopInputs: loops.loopInputs,
+    },
+    add,
+  )
+
+  checkTaskNode({ nodes, portsOf, liveWires: loops.liveWires }, add)
+  checkEndNode({ nodes, portsOf, wiredInputs }, add)
+  checkAgentConfig({ nodes, portsOf }, add)
+  checkOnExhausted({ wires, loopWireIds: loops.loopWireIds }, add)
+  checkRoleReview({ nodes }, add)
 }
