@@ -321,7 +321,7 @@ const fixtures = [
     ...SRC_BLOCKING,
   }),
   fx("clean V23/V31 agent config", tplV23Clean),
-  fx("clean V18 two task inputs", plus([], [wire("w2", "n_task", "task", "n_agent", "docs")]), {
+  fx("clean V18 two task inputs", plus([], [wire("w3", "n_task", "task", "n_agent", "docs")]), {
     n_agent: ports([md("task", true), md("docs")], PLAN),
   }),
 ]

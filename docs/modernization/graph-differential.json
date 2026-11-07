@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:18:50.678Z",
+  "generatedAt": "2026-11-07T23:23:38.023Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -494,9 +494,9 @@
     },
     {
       "fixture": "clean V18 two task inputs",
-      "baseline": ["V6"],
-      "expectedImplemented": ["V6"],
-      "ours": ["V6"],
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
