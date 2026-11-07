@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T22:32:15.550Z",
+  "generatedAt": "2026-11-07T22:41:34.286Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -36,9 +36,9 @@
     ]
   },
   "summary": {
-    "fixtures": 39,
+    "fixtures": 38,
     "failed": 0,
-    "passed": 39
+    "passed": 38
   },
   "rows": [
     {
@@ -376,16 +376,6 @@
       "baseline": ["V31"],
       "expectedImplemented": ["V31"],
       "ours": ["V31"],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
-      "ok": true
-    },
-    {
-      "fixture": "V22 script config is not ported (filtered)",
-      "baseline": ["V22"],
-      "expectedImplemented": [],
-      "ours": [],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],

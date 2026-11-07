@@ -38,7 +38,7 @@ const unresolvedConfig = (config: Readonly<Record<string, unknown>>): string[] =
 
 /** A raw template is decoded with `config` only when it is an object; build the malformed case. */
 const malformedConfig = (config: unknown): GraphNode => {
-  const result: GraphNode = { id: "n_agent", kind: "agent", x: 0, y: 0 }
+  const result: GraphNode = { id: "n_malformed_config", kind: "agent", x: 0, y: 0 }
 
   Reflect.set(result, "config", config)
 

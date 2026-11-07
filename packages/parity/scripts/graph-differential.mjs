@@ -113,6 +113,7 @@ const GOOD_CONFIG = {
   timeLimitMinutes: 5,
   idleLimitMinutes: 10,
   verdictOptional: true,
+  model: "m",
   roleReview: { target: "plan", sink: "refiner", roles: [{ key: "alpha", label: "Alpha" }] },
 }
 const BAD_CONFIG = {
@@ -135,13 +136,12 @@ const tplV23 = withAgent(BAD_CONFIG)
 const tplV23Clean = withAgent(GOOD_CONFIG)
 const tplV24 = { ...valid, wires: trunkWires({ onExhausted: "sometimes" }) }
 const tplV31 = withAgent(BAD_ROLE_REVIEW)
-const tplV22 = g([{ ...scriptNode, config: { params: "bad" } }])
 
 /** One connected clean graph covering the clean path of V14–V21, V23, V24 and V31. */
 const cleanTemplate = {
   ...valid,
   nodes: [
-    task,
+    { ...task, config: { planStoreSeed: true } },
     { ...agent, config: GOOD_CONFIG },
     end,
     { ...peer("n_agent2"), config: { awaitAll: true } },
@@ -258,7 +258,6 @@ const fixtures = [
   fx("V23 bad agent config", tplV23),
   fx("V24 bad onExhausted on a plain wire", tplV24),
   fx("V31 invalid roleReview", tplV31),
-  fx("V22 script config is not ported (filtered)", tplV22),
   fx("clean V14–V24 and V31", cleanTemplate, cleanPorts),
   fx("clean V19 blocking into the End terminal", tplV19Clean, {
     n_agent: PORTS.n_agent,

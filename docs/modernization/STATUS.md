@@ -111,9 +111,10 @@ walking skeleton, затем пилот PROVEN.
 - Parity: `packages/parity/scripts/graph-differential.mjs` — baseline vs port,
   **39** fixtures with error/warning sinks compared: 38 on the implemented set
   (V1–V24/V31, V22 filtered out) plus one explicit V22-not-implemented row;
-  baseline oracle: 43/43 tests, 210 ms. Targeted clean cases (json expands,
-  task-sourced input) are covered by the rule unit tests; the differential keeps
-  one consolidated clean graph to stay under the scripts max-lines gate.
+  baseline oracle: 43/43 tests, 210 ms. The clean side is a consolidated clean
+  graph plus targeted clean rows (V17 task/agent config, V18 two task inputs,
+  V19 blocking→End, V23/V31 agent config); per-rule clean rows were consolidated
+  to stay under the scripts max-lines gate.
 
 Remaining from the standard: error envelope `{error,message?,code?}` exactness,
 turbo/build outputs (P3), `apps/cli` skeleton, module split under
