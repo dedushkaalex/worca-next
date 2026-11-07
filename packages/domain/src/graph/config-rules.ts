@@ -1,10 +1,12 @@
 import {
   KNOWN_NODE_CONFIG,
   KNOWN_WIRE_CONFIG,
+  SESSION_SETTING_KEYS,
   type GraphNode,
   type GraphWire,
 } from "@worca-next/contracts"
-import type { AddIssue } from "./types.ts"
+import type { SessionSpec } from "./sessions.ts"
+import { isObject, type AddIssue } from "./types.ts"
 
 /** Session membership is owned by the session checks, not by the per-kind table. */
 const SESSION_CONFIG_KEY = "session"
@@ -55,13 +57,46 @@ const checkWireConfig = (wires: readonly GraphWire[], add: AddIssue): void => {
   }
 }
 
+/** V17 (sessions): report every `template.sessions[sid]` key outside the vocabulary. */
+const checkSessionConfig = (
+  input: {
+    readonly sessions: readonly SessionSpec[]
+    readonly settings: Readonly<Record<string, unknown>>
+  },
+  add: AddIssue,
+): void => {
+  for (const session of input.sessions) {
+    const raw = Object.hasOwn(input.settings, session.sid) ? input.settings[session.sid] : undefined
+
+    if (!isObject(raw)) {
+      continue
+    }
+
+    for (const key of Object.keys(raw)) {
+      if (SESSION_SETTING_KEYS.includes(key)) {
+        continue
+      }
+
+      add("V17", `session '${session.sid}' has unknown setting '${key}' — preserved and ignored`, {
+        nodeId: session.members[0] ?? "",
+      })
+    }
+  }
+}
+
 /** V17: unknown config keys are preserved and ignored — warn so a typo is
  *  visible without rejecting the graph and without losing the authored value.
- *  TODO(T1.4): session settings (`template.sessions`, V25+) are not iterated yet. */
+ *  Reads nodes, wires and the sparse `template.sessions` map. */
 export const checkUnknownConfig = (
-  input: { nodes: readonly GraphNode[]; wires: readonly GraphWire[] },
+  input: {
+    readonly nodes: readonly GraphNode[]
+    readonly wires: readonly GraphWire[]
+    readonly sessions: readonly SessionSpec[]
+    readonly settings: Readonly<Record<string, unknown>>
+  },
   add: AddIssue,
 ): void => {
   checkNodeConfig(input.nodes, add)
   checkWireConfig(input.wires, add)
+  checkSessionConfig(input, add)
 }

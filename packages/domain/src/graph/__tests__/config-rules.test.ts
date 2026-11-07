@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
 import { KNOWN_NODE_CONFIG, KNOWN_WIRE_CONFIG } from "@worca-next/contracts"
 import { checkUnknownConfig } from "../config-rules.ts"
+import { settingsOf, type SessionSpec } from "../sessions.ts"
 import { addIssue, asNodes } from "../rules.ts"
 import type { Issue } from "../types.ts"
 
@@ -24,13 +25,33 @@ const wire = (id: string, config?: Readonly<Record<string, unknown>>): GraphWire
   ...(config === undefined ? {} : { config }),
 })
 
+const sessionSpec = (sid: string, members: readonly string[]): SessionSpec => ({
+  sid,
+  members,
+  closure: members,
+  flows: [],
+  internalWires: [],
+  entryWires: [],
+  exitWires: [],
+  crossingLoops: [],
+  settings: settingsOf(null),
+})
+
 const configOf = (keys: ReadonlySet<string>): Readonly<Record<string, boolean>> =>
   Object.fromEntries([...keys].map((key) => [key, true]))
 
-const collect = (input: { nodes: readonly GraphNode[]; wires: readonly GraphWire[] }): Issue[] => {
+const collect = (input: {
+  nodes: readonly GraphNode[]
+  wires: readonly GraphWire[]
+  sessions?: readonly SessionSpec[]
+  settings?: Readonly<Record<string, unknown>>
+}): Issue[] => {
   const issues: Issue[] = []
 
-  checkUnknownConfig(input, addIssue(issues))
+  checkUnknownConfig(
+    { ...input, sessions: input.sessions ?? [], settings: input.settings ?? {} },
+    addIssue(issues),
+  )
 
   return issues
 }
@@ -104,5 +125,48 @@ describe("checkUnknownConfig (V17)", () => {
 
   it("does not warn when a node or wire has no config", () => {
     expect(collect({ nodes: [node("n_end", "end")], wires: [wire("w_1")] })).toEqual([])
+  })
+})
+
+describe("checkUnknownConfig (V17) session settings", () => {
+  it("reports an unknown session setting", () => {
+    const issues = collect({
+      nodes: [],
+      wires: [],
+      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      settings: { s_aaaaaaa1: { label: "Pair", wat: true } },
+    })
+
+    expect(issues).toEqual([
+      {
+        code: "V17",
+        message: "session 's_aaaaaaa1' has unknown setting 'wat' — preserved and ignored",
+        nodeId: "n_a",
+      },
+    ])
+  })
+
+  it("accepts every session vocabulary key", () => {
+    const issues = collect({
+      nodes: [],
+      wires: [],
+      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      settings: {
+        s_aaaaaaa1: { label: "Pair", mode: "shared", hostModel: "m", hostEffort: "high" },
+      },
+    })
+
+    expect(issues).toEqual([])
+  })
+
+  it("ignores settings of a sid that formed no session, and non-object values", () => {
+    const issues = collect({
+      nodes: [],
+      wires: [],
+      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      settings: { s_bbbbbbb2: { wat: true }, s_aaaaaaa1: "nope" },
+    })
+
+    expect(issues).toEqual([])
   })
 })

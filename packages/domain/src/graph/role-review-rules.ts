@@ -19,6 +19,32 @@ const KNOWN_CHECKLISTS = ROLE_REVIEW_CHECKLISTS.join(", ")
 const KNOWN_SPEC_KEYS = ROLE_REVIEW_SPEC_KEYS.join(", ")
 const KNOWN_ROLE_KEYS = ROLE_REVIEW_ROLE_KEYS.join(", ")
 
+/** The role keys each checklist provider supplies (baseline `ROLE_CHECKLISTS`
+ *  `.roles()`): a spec that omits `roles` validates `secondOpinion` against these. */
+const PROVIDER_ROLE_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  perspectives: Object.freeze([
+    "product",
+    "architect",
+    "qa",
+    "ux",
+    "security",
+    "devops",
+    "release",
+    "fit",
+    "devil",
+  ]),
+  requirements: Object.freeze([
+    "product",
+    "architect",
+    "qa",
+    "ux",
+    "security",
+    "devops",
+    "release",
+  ]),
+  coverage: Object.freeze(["correctness", "security", "fit", "requirements"]),
+})
+
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value)
 
 /** Baseline quoting: strings truncate to 64 chars, everything else JSON-encodes. */
@@ -191,9 +217,13 @@ const secondOpinionIssues = (secondOpinion: unknown, keys: readonly unknown[]): 
   ]
 }
 
-/** A spec's declared roles, or none when a checklist provider supplies them.
- *  TODO(T1.4c): with a provider, the baseline validates secondOpinion against
- *  the provider's roles; providers are not ported yet. */
+const providerKeysOf = (checklist: unknown): readonly string[] | undefined =>
+  typeof checklist === "string" && Object.hasOwn(PROVIDER_ROLE_KEYS, checklist)
+    ? PROVIDER_ROLE_KEYS[checklist]
+    : undefined
+
+/** A spec's declared roles, or the provider's when a checklist supplies them
+ *  (the provider case validates `secondOpinion` against the provider's roles). */
 const rolesIssues = (spec: Readonly<Record<string, unknown>>): string[] => {
   const roles = spec.roles
 
@@ -202,7 +232,9 @@ const rolesIssues = (spec: Readonly<Record<string, unknown>>): string[] => {
       return ["roleReview.roles is required without a checklist provider"]
     }
 
-    return []
+    const keys = providerKeysOf(spec.checklist)
+
+    return keys === undefined ? [] : secondOpinionIssues(spec.secondOpinion, keys)
   }
 
   if (!isList(roles) || roles.length === 0 || roles.length > ROLE_REVIEW_MAX_ROLES) {
@@ -236,6 +268,20 @@ const roleReviewIssues = (spec: unknown): string[] => {
     ...checklistIssues(spec.checklist),
     ...rolesIssues(spec),
   ]
+}
+
+/** Baseline `roleReviewOf(config) !== null`: legacy `true`, or an object with no
+ *  issues — the predicate V29 uses for "this member runs role reviews". */
+export const hasValidRoleReview = (
+  config: Readonly<Record<string, unknown>> | undefined,
+): boolean => {
+  const spec = config?.roleReview
+
+  if (spec === true) {
+    return true
+  }
+
+  return isObject(spec) && roleReviewIssues(spec).length === 0
 }
 
 /** V31: a malformed `config.roleReview` refuses the graph before any run. */

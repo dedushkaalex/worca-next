@@ -132,10 +132,29 @@ describe("checkRoleReview (V31)", () => {
     ])
   })
 
-  it("leaves secondOpinion to the provider branch (TODO T1.4c)", () => {
-    const provider = { target: "plan", sink: "refiner", checklist: "perspectives" }
+  it("validates secondOpinion against a checklist provider's roles", () => {
+    const perspectives = { target: "plan", sink: "refiner", checklist: "perspectives" }
+    const coverage = { target: "diff", sink: "implementer", checklist: "coverage" }
+    const bad = messages([
+      node("n_p", { ...perspectives, secondOpinion: "nobody" }),
+      node("n_c", { ...coverage, secondOpinion: "product" }),
+    ])
+    const good = collect([
+      node("n_ok", { ...perspectives, secondOpinion: "qa" }),
+      node("n_cov_ok", { ...coverage, secondOpinion: "requirements" }),
+    ])
 
-    expect(collect([node("n_provider", { ...provider, secondOpinion: "nope" })])).toEqual([])
+    expect(bad).toEqual([
+      wrapped(
+        "n_p",
+        'roleReview.secondOpinion "nobody" names no role of this review (roles: product, architect, qa, ux, security, devops, release, fit, devil)',
+      ),
+      wrapped(
+        "n_c",
+        'roleReview.secondOpinion "product" names no role of this review (roles: correctness, security, fit, requirements)',
+      ),
+    ])
+    expect(good).toEqual([])
   })
 
   it("requires a list of 1–12 declared roles", () => {

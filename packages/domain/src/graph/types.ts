@@ -27,11 +27,17 @@ export const findPort = (ports: readonly Port[] | undefined, portId: string): Po
 export const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
-export type AddIssue = (
-  code: string,
-  message: string,
-  extra?: Omit<Partial<Issue>, "code" | "message">,
-) => void
+/** A baseline rule level: E refuses the graph, W only warns. Codes default to
+ *  E; V26 is the one code with BOTH variants, so it passes its level explicitly. */
+export type IssueLevel = "E" | "W"
+
+/** `level` is a ROUTING hint (V26 has both variants); it is never stored on the
+ *  issue, so `Issue` keeps the baseline's shape. */
+export type AddIssueExtra = Omit<Partial<Issue>, "code" | "message"> & {
+  readonly level?: IssueLevel
+}
+
+export type AddIssue = (code: string, message: string, extra?: AddIssueExtra) => void
 
 export interface PortsResolution {
   known: boolean
