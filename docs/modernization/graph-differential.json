@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T20:04:20.181Z",
+  "generatedAt": "2026-11-07T20:46:53.737Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -8,12 +8,26 @@
   "ours": {
     "package": "@worca-next/domain",
     "validator": "packages/domain/src/graph/validation.ts",
-    "implemented": ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9"]
+    "implemented": [
+      "V1",
+      "V2",
+      "V3",
+      "V4",
+      "V5",
+      "V6",
+      "V7",
+      "V8",
+      "V9",
+      "V10",
+      "V11",
+      "V12",
+      "V13"
+    ]
   },
   "summary": {
-    "fixtures": 18,
+    "fixtures": 23,
     "failed": 0,
-    "passed": 18
+    "passed": 23
   },
   "rows": [
     {
@@ -140,6 +154,41 @@
       "baseline": ["V21"],
       "expectedImplemented": [],
       "ours": [],
+      "ok": true
+    },
+    {
+      "fixture": "V10 budget-free cycle",
+      "baseline": ["V10"],
+      "expectedImplemented": ["V10"],
+      "ours": ["V10"],
+      "ok": true
+    },
+    {
+      "fixture": "V11 deadlocked cycle",
+      "baseline": ["V11"],
+      "expectedImplemented": ["V11"],
+      "ours": ["V11"],
+      "ok": true
+    },
+    {
+      "fixture": "clean blocking loop",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "ok": true
+    },
+    {
+      "fixture": "V12 gate arity and unwired inputs",
+      "baseline": ["V12"],
+      "expectedImplemented": ["V12"],
+      "ours": ["V12"],
+      "ok": true
+    },
+    {
+      "fixture": "V13 verdict-less blocking output and maxCycles on a plain wire",
+      "baseline": ["V13"],
+      "expectedImplemented": ["V13"],
+      "ours": ["V13"],
       "ok": true
     }
   ]
