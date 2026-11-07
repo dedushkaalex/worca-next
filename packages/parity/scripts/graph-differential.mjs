@@ -15,31 +15,41 @@ const ours = await import(
   pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/validation.ts"))
 )
 
-const IMPLEMENTED = new Set(["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9"])
+const IMPLEMENTED = new Set([
+  "V1",
+  "V2",
+  "V3",
+  "V4",
+  "V5",
+  "V6",
+  "V7",
+  "V8",
+  "V9",
+  "V10",
+  "V11",
+  "V12",
+  "V13",
+])
 
 const md = (id, required = false) => ({ id, type: "md", required })
-const taskPorts = { known: true, ported: true, inputs: [], outputs: [{ id: "task", type: "md" }] }
-const endPorts = { known: true, ported: true, inputs: [md("result", true)], outputs: [] }
+const out = (id, type, when) => (when === undefined ? { id, type } : { id, type, when })
 
-const plannerPorts = {
+/** One fixture port set, shared by both validators (see the per-side adapters
+ *  below). `meta` is present on every resolved node — the baseline's `metaOf()`
+ *  is the whole resolved object, so it is non-null for every ported node too. */
+const ports = (inputs, outputs, meta = {}) => ({
   known: true,
   ported: true,
-  inputs: [md("task", true)],
-  outputs: [{ id: "plan", type: "md" }],
-}
-
-const scriptPorts = {
-  known: true,
-  ported: true,
-  inputs: [],
-  outputs: [{ id: "report", type: "json" }],
-}
+  inputs,
+  outputs,
+  meta,
+})
 
 const PORTS = {
-  n_task: taskPorts,
-  n_end: endPorts,
-  n_agent: plannerPorts,
-  n_script: scriptPorts,
+  n_task: ports([], [out("task", "md")]),
+  n_end: ports([md("result", true)], []),
+  n_agent: ports([md("task", true)], [out("plan", "md")]),
+  n_script: ports([], [out("report", "json")]),
 }
 
 const task = { id: "n_task", kind: "task", x: 0, y: 0 }
@@ -61,6 +71,41 @@ const valid = {
   ],
 }
 
+// ── Loop fixtures: two agent nodes in one 2-cycle, hung off the valid trunk so
+// the baseline's V20/V21 card-count rules stay quiet. ──
+const loopAgent = (id) => ({ id, kind: "agent", key: id.slice(2), x: 300, y: 0 })
+const loopTemplate = {
+  ...valid,
+  nodes: [...valid.nodes, loopAgent("n_a"), loopAgent("n_b")],
+  wires: [
+    ...valid.wires,
+    wire("w3", "n_a", "out", "n_b", "in"),
+    wire("w4", "n_b", "out", "n_a", "in"),
+  ],
+}
+
+/** Neither output is `when:'blocking'`, so no wire carries a loop budget: V10. */
+const plainCyclePorts = {
+  n_a: ports([md("in")], [out("out", "md")]),
+  n_b: ports([md("in")], [out("out", "md")]),
+}
+
+/** Every cycle wire is a blocking-source loop wire (budgeted), but one member's
+ *  required input is optional so the cycle can start. */
+const blockingCyclePorts = (firstInputRequired) => ({
+  n_a: ports([md("in", firstInputRequired)], [out("out", "md", "blocking")], {
+    verdict: true,
+  }),
+  n_b: ports([md("in", true)], [out("out", "md", "blocking")], { verdict: true }),
+})
+
+const andNode = { id: "n_and", kind: "and", config: { arity: 99 }, x: 300, y: 0 }
+const gateInputs = Array.from({ length: 8 }, (_, index) => ({
+  id: `in${index + 1}`,
+  type: "any",
+  required: true,
+}))
+
 const fixtures = [
   ["valid graph", valid],
   ["V1 version", { ...valid, version: 1 }],
@@ -71,8 +116,16 @@ const fixtures = [
   ["V3 unknown kind", { ...valid, nodes: [{ ...task, kind: "loop" }, end, agent] }],
   ["V3 agent missing key", { ...valid, nodes: [task, end, { ...agent, key: undefined }] }],
   ["V3 task with key", { ...valid, nodes: [{ ...task, key: "x" }, end, agent] }],
-  ["V4 unknown agent key", { ...valid, nodes: [task, end, { ...agent, key: "nobody" }] }],
-  ["V4 placeable false", { ...valid, nodes: [task, end, agent] }],
+  [
+    "V4 unknown agent key",
+    valid,
+    { n_agent: { known: false, ported: false, inputs: [], outputs: [] } },
+  ],
+  [
+    "V4 placeable false",
+    valid,
+    { n_agent: ports([md("task", true)], [out("plan", "md")], { placeable: false }) },
+  ],
   [
     "V5 wire unknown node",
     { ...valid, wires: [wire("w1", "n_missing", "task", "n_end", "result")] },
@@ -103,13 +156,26 @@ const fixtures = [
     },
   ],
   ["V9 unwired required input", { ...valid, wires: [valid.wires[0]] }],
+  ["V10 budget-free cycle", loopTemplate, plainCyclePorts],
+  ["V11 deadlocked cycle", loopTemplate, blockingCyclePorts(true)],
+  ["clean blocking loop", loopTemplate, blockingCyclePorts(false)],
+  [
+    "V12 gate arity and unwired inputs",
+    { ...valid, nodes: [...valid.nodes, andNode] },
+    { n_and: ports(gateInputs, [out("out", "void", "always")]) },
+  ],
+  [
+    "V13 verdict-less blocking output and maxCycles on a plain wire",
+    { ...valid, wires: [{ ...valid.wires[0], config: { maxCycles: 5 } }, valid.wires[1]] },
+    { n_agent: ports([md("task", true)], [out("plan", "md", "blocking")]) },
+  ],
 ]
 
-const portsFor = (overrides = {}) => ({ ...PORTS, ...overrides })
-const unknownAgent = { known: false, ported: false, inputs: [], outputs: [] }
-const unplaceableAgent = { ...plannerPorts, meta: { placeable: false } }
-// Baseline portsOf() stores the whole resolved object as `meta`, so it reads a top-level `placeable`.
-const unplaceableBaseline = { ...plannerPorts, placeable: false }
+// Baseline `portsOf()` stores the whole resolved object as its `meta`, so its
+// rules read `placeable`/`verdict` at the TOP LEVEL; our PortsResolution keeps
+// them under `meta`. One fixture vocabulary, one adapter per side.
+const baselineSpec = (spec) => (spec.meta === undefined ? spec : { ...spec, ...spec.meta })
+const oursSpec = (spec) => spec
 
 const onlyImplemented = (codes) =>
   codes.filter((code) => IMPLEMENTED.has(code)).toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
@@ -120,17 +186,14 @@ const baselineCodes = (issues) =>
 const rows = []
 let failed = 0
 
-for (const [name, template] of fixtures) {
-  const overrides =
-    name === "V4 unknown agent key"
-      ? { n_agent: unknownAgent }
-      : name === "V4 placeable false"
-        ? { n_agent: unplaceableAgent }
-        : {}
-
-  const placeable = name === "V4 placeable false"
-  const baselinePorts = portsFor(placeable ? { n_agent: unplaceableBaseline } : overrides)
-  const oursPorts = portsFor(placeable ? { n_agent: unplaceableAgent } : overrides)
+for (const [name, template, portOverrides = {}] of fixtures) {
+  const specs = { ...PORTS, ...portOverrides }
+  const baselinePorts = Object.fromEntries(
+    Object.entries(specs).map(([id, spec]) => [id, baselineSpec(spec)]),
+  )
+  const oursPorts = Object.fromEntries(
+    Object.entries(specs).map(([id, spec]) => [id, oursSpec(spec)]),
+  )
   const baselineResult = baseline.validateGraph(
     structuredClone(template),
     (node) => baselinePorts[node.id],
@@ -176,7 +239,7 @@ mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`)
 
 console.log(
-  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on V1–V9`,
+  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on V1–V13`,
 )
 
 for (const row of rows.filter((r) => !r.ok)) {

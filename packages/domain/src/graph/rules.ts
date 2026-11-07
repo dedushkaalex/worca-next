@@ -6,13 +6,10 @@ import {
   type GraphWire,
   type Port,
 } from "@worca-next/contracts"
-import type { Issue, PortsResolution, ValidationLimits } from "./types.ts"
+import { runLoopChecks } from "./loop-checks.ts"
+import type { AddIssue, Issue, PortsResolution, ValidationLimits } from "./types.ts"
 
-export type AddIssue = (
-  code: string,
-  message: string,
-  extra?: Omit<Partial<Issue>, "code" | "message">,
-) => void
+export type { AddIssue } from "./types.ts"
 
 const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
@@ -318,4 +315,5 @@ export const runChecks = (
   checkSingleInbound(wires, add)
   checkWireTypes({ wires, portsOf }, add)
   checkRequiredInputs({ nodes, portsOf, wiredInputs }, add)
+  runLoopChecks({ nodes, wires, portsOf, wiredInputs }, add)
 }

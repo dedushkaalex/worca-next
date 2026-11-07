@@ -26,12 +26,16 @@ export const FLOW_LABEL = Object.freeze({
 export const NodeKindSchema = Schema.Literals(NODE_KINDS)
 export const PortTypeSchema = Schema.Literals(PORT_TYPES)
 
+export const OUTPUT_WHEN = ["always", "blocking", "clean"] as const
+
 export const PortSchema = Schema.Struct({
   id: Schema.String,
   type: PortTypeSchema,
   required: Schema.optional(Schema.Boolean),
   loop: Schema.optional(Schema.Boolean),
   synthetic: Schema.optional(Schema.Boolean),
+  expands: Schema.optional(Schema.Boolean),
+  when: Schema.optional(Schema.Literals(OUTPUT_WHEN)),
 })
 
 export const GraphNodeSchema = Schema.Struct({
