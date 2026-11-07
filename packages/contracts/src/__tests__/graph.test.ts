@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest"
 import { Schema } from "effect"
 import {
   DEFAULT_MAX_CYCLES,
+  FLOW_KINDS,
+  FLOW_LABEL,
   GraphTemplateSchema,
   KEYED_KINDS,
   LIMITS,
@@ -66,14 +68,32 @@ describe("graph constants are the single source", () => {
     expect(LIMITS.maxWires).toBe(200)
     expect(LIMITS.maxPortsPerSide).toBe(8)
     expect(MAX_PORTS_PER_SIDE).toBe(8)
+    expect(LIMITS.minArity).toBe(2)
+    expect(LIMITS.maxArity).toBe(8)
     expect(LIMITS.maxCycles).toBe(20)
+    expect(LIMITS.maxNameLen).toBe(80)
     expect(DEFAULT_MAX_CYCLES).toBe(3)
+  })
+
+  it("lists the flow kinds and their labels", () => {
+    expect(new Set(FLOW_KINDS)).toEqual(new Set(["task", "end", "and", "or", "combine"]))
+    expect(FLOW_LABEL).toEqual({
+      task: "Task",
+      end: "End",
+      and: "AND",
+      or: "OR",
+      combine: "Combine",
+    })
   })
 
   it("is frozen, so a consumer cannot mutate the shared vocabulary", () => {
     expect(Object.isFrozen(NODE_KINDS)).toBe(true)
     expect(Object.isFrozen(KEYED_KINDS)).toBe(true)
     expect(Object.isFrozen(PORT_TYPES)).toBe(true)
+    expect(Object.isFrozen(FLOW_KINDS)).toBe(true)
+    expect(Object.isFrozen(FLOW_LABEL)).toBe(true)
     expect(Object.isFrozen(LIMITS)).toBe(true)
+    expect(Reflect.set(NODE_KINDS, "0", "nope")).toBe(false)
+    expect(Reflect.set(LIMITS, "maxNodes", 1)).toBe(false)
   })
 })

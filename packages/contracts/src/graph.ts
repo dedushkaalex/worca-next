@@ -14,6 +14,14 @@ export const NODE_KINDS = Object.freeze([
 ] as const)
 export const KEYED_KINDS = Object.freeze(["agent", "script"] as const)
 export const PORT_TYPES = Object.freeze(["md", "json", "void", "any"] as const)
+export const FLOW_KINDS = Object.freeze(["task", "end", "and", "or", "combine"] as const)
+export const FLOW_LABEL = Object.freeze({
+  task: "Task",
+  end: "End",
+  and: "AND",
+  or: "OR",
+  combine: "Combine",
+} as const)
 
 export const NodeKindSchema = Schema.Literals(NODE_KINDS)
 export const PortTypeSchema = Schema.Literals(PORT_TYPES)
@@ -72,5 +80,8 @@ export const LIMITS = Object.freeze({
   maxNodes: 80,
   maxWires: 200,
   maxPortsPerSide: MAX_PORTS_PER_SIDE,
+  minArity: 2,
+  maxArity: MAX_PORTS_PER_SIDE,
   maxCycles: 20,
+  maxNameLen: 80,
 })

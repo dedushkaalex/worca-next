@@ -260,9 +260,9 @@ README/ADR/STATUS синхронизированы. Два документир�
 `worca/padding-around-multiline-statements` (off только для диагностических
 скриптов `packages/*/scripts/**`).
 
-**B. Контракты и ошибки (1–2 PR):** `Health`/`CreateRunInput` в contracts —
-сделано; дубли kinds/regex/limits убраны в T1.1; `RunNotFound` + 404 — сделано;
-error envelope и сужение `orDie` — остаток.
+**B. Контракты и ошибки (1–2 PR):** перенести `Health`/`CreateRunInput` в
+contracts; убрать дубли kinds/regex/limits; `RunNotFound` + error-схемы, 404
+вместо `null`; envelope; `orDie` только для дефектов.
 
 **C. Данные (1 PR):** `TIMESTAMPTZ`, `TEXT+CHECK`, row-хелпер, applied-set check.
 

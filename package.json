@@ -17,8 +17,9 @@
     "prepare": "lefthook install",
     "lint:effect": "effect-tsgo diagnostics --project tsconfig.json --strict",
     "lint:raw": "effect-tsgo oxlint .",
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:effect && pnpm test",
-    "review:sych": "sh scripts/review-sych.sh"
+    "verify": "pnpm typecheck && pnpm lint && pnpm lint:effect && pnpm test && pnpm check:single-source",
+    "review:sych": "sh scripts/review-sych.sh",
+    "check:single-source": "node scripts/check-single-source.mjs"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",
