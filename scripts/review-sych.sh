@@ -21,6 +21,13 @@ if ! command -v sych >/dev/null 2>&1; then
   export PATH="${ROOT}/.tools/bin:${PATH}"
 fi
 
+# Prefer the in-repo local config when present (keeps DB/artifacts inside the workspace).
+if [ -f "${ROOT}/.tools/sych-config/sych.yaml" ]; then
+  SYCH_CONFIG="${ROOT}/.tools/sych-config/sych.yaml"
+  : "${SYCH_DATABASE_URL:=sqlite:${ROOT}/.tools/sych-data/sych.db}"
+  export SYCH_DATABASE_URL
+fi
+
 if [ ! -f "${SYCH_CONFIG}" ]; then
   echo "review-sych: ${SYCH_CONFIG} is missing — copy docs/review/sych.example.yaml there and set the env names." >&2
   exit 2

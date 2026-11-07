@@ -93,11 +93,15 @@ with the price catalog beside it ([`prices.json`](prices.json)):
 - `deepseek_api` — `openrouter` adapter, model `deepseek/deepseek-v4.1-flash`
   (metered API; needs `SYCH_OPENROUTER_API_KEY`, price catalog already covers it).
 
-Status: **configured but not activated** — `sych doctor` reports only the missing
-environment variables and database URL. `openai_compatible` (direct DeepSeek API)
-is advertised in the config schema but is **not implemented** in Sych 0.2.0
-(`doctor` warns "adapter that is not implemented"), so the two paths above are the
-supported ones.
+Status: **activated locally on the OpenCode Go subscription** (Go plan, $10/month).
+`sych doctor` reports `ok profile deepseek_flash: … resolves`; a real review of the
+T1.1 diff made 2 model calls (17,521 in / 7,232 out, ~$0.007 at list price) and
+returned `NoBlockingFindingsInScope` / `CompleteForScope`. `openai_compatible`
+(direct DeepSeek API) is advertised in the config schema but is **not implemented**
+in Sych 0.2.0 (`doctor` warns "adapter that is not implemented"), so the two paths
+above are the supported ones. DeepSeek V4.1 Flash additionally needs the
+workspace's Privacy region set to **Global** in the OpenCode console, and Extra
+Usage off if `overage_disabled: true` is to be honest.
 
 Setup (secrets never committed):
 

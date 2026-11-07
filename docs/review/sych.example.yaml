@@ -25,8 +25,9 @@ models:
       allowed_modes: [personal_local]
       # Set true only after checking Extra Usage is off on the Go page of the Console.
       overage_disabled: true
-      # A subscription profile is unusable until its real monthly fee and share are set:
-      # fixed_fee: { amount_micro_usd: <plan price * 1e6>, allocated_micro_usd: <share * 1e6> }
+      # OpenCode Go plans: Go $10/month, Go Plus $40/month, Go Teams $20/member/month.
+      # The subscription profile is unusable until the real fee and its share are set:
+      # fixed_fee: { amount_micro_usd: 10000000, allocated_micro_usd: 10000000 }
     openrouter:
       adapter: openrouter
       endpoint: "https://openrouter.ai/api/v1"
