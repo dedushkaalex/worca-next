@@ -73,10 +73,11 @@ const plainCyclePorts = {
   n_b: ports([md("in")], [out("out", "md")]),
 }
 
-/** `startable` feeds n_a's required input from outside the cycle (clean) or leaves
- *  it on the cycle's inner wire (every member waits on the other -> V11 deadlock). */
-const blockingCyclePorts = (startable) => ({
-  n_a: ports([md("in", startable), md("seed")], BLOCKING_OUT, BLOCKING_VERDICT),
+/** `requiredInnerInput` keeps n_a's required input wired from inside the cycle
+ *  (every member waits on the other -> V11 deadlock); `false` leaves it unwired, so
+ *  the cycle is clean. The seed wire from the task stays outside the cycle. */
+const blockingCyclePorts = (requiredInnerInput) => ({
+  n_a: ports([md("in", requiredInnerInput), md("seed")], BLOCKING_OUT, BLOCKING_VERDICT),
   n_b: ports([md("in", true)], BLOCKING_OUT, BLOCKING_VERDICT),
 })
 
@@ -170,7 +171,7 @@ const cleanPorts = {
     PLAN,
   ),
   n_src: ports([loopIn(false), md("seed")], BLOCKING_OUT, BLOCKING_VERDICT),
-  n_script: ports([], [out("report", "json")]),
+  n_script: BASE_PORTS.n_script,
 }
 
 /** A fixture row: [name, template, port overrides]. */

@@ -33,12 +33,13 @@ const paramDeclOf = (value: unknown): ScriptParamDecl | undefined => {
   }
 
   const base = { id: value.id, type: value.type, required: Boolean(value.required) }
+  const withDefault = value.default === undefined ? base : { ...base, default: value.default }
 
   if (value.type === "enum") {
-    return { ...base, options: stringListOf(value.options) }
+    return { ...withDefault, options: stringListOf(value.options) }
   }
 
-  return value.default === undefined ? base : { ...base, default: value.default }
+  return withDefault
 }
 
 const paramsOf = (value: unknown): readonly ScriptParamDecl[] => {

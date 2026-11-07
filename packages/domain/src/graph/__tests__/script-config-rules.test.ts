@@ -70,18 +70,7 @@ const scriptIssues = (input: {
     )
   })
 
-const wired = (...keys: string[]): ReadonlySet<string> => new Set(keys)
-
 describe("checkScriptConfig (V22) params", () => {
-  it("is clean for a script whose config carries no params", () => {
-    const issues = scriptIssues({
-      nodes: [node("n_s")],
-      entries: { n_s: ports({ outputs: [REPORT] }) },
-    })
-
-    expect(issues).toEqual([])
-  })
-
   it("reports a non-object params and unknown param ids", () => {
     const issues = scriptIssues({
       nodes: [
@@ -142,14 +131,17 @@ describe("checkScriptConfig (V22) params", () => {
       `script node 'n_s' param 'flavor': must be one of a, b (got "c")`,
       `script node 'n_s' param 'odd': has an unknown param type "weird"`,
     ])
-    expect(new Set(issues.map((issue) => issue.nodeId))).toEqual(new Set(["n_s"]))
   })
 
-  it("accepts values that fit their types", () => {
+  it("is clean for absent params and for values that fit their types", () => {
     const issues = scriptIssues({
-      nodes: [node("n_s", { params: { note: "x", count: 2, flag: true, flavor: "a" } })],
+      nodes: [
+        node("n_plain"),
+        node("n_vals", { params: { note: "x", count: 2, flag: true, flavor: "a" } }),
+      ],
       entries: {
-        n_s: ports({
+        n_plain: ports({ outputs: [REPORT] }),
+        n_vals: ports({
           meta: metaOf(
             { id: "note", type: "string", required: false },
             { id: "count", type: "number", required: false },
@@ -159,6 +151,13 @@ describe("checkScriptConfig (V22) params", () => {
         }),
       },
     })
+
+    expect(issues).toEqual([])
+  })
+
+  it("does not report a required enum param that declares a default", () => {
+    const meta = metaOf({ id: "mode", type: "enum", required: true, options: ["a"], default: "a" })
+    const issues = scriptIssues({ nodes: [node("n_s")], entries: { n_s: ports({ meta }) } })
 
     expect(issues).toEqual([])
   })
@@ -175,7 +174,7 @@ describe("checkScriptConfig (V22) params", () => {
         n_default: ports({ meta: metaOf(COUNT, NOTE) }),
         n_wired: ports({ inputs: [PARAMS_PORT], meta: metaOf(COUNT, CMD) }),
       },
-      wiredKeys: wired("n_wired.params"),
+      wiredKeys: new Set(["n_wired.params"]),
     })
 
     expect(issues).toEqual([
