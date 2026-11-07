@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T21:22:41.683Z",
+  "generatedAt": "2026-11-07T22:41:34.286Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -26,13 +26,19 @@
       "V15",
       "V16",
       "V17",
-      "V18"
+      "V18",
+      "V19",
+      "V20",
+      "V21",
+      "V23",
+      "V24",
+      "V31"
     ]
   },
   "summary": {
-    "fixtures": 33,
+    "fixtures": 38,
     "failed": 0,
-    "passed": 33
+    "passed": 38
   },
   "rows": [
     {
@@ -58,8 +64,8 @@
     {
       "fixture": "V1 empty nodes",
       "baseline": ["V1", "V20", "V21"],
-      "expectedImplemented": ["V1"],
-      "ours": ["V1"],
+      "expectedImplemented": ["V1", "V20", "V21"],
+      "ours": ["V1", "V20", "V21"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
@@ -68,8 +74,8 @@
     {
       "fixture": "V1 wires not array",
       "baseline": ["V1", "V20", "V21", "V9"],
-      "expectedImplemented": ["V1", "V9"],
-      "ours": ["V1", "V9"],
+      "expectedImplemented": ["V1", "V20", "V21", "V9"],
+      "ours": ["V1", "V20", "V21", "V9"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -78,8 +84,8 @@
     {
       "fixture": "V2 duplicate node id",
       "baseline": ["V2", "V20"],
-      "expectedImplemented": ["V2"],
-      "ours": ["V2"],
+      "expectedImplemented": ["V2", "V20"],
+      "ours": ["V2", "V20"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
@@ -98,8 +104,8 @@
     {
       "fixture": "V3 unknown kind",
       "baseline": ["V20", "V3"],
-      "expectedImplemented": ["V3"],
-      "ours": ["V3"],
+      "expectedImplemented": ["V20", "V3"],
+      "ours": ["V20", "V3"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
@@ -128,8 +134,8 @@
     {
       "fixture": "V4 unknown agent key",
       "baseline": ["V20", "V21", "V4"],
-      "expectedImplemented": ["V4"],
-      "ours": ["V4"],
+      "expectedImplemented": ["V20", "V21", "V4"],
+      "ours": ["V20", "V21", "V4"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -148,8 +154,8 @@
     {
       "fixture": "V5 wire unknown node",
       "baseline": ["V20", "V21", "V5", "V9"],
-      "expectedImplemented": ["V5", "V9"],
-      "ours": ["V5", "V9"],
+      "expectedImplemented": ["V20", "V21", "V5", "V9"],
+      "ours": ["V20", "V21", "V5", "V9"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -158,8 +164,8 @@
     {
       "fixture": "V5 wire undeclared port",
       "baseline": ["V20", "V21", "V5", "V9"],
-      "expectedImplemented": ["V5", "V9"],
-      "ours": ["V5", "V9"],
+      "expectedImplemented": ["V20", "V21", "V5", "V9"],
+      "ours": ["V20", "V21", "V5", "V9"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -178,8 +184,8 @@
     {
       "fixture": "V6 duplicate pair",
       "baseline": ["V21", "V6", "V7"],
-      "expectedImplemented": ["V6", "V7"],
-      "ours": ["V6", "V7"],
+      "expectedImplemented": ["V21", "V6", "V7"],
+      "ours": ["V21", "V6", "V7"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -188,8 +194,8 @@
     {
       "fixture": "V7 two wires into one input",
       "baseline": ["V20", "V21", "V7"],
-      "expectedImplemented": ["V7"],
-      "ours": ["V7"],
+      "expectedImplemented": ["V20", "V21", "V7"],
+      "ours": ["V20", "V21", "V7"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -197,9 +203,9 @@
     },
     {
       "fixture": "V8 type mismatch",
-      "baseline": ["V20", "V21", "V5"],
-      "expectedImplemented": ["V5"],
-      "ours": ["V5"],
+      "baseline": ["V20", "V21", "V5", "V9"],
+      "expectedImplemented": ["V20", "V21", "V5", "V9"],
+      "ours": ["V20", "V21", "V5", "V9"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -208,8 +214,8 @@
     {
       "fixture": "V9 unwired required input",
       "baseline": ["V21"],
-      "expectedImplemented": [],
-      "ours": [],
+      "expectedImplemented": ["V21"],
+      "ours": ["V21"],
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
@@ -231,8 +237,8 @@
       "expectedImplemented": ["V11"],
       "ours": ["V11"],
       "baselineWarnings": ["V19"],
-      "expectedWarnings": [],
-      "oursWarnings": [],
+      "expectedWarnings": ["V19"],
+      "oursWarnings": ["V19"],
       "ok": true
     },
     {
@@ -241,8 +247,8 @@
       "expectedImplemented": [],
       "ours": [],
       "baselineWarnings": ["V19"],
-      "expectedWarnings": [],
-      "oursWarnings": [],
+      "expectedWarnings": ["V19"],
+      "oursWarnings": ["V19"],
       "ok": true
     },
     {
@@ -276,16 +282,6 @@
       "ok": true
     },
     {
-      "fixture": "clean expands on a json input",
-      "baseline": [],
-      "expectedImplemented": [],
-      "ours": [],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
-      "ok": true
-    },
-    {
       "fixture": "V15 unreachable node",
       "baseline": [],
       "expectedImplemented": [],
@@ -293,16 +289,6 @@
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
-      "ok": true
-    },
-    {
-      "fixture": "clean reachable node",
-      "baseline": [],
-      "expectedImplemented": [],
-      "ours": [],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
       "ok": true
     },
     {
@@ -316,16 +302,6 @@
       "ok": true
     },
     {
-      "fixture": "clean awaitAll with two wired inputs",
-      "baseline": [],
-      "expectedImplemented": [],
-      "ours": [],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
-      "ok": true
-    },
-    {
       "fixture": "V17 unknown config keys",
       "baseline": [],
       "expectedImplemented": [],
@@ -333,16 +309,6 @@
       "baselineWarnings": ["V17"],
       "expectedWarnings": ["V17"],
       "oursWarnings": ["V17"],
-      "ok": true
-    },
-    {
-      "fixture": "clean known config keys",
-      "baseline": [],
-      "expectedImplemented": [],
-      "ours": [],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
       "ok": true
     },
     {
@@ -356,10 +322,100 @@
       "ok": true
     },
     {
-      "fixture": "clean task-sourced input",
+      "fixture": "V19 blocking output into a keyed input",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
+      "baselineWarnings": ["V19"],
+      "expectedWarnings": ["V19"],
+      "oursWarnings": ["V19"],
+      "ok": true
+    },
+    {
+      "fixture": "V20 task count/input/unwired output",
+      "baseline": ["V20"],
+      "expectedImplemented": ["V20"],
+      "ours": ["V20"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V21 end count/output/result",
+      "baseline": ["V21"],
+      "expectedImplemented": ["V21"],
+      "ours": ["V21"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V23 bad agent config",
+      "baseline": ["V23"],
+      "expectedImplemented": ["V23"],
+      "ours": ["V23"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V24 bad onExhausted on a plain wire",
+      "baseline": ["V24"],
+      "expectedImplemented": ["V24"],
+      "ours": ["V24"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V31 invalid roleReview",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V14–V24 and V31",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V19 blocking into the End terminal",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V23/V31 agent config",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V18 two task inputs",
+      "baseline": ["V6"],
+      "expectedImplemented": ["V6"],
+      "ours": ["V6"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],

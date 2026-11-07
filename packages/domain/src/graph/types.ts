@@ -24,6 +24,9 @@ export const resolvedPorts = (
 export const findPort = (ports: readonly Port[] | undefined, portId: string): Port | undefined =>
   ports?.find((port) => port.id === portId)
 
+export const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
 export type AddIssue = (
   code: string,
   message: string,
