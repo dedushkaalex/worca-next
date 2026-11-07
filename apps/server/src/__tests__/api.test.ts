@@ -1,9 +1,10 @@
+import { RunIdSchema, RunNotFound } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
-import { Api } from "../api.ts"
+import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -21,18 +22,22 @@ layer(TestLayer)("worca-next API", (it) => {
     }),
   )
 
-  it.effect("creates a run and reads it back", () =>
-    Effect.gen(function* () {
+  it.effect("creates a run and reads it back", () => {
+    const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
+
+    return Effect.gen(function* () {
       const client = yield* ApiClient
       const created = yield* client.runs.create({ payload: { prompt: "Add /search" } })
       assert.strictEqual(created.status, "queued")
 
       const fetched = yield* client.runs.getById({ params: { id: created.id } })
-      assert.isNotNull(fetched)
-      assert.strictEqual(fetched?.prompt, "Add /search")
+      assert.strictEqual(fetched.prompt, "Add /search")
+
+      const missing = yield* Effect.flip(client.runs.getById({ params: { id: missingId } }))
+      assert.instanceOf(missing, RunNotFound)
 
       const all = yield* client.runs.list()
       assert.strictEqual(all.length, 1)
-    }),
-  )
+    })
+  })
 })

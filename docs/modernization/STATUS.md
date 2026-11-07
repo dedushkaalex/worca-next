@@ -89,3 +89,29 @@ walking skeleton, затем пилот PROVEN.
   into 9 rule functions.
 - Aliases: `@worca-next/*` workspace packages + `tsconfig` paths + Vitest
   `resolve.alias`.
+
+## Coding standard applied (2026-11-07, round 4)
+
+`docs/standards/CODING_STANDARD.md` accepted; Phase A and the first slice of B/C applied:
+
+- Zero-warning policy: `pnpm lint` = gate with the single allowlist
+  `effecttsgo(unstable-api-usage)`; every limit (80 lines/function, 300/file,
+  complexity 10, params 3, statements 15, depth 3) is `error`.
+- Layer ban: `packages/domain/**` cannot import `@worca-next/db`, `effect/http*`,
+  `effect/sql*`, `node:*`.
+- CI: frozen install, `.nvmrc` (24), typecheck, Effect diagnostics, lint gate,
+  format, tests, build; `pnpm verify` is the single pre-push/CI command.
+- Contracts: `Health`, `CreateRunInput`, `RunId`, `RunStatus`, `RunNotFound` moved
+  to `packages/contracts`; graph regexes/kinds/limits are single-sourced there.
+- Errors: `GET /api/runs/:id` now declares `RunNotFound` → 404; handlers only
+  convert unexpected failures to logged defects.
+- DB: `TIMESTAMPTZ` + `CHECK` on status; ISO projection via `to_char`; row schema
+  in its own module.
+- Tests: contracts tests moved to `src/__tests__`; 28 green.
+- Parity: `packages/parity/scripts/graph-differential.mjs` — baseline vs port,
+  **18/18** fixtures match on V1–V9 (baseline oracle: 43/43 tests, 210 ms).
+
+Remaining from the standard: error envelope `{error,message?,code?}` exactness,
+turbo/build outputs (P3), `apps/cli` skeleton, module split under
+`apps/server/src/modules/**`, Stryker/Playwright configs when their first real
+target exists.

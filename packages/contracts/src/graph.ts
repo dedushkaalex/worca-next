@@ -53,9 +53,9 @@ export type GraphNode = Schema.Schema.Type<typeof GraphNodeSchema>
 export type GraphWire = Schema.Schema.Type<typeof GraphWireSchema>
 export type GraphTemplate = Schema.Schema.Type<typeof GraphTemplateSchema>
 
-export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/
-export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/
-export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/
+export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/u
+export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/u
+export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/u
 export const LIMITS = Object.freeze({
   maxNodes: 80,
   maxWires: 200,

@@ -1,6 +1,6 @@
 # ADR-0001: Modular monorepo with Domain-Driven Design
 
-- Status: accepted (2026-11-07)
+- Status: accepted (2026-11-07, enforcement applied in the coding standard)
 - Reference: local `~/coding/bankai` (same stack: Effect 4, oxlint/oxfmt, pglite, pnpm+catalog, lefthook, turbo, `apps/server/src/modules/*`)
 
 ## Context
@@ -52,12 +52,14 @@ application ports or domain events, never domain-to-domain imports.
 
 ### Enforcement
 
-- `import/no-cycle` (error) and layer import bans in `.oxlintrc.json`.
-- `max-lines`, `max-lines-per-function`, `complexity`, `max-params` are `warn`
-  today: a ratchet. They become `error` module by module as contexts are ported
-  (baseline files are far above the limits, and a big-bang refactor is the thing
-  this rewrite is avoiding).
-- `effect-tsgo diagnostics --strict` runs in CI (`pnpm lint:effect`).
+- `import/no-cycle` (error) and `no-restricted-imports` for `packages/domain/src/**`
+  (bans `@worca-next/db`, `effect/http*`, `effect/sql*`, `node:*`).
+- `max-lines` 300, `max-lines-per-function` 80, `complexity` 10, `max-params` 3,
+  `max-statements` 15, `max-depth` 3 — all `error`.
+- `pnpm lint` runs `scripts/lint-gate.mjs`: every diagnostic blocks except the
+  documented allowlist `effecttsgo(unstable-api-usage)`.
+- `pnpm verify` (typecheck + lint gate + `effect-tsgo diagnostics --strict` + tests)
+  is what lefthook pre-push and CI run.
 - Login/no-`any`/no non-null assertion are errors from day one.
 
 ### Tests

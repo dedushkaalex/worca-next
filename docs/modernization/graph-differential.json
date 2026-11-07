@@ -1,0 +1,146 @@
+{
+  "generatedAt": "2026-11-07T19:46:35.932Z",
+  "baseline": {
+    "repo": "worca-cc",
+    "head": "0e006ee4d",
+    "validator": "src/shared/graph/validate.mjs"
+  },
+  "ours": {
+    "package": "@worca-next/domain",
+    "validator": "packages/domain/src/graph/validation.ts",
+    "implemented": ["V1", "V2", "V3", "V4", "V5", "V6", "V7", "V8", "V9"]
+  },
+  "summary": {
+    "fixtures": 18,
+    "failed": 0,
+    "passed": 18
+  },
+  "rows": [
+    {
+      "fixture": "valid graph",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "ok": true
+    },
+    {
+      "fixture": "V1 version",
+      "baseline": ["V1"],
+      "expectedImplemented": ["V1"],
+      "ours": ["V1"],
+      "ok": true
+    },
+    {
+      "fixture": "V1 empty nodes",
+      "baseline": ["V1", "V20", "V21"],
+      "expectedImplemented": ["V1"],
+      "ours": ["V1"],
+      "ok": true
+    },
+    {
+      "fixture": "V1 wires not array",
+      "baseline": ["V1", "V20", "V21", "V9"],
+      "expectedImplemented": ["V1", "V9"],
+      "ours": ["V1", "V9"],
+      "ok": true
+    },
+    {
+      "fixture": "V2 duplicate node id",
+      "baseline": ["V2", "V20"],
+      "expectedImplemented": ["V2"],
+      "ours": ["V2"],
+      "ok": true
+    },
+    {
+      "fixture": "V2 bad node id",
+      "baseline": ["V2", "V5", "V9"],
+      "expectedImplemented": ["V2", "V5", "V9"],
+      "ours": ["V2", "V5", "V9"],
+      "ok": true
+    },
+    {
+      "fixture": "V3 unknown kind",
+      "baseline": ["V20", "V3"],
+      "expectedImplemented": ["V3"],
+      "ours": ["V3"],
+      "ok": true
+    },
+    {
+      "fixture": "V3 agent missing key",
+      "baseline": ["V3"],
+      "expectedImplemented": ["V3"],
+      "ours": ["V3"],
+      "ok": true
+    },
+    {
+      "fixture": "V3 task with key",
+      "baseline": ["V3"],
+      "expectedImplemented": ["V3"],
+      "ours": ["V3"],
+      "ok": true
+    },
+    {
+      "fixture": "V4 unknown agent key",
+      "baseline": ["V20", "V21", "V4"],
+      "expectedImplemented": ["V4"],
+      "ours": ["V4"],
+      "ok": true
+    },
+    {
+      "fixture": "V4 placeable false",
+      "baseline": ["V4"],
+      "expectedImplemented": ["V4"],
+      "ours": ["V4"],
+      "ok": true
+    },
+    {
+      "fixture": "V5 wire unknown node",
+      "baseline": ["V20", "V21", "V5", "V9"],
+      "expectedImplemented": ["V5", "V9"],
+      "ours": ["V5", "V9"],
+      "ok": true
+    },
+    {
+      "fixture": "V5 wire undeclared port",
+      "baseline": ["V20", "V21", "V5", "V9"],
+      "expectedImplemented": ["V5", "V9"],
+      "ours": ["V5", "V9"],
+      "ok": true
+    },
+    {
+      "fixture": "V6 duplicate wire id",
+      "baseline": ["V6"],
+      "expectedImplemented": ["V6"],
+      "ours": ["V6"],
+      "ok": true
+    },
+    {
+      "fixture": "V6 duplicate pair",
+      "baseline": ["V21", "V6", "V7"],
+      "expectedImplemented": ["V6", "V7"],
+      "ours": ["V6", "V7"],
+      "ok": true
+    },
+    {
+      "fixture": "V7 two wires into one input",
+      "baseline": ["V20", "V21", "V7"],
+      "expectedImplemented": ["V7"],
+      "ours": ["V7"],
+      "ok": true
+    },
+    {
+      "fixture": "V8 type mismatch",
+      "baseline": ["V20", "V21", "V5"],
+      "expectedImplemented": ["V5"],
+      "ours": ["V5"],
+      "ok": true
+    },
+    {
+      "fixture": "V9 unwired required input",
+      "baseline": ["V21"],
+      "expectedImplemented": [],
+      "ours": [],
+      "ok": true
+    }
+  ]
+}

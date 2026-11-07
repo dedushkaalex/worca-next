@@ -12,10 +12,7 @@ pre-commit:
       stage_fixed: true
 
 pre-push:
-  parallel: true
+  parallel: false
   jobs:
-    - name: typecheck
-      run: pnpm typecheck
-
-    - name: lint:effect
-      run: pnpm lint:effect
+    - name: verify
+      run: pnpm verify

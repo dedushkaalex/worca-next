@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { Schema } from "effect"
-import { GraphTemplateSchema, NODE_ID_RE, PORT_ID_RE, WIRE_ID_RE } from "../src/graph.ts"
+import { GraphTemplateSchema, NODE_ID_RE, PORT_ID_RE, WIRE_ID_RE } from "../graph.ts"
 
 const valid = {
   version: 2 as const,

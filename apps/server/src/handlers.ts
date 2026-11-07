@@ -1,8 +1,15 @@
+import { RunNotFound } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { newRun } from "@worca-next/domain"
-import { Effect, Option } from "effect"
+import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-import { Api } from "./api.ts"
+import { Api } from "./api/index.ts"
+
+const asDefect = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A> =>
+  effect.pipe(
+    Effect.tapCause((cause) => Effect.logError(cause)),
+    Effect.orDie,
+  )
 
 export const SystemHandlers = HttpApiBuilder.group(Api, "system", (handlers) =>
   Effect.succeed(
@@ -15,23 +22,21 @@ export const RunsHandlers = HttpApiBuilder.group(
   "runs",
   Effect.fn(function* (handlers) {
     const repository = yield* RunsRepository
+
     return handlers.handleAll({
       create: ({ payload }) =>
-        Effect.sync(() => newRun(payload.prompt)).pipe(
-          Effect.tap((run) => repository.insert(run)),
-          Effect.orDie,
+        asDefect(
+          Effect.sync(() => newRun(payload.prompt)).pipe(
+            Effect.tap((run) => repository.insert(run)),
+          ),
         ),
       getById: ({ params }) =>
-        repository.findById(params.id).pipe(
-          Effect.map((found) =>
-            Option.match(found, {
-              onNone: () => null,
-              onSome: (run) => run,
-            }),
+        asDefect(repository.findById(params.id)).pipe(
+          Effect.flatMap((found) =>
+            Effect.fromOption(found, () => new RunNotFound({ id: params.id })),
           ),
-          Effect.orDie,
         ),
-      list: () => repository.list.pipe(Effect.orDie),
+      list: () => asDefect(repository.list),
     })
   }),
 )

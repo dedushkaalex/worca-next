@@ -10,7 +10,7 @@
     "pedantic": "warn"
   },
   "rules": {
-    "worca/padding-around-multiline-statements": "warn",
+    "worca/padding-around-multiline-statements": "error",
     "curly": ["error", "all"],
     "eqeqeq": ["error", "always"],
     "no-console": [
@@ -34,7 +34,7 @@
     "prefer-const": "error",
     "prefer-template": "error",
     "complexity": [
-      "warn",
+      "error",
       {
         "max": 10
       }
@@ -46,7 +46,7 @@
       }
     ],
     "max-lines": [
-      "warn",
+      "error",
       {
         "max": 300,
         "skipBlankLines": true,
@@ -74,7 +74,7 @@
       }
     ],
     "max-statements": [
-      "warn",
+      "error",
       {
         "max": 15
       }
@@ -110,7 +110,8 @@
     ],
     "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/prefer-module": "error",
-    "unicorn/prefer-node-protocol": "error"
+    "unicorn/prefer-node-protocol": "error",
+    "typescript/prefer-readonly-parameter-types": "off"
   },
   "ignorePatterns": [
     "**/dist/**",
@@ -139,6 +140,56 @@
         "typescript/strict-boolean-expressions": "off",
         "typescript/prefer-readonly-parameter-types": "off",
         "typescript/strict-void-return": "off"
+      }
+    },
+    {
+      "files": ["scripts/**/*.{js,mjs}", "tools/**/*.{js,mjs,ts}"],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/strict-void-return": "off",
+        "no-console": "off"
+      }
+    },
+    {
+      "files": ["packages/domain/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@worca-next/db",
+                  "@worca-next/server",
+                  "effect/http",
+                  "effect/http/*",
+                  "effect/sql",
+                  "effect/sql/*",
+                  "node:*"
+                ],
+                "message": "domain is pure: no SQL/HTTP/Node imports; put the adapter in apps/server or packages/db"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/*/scripts/**/*.{js,mjs}"],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "max-params": "off",
+        "no-console": "off",
+        "worca/padding-around-multiline-statements": "off"
       }
     }
   ]

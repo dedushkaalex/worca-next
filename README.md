@@ -3,8 +3,8 @@
 Private rewrite of [worca-cc](https://github.com/SinishaDjukic/worca-cc): a
 deterministic multi-agent pipeline product (backend, CLI, web UI).
 
-**Status:** P0 complete (contracts + parity harness spec), P1 next. The plan,
-decisions, baseline contracts and proof methodology live in `docs/modernization/`.
+**Status:** P2 walking skeleton — contracts, graph domain, PGlite/PG repository and
+Effect `HttpApi` server with tests. Coding standard and research: `docs/standards/`.
 
 ## Stack (pinned)
 
@@ -13,19 +13,19 @@ decisions, baseline contracts and proof methodology live in `docs/modernization/
 - **React 19.3.1 + Vite 8.3.6 + TypeScript 7.0.2 + shadcn/ui**
 - **Tests:** Vitest 5.1.0 + `@effect/vitest`, Playwright 1.65.0, Stryker 10.1.1
 - **Lint/format:** oxlint 1.92.0, oxfmt 0.77.0
-- **Runtime:** Node 24 LTS; **pnpm** 10.33
+- **Runtime:** Node 24 LTS (`.nvmrc`); package `engines` stays `>=22.19`; **pnpm** 10.33
 
 ## Layout
 
 ```
-apps/server      Effect HttpApi + WebSocket + static UI
-apps/cli         effect/cli (bin: worca)
-apps/web         React 19 + Vite 8 + shadcn/ui
-packages/contracts  Effect Schema: API, events, file formats
-packages/core       graph, scheduler, executor, run state machine
-packages/db         Postgres/PGlite schema, migrations
-packages/engines    claude/codex/copilot/cursor adapters + mock
-packages/parity     old-vs-new comparators
+apps/server      Effect HttpApi + WebSocket + static UI (walking skeleton now)
+apps/cli         effect/cli (planned, P3)
+apps/web         React 19 + Vite 8 + shadcn/ui (planned, P6)
+packages/contracts  Effect Schema: API, events, file formats, ids, errors
+packages/domain     pure domain: graph validation, run entity/policy
+packages/db         Postgres/PGlite layers, migrations, repositories
+packages/parity     old-vs-new comparators (graph differential works)
+packages/engines    claude/codex/copilot/cursor adapters + mock (planned, P4)
 ```
 
 ## Read first
@@ -34,6 +34,8 @@ packages/parity     old-vs-new comparators
 - `docs/modernization/CONTRACTS.md` — baseline contracts (465 routes, 75 tables, CLI, formats)
 - `docs/modernization/PARITY_HARNESS.md` — how equivalence is proven
 - `docs/modernization/STATUS.md` — current progress
+- `docs/standards/CODING_STANDARD.md` — accepted coding standard
+- `docs/standards/research/` — billing-service and worca-next/bankai research
 
 ## License
 

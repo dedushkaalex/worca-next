@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "effect-tsgo tsc -p tsconfig.json",
-    "lint": "effect-tsgo oxlint .",
+    "lint": "node scripts/lint-gate.mjs",
     "lint:fix": "effect-tsgo oxlint --fix .",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
@@ -15,7 +15,9 @@
     "typecheck:vanilla": "tsc -p tsconfig.json",
     "check:file": "node scripts/check-file.mjs",
     "prepare": "lefthook install",
-    "lint:effect": "effect-tsgo diagnostics --project tsconfig.json --strict"
+    "lint:effect": "effect-tsgo diagnostics --project tsconfig.json --strict",
+    "lint:raw": "effect-tsgo oxlint .",
+    "verify": "pnpm typecheck && pnpm lint && pnpm lint:effect && pnpm test"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",

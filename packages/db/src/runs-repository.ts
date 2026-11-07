@@ -1,24 +1,23 @@
-import { Run, RunId, RunStatus } from "@worca-next/domain"
+import { RunIdSchema, type RunId } from "@worca-next/contracts"
+import { Run } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import type { SqlError } from "effect/sql/SqlError"
+import { RunRow } from "./runs-row.ts"
 
-class RunRow extends Schema.Class<RunRow>("RunRow")({
-  id: Schema.String,
-  prompt: Schema.NonEmptyString,
-  status: RunStatus,
-  created_at: Schema.DateTimeUtcFromString,
-}) {}
+const RUN_COLUMNS = `id, prompt, status,
+  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`
 
-const toRun = (row: RunRow): Run =>
-  new Run({
-    id: Schema.decodeSync(RunId)(row.id),
-    prompt: row.prompt,
-    status: row.status,
-    createdAt: row.created_at,
+const decodeRow = (row: unknown): Run => {
+  const decoded = Schema.decodeUnknownSync(RunRow)(row)
+
+  return new Run({
+    id: Schema.decodeSync(RunIdSchema)(decoded.id),
+    prompt: decoded.prompt,
+    status: decoded.status,
+    createdAt: decoded.created_at,
   })
-
-const decodeRow = (row: unknown): Run => toRun(Schema.decodeUnknownSync(RunRow)(row))
+}
 
 export class RunsRepository extends Context.Service<
   RunsRepository,
@@ -42,7 +41,7 @@ export class RunsRepository extends Context.Service<
 
       const findById = Effect.fn("RunsRepository.findById")((id: RunId) =>
         Effect.gen(function* () {
-          const rows = yield* sql`SELECT id, prompt, status, created_at FROM runs WHERE id = ${id}`
+          const rows = yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs WHERE id = ${id}`
           const row = rows[0]
 
           return row === undefined ? Option.none<Run>() : Option.some(decodeRow(row))
@@ -51,7 +50,7 @@ export class RunsRepository extends Context.Service<
 
       const list = Effect.gen(function* () {
         const rows =
-          yield* sql`SELECT id, prompt, status, created_at FROM runs ORDER BY created_at DESC`
+          yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs ORDER BY created_at DESC`
 
         return rows.map((row) => decodeRow(row))
       })

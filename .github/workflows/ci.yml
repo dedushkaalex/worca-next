@@ -19,36 +19,24 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Detect lockfile
-        id: lock
-        run: echo "exists=$([ -f pnpm-lock.yaml ] && echo yes || echo no)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@v4
-        if: steps.lock.outputs.exists == 'yes'
         with:
           version: 10.33.0
       - uses: actions/setup-node@v4
-        if: steps.lock.outputs.exists == 'yes'
         with:
-          node-version: 24
+          node-version-file: .nvmrc
           cache: pnpm
       - name: Install
-        if: steps.lock.outputs.exists == 'yes'
         run: pnpm install --frozen-lockfile
       - name: Typecheck (tsc 7)
-        if: steps.lock.outputs.exists == 'yes'
         run: pnpm run typecheck
-      - name: Lint (oxlint)
-        if: steps.lock.outputs.exists == 'yes'
+      - name: Effect diagnostics (strict)
+        run: pnpm run lint:effect
+      - name: Lint (oxlint + zero-warning gate)
         run: pnpm run lint
       - name: Format check (oxfmt)
-        if: steps.lock.outputs.exists == 'yes'
         run: pnpm run format:check
       - name: Test (vitest)
-        if: steps.lock.outputs.exists == 'yes'
         run: pnpm run test
       - name: Build
-        if: steps.lock.outputs.exists == 'yes'
         run: pnpm run build
-      - name: Skeleton notice
-        if: steps.lock.outputs.exists != 'yes'
-        run: echo "::notice::pnpm-lock.yaml отсутствует — полный CI включится в P1 после pnpm install"

@@ -4,7 +4,7 @@ import { Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
 import { createServer } from "node:http"
-import { Api } from "./api.ts"
+import { Api } from "./api/index.ts"
 import { RunsHandlers, SystemHandlers } from "./handlers.ts"
 
 export const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(

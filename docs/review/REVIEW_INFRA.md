@@ -24,8 +24,8 @@ sych review --repo . --base origin/main --head HEAD --models fake --format markd
 
 ### 2. CI gate (GitHub Actions)
 
-- `.github/workflows/ci.yml` — typecheck (tsc 7), lint (oxlint), format check
-  (oxfmt), tests (vitest), build. Active once `pnpm-lock.yaml` exists (P1).
+- `.github/workflows/ci.yml` — install (`--frozen-lockfile`), typecheck (tsc 7),
+  Effect diagnostics, the zero-warning lint gate, format check, tests, build.
 - `.github/workflows/sych-review.yml` — Sych CLI on every PR, markdown result
   posted as one sticky comment. Advisory (`continue-on-error`) until Sych is
   > = 1.0 and a real-model profile is configured.
@@ -53,7 +53,7 @@ decide model budgets; it needs public TLS and a GitHub App registration.
 - PRs require green CI. Sych is advisory but its findings must be addressed or
   answered in the PR description.
 - Secrets never enter the repo: `SYCH_OPENROUTER_API_KEY` only from CI secrets
-  or the local shell; `.psych-data/`, `.sych-output/` are gitignored.
+  or the local shell; `.sych-data/`, `.sych-output/` are gitignored.
 
 ## Which model does the review use?
 
