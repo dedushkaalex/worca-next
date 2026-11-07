@@ -27,6 +27,12 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.2 — done:** PR #2 (squash `merge-коммит`); V10–V13 портированы, parity
+дифференциал **23/23** на V1–V13; реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`; CI sych-джоб с реальным
+профилем зелёный. Агенты (3 шт.) писали независимые модули, Lead собрал
+интеграцию и исправил findings двухосевого ревью.
+
 **T1.1 — done:** PR #1 (squash `12b0e12`); реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope`, `CompleteForScope`; two-axis review findings fixed;
 `pnpm verify` + single-source guard green.
@@ -34,7 +40,7 @@
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
-| T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M |
+| T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M · **done (PR #2)** |
 | T1.3 | Домен: V14–V18 (loop entry, OR/AND, wire-правила) + фикстуры | T1.2 | M |
 | T1.4 | Домен: V19–V24 и V31 (sessions, role reviews) + фикстуры | T1.3 | M |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
