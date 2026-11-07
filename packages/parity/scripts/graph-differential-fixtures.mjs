@@ -6,7 +6,7 @@
 const IMPLEMENTED = new Set(
   Array.from({ length: 24 }, (_, i) => `V${i + 1}`)
     .filter((code) => code !== "V22")
-    .concat("V31", "V25", "V26", "V27", "V28", "V29", "V30"),
+    .concat("V25", "V26", "V27", "V28", "V29", "V30", "V31"),
 )
 
 const md = (id, required = false) => ({ id, type: "md", required })
@@ -254,7 +254,7 @@ const fixtures = [
     ...SRC_BLOCKING,
   }),
   fx("clean V23/V31 agent config", tplV23Clean),
-  fx("clean V18 two task inputs", plus([], [wire("w2", "n_task", "task", "n_agent", "docs")]), {
+  fx("clean V18 two task inputs", plus([], [wire("w3", "n_task", "task", "n_agent", "docs")]), {
     n_agent: ports([md("task", true), md("docs")], PLAN),
   }),
 ]

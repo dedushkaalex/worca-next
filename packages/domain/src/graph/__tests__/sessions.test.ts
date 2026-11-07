@@ -171,6 +171,33 @@ describe("sessionsOf", () => {
     expect(session?.exitWires).toEqual(["w3"])
     expect(session?.entryWires).toEqual([])
   })
+
+  it("marks a loop wire that crosses the closure", () => {
+    const nodes = [
+      node("n_a", "agent", { session: SID }),
+      node("n_b", "agent", { session: SID }),
+      node("n_c", "agent"),
+    ]
+    const wires = [
+      wire({ id: "w1", from: "n_a", to: "n_b" }),
+      wire({ id: "w2", from: "n_b", to: "n_c" }),
+      wire({ id: "w3", from: "n_c", to: "n_b", toPort: "back" }),
+    ]
+    const entries = {
+      n_a: ports({ outputs: [port("out", "md")] }),
+      n_b: ports({
+        inputs: [port("in", "md"), port("back", "md", { loop: true })],
+        outputs: [port("out", "md", { when: "blocking" })],
+      }),
+      n_c: ports({
+        inputs: [port("in", "md", { loop: true })],
+        outputs: [port("out", "md", { when: "blocking" })],
+      }),
+    }
+    const [session] = sessionsOf(model({ nodes, wires, entries }))
+
+    expect(session?.crossingLoops).toEqual(["w2", "w3"])
+  })
 })
 
 describe("consecutiveIssue", () => {
@@ -220,32 +247,5 @@ describe("consecutiveIssue", () => {
       a: "n_a",
       b: "n_b",
     })
-  })
-
-  it("marks a loop wire that crosses the closure", () => {
-    const nodes = [
-      node("n_a", "agent", { session: SID }),
-      node("n_b", "agent", { session: SID }),
-      node("n_c", "agent"),
-    ]
-    const wires = [
-      wire({ id: "w1", from: "n_a", to: "n_b" }),
-      wire({ id: "w2", from: "n_b", to: "n_c" }),
-      wire({ id: "w3", from: "n_c", to: "n_b", toPort: "back" }),
-    ]
-    const entries = {
-      n_a: ports({ outputs: [port("out", "md")] }),
-      n_b: ports({
-        inputs: [port("in", "md"), port("back", "md", { loop: true })],
-        outputs: [port("out", "md", { when: "blocking" })],
-      }),
-      n_c: ports({
-        inputs: [port("in", "md", { loop: true })],
-        outputs: [port("out", "md", { when: "blocking" })],
-      }),
-    }
-    const [session] = sessionsOf(model({ nodes, wires, entries }))
-
-    expect(session?.crossingLoops).toEqual(["w2", "w3"])
   })
 })

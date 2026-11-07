@@ -57,7 +57,9 @@ const checkWireConfig = (wires: readonly GraphWire[], add: AddIssue): void => {
   }
 }
 
-/** V17 (sessions): report every `template.sessions[sid]` key outside the vocabulary. */
+/** V17 (sessions): for every DERIVED session, report every `template.sessions[sid]`
+ *  key outside the vocabulary. Baseline parity: an entry no agent references
+ *  forms no session and is not diagnosed here. */
 const checkSessionConfig = (
   input: {
     readonly sessions: readonly SessionSpec[]

@@ -181,7 +181,7 @@ const sessionFixtures = [
       ...valid,
       nodes: [...valid.nodes, sessionAgent("n_t1", SID_ONE), sessionAgent("n_t2", SID_ONE)],
       wires: [...valid.wires, wire("wt1", "n_t1", "out", "n_t2", "in")],
-      sessions: { s_aaaaaaa1: { mode: "sometimes", label: "", hostModel: "  ", hostEffort: 5 } },
+      sessions: { [SID_ONE]: { mode: "sometimes", label: "", hostModel: "  ", hostEffort: 5 } },
     },
     {
       n_t1: ports([], [out("out", "md")]),
@@ -194,11 +194,28 @@ const sessionFixtures = [
       ...valid,
       nodes: [...valid.nodes, sessionAgent("n_u1", SID_ONE), sessionAgent("n_u2", SID_ONE)],
       wires: [...valid.wires, wire("wu1", "n_u1", "out", "n_u2", "in")],
-      sessions: { s_aaaaaaa1: { label: "Pair", wat: true } },
+      sessions: { [SID_ONE]: { label: "Pair", wat: true } },
     },
     {
       n_u1: ports([], [out("out", "md")]),
       n_u2: ports([md("in")], PLAN),
+    },
+  ),
+  fx("orphan session settings are ignored (baseline parity)", {
+    ...valid,
+    sessions: { [SID_ONE]: { wat: true } },
+  }),
+  fx(
+    "non-object sessions map is ignored (baseline parity)",
+    {
+      ...valid,
+      nodes: [...valid.nodes, sessionAgent("n_o1", SID_ONE), sessionAgent("n_o2", SID_ONE)],
+      wires: [...valid.wires, wire("wo1", "n_o1", "out", "n_o2", "in")],
+      sessions: [],
+    },
+    {
+      n_o1: ports([], [out("out", "md")]),
+      n_o2: ports([md("in")], PLAN),
     },
   ),
   fx(
@@ -230,7 +247,7 @@ const sessionFixtures = [
       nodes: [...valid.nodes, sessionAgent("n_k1", SID_ONE), sessionAgent("n_k2", SID_ONE)],
       wires: [...valid.wires, wire("wk1", "n_k1", "out", "n_k2", "in")],
       sessions: {
-        s_aaaaaaa1: { label: "Pair", mode: "shared", hostModel: "m", hostEffort: "high" },
+        [SID_ONE]: { label: "Pair", mode: "shared", hostModel: "m", hostEffort: "high" },
       },
     },
     {

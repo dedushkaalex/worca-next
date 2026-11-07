@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:12:55.367Z",
+  "generatedAt": "2026-11-07T23:27:15.264Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -32,19 +32,19 @@
       "V21",
       "V23",
       "V24",
-      "V31",
       "V25",
       "V26",
       "V27",
       "V28",
       "V29",
-      "V30"
+      "V30",
+      "V31"
     ]
   },
   "summary": {
-    "fixtures": 51,
+    "fixtures": 53,
     "failed": 0,
-    "passed": 51
+    "passed": 53
   },
   "rows": [
     {
@@ -419,9 +419,9 @@
     },
     {
       "fixture": "clean V18 two task inputs",
-      "baseline": ["V6"],
-      "expectedImplemented": ["V6"],
-      "ours": ["V6"],
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
@@ -525,6 +525,26 @@
       "baselineWarnings": ["V17"],
       "expectedWarnings": ["V17"],
       "oursWarnings": ["V17"],
+      "ok": true
+    },
+    {
+      "fixture": "orphan session settings are ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "non-object sessions map is ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {

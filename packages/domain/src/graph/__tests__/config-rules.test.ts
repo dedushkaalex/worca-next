@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest"
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
 import { KNOWN_NODE_CONFIG, KNOWN_WIRE_CONFIG } from "@worca-next/contracts"
 import { checkUnknownConfig } from "../config-rules.ts"
-import { settingsOf, type SessionSpec } from "../sessions.ts"
+import type { SessionSpec } from "../sessions.ts"
+import { spec } from "./session-fixtures.ts"
 import { addIssue, asNodes } from "../rules.ts"
 import type { Issue } from "../types.ts"
 
@@ -23,18 +24,6 @@ const wire = (id: string, config?: Readonly<Record<string, unknown>>): GraphWire
   from: { node: "n_agent", port: "out" },
   to: { node: "n_end", port: "result" },
   ...(config === undefined ? {} : { config }),
-})
-
-const sessionSpec = (sid: string, members: readonly string[]): SessionSpec => ({
-  sid,
-  members,
-  closure: members,
-  flows: [],
-  internalWires: [],
-  entryWires: [],
-  exitWires: [],
-  crossingLoops: [],
-  settings: settingsOf(null),
 })
 
 const configOf = (keys: ReadonlySet<string>): Readonly<Record<string, boolean>> =>
@@ -133,7 +122,7 @@ describe("checkUnknownConfig (V17) session settings", () => {
     const issues = collect({
       nodes: [],
       wires: [],
-      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      sessions: [spec("s_aaaaaaa1", ["n_a", "n_b"])],
       settings: { s_aaaaaaa1: { label: "Pair", wat: true } },
     })
 
@@ -150,7 +139,7 @@ describe("checkUnknownConfig (V17) session settings", () => {
     const issues = collect({
       nodes: [],
       wires: [],
-      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      sessions: [spec("s_aaaaaaa1", ["n_a", "n_b"])],
       settings: {
         s_aaaaaaa1: { label: "Pair", mode: "shared", hostModel: "m", hostEffort: "high" },
       },
@@ -163,7 +152,7 @@ describe("checkUnknownConfig (V17) session settings", () => {
     const issues = collect({
       nodes: [],
       wires: [],
-      sessions: [sessionSpec("s_aaaaaaa1", ["n_a", "n_b"])],
+      sessions: [spec("s_aaaaaaa1", ["n_a", "n_b"])],
       settings: { s_bbbbbbb2: { wat: true }, s_aaaaaaa1: "nope" },
     })
 
