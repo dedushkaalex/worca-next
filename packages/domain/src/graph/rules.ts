@@ -7,6 +7,8 @@ import {
   type Port,
 } from "@worca-next/contracts"
 import { runLoopChecks } from "./loop-checks.ts"
+import { classifyLoops } from "./loops.ts"
+import { runSemanticChecks } from "./semantic-checks.ts"
 import type { AddIssue, Issue, PortsResolution, ValidationLimits } from "./types.ts"
 
 export type { AddIssue } from "./types.ts"
@@ -315,5 +317,8 @@ export const runChecks = (
   checkSingleInbound(wires, add)
   checkWireTypes({ wires, portsOf }, add)
   checkRequiredInputs({ nodes, portsOf, wiredInputs }, add)
-  runLoopChecks({ nodes, wires, portsOf, wiredInputs, limits }, add)
+  const loops = classifyLoops(nodes, wires, portsOf)
+
+  runLoopChecks({ nodes, wires, portsOf, wiredInputs, limits, loops }, add)
+  runSemanticChecks({ nodes, wires, portsOf, wiredInputs, loops }, add)
 }

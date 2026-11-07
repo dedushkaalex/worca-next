@@ -19,6 +19,9 @@ export type {
 } from "./types.ts"
 export { DEFAULT_LIMITS } from "./types.ts"
 
+/** Baseline rule levels: V15–V18 are warnings (the graph is legal, but suspicious). */
+const WARNING_CODES: ReadonlySet<string> = new Set(["V15", "V16", "V17", "V18"])
+
 interface GraphContext {
   readonly tpl: Record<string, unknown>
   readonly limits: ValidationLimits
@@ -80,8 +83,9 @@ const collect = (
 
 /**
  * Deterministic v2 graph validator. Pure: never throws on a malformed template,
- * collects every issue. Codes mirror the baseline V1–V13: V1–V9 structural,
- * V10/V11 loop budgets and entry, V12 flow cards, V13 verdict/budget wiring.
+ * collects every issue. Codes mirror the baseline V1–V18: V1–V9 structural,
+ * V10/V11 loop budgets and entry, V12 flow cards, V13 verdict/budget wiring,
+ * V14–V18 semantic warnings/errors.
  */
 export function validateGraph(
   template: unknown,
@@ -97,7 +101,17 @@ export function validateGraph(
     return { ok: false, errors, warnings }
   }
 
-  collect({ template, portsFn, opts }, addIssue(errors))
+  const add: AddIssue = (code, message, extra) => {
+    const issue: Issue = { code, message, ...extra }
+
+    if (WARNING_CODES.has(code)) {
+      warnings.push(issue)
+    } else {
+      errors.push(issue)
+    }
+  }
+
+  collect({ template, portsFn, opts }, add)
 
   return { ok: errors.length === 0, errors, warnings }
 }

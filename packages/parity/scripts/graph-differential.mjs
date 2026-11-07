@@ -8,9 +8,7 @@ import { pathToFileURL } from "node:url"
 const here = import.meta.dirname
 const repoRoot = resolve(here, "../../..")
 const legacyRoot = resolve(repoRoot, "..")
-
 const baseline = await import(pathToFileURL(resolve(legacyRoot, "src/shared/graph/validate.mjs")))
-
 const ours = await import(
   pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/validation.ts"))
 )
@@ -29,38 +27,43 @@ const IMPLEMENTED = new Set([
   "V11",
   "V12",
   "V13",
+  "V14",
+  "V15",
+  "V16",
+  "V17",
+  "V18",
 ])
 
 const md = (id, required = false) => ({ id, type: "md", required })
+/** An input port with any extra declaration flags (`expands`, `loop`, `synthetic`). */
+const port = (id, type, extra = {}) => ({ id, type, ...extra })
 const out = (id, type, when) => (when === undefined ? { id, type } : { id, type, when })
 
-/** One fixture port set, shared by both validators (see the per-side adapters
- *  below). `meta` is present on every resolved node — the baseline's `metaOf()`
- *  is the whole resolved object, so it is non-null for every ported node too. */
-const ports = (inputs, outputs, meta = {}) => ({
-  known: true,
-  ported: true,
-  inputs,
-  outputs,
-  meta,
-})
+/** One fixture port set shared by both validators. Every resolved node carries
+ *  `meta`; the baseline adapter below flattens it because its `metaOf()` IS the
+ *  resolved object, so its rules read placeable/verdict at the top level. */
+const ports = (inputs, outputs, meta = {}) => ({ known: true, ported: true, inputs, outputs, meta })
+const agentPorts = (inputs, outputs, meta) => ({ n_agent: ports(inputs, outputs, meta) })
+const PLAN = [out("plan", "md")]
+const BLOCKING_OUT = [out("out", "md", "blocking")]
 
 const PORTS = {
   n_task: ports([], [out("task", "md")]),
   n_end: ports([md("result", true)], []),
-  n_agent: ports([md("task", true)], [out("plan", "md")]),
+  n_agent: ports([md("task", true)], PLAN),
   n_script: ports([], [out("report", "json")]),
 }
 
 const task = { id: "n_task", kind: "task", x: 0, y: 0 }
 const end = { id: "n_end", kind: "end", x: 200, y: 0 }
 const agent = { id: "n_agent", kind: "agent", key: "planner", x: 100, y: 0 }
+const scriptNode = { id: "n_script", kind: "script", key: "report", x: 300, y: 0 }
+const isoNode = { id: "n_iso", kind: "agent", key: "iso", x: 300, y: 0 }
+const srcNode = { id: "n_src", kind: "agent", key: "src", x: 300, y: 0 }
+const peer = (id) => ({ id, kind: "agent", key: id.slice(2), x: 300, y: 0 })
 
-const wire = (id, from, fromPort, to, toPort) => ({
-  id,
-  from: { node: from, port: fromPort },
-  to: { node: to, port: toPort },
-})
+/** Wire from node `f` port `fp` to node `t` port `tp`. */
+const wire = (id, f, fp, t, tp) => ({ id, from: { node: f, port: fp }, to: { node: t, port: tp } })
 
 const valid = {
   version: 2,
@@ -71,44 +74,40 @@ const valid = {
   ],
 }
 
-// ── Loop fixtures: two agent nodes in one 2-cycle, hung off the valid trunk so
-// the baseline's V20/V21 card-count rules stay quiet. ──
-const loopAgent = (id) => ({ id, kind: "agent", key: id.slice(2), x: 300, y: 0 })
+// Loop fixtures: a 2-cycle hung off the trunk; the w5 seed keeps it reachable
+// from the task entry, so V15 stays quiet.
 const loopTemplate = {
   ...valid,
-  nodes: [...valid.nodes, loopAgent("n_a"), loopAgent("n_b")],
+  nodes: [...valid.nodes, peer("n_a"), peer("n_b")],
   wires: [
     ...valid.wires,
     wire("w3", "n_a", "out", "n_b", "in"),
     wire("w4", "n_b", "out", "n_a", "in"),
+    wire("w5", "n_task", "task", "n_a", "seed"),
   ],
 }
 
-/** Neither output is `when:'blocking'`, so no wire carries a loop budget: V10. */
+/** No `when:'blocking'` output, so no wire carries a loop budget: V10. */
 const plainCyclePorts = {
-  n_a: ports([md("in")], [out("out", "md")]),
+  n_a: ports([md("in"), md("seed")], [out("out", "md")]),
   n_b: ports([md("in")], [out("out", "md")]),
 }
 
-/**
- * Ports for the 2-cycle fixtures. `startable` decides whether the first agent's
- * required input is fed from outside the cycle (clean loop) or from inside it
- * (every member waits on the other -> V11 deadlock).
- */
+/** `startable` feeds n_a's required input from outside the cycle (clean) or leaves
+ *  it on the cycle's inner wire (every member waits on the other -> V11 deadlock). */
 const blockingCyclePorts = (startable) => ({
-  n_a: ports([md("in", startable)], [out("out", "md", "blocking")], {
-    verdict: true,
-  }),
-  n_b: ports([md("in", true)], [out("out", "md", "blocking")], { verdict: true }),
+  n_a: ports([md("in", startable), md("seed")], BLOCKING_OUT, { verdict: true }),
+  n_b: ports([md("in", true)], BLOCKING_OUT, { verdict: true }),
 })
 
 const andNode = { id: "n_and", kind: "and", config: { arity: 99 }, x: 300, y: 0 }
-const gateInputs = Array.from({ length: 8 }, (_, index) => ({
-  id: `in${index + 1}`,
-  type: "any",
-  required: true,
-}))
+const gateInputs = Array.from({ length: 8 }, (_, i) =>
+  port(`in${i + 1}`, "any", { required: true }),
+)
+const isoPorts = { n_iso: ports([md("in")], [out("out", "md")]) }
+const expands = (type) => port("task", type, { required: true, expands: true })
 
+/** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?]>} */
 const fixtures = [
   ["valid graph", valid],
   ["V1 version", { ...valid, version: 1 }],
@@ -124,11 +123,7 @@ const fixtures = [
     valid,
     { n_agent: { known: false, ported: false, inputs: [], outputs: [] } },
   ],
-  [
-    "V4 placeable false",
-    valid,
-    { n_agent: ports([md("task", true)], [out("plan", "md")], { placeable: false }) },
-  ],
+  ["V4 placeable false", valid, agentPorts([md("task", true)], PLAN, { placeable: false })],
   [
     "V5 wire unknown node",
     { ...valid, wires: [wire("w1", "n_missing", "task", "n_end", "result")] },
@@ -152,11 +147,7 @@ const fixtures = [
   ],
   [
     "V8 type mismatch",
-    {
-      ...valid,
-      nodes: [task, { ...end, kind: "end" }],
-      wires: [wire("w1", "n_task", "task", "n_script", "report")],
-    },
+    { ...valid, nodes: [task, end], wires: [wire("w1", "n_task", "task", "n_script", "report")] },
   ],
   ["V9 unwired required input", { ...valid, wires: [valid.wires[0]] }],
   ["V10 budget-free cycle", loopTemplate, plainCyclePorts],
@@ -170,53 +161,149 @@ const fixtures = [
   [
     "V13 verdict-less blocking output and maxCycles on a plain wire",
     { ...valid, wires: [{ ...valid.wires[0], config: { maxCycles: 5 } }, valid.wires[1]] },
-    { n_agent: ports([md("task", true)], [out("plan", "md", "blocking")]) },
+    agentPorts([md("task", true)], [out("plan", "md", "blocking")]),
+  ],
+  ["V14 expands on a non-json input", valid, agentPorts([expands("md")], PLAN)],
+  [
+    "clean expands on a json input",
+    {
+      ...valid,
+      nodes: [...valid.nodes, scriptNode],
+      wires: [
+        wire("w1", "n_task", "task", "n_script", "in"),
+        wire("w2", "n_script", "report", "n_agent", "task"),
+        wire("w3", "n_agent", "plan", "n_end", "result"),
+      ],
+    },
+    {
+      ...agentPorts([expands("json")], PLAN),
+      n_script: ports([md("in")], [out("report", "json")]),
+    },
+  ],
+  ["V15 unreachable node", { ...valid, nodes: [...valid.nodes, isoNode] }, isoPorts],
+  [
+    "clean reachable node",
+    {
+      ...valid,
+      nodes: [...valid.nodes, isoNode],
+      wires: [...valid.wires, wire("w3", "n_agent", "plan", "n_iso", "in")],
+    },
+    isoPorts,
+  ],
+  [
+    "V16 awaitAll no-op with one wired input",
+    { ...valid, nodes: [task, { ...agent, config: { awaitAll: true } }, end] },
+  ],
+  [
+    "clean awaitAll with two wired inputs",
+    {
+      ...valid,
+      nodes: [task, { ...agent, config: { awaitAll: true } }, end, scriptNode],
+      wires: [
+        valid.wires[0],
+        wire("w2", "n_script", "report", "n_agent", "ctx"),
+        wire("w3", "n_agent", "plan", "n_end", "result"),
+      ],
+    },
+    {
+      n_agent: ports([md("task", true), md("ctx")], PLAN),
+      n_script: ports([], [out("report", "md")]),
+    },
+  ],
+  [
+    "V17 unknown config keys",
+    {
+      ...valid,
+      nodes: [task, { ...agent, config: { bogusTunable: true } }, end],
+      wires: [{ ...valid.wires[0], config: { bogusWireKey: true } }, valid.wires[1]],
+    },
+  ],
+  [
+    "clean known config keys",
+    {
+      ...valid,
+      nodes: [
+        { ...task, config: { planStoreSeed: true } },
+        { ...agent, config: { model: "cheap" } },
+        end,
+      ],
+    },
+  ],
+  [
+    "V18 double-fire from always-sourced inputs",
+    {
+      ...valid,
+      nodes: [...valid.nodes, srcNode],
+      wires: [
+        wire("w1", "n_task", "task", "n_src", "in"),
+        wire("w2", "n_src", "out1", "n_agent", "in1"),
+        wire("w3", "n_src", "out2", "n_agent", "in2"),
+        wire("w4", "n_agent", "plan", "n_end", "result"),
+      ],
+    },
+    {
+      n_agent: ports([md("in1"), md("in2")], PLAN),
+      n_src: ports([md("in")], [out("out1", "md"), out("out2", "md")]),
+    },
+  ],
+  [
+    "clean task-sourced input",
+    {
+      ...valid,
+      nodes: [...valid.nodes, srcNode],
+      wires: [
+        wire("w1", "n_task", "task", "n_src", "in"),
+        wire("w2", "n_src", "out1", "n_agent", "in2"),
+        wire("w3", "n_task", "task", "n_agent", "in1"),
+        wire("w4", "n_agent", "plan", "n_end", "result"),
+      ],
+    },
+    { n_agent: ports([md("in1"), md("in2")], PLAN), n_src: ports([md("in")], [out("out1", "md")]) },
   ],
 ]
 
-// Baseline `portsOf()` stores the whole resolved object as its `meta`, so its
-// rules read `placeable`/`verdict` at the TOP LEVEL; our PortsResolution keeps
-// them under `meta`. One fixture vocabulary, one adapter per side.
+// The baseline's `metaOf()` IS the resolved object, so it reads
+// placeable/verdict at the TOP level; our PortsResolution keeps them in `meta`.
 const baselineSpec = (spec) => (spec.meta === undefined ? spec : { ...spec, ...spec.meta })
-const oursSpec = (spec) => spec
+const baselinePortsFor = (overrides) =>
+  Object.fromEntries(
+    Object.entries({ ...PORTS, ...overrides }).map(([id, s]) => [id, baselineSpec(s)]),
+  )
 
-const onlyImplemented = (codes) =>
-  codes.filter((code) => IMPLEMENTED.has(code)).toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
-const baselineCodes = (issues) =>
+const codeSet = (issues) =>
   [...new Set(issues.map((i) => i.code))].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+const onlyImplemented = (codes) => codes.filter((code) => IMPLEMENTED.has(code))
+const sameCodes = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
-/** @type {Array<{fixture: string, baseline: string[], expectedImplemented: string[], ours: string[], ok: boolean}>} */
+/**
+ * V14 is an error; V15–V18 are warnings, so the two sinks are compared
+ * separately — a code landing in the wrong sink is a divergence, not noise.
+ */
 const rows = []
 let failed = 0
 
 for (const [name, template, portOverrides = {}] of fixtures) {
   const specs = { ...PORTS, ...portOverrides }
-  const baselinePorts = Object.fromEntries(
-    Object.entries(specs).map(([id, spec]) => [id, baselineSpec(spec)]),
-  )
-  const oursPorts = Object.fromEntries(
-    Object.entries(specs).map(([id, spec]) => [id, oursSpec(spec)]),
-  )
+  const baselinePorts = baselinePortsFor(portOverrides)
   const baselineResult = baseline.validateGraph(
     structuredClone(template),
-    (node) => baselinePorts[node.id],
+    (n) => baselinePorts[n.id],
   )
-  const oursResult = ours.validateGraph(structuredClone(template), (id) => oursPorts[id])
-  const expected = onlyImplemented(baselineCodes(baselineResult.errors))
-  const actual = [...new Set(oursResult.errors.map((i) => i.code))].toSorted((a, b) =>
-    a < b ? -1 : a > b ? 1 : 0,
-  )
-  const ok = JSON.stringify(expected) === JSON.stringify(actual)
-
-  if (!ok) {
-    failed += 1
-  }
-
+  const oursResult = ours.validateGraph(structuredClone(template), (id) => specs[id])
+  const expectedErrors = onlyImplemented(codeSet(baselineResult.errors))
+  const expectedWarnings = onlyImplemented(codeSet(baselineResult.warnings))
+  const oursErrors = codeSet(oursResult.errors)
+  const oursWarnings = codeSet(oursResult.warnings)
+  const ok = sameCodes(expectedErrors, oursErrors) && sameCodes(expectedWarnings, oursWarnings)
+  failed += ok ? 0 : 1
   rows.push({
     fixture: name,
-    baseline: baselineCodes(baselineResult.errors),
-    expectedImplemented: expected,
-    ours: actual,
+    baseline: codeSet(baselineResult.errors),
+    expectedImplemented: expectedErrors,
+    ours: oursErrors,
+    baselineWarnings: codeSet(baselineResult.warnings),
+    expectedWarnings,
+    oursWarnings,
     ok,
   })
 }
@@ -224,7 +311,6 @@ for (const [name, template, portOverrides = {}] of fixtures) {
 const legacyHead = execSync(`git -C ${JSON.stringify(legacyRoot)} rev-parse --short HEAD`)
   .toString()
   .trim()
-
 const report = {
   generatedAt: new Date().toISOString(),
   baseline: { repo: "worca-cc", head: legacyHead, validator: "src/shared/graph/validate.mjs" },
@@ -242,14 +328,12 @@ mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`)
 
 console.log(
-  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on V1–V13`,
+  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on V1–V18`,
 )
-
 for (const row of rows.filter((r) => !r.ok)) {
   console.log(
-    `FAIL ${row.fixture}: baseline=${JSON.stringify(row.expectedImplemented)} ours=${JSON.stringify(row.ours)} (baseline all=${JSON.stringify(row.baseline)})`,
+    `FAIL ${row.fixture}: errors baseline=${JSON.stringify(row.expectedImplemented)} ours=${JSON.stringify(row.ours)}; warnings baseline=${JSON.stringify(row.expectedWarnings)} ours=${JSON.stringify(row.oursWarnings)} (baseline all errors=${JSON.stringify(row.baseline)} warnings=${JSON.stringify(row.baselineWarnings)})`,
   )
 }
-
 console.log(`report: ${outPath}`)
 process.exit(failed === 0 ? 0 : 1)

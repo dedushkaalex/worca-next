@@ -1,7 +1,7 @@
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
 import { checkCycleBudgets, checkLoopEntry } from "./cycles-rules.ts"
 import { checkFlowArity, checkVerdictWiring } from "./flow-rules.ts"
-import { classifyLoops } from "./loops.ts"
+import type { LoopClassification } from "./loops.ts"
 import type { AddIssue, PortsResolution, ValidationLimits } from "./types.ts"
 
 /** V10–V13: loop budgets, loop entry, gate arity and verdict wiring. */
@@ -12,11 +12,11 @@ export const runLoopChecks = (
     portsOf: (nodeId: string) => PortsResolution | undefined
     wiredInputs: ReadonlySet<string>
     limits: ValidationLimits
+    loops: LoopClassification
   },
   add: AddIssue,
 ): void => {
-  const { nodes, wires, portsOf, wiredInputs, limits } = input
-  const loops = classifyLoops(nodes, wires, portsOf)
+  const { nodes, wires, portsOf, wiredInputs, limits, loops } = input
 
   checkCycleBudgets(
     { cycles: loops.cycles, liveWires: loops.liveWires, loopWireIds: loops.loopWireIds },

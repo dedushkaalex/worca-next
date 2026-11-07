@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T20:46:53.737Z",
+  "generatedAt": "2026-11-07T21:09:51.227Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -21,13 +21,18 @@
       "V10",
       "V11",
       "V12",
-      "V13"
+      "V13",
+      "V14",
+      "V15",
+      "V16",
+      "V17",
+      "V18"
     ]
   },
   "summary": {
-    "fixtures": 23,
+    "fixtures": 33,
     "failed": 0,
-    "passed": 23
+    "passed": 33
   },
   "rows": [
     {
@@ -35,6 +40,9 @@
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -42,6 +50,9 @@
       "baseline": ["V1"],
       "expectedImplemented": ["V1"],
       "ours": ["V1"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -49,6 +60,9 @@
       "baseline": ["V1", "V20", "V21"],
       "expectedImplemented": ["V1"],
       "ours": ["V1"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -56,6 +70,9 @@
       "baseline": ["V1", "V20", "V21", "V9"],
       "expectedImplemented": ["V1", "V9"],
       "ours": ["V1", "V9"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -63,6 +80,9 @@
       "baseline": ["V2", "V20"],
       "expectedImplemented": ["V2"],
       "ours": ["V2"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -70,6 +90,9 @@
       "baseline": ["V2", "V5", "V9"],
       "expectedImplemented": ["V2", "V5", "V9"],
       "ours": ["V2", "V5", "V9"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -77,6 +100,9 @@
       "baseline": ["V20", "V3"],
       "expectedImplemented": ["V3"],
       "ours": ["V3"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -84,6 +110,9 @@
       "baseline": ["V3"],
       "expectedImplemented": ["V3"],
       "ours": ["V3"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -91,6 +120,9 @@
       "baseline": ["V3"],
       "expectedImplemented": ["V3"],
       "ours": ["V3"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -98,6 +130,9 @@
       "baseline": ["V20", "V21", "V4"],
       "expectedImplemented": ["V4"],
       "ours": ["V4"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -105,6 +140,9 @@
       "baseline": ["V4"],
       "expectedImplemented": ["V4"],
       "ours": ["V4"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -112,6 +150,9 @@
       "baseline": ["V20", "V21", "V5", "V9"],
       "expectedImplemented": ["V5", "V9"],
       "ours": ["V5", "V9"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -119,6 +160,9 @@
       "baseline": ["V20", "V21", "V5", "V9"],
       "expectedImplemented": ["V5", "V9"],
       "ours": ["V5", "V9"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -126,6 +170,9 @@
       "baseline": ["V6"],
       "expectedImplemented": ["V6"],
       "ours": ["V6"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -133,6 +180,9 @@
       "baseline": ["V21", "V6", "V7"],
       "expectedImplemented": ["V6", "V7"],
       "ours": ["V6", "V7"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -140,6 +190,9 @@
       "baseline": ["V20", "V21", "V7"],
       "expectedImplemented": ["V7"],
       "ours": ["V7"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -147,6 +200,9 @@
       "baseline": ["V20", "V21", "V5"],
       "expectedImplemented": ["V5"],
       "ours": ["V5"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -154,6 +210,9 @@
       "baseline": ["V21"],
       "expectedImplemented": [],
       "ours": [],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -161,6 +220,9 @@
       "baseline": ["V10"],
       "expectedImplemented": ["V10"],
       "ours": ["V10"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -168,6 +230,9 @@
       "baseline": ["V11"],
       "expectedImplemented": ["V11"],
       "ours": ["V11"],
+      "baselineWarnings": ["V19"],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -175,6 +240,9 @@
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
+      "baselineWarnings": ["V19"],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     },
     {
@@ -182,6 +250,9 @@
       "baseline": ["V12"],
       "expectedImplemented": ["V12"],
       "ours": ["V12"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
       "ok": true
     },
     {
@@ -189,6 +260,109 @@
       "baseline": ["V13"],
       "expectedImplemented": ["V13"],
       "ours": ["V13"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V14 expands on a non-json input",
+      "baseline": ["V14"],
+      "expectedImplemented": ["V14"],
+      "ours": ["V14"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean expands on a json input",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V15 unreachable node",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "clean reachable node",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V16 awaitAll no-op with one wired input",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V16"],
+      "expectedWarnings": ["V16"],
+      "oursWarnings": ["V16"],
+      "ok": true
+    },
+    {
+      "fixture": "clean awaitAll with two wired inputs",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V17 unknown config keys",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V17"],
+      "expectedWarnings": ["V17"],
+      "oursWarnings": ["V17"],
+      "ok": true
+    },
+    {
+      "fixture": "clean known config keys",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V18 double-fire from always-sourced inputs",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V18"],
+      "expectedWarnings": ["V18"],
+      "oursWarnings": ["V18"],
+      "ok": true
+    },
+    {
+      "fixture": "clean task-sourced input",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "ok": true
     }
   ]
