@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+coverage/
+.npm-cache/
+.pnpm-store/
+.stryker-tmp/
+playwright-report/
+test-results/
+*.log
+*.local
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
