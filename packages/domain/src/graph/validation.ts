@@ -85,8 +85,8 @@ const collect = (
  * Deterministic v2 graph validator. Pure: never throws on a malformed template,
  * collects every issue. Codes mirror the baseline V1–V24 and V31: V1–V9 structural,
  * V10/V11 loop budgets and entry, V12 flow cards, V13 verdict/budget wiring,
- * V14–V18 semantic warnings/errors, V19–V21 terminals, V23/V24 agent config,
- * V31 role reviews (V22 and V25–V30 are later tickets).
+ * V14–V18 semantic warnings/errors, V19–V21 terminals, V22 script config,
+ * V23/V24 agent config, V31 role reviews (V25–V30 are session rules, later ticket).
  */
 export function validateGraph(
   template: unknown,
