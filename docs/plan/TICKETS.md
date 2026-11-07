@@ -27,7 +27,7 @@
 
 ## Epic 1 — Contracts и домен
 
-**T1.2 — done:** PR #2 (squash `merge-коммит`); V10–V13 портированы, parity
+**T1.2 — done:** PR #2 (squash `d144efa`); V10–V13 портированы, parity
 дифференциал **23/23** на V1–V13; реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope` / `CompleteForScope`; CI sych-джоб с реальным
 профилем зелёный. Агенты (3 шт.) писали независимые модули, Lead собрал
