@@ -49,10 +49,13 @@ In this order:
 - tooling configs: `.oxlintrc.json`, `.oxfmtrc.json`, `tsconfig.base.json`,
   `lefthook.yml`, `.github/workflows/ci.yml`
 
-Tooling already enforces: formatting, lint rules, size/complexity limits, layer
-imports, type errors, tests. **Do not report what `pnpm verify` already blocks.**
-Report judgement calls: unclear naming, duplication, wrong abstraction, missing
-tests, contract drift, docs that no longer match.
+Tooling enforces: formatting, lint rules, size/complexity limits, **imports inside
+`packages/domain`**, type errors, that tests pass. It does **not** enforce the
+`api → application → domain` order across the repo, and it cannot tell whether
+tests cover the new behaviour. So: do not report what `pnpm verify` blocks;
+do report layering breaches outside `packages/domain`, missing/weak tests for new
+behaviour, unclear naming, duplication, wrong abstraction, contract drift, docs
+that no longer match.
 
 ## 4. Spawn both axes in parallel, fresh context
 

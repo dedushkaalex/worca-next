@@ -29,29 +29,34 @@ and report it — do not build on an unmerged branch.
 
 ## 3. Implement with TDD
 
-- Contracts first (Effect Schema in `packages/contracts`), then domain, then
-  adapters/API — respect the dependency rule of `docs/standards/CODING_STANDARD.md`.
-- Write the failing test first where practical; keep files small (80-line
-  functions, 300-line files).
-- Run `pnpm verify` regularly; fix continuously, not at the end.
-- Do not add speculative abstractions (Simplicity First).
+Contracts first (Effect Schema in `packages/contracts`), then domain, then
+adapters/API, following the dependency rule and limits in
+`docs/standards/CODING_STANDARD.md` (one source; do not restate the numbers here).
+Write the failing test first where practical; run `pnpm verify` regularly and fix
+continuously. Do not add speculative abstractions.
 
-## 4. Self-check
+## 4. Self-check, then two-axis review
 
 ```sh
 pnpm verify
-pnpm exec sych review --repo . --base origin/main --head HEAD --models fake --format markdown
 ```
 
-## 5. Two-axis review (required)
+Then invoke the `review-change` skill on `origin/main...HEAD` with the ticket
+text. Fix every real finding; for false positives put the reason in the PR body.
 
-Invoke the `review-change` skill on `origin/main...HEAD` with the ticket text.
-Two fresh subagents run in parallel:
+## 5. Sych (after the review fixes)
 
-- **Standards** — against `docs/standards/CODING_STANDARD.md`, `AGENTS.md`, ADRs;
-- **Spec** — against the ticket: nothing missed, no scope creep, nothing wrong.
+Prerequisite: `sych` on `PATH` (this repo's local build lives in
+`.tools/bin/sych`; CI builds it) and `sych db migrate` has been run once.
 
-Fix every real finding; for false positives put the reason in the PR body.
+```sh
+export PATH="$PWD/.tools/bin:$PATH"
+sych db migrate
+sych review --repo . --base origin/main --head HEAD --models <profile> --format markdown
+```
+
+Use a real profile when configured; `--models fake` costs nothing and leaves
+obligations `UNKNOWN`. Record the verdict and gaps for the PR body.
 
 ## 6. Pull request
 
@@ -62,5 +67,6 @@ gh pr create --base main --head <branch> \
 ```
 
 Wait for green CI and the Sych comment. Merge only when both are clean
-(`gh pr merge --squash --delete-branch`), then remove the worktree. Never bypass
-hooks; never merge red CI.
+(`gh pr merge --squash --delete-branch`), then remove the worktree, and tick the
+ticket's Evidence checkboxes in `docs/plan/TICKETS.md` in a follow-up commit.
+Never bypass hooks; never merge red CI.

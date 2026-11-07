@@ -1,6 +1,6 @@
 # Agent instructions — worca-next
 
-## Task workflow: worktree → branch → review → PR → Sych → merge
+## Task workflow: worktree → branch → TDD → verify → review-change → Sych → PR → merge
 
 Implement one ticket at a time with the **`implement-ticket`** skill; it encodes
 the steps below.
@@ -15,19 +15,18 @@ Every task from `docs/plan/TICKETS.md` is executed **atomically**:
    e.g. `git worktree add ../worca-next-t1.2 -b feat/t1.2-loop-rules origin/main`.
 2. **Work and commit in that worktree.** One ticket = one branch = one PR; do not
    mix tickets in a branch. Keep the change surgical (see below).
-3. **Self-check and two-axis review before the PR.**
+3. **Self-check, then two-axis review, then Sych — in that order.**
    ```sh
-   pnpm verify                      # typecheck + lint gate + Effect diagnostics + tests
-   pnpm exec sych review --repo . --base origin/main --head HEAD --models fake --format markdown
+   pnpm verify
+   # then invoke the `review-change` skill on origin/main...HEAD with the ticket text
+   pnpm exec sych review --repo . --base origin/main --head HEAD --models <profile> --format markdown
    ```
-   With a configured real profile use `--models cheap_api`. Then invoke the
-   **`review-change`** skill on `origin/main...HEAD` with the ticket text: two
-   fresh subagents review in parallel — **Standards** (coding standard, AGENTS,
-   ADRs, judgement calls) and **Spec** (ticket implemented, nothing missed, no
-   scope creep, nothing wrong). Fix every real finding; explain false positives
-   in the PR body. Address every Sych finding: fix a real problem or explain a
-   false positive; report UNKNOWN obligations and coverage gaps as gaps, never
-   as "no problems".
+   `review-change` runs the Standards and Spec axes (definition: the skill, one
+   source). Fix every real finding; explain false positives in the PR body.
+   Run Sych **after** the review fixes so its verdict describes the code that
+   actually ships. Address every Sych finding the same way. A configured real
+   profile is required for useful Sych reviews; `--models fake` still proves the
+   harness but leaves obligations `UNKNOWN`.
 4. **Open the pull request** against `main` and put the ticket id, the Sych
    verdict and the open gaps into the description:
    ```sh
@@ -50,16 +49,16 @@ red CI, and never bypass hooks with `--no-verify`.
 `review-change` (`.dsh/skills/review-change`) is the review gate before every PR.
 It runs two **fresh** subagents in parallel and reports them separately:
 
-- **Standards** — against `docs/standards/CODING_STANDARD.md`, `AGENTS.md`, ADRs
-  and the tooling configs. Tool-enforced things (format, lint, size, layers,
-  types, tests) are not re-reported; it covers naming, duplication, wrong
-  abstraction, missing tests, contract drift.
-- **Spec** — against the ticket in `docs/plan/TICKETS.md`: requirements missing
-  or partial, scope creep, implemented-but-wrong. "No spec available" is itself
-  a Spec finding.
+- **Standards** — `docs/standards/CODING_STANDARD.md`, `AGENTS.md`, ADRs. Skips
+  what tooling blocks (format, lint, size, imports inside `packages/domain`),
+  reports judgement calls (naming, duplication, abstraction, contract drift) and
+  things tooling does **not** enforce (the `api → application → domain` order,
+  test quality).
+- **Spec** — the ticket in `docs/plan/TICKETS.md`: missing/partial requirements,
+  scope creep, implemented-but-wrong.
 
-Never merge the two verdicts or rerank across axes. The machine gates
-(`pnpm verify`, Sych, CI) are separate and also required.
+Never merge the two verdicts. Machine gates (`pnpm verify`, Sych, CI) are
+separate and also required.
 
 ## Before writing Effect code
 
