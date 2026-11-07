@@ -4,11 +4,12 @@ import { checkAwaitAll, checkExpands } from "./inputs-rules.ts"
 import { checkAgentConfig, checkOnExhausted } from "./agent-config-rules.ts"
 import { checkDoubleFire, checkReachability } from "./reachability-rules.ts"
 import { checkRoleReview } from "./role-review-rules.ts"
+import { checkScriptConfig } from "./script-config-rules.ts"
 import { checkBlockingTerminals, checkEndNode, checkTaskNode } from "./terminal-rules.ts"
 import type { LoopClassification } from "./loops.ts"
 import type { AddIssue, PortsResolution } from "./types.ts"
 
-/** V14–V24 and V31: inputs, reachability, barriers, config vocabulary, double-fire, terminals, agent config, role reviews. */
+/** V14–V24 and V31: inputs, reachability, barriers, config vocabulary, double-fire, terminals, script config, agent config, role reviews. */
 export const runSemanticChecks = (
   input: {
     nodes: GraphNode[]
@@ -39,6 +40,7 @@ export const runSemanticChecks = (
 
   checkTaskNode({ nodes, portsOf, liveWires: loops.liveWires }, add)
   checkEndNode({ nodes, portsOf, wiredInputs }, add)
+  checkScriptConfig({ nodes, portsOf, wiredInputs }, add)
   checkAgentConfig({ nodes, portsOf }, add)
   checkOnExhausted({ wires, loopWireIds: loops.loopWireIds }, add)
   checkRoleReview({ nodes }, add)

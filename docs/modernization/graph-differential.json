@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T22:41:34.286Z",
+  "generatedAt": "2026-11-07T23:23:38.023Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -30,15 +30,16 @@
       "V19",
       "V20",
       "V21",
+      "V22",
       "V23",
       "V24",
       "V31"
     ]
   },
   "summary": {
-    "fixtures": 38,
+    "fixtures": 46,
     "failed": 0,
-    "passed": 38
+    "passed": 46
   },
   "rows": [
     {
@@ -352,6 +353,86 @@
       "ok": true
     },
     {
+      "fixture": "V22 bad script params",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad paramsPort over a declared params input",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "V22 config.ports on a sidecar script",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad mock summary and output",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 timeout above the 24h cap",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad mock against declared outputs",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V22 script config",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V22 paramsPort with a wired params input",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
       "fixture": "V23 bad agent config",
       "baseline": ["V23"],
       "expectedImplemented": ["V23"],
@@ -413,9 +494,9 @@
     },
     {
       "fixture": "clean V18 two task inputs",
-      "baseline": ["V6"],
-      "expectedImplemented": ["V6"],
-      "ours": ["V6"],
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
