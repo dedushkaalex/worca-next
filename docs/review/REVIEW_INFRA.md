@@ -81,3 +81,39 @@ Metered profiles need a price catalog and budgets (`docs/MODELS.md` upstream).
 For CI, the same config can be committed with `api_key_env:
 SYCH_OPENROUTER_API_KEY` and the key stored as a repository secret; until then
 the workflow stays advisory and fake.
+
+### DeepSeek Flash (current target)
+
+A validated config lives in [`docs/review/sych.example.yaml`](sych.example.yaml)
+with the price catalog beside it ([`prices.json`](prices.json)):
+
+- `deepseek_flash` — `opencode_go` adapter, model `deepseek-v4.1-flash`
+  (subscription quota; needs `SYCH_OPENCODE_GO_KEY`, and a real `fixed_fee` on
+  the provider before the profile becomes usable);
+- `deepseek_api` — `openrouter` adapter, model `deepseek/deepseek-v4.1-flash`
+  (metered API; needs `SYCH_OPENROUTER_API_KEY`, price catalog already covers it).
+
+Status: **configured but not activated** — `sych doctor` reports only the missing
+environment variables and database URL. `openai_compatible` (direct DeepSeek API)
+is advertised in the config schema but is **not implemented** in Sych 0.2.0
+(`doctor` warns "adapter that is not implemented"), so the two paths above are the
+supported ones.
+
+Setup (secrets never committed):
+
+```sh
+mkdir -p ~/.config/sych
+cp docs/review/sych.example.yaml ~/.config/sych/sych.yaml
+cp docs/review/prices.json ~/.config/sych/config/prices.json   # mkdir config first
+cat > ~/.config/sych/env <<'ENV'
+SYCH_DATABASE_URL=sqlite:/home/<you>/.config/sych/sych.db
+SYCH_OPENCODE_GO_KEY=...        # or SYCH_OPENROUTER_API_KEY=...
+ENV
+chmod 600 ~/.config/sych/env
+pnpm review:sych                # migrate + review with --models deepseek_flash
+SYCH_MODELS=deepseek_api pnpm review:sych   # metered OpenRouter path instead
+```
+
+`scripts/review-sych.sh` loads `~/.config/sych/env`, defaults the database to
+`~/.config/sych/sych.db`, and passes `--base origin/main`. CI can use the same
+config with the key stored as repository secret (advisory job).
