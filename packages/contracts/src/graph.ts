@@ -34,8 +34,7 @@ export const PortSchema = Schema.Struct({
   required: Schema.optional(Schema.Boolean),
   loop: Schema.optional(Schema.Boolean),
   synthetic: Schema.optional(Schema.Boolean),
-  expands: Schema.optional(Schema.Boolean),
-  when: Schema.optional(Schema.Literals(OUTPUT_WHEN)),
+  when: Schema.optional(Schema.String),
 })
 
 export const GraphNodeSchema = Schema.Struct({

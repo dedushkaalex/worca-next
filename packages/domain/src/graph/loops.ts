@@ -172,10 +172,26 @@ export interface LoopClassification {
 const outputOf = (ports: PortsResolution | undefined, portId: string): Port | undefined =>
   ports?.outputs.find((port) => port.id === portId)
 
-const liveWiresOf = (
+export const liveWiresOf = (
   nodeById: ReadonlyMap<string, GraphNode>,
   wires: readonly GraphWire[],
-): GraphWire[] => wires.filter((wire) => nodeById.has(wire.from.node) && nodeById.has(wire.to.node))
+  portsOf: (nodeId: string) => PortsResolution | undefined,
+): GraphWire[] =>
+  wires.filter((wire) => {
+    const from = portsOf(wire.from.node)
+    const to = portsOf(wire.to.node)
+
+    if (from?.ported !== true || to?.ported !== true) {
+      return false
+    }
+
+    return (
+      nodeById.has(wire.from.node) &&
+      nodeById.has(wire.to.node) &&
+      from.outputs.some((port) => port.id === wire.from.port) &&
+      to.inputs.some((port) => port.id === wire.to.port)
+    )
+  })
 
 const sccIndexOf = (sccs: readonly string[][]): Map<string, number> => {
   const sccOf = new Map<string, number>()
@@ -257,7 +273,7 @@ export const classifyLoops = (
   portsOf: (nodeId: string) => PortsResolution | undefined,
 ): LoopClassification => {
   const nodeById = new Map(nodes.map((node) => [node.id, node] as const))
-  const liveWires = liveWiresOf(nodeById, wires)
+  const liveWires = liveWiresOf(nodeById, wires, portsOf)
 
   const sccs = tarjanSccs(
     [...nodeById.keys()],

@@ -315,5 +315,5 @@ export const runChecks = (
   checkSingleInbound(wires, add)
   checkWireTypes({ wires, portsOf }, add)
   checkRequiredInputs({ nodes, portsOf, wiredInputs }, add)
-  runLoopChecks({ nodes, wires, portsOf, wiredInputs }, add)
+  runLoopChecks({ nodes, wires, portsOf, wiredInputs, limits }, add)
 }

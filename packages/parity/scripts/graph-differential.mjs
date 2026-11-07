@@ -90,10 +90,13 @@ const plainCyclePorts = {
   n_b: ports([md("in")], [out("out", "md")]),
 }
 
-/** Every cycle wire is a blocking-source loop wire (budgeted), but one member's
- *  required input is optional so the cycle can start. */
-const blockingCyclePorts = (firstInputRequired) => ({
-  n_a: ports([md("in", firstInputRequired)], [out("out", "md", "blocking")], {
+/**
+ * Ports for the 2-cycle fixtures. `startable` decides whether the first agent's
+ * required input is fed from outside the cycle (clean loop) or from inside it
+ * (every member waits on the other -> V11 deadlock).
+ */
+const blockingCyclePorts = (startable) => ({
+  n_a: ports([md("in", startable)], [out("out", "md", "blocking")], {
     verdict: true,
   }),
   n_b: ports([md("in", true)], [out("out", "md", "blocking")], { verdict: true }),

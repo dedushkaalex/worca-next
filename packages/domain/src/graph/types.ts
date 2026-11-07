@@ -30,6 +30,8 @@ export type PortsFn = (nodeId: string) => PortsResolution | null | undefined
 export interface ValidationLimits {
   maxNodes: number
   maxWires: number
+  minArity: number
+  maxArity: number
 }
 
 export interface ValidationResult {
@@ -41,4 +43,6 @@ export interface ValidationResult {
 export const DEFAULT_LIMITS: ValidationLimits = Object.freeze({
   maxNodes: LIMITS.maxNodes,
   maxWires: LIMITS.maxWires,
+  minArity: LIMITS.minArity,
+  maxArity: LIMITS.maxArity,
 })

@@ -1,4 +1,5 @@
 import type { GraphNode, GraphWire } from "@worca-next/contracts"
+import { liveWiresOf } from "./loops.ts"
 import { asNodes, asWires, addIssue, isObject, runChecks, type AddIssue } from "./rules.ts"
 import {
   DEFAULT_LIMITS,
@@ -34,8 +35,12 @@ const buildContext = (
 ): GraphContext => {
   const nodes = asNodes(tpl)
   const wires = asWires(tpl)
-  const nodeIds = new Set(nodes.map((node) => node.id))
-  const liveWires = wires.filter((wire) => nodeIds.has(wire.from.node) && nodeIds.has(wire.to.node))
+
+  const liveWires = liveWiresOf(
+    new Map(nodes.map((node) => [node.id, node] as const)),
+    wires,
+    (nodeId) => portsFn?.(nodeId) ?? undefined,
+  )
 
   return {
     tpl,
@@ -75,8 +80,8 @@ const collect = (
 
 /**
  * Deterministic v2 graph validator. Pure: never throws on a malformed template,
- * collects every issue. Codes mirror the baseline V1–V9; V10/V11 (loop budgets
- * and loop-entry rules) land with the loop classifier in P2.
+ * collects every issue. Codes mirror the baseline V1–V13: V1–V9 structural,
+ * V10/V11 loop budgets and entry, V12 flow cards, V13 verdict/budget wiring.
  */
 export function validateGraph(
   template: unknown,
