@@ -34,6 +34,7 @@ export const PortSchema = Schema.Struct({
   required: Schema.optional(Schema.Boolean),
   loop: Schema.optional(Schema.Boolean),
   synthetic: Schema.optional(Schema.Boolean),
+  expands: Schema.optional(Schema.Boolean),
   when: Schema.optional(Schema.String),
 })
 
@@ -75,6 +76,8 @@ export type GraphTemplate = Schema.Schema.Type<typeof GraphTemplateSchema>
 export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/u
 export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/u
 export const PORT_ID_RE = /^[a-z][A-Za-z0-9]{0,31}$/u
+/** Reserved synthetic gate input; never declared in a template. */
+export const AWAIT_PORT_ID = "await"
 export const MAX_PORTS_PER_SIDE = 8
 /** Baseline default loop budget (the `LIMITS.maxCycles` cap is a separate ceiling). */
 export const DEFAULT_MAX_CYCLES = 3
