@@ -243,17 +243,12 @@ const sessionFixtures = [
   fx(
     "clean sessions",
     {
-      ...valid,
-      nodes: [...valid.nodes, sessionAgent("n_k1", SID_ONE), sessionAgent("n_k2", SID_ONE)],
-      wires: [...valid.wires, wire("wk1", "n_k1", "out", "n_k2", "in")],
+      ...sessionChain(["n_k1", "n_k2"], SID_ONE),
       sessions: {
         [SID_ONE]: { label: "Pair", mode: "shared", hostModel: "m", hostEffort: "high" },
       },
     },
-    {
-      n_k1: ports([], [out("out", "md")]),
-      n_k2: ports([md("in")], PLAN),
-    },
+    chainPortsOf(["n_k1", "n_k2"]),
   ),
 ]
 

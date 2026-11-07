@@ -1,57 +1,9 @@
 import { describe, expect, it } from "vitest"
-import type { GraphNode, GraphWire, Port, PortType } from "@worca-next/contracts"
+import type { GraphNode, GraphWire } from "@worca-next/contracts"
 import { classifyLoops } from "../loops.ts"
 import { consecutiveIssue, sessionsOf, settingsOf } from "../sessions.ts"
 import type { PortsResolution } from "../types.ts"
-
-const SID = "s_aaaaaaa1"
-const OTHER_SID = "s_bbbbbbb2"
-
-const node = (
-  id: string,
-  kind: GraphNode["kind"],
-  config?: Readonly<Record<string, unknown>>,
-): GraphNode => ({
-  id,
-  kind,
-  x: 0,
-  y: 0,
-  ...(config === undefined ? {} : { config }),
-})
-
-const wire = (input: {
-  readonly id: string
-  readonly from: string
-  readonly to: string
-  readonly fromPort?: string
-  readonly toPort?: string
-}): GraphWire => ({
-  id: input.id,
-  from: { node: input.from, port: input.fromPort ?? "out" },
-  to: { node: input.to, port: input.toPort ?? "in" },
-})
-
-const port = (
-  id: string,
-  type: PortType,
-  extra: { readonly loop?: boolean; readonly when?: string } = {},
-): Port => ({ id, type, ...extra })
-
-const ports = (
-  input: { readonly inputs?: readonly Port[]; readonly outputs?: readonly Port[] } = {},
-): PortsResolution => ({
-  known: true,
-  ported: true,
-  inputs: input.inputs ?? [],
-  outputs: input.outputs ?? [],
-})
-
-const lookup =
-  (
-    table: Readonly<Record<string, PortsResolution>>,
-  ): ((id: string) => PortsResolution | undefined) =>
-  (id) =>
-    table[id]
+import { OTHER_SID, SID, lookup, node, port, ports, wire } from "./session-fixtures.ts"
 
 const model = (input: {
   readonly nodes: readonly GraphNode[]

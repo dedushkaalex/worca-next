@@ -1,7 +1,7 @@
 // Differential oracle: baseline validate.mjs vs our Effect-TS port.
 // Run from the repository root: node packages/parity/scripts/graph-differential.mjs
-// Fixtures live in graph-differential-fixtures.mjs (base rules) and
-// graph-differential-session-fixtures.mjs (sessions V25–V30).
+// Base fixtures live in graph-differential-fixtures.mjs, session fixtures
+// (V25–V30) in graph-differential-session-fixtures.mjs.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -35,8 +35,8 @@ const codeSet = (issues) =>
 const onlyImplemented = (codes) => codes.filter((code) => IMPLEMENTED.has(code))
 const sameCodes = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
-/** Errors and warnings are compared separately — a code landing in the wrong
- *  sink is a divergence, not noise (V26 has both an E and a W variant). */
+/** V14–V24/V31 mix errors and warnings, so the two sinks are compared
+ *  separately — a code landing in the wrong sink is a divergence, not noise. */
 const rows = []
 let failed = 0
 

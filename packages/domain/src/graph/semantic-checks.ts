@@ -4,6 +4,7 @@ import { checkAwaitAll, checkExpands } from "./inputs-rules.ts"
 import { checkAgentConfig, checkOnExhausted } from "./agent-config-rules.ts"
 import { checkDoubleFire, checkReachability } from "./reachability-rules.ts"
 import { checkRoleReview } from "./role-review-rules.ts"
+import { checkScriptConfig } from "./script-config-rules.ts"
 import {
   checkSessionConsecutive,
   checkSessionFansOut,
@@ -65,6 +66,7 @@ const runCoreChecks = (input: SemanticInput, context: SessionContext, add: AddIs
 
   checkTaskNode({ nodes, portsOf, liveWires: loops.liveWires }, add)
   checkEndNode({ nodes, portsOf, wiredInputs }, add)
+  checkScriptConfig({ nodes, portsOf, wiredInputs }, add)
   checkAgentConfig({ nodes, portsOf }, add)
   checkOnExhausted({ wires, loopWireIds: loops.loopWireIds }, add)
 }
@@ -98,8 +100,8 @@ const runSessionChecks = (input: SemanticInput, context: SessionContext, add: Ad
   checkSessionSettings({ sessions: context.sessions, settings: context.settings }, add)
 }
 
-/** V14–V24, V25–V30 and V31: inputs, reachability, barriers, config vocabulary,
- *  double-fire, terminals, agent config, role reviews, sessions. */
+/** V14–V31: inputs, reachability, barriers, config vocabulary, double-fire,
+ *  terminals, script/agent config, role reviews, sessions. */
 export const runSemanticChecks = (input: RunInput, add: AddIssue): void => {
   const context = sessionContextOf(input)
 

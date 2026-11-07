@@ -117,13 +117,18 @@ export const derived = (input: {
 export const chainPorts = (): PortsResolution =>
   ports({ inputs: [port("in", "md")], outputs: [port("out", "md")] })
 
-/** A task card feeding `n_seed`'s `seed` input keeps a pair reachable without a session edge. */
+/** A task card feeding both members' `seed` inputs keeps the pair reachable
+ *  without a session edge. */
 export const seededPair = (): SessionRuleInput =>
   derived({
     nodes: [
       node("n_task", "task"),
       node("n_a", "agent", { session: SID }),
       node("n_b", "agent", { session: SID }),
+    ],
+    wires: [
+      wire({ id: "ws_a", from: "n_task", fromPort: "task", to: "n_a", toPort: "seed" }),
+      wire({ id: "ws_b", from: "n_task", fromPort: "task", to: "n_b", toPort: "seed" }),
     ],
     entries: {
       n_task: ports({ outputs: [port("task", "md")] }),

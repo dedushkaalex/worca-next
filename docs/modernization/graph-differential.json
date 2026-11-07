@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:27:15.264Z",
+  "generatedAt": "2026-11-07T23:37:33.377Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -30,6 +30,7 @@
       "V19",
       "V20",
       "V21",
+      "V22",
       "V23",
       "V24",
       "V25",
@@ -42,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 53,
+    "fixtures": 61,
     "failed": 0,
-    "passed": 53
+    "passed": 61
   },
   "rows": [
     {
@@ -352,6 +353,86 @@
       "baseline": ["V21"],
       "expectedImplemented": ["V21"],
       "ours": ["V21"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad script params",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad paramsPort over a declared params input",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "V22 config.ports on a sidecar script",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad mock summary and output",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 timeout above the 24h cap",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V22 bad mock against declared outputs",
+      "baseline": ["V22"],
+      "expectedImplemented": ["V22"],
+      "ours": ["V22"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V22 script config",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V22 paramsPort with a wired params input",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
