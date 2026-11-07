@@ -3,6 +3,7 @@ import { RunsRepository } from "@worca-next/db"
 import { newRun } from "@worca-next/domain"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
+import { toApiError } from "./api/errors.ts"
 import { Api } from "./api/index.ts"
 
 const asDefect = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A> =>
@@ -33,7 +34,7 @@ export const RunsHandlers = HttpApiBuilder.group(
       getById: ({ params }) =>
         asDefect(repository.findById(params.id)).pipe(
           Effect.flatMap((found) =>
-            Effect.fromOption(found, () => new RunNotFound({ id: params.id })),
+            Effect.fromOption(found, () => toApiError(new RunNotFound({ id: params.id }))),
           ),
         ),
       list: () => asDefect(repository.list),
