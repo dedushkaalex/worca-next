@@ -2,6 +2,7 @@ import {
   MAX_SESSION_MEMBERS,
   NODE_KINDS,
   SESSION_ID_RE,
+  SESSION_LABEL_CONTROL_RE,
   SESSION_LABEL_MAX,
   SESSION_MIN_MEMBERS,
   SESSION_MODES,
@@ -10,29 +11,11 @@ import {
 } from "@worca-next/contracts"
 import type { LoopClassification } from "./loops.ts"
 import { hasValidRoleReview } from "./role-review-rules.ts"
-import {
-  consecutiveIssue,
-  rawSessionSettings,
-  type SessionModelInput,
-  type SessionSpec,
-} from "./sessions.ts"
+import { buildSessionGraph } from "./session-graph.ts"
+import { consecutiveIssueIn, rawSessionSettings, type SessionSpec } from "./sessions.ts"
 import type { AddIssue, PortsResolution } from "./types.ts"
 
 const KINDS = new Set<string>(NODE_KINDS)
-
-/** The characters a session label may not carry (baseline `CONTROL_RE`):
- *  C0/C1 controls plus the line and paragraph separators. */
-const hasControl = (value: string): boolean => {
-  for (const char of value) {
-    const code = char.codePointAt(0) ?? 0
-
-    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f) || code === 0x2028 || code === 0x2029) {
-      return true
-    }
-  }
-
-  return false
-}
 
 export interface SessionRuleInput {
   readonly nodes: readonly GraphNode[]
@@ -58,19 +41,19 @@ export const checkSessionIds = (input: { nodes: readonly GraphNode[] }, add: Add
       add(
         "V25",
         `node '${node.id}' config.session must be an id like 's_k3f9a2b1' (got ${JSON.stringify(value)})`,
-        { nodeId: node.id },
+        { nodeId: node.id, sessionId: null },
       )
     } else if (node.kind === "script") {
       add(
         "V25",
         `script node '${node.id}' cannot join session '${value}' — only agent steps can run in a session`,
-        { nodeId: node.id },
+        { nodeId: node.id, sessionId: null },
       )
     } else if (node.kind !== "agent" && KINDS.has(node.kind)) {
       add(
         "V25",
         `${node.kind} node '${node.id}' cannot join session '${value}' — flow cards ride along, they are never members`,
-        { nodeId: node.id },
+        { nodeId: node.id, sessionId: null },
       )
     }
   }
@@ -86,7 +69,7 @@ export const checkSessionSizes = (
       add(
         "V26",
         `session '${session.sid}' has ${session.members.length} steps — a session holds ${SESSION_MIN_MEMBERS} to ${MAX_SESSION_MEMBERS}`,
-        { nodeId: session.members[0] ?? "" },
+        { nodeId: session.members[0] ?? "", sessionId: session.sid },
       )
     }
   }
@@ -99,28 +82,21 @@ export const checkSessionSizes = (
     add(
       "V26",
       `session '${session.sid}' has one step ('${session.members[0] ?? ""}') — it runs as its own session`,
-      { nodeId: session.members[0] ?? "", level: "W" },
+      { nodeId: session.members[0] ?? "", sessionId: session.sid, level: "W" },
     )
   }
 }
 
-const modelOf = (input: SessionRuleInput): SessionModelInput => ({
-  nodes: input.nodes,
-  wires: input.wires,
-  loops: input.loops,
-  settings: input.settings,
-})
-
 /** V27: the members must be consecutive — wired together and convex. */
 export const checkSessionConsecutive = (input: SessionRuleInput, add: AddIssue): void => {
-  const model = modelOf(input)
+  const graph = buildSessionGraph(input)
 
   for (const session of input.sessions) {
     if (session.members.length < SESSION_MIN_MEMBERS) {
       continue
     }
 
-    const issue = consecutiveIssue(model, session.members)
+    const issue = consecutiveIssueIn(graph, session.members)
 
     if (issue === null) {
       continue
@@ -131,7 +107,7 @@ export const checkSessionConsecutive = (input: SessionRuleInput, add: AddIssue):
       issue.kind === "disconnected"
         ? `session '${session.sid}' is not consecutive — '${issue.a}' and '${issue.b}' are not wired together inside it`
         : `session '${session.sid}' is not consecutive — '${issue.via}' runs between '${issue.a}' and '${issue.b}' but is outside the session`,
-      { nodeId: session.members[0] ?? "" },
+      { nodeId: session.members[0] ?? "", sessionId: session.sid },
     )
   }
 }
@@ -228,7 +204,7 @@ export const checkSessionLoopCrossing = (
       add(
         "V28",
         `loop wire '${wire.id}' runs '${source.id}' outside session '${session.sid}' — the session waits for it`,
-        { nodeId: wire.to.node, level: "W" },
+        { nodeId: wire.to.node, sessionId: session.sid, level: "W" },
       )
     }
   }
@@ -272,7 +248,7 @@ export const checkSessionFansOut = (
       add(
         "V29",
         `node '${member}' fans out ×N in session '${session.sid}' — its tasks run outside the session; fix rounds run inside`,
-        { nodeId: member, level: "W" },
+        { nodeId: member, sessionId: session.sid, level: "W" },
       )
     }
   }
@@ -292,7 +268,7 @@ const badLabel = (raw: RawSettings): boolean =>
     typeof raw.label === "string" &&
     raw.label.length > 0 &&
     raw.label.length <= SESSION_LABEL_MAX &&
-    !hasControl(raw.label)
+    !SESSION_LABEL_CONTROL_RE.test(raw.label)
   )
 
 const badText = (raw: RawSettings, key: string): boolean => {
@@ -318,7 +294,7 @@ export const checkSessionSettings = (
       continue
     }
 
-    const at = { nodeId: session.members[0] ?? "" }
+    const at = { nodeId: session.members[0] ?? "", sessionId: session.sid }
 
     if (badMode(raw)) {
       add(

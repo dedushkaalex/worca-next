@@ -18,16 +18,19 @@ describe("checkSessionIds (V25)", () => {
         code: "V25",
         message: "node 'n_bad' config.session must be an id like 's_k3f9a2b1' (got \"nope\")",
         nodeId: "n_bad",
+        sessionId: null,
       },
       {
         code: "V25",
         message: `script node 'n_script' cannot join session '${SID}' — only agent steps can run in a session`,
         nodeId: "n_script",
+        sessionId: null,
       },
       {
         code: "V25",
         message: `and node 'n_and' cannot join session '${SID}' — flow cards ride along, they are never members`,
         nodeId: "n_and",
+        sessionId: null,
       },
     ])
   })
@@ -58,11 +61,13 @@ describe("checkSessionSizes (V26)", () => {
         code: "V26",
         message: `session '${SID}' has 5 steps — a session holds 2 to 4`,
         nodeId: "n_a",
+        sessionId: SID,
       },
       {
         code: "V26",
         message: `session '${OTHER_SID}' has one step ('n_one') — it runs as its own session`,
         nodeId: "n_one",
+        sessionId: OTHER_SID,
       },
     ])
   })
@@ -90,21 +95,25 @@ describe("checkSessionSettings (V30)", () => {
         code: "V30",
         message: `session '${SID}' mode must be 'subagents' or 'shared' (got "sometimes")`,
         nodeId: "n_a",
+        sessionId: SID,
       },
       {
         code: "V30",
         message: `session '${SID}' label must be 1 to 60 characters with no control characters`,
         nodeId: "n_a",
+        sessionId: SID,
       },
       {
         code: "V30",
         message: `session '${SID}' hostModel must be a non-empty string`,
         nodeId: "n_a",
+        sessionId: SID,
       },
       {
         code: "V30",
         message: `session '${SID}' hostEffort must be a non-empty string`,
         nodeId: "n_a",
+        sessionId: SID,
       },
     ])
   })
@@ -124,6 +133,7 @@ describe("checkSessionSettings (V30)", () => {
         code: "V30",
         message: `session '${OTHER_SID}' label must be 1 to 60 characters with no control characters`,
         nodeId: "n_c",
+        sessionId: OTHER_SID,
       },
     ])
   })

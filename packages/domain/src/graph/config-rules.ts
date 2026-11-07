@@ -81,6 +81,7 @@ const checkSessionConfig = (
 
       add("V17", `session '${session.sid}' has unknown setting '${key}' — preserved and ignored`, {
         nodeId: session.members[0] ?? "",
+        sessionId: session.sid,
       })
     }
   }

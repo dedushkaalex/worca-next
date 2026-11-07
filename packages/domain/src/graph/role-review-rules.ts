@@ -1,5 +1,6 @@
 import {
   COVERAGE_ROLE_KEY,
+  ROLE_REVIEW_PROVIDER_ROLES,
   ROLE_KEY_RE,
   ROLE_REVIEW_CHECKLISTS,
   ROLE_REVIEW_LABEL_MAX,
@@ -19,33 +20,22 @@ const KNOWN_CHECKLISTS = ROLE_REVIEW_CHECKLISTS.join(", ")
 const KNOWN_SPEC_KEYS = ROLE_REVIEW_SPEC_KEYS.join(", ")
 const KNOWN_ROLE_KEYS = ROLE_REVIEW_ROLE_KEYS.join(", ")
 
-/** The role keys each checklist provider supplies (baseline `ROLE_CHECKLISTS`
- *  `.roles()`): a spec that omits `roles` validates `secondOpinion` against these. */
-const PROVIDER_ROLE_KEYS: Readonly<Record<string, readonly string[]>> = Object.freeze({
-  perspectives: Object.freeze([
-    "product",
-    "architect",
-    "qa",
-    "ux",
-    "security",
-    "devops",
-    "release",
-    "fit",
-    "devil",
-  ]),
-  requirements: Object.freeze([
-    "product",
-    "architect",
-    "qa",
-    "ux",
-    "security",
-    "devops",
-    "release",
-  ]),
-  coverage: Object.freeze(["correctness", "security", "fit", "requirements"]),
-})
-
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value)
+
+const PROVIDER_ROLE_KEYS = ROLE_REVIEW_PROVIDER_ROLES
+
+/** Baseline `Object.hasOwn(ROLE_CHECKLISTS, checklist)` + `ROLE_CHECKLISTS[checklist]`:
+ *  property-key coercion means an array such as ["perspectives"] names the provider. */
+const providerKeysOf = (checklist: unknown): readonly string[] | undefined => {
+  if (checklist === undefined) {
+    return undefined
+  }
+
+  // eslint-disable-next-line typescript/no-base-to-string -- mirror the baseline's ToPropertyKey coercion
+  const key = String(checklist)
+
+  return Object.hasOwn(PROVIDER_ROLE_KEYS, key) ? PROVIDER_ROLE_KEYS[key] : undefined
+}
 
 /** Baseline quoting: strings truncate to 64 chars, everything else JSON-encodes. */
 const quote = (value: unknown): string => {
@@ -102,10 +92,7 @@ const sourceIssues = (source: unknown): string[] => {
 }
 
 const checklistIssues = (checklist: unknown): string[] => {
-  if (
-    checklist === undefined ||
-    (typeof checklist === "string" && ROLE_REVIEW_CHECKLISTS.includes(checklist))
-  ) {
+  if (checklist === undefined || providerKeysOf(checklist) !== undefined) {
     return []
   }
 
@@ -216,11 +203,6 @@ const secondOpinionIssues = (secondOpinion: unknown, keys: readonly unknown[]): 
     `roleReview.secondOpinion ${quote(secondOpinion)} names no role of this review (roles: ${keys.join(", ")})`,
   ]
 }
-
-const providerKeysOf = (checklist: unknown): readonly string[] | undefined =>
-  typeof checklist === "string" && Object.hasOwn(PROVIDER_ROLE_KEYS, checklist)
-    ? PROVIDER_ROLE_KEYS[checklist]
-    : undefined
 
 /** A spec's declared roles, or the provider's when a checklist supplies them
  *  (the provider case validates `secondOpinion` against the provider's roles). */

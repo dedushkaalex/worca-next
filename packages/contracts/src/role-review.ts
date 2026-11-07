@@ -26,6 +26,34 @@ export const ROLE_REVIEW_CHECKLISTS: readonly string[] = Object.freeze([
   "coverage",
 ] as const)
 
+/** The role keys each checklist provider supplies (baseline `ROLE_CHECKLISTS`
+ *  `.roles()`); V31 validates `secondOpinion` against these when a spec declares
+ *  no roles of its own. The key set matches `ROLE_REVIEW_CHECKLISTS`. */
+export const ROLE_REVIEW_PROVIDER_ROLES: Readonly<Record<string, readonly string[]>> =
+  Object.freeze({
+    perspectives: Object.freeze([
+      "product",
+      "architect",
+      "qa",
+      "ux",
+      "security",
+      "devops",
+      "release",
+      "fit",
+      "devil",
+    ]),
+    requirements: Object.freeze([
+      "product",
+      "architect",
+      "qa",
+      "ux",
+      "security",
+      "devops",
+      "release",
+    ]),
+    coverage: Object.freeze(["correctness", "security", "fit", "requirements"]),
+  })
+
 /** Keys a `roleReview` spec object may carry. */
 export const ROLE_REVIEW_SPEC_KEYS: readonly string[] = Object.freeze([
   "roles",

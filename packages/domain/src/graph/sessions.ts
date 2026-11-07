@@ -1,6 +1,7 @@
 import {
   SESSION_ID_RE,
   SESSION_MIN_MEMBERS,
+  SESSION_MODES,
   type GraphNode,
   type GraphWire,
 } from "@worca-next/contracts"
@@ -16,13 +17,12 @@ import { isObject } from "./types.ts"
 export type { SessionClosure } from "./session-graph.ts"
 
 /** Baseline `SESSION_DEFAULT_LABEL`: a session without a settings label reads as this. */
-export const SESSION_DEFAULT_LABEL = "One session"
-
-const SHARED_MODE = "shared"
+const SESSION_DEFAULT_LABEL = "One session"
 
 export interface SessionSettings {
   readonly label: string
-  readonly mode: "subagents" | "shared"
+  /** A `SESSION_MODES` value; an unknown value reads as the `subagents` default. */
+  readonly mode: string
   readonly hostModel: string | null
   readonly hostEffort: string | null
 }
@@ -48,14 +48,14 @@ export interface SessionModelInput extends SessionGraphInput {
 }
 
 /** Baseline minting contract: a node's session id lives in `config.session`. */
-export const sessionIdOf = (node: GraphNode): string | null =>
+const sessionIdOf = (node: GraphNode): string | null =>
   typeof node.config?.session === "string" ? node.config.session : null
 
 const text = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" ? value : null
 
-const modeOf = (value: unknown): SessionSettings["mode"] =>
-  value === SHARED_MODE ? "shared" : "subagents"
+const modeOf = (value: unknown): string =>
+  typeof value === "string" && SESSION_MODES.includes(value) ? value : "subagents"
 
 /** Baseline `settingsOf`: fill the defaults a template's sparse map omits. */
 export const settingsOf = (raw: unknown): SessionSettings => {
@@ -202,13 +202,13 @@ const betweenIssue = (
   return { kind: "between", via, a, b }
 }
 
-/** Baseline `consecutiveIssue`: connectivity first, then convexity — no path may
- *  leave the closure and come back through an outside card. */
-export const consecutiveIssue = (
-  input: SessionModelInput,
+/** Baseline `consecutiveIssue` over an already-built graph: connectivity first,
+ *  then convexity — no path may leave the closure and come back through an
+ *  outside card. */
+export const consecutiveIssueIn = (
+  graph: SessionGraph,
   members: readonly string[],
 ): ConsecutiveIssue | null => {
-  const graph = buildSessionGraph(input)
   const closure = closureOf(graph, members)
 
   if (closure.members.length < SESSION_MIN_MEMBERS) {
@@ -225,6 +225,12 @@ export const consecutiveIssue = (
 
   return betweenIssue(graph, closure, inClosure)
 }
+
+/** Baseline `consecutiveIssue` (builds the session graph once). */
+export const consecutiveIssue = (
+  input: SessionGraphInput,
+  members: readonly string[],
+): ConsecutiveIssue | null => consecutiveIssueIn(buildSessionGraph(input), members)
 
 const sideOf = (
   inClosure: ReadonlySet<string>,
@@ -245,7 +251,7 @@ const sideOf = (
 }
 
 /** Baseline `specFor` without the sid: members, closure and the boundary wires. */
-export const closureOf = (graph: SessionGraph, memberIds: readonly string[]): SessionClosure => {
+const closureOf = (graph: SessionGraph, memberIds: readonly string[]): SessionClosure => {
   const members = [...new Set(memberIds)].filter((id) => graph.byId.has(id)).toSorted(graph.byRank)
   const flows = closureFlows(graph, new Set(members))
   const inClosure = new Set([...members, ...flows])

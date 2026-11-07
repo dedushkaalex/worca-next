@@ -2,9 +2,10 @@
 // validator and our port. Every row is [name, template, port overrides?].
 // Single base fixture home: append non-session rows to `fixtures` (and import
 // the builders from this file); `IMPLEMENTED` gates which codes the runner
-// compares. Session rows (V25–V30) and the V31 provider rows live in
-// graph-differential-session-fixtures.mjs because this corpus is at the
-// 300-line cap; a new ticket appends to its own corpus module.
+// compares. Session rows (V25–V30) live in graph-differential-session-fixtures.mjs
+// and the V31 provider rows in graph-differential-role-review-fixtures.mjs
+// because this corpus is at the 300-line cap; a new ticket appends to its own
+// corpus module.
 const IMPLEMENTED = new Set(Array.from({ length: 31 }, (_, i) => `V${i + 1}`))
 
 const md = (id, required = false) => ({ id, type: "md", required })

@@ -1,4 +1,6 @@
 import type { GraphNode, GraphWire, Port, PortType } from "@worca-next/contracts"
+
+import { node, wire as flowWire } from "./flow-fixtures.ts"
 import { classifyLoops } from "../loops.ts"
 import { addIssue } from "../rules.ts"
 import { sessionsOf, settingsOf, type SessionSpec } from "../sessions.ts"
@@ -8,29 +10,11 @@ import type { AddIssue, Issue, PortsResolution } from "../types.ts"
 export const SID = "s_aaaaaaa1"
 export const OTHER_SID = "s_bbbbbbb2"
 
-export const node = (
-  id: string,
-  kind: GraphNode["kind"],
-  config?: Readonly<Record<string, unknown>>,
-): GraphNode => ({
-  id,
-  kind,
-  x: 0,
-  y: 0,
-  ...(config === undefined ? {} : { config }),
-})
+export { node }
 
-export const wire = (input: {
-  readonly id: string
-  readonly from: string
-  readonly to: string
-  readonly fromPort?: string
-  readonly toPort?: string
-}): GraphWire => ({
-  id: input.id,
-  from: { node: input.from, port: input.fromPort ?? "out" },
-  to: { node: input.to, port: input.toPort ?? "in" },
-})
+/** Session fixtures default the target port to `in` (flow fixtures use `in1`). */
+export const wire = (input: Parameters<typeof flowWire>[0]): GraphWire =>
+  flowWire({ ...input, toPort: input.toPort ?? "in" })
 
 export const port = (
   id: string,

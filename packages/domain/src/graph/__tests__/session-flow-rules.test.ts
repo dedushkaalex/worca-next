@@ -29,6 +29,7 @@ describe("checkSessionConsecutive (V27)", () => {
         code: "V27",
         message: `session '${SID}' is not consecutive — 'n_a' and 'n_b' are not wired together inside it`,
         nodeId: "n_a",
+        sessionId: SID,
       },
     ])
   })
@@ -60,6 +61,7 @@ describe("checkSessionConsecutive (V27)", () => {
         code: "V27",
         message: `session '${SID}' is not consecutive — 'n_c' runs between 'n_a' and 'n_b' but is outside the session`,
         nodeId: "n_a",
+        sessionId: SID,
       },
     ])
   })
@@ -114,6 +116,7 @@ describe("checkSessionLoopCrossing (V28)", () => {
         code: "V28",
         message: `loop wire 'w3' runs 'n_c' outside session '${SID}' — the session waits for it`,
         nodeId: "n_b",
+        sessionId: SID,
       },
     ])
   })
@@ -169,6 +172,7 @@ describe("checkSessionFansOut (V29)", () => {
         code: "V29",
         message: `node 'n_b' fans out ×N in session '${SID}' — its tasks run outside the session; fix rounds run inside`,
         nodeId: "n_b",
+        sessionId: SID,
       },
     ])
   })
@@ -204,8 +208,33 @@ describe("checkSessionFansOut (V29)", () => {
         code: "V29",
         message: `node 'n_a' fans out ×N in session '${SID}' — its tasks run outside the session; fix rounds run inside`,
         nodeId: "n_a",
+        sessionId: SID,
       },
     ])
+  })
+
+  it("stays silent for an invalid roleReview (V31 owns it)", () => {
+    const input = derived({
+      nodes: [
+        node("n_a", "agent", { session: SID, roleReview: { target: "x" } }),
+        node("n_b", "agent", { session: SID }),
+      ],
+      wires: [wire({ id: "w1", from: "n_a", to: "n_b" })],
+      entries: { n_a: ports({ outputs: [port("out", "md")] }), n_b: chainPorts() },
+    })
+    const issues = collect((add) => {
+      checkSessionFansOut(
+        {
+          portsOf: input.portsOf,
+          wiredInputs: input.wiredInputs,
+          nodeById: input.loops.nodeById,
+          sessions: input.sessions,
+        },
+        add,
+      )
+    })
+
+    expect(issues).toEqual([])
   })
 
   it("is silent without fan-out or role reviews", () => {

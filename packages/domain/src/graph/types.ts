@@ -7,6 +7,9 @@ export interface Issue {
   wireId?: string
   wireIds?: readonly string[]
   portId?: string
+  /** The session a session-level issue is about; null on the card-level V25
+   *  (baseline's tray-pip contract). */
+  sessionId?: string | null
   /** The graph is unfinished here, not wrong (composer shows work to do). */
   incomplete?: boolean
 }

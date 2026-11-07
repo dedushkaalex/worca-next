@@ -131,6 +131,7 @@ describe("checkUnknownConfig (V17) session settings", () => {
         code: "V17",
         message: "session 's_aaaaaaa1' has unknown setting 'wat' — preserved and ignored",
         nodeId: "n_a",
+        sessionId: "s_aaaaaaa1",
       },
     ])
   })

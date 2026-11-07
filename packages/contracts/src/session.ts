@@ -14,6 +14,12 @@ export const SESSION_MIN_MEMBERS = 2
 export const MAX_SESSION_MEMBERS = 4
 export const SESSION_LABEL_MAX = 60
 
+/** Characters a session label may not carry (baseline `CONTROL_RE`): C0/C1
+ *  controls plus the line and paragraph separators. */
+export const SESSION_LABEL_CONTROL_RE =
+  // eslint-disable-next-line no-control-regex -- the baseline CONTROL_RE is the contract here
+  new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]", "u")
+
 /** The settings `template.sessions[sid]` may carry (V17 warns on anything else). */
 export const SESSION_SETTING_KEYS: readonly string[] = Object.freeze([
   "label",

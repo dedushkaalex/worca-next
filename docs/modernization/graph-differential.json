@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:44:16.235Z",
+  "generatedAt": "2026-11-07T23:57:38.609Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 62,
+    "fixtures": 65,
     "failed": 0,
-    "passed": 62
+    "passed": 65
   },
   "rows": [
     {
@@ -639,6 +639,46 @@
       "ok": true
     },
     {
+      "fixture": "clean V28 loop inside the closure",
+      "baseline": ["V13"],
+      "expectedImplemented": ["V13"],
+      "ours": ["V13"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V29 invalid roleReview member is silent (V31 owns it)",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean sessions",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V31 provider checklist coerced from an array",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
       "fixture": "V31 provider secondOpinion",
       "baseline": ["V31"],
       "expectedImplemented": ["V31"],
@@ -650,16 +690,6 @@
     },
     {
       "fixture": "clean provider secondOpinion",
-      "baseline": [],
-      "expectedImplemented": [],
-      "ours": [],
-      "baselineWarnings": [],
-      "expectedWarnings": [],
-      "oursWarnings": [],
-      "ok": true
-    },
-    {
-      "fixture": "clean sessions",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],

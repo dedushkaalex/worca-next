@@ -14,7 +14,6 @@ import {
   scriptNode,
   valid,
   wire,
-  withAgent,
 } from "./graph-differential-fixtures.mjs"
 
 const SID_ONE = "s_aaaaaaa1"
@@ -232,26 +231,42 @@ const sessionFixtures = [
     },
   ),
   fx(
-    "V31 provider secondOpinion",
-    withAgent({
-      roleReview: {
-        target: "plan",
-        sink: "refiner",
-        checklist: "perspectives",
-        secondOpinion: "nobody",
-      },
-    }),
+    "clean V28 loop inside the closure",
+    {
+      ...valid,
+      nodes: [...valid.nodes, sessionAgent("n_q1", SID_ONE), sessionAgent("n_q2", SID_ONE)],
+      wires: [
+        ...valid.wires,
+        wire("wq1", "n_task", "task", "n_q1", "in"),
+        wire("wq2", "n_q1", "out2", "n_q2", "in2"),
+        wire("wq3", "n_q1", "out", "n_q2", "in"),
+        wire("wq4", "n_q2", "out", "n_q1", "back"),
+      ],
+    },
+    {
+      n_q1: ports(
+        [md("in"), port("back", "md", { loop: true })],
+        [out("out", "md", { when: "blocking" }), out("out2", "md")],
+        BLOCKING_VERDICT,
+      ),
+      n_q2: ports([port("in", "md", { loop: true }), md("in2")], BLOCKING_OUT, BLOCKING_VERDICT),
+    },
   ),
   fx(
-    "clean provider secondOpinion",
-    withAgent({
-      roleReview: {
-        target: "plan",
-        sink: "refiner",
-        checklist: "perspectives",
-        secondOpinion: "qa",
-      },
-    }),
+    "V29 invalid roleReview member is silent (V31 owns it)",
+    {
+      ...valid,
+      nodes: [
+        ...valid.nodes,
+        sessionAgent("n_z1", SID_ONE, { roleReview: { target: "x" } }),
+        sessionAgent("n_z2", SID_ONE),
+      ],
+      wires: [...valid.wires, wire("wz1", "n_z1", "out", "n_z2", "in")],
+    },
+    {
+      n_z1: ports([], [out("out", "md")]),
+      n_z2: ports([md("in")], PLAN),
+    },
   ),
   fx(
     "clean sessions",
