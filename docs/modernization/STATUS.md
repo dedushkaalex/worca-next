@@ -109,7 +109,7 @@ walking skeleton, затем пилот PROVEN.
   in its own module.
 - Tests: contracts tests moved to `src/__tests__`; 28 green.
 - Parity: `packages/parity/scripts/graph-differential.mjs` — baseline vs port,
-  **18/18** fixtures match on V1–V9 (baseline oracle: 43/43 tests, 210 ms).
+  **33/33** fixtures match on V1–V18 with error/warning sinks compared (baseline oracle: 43/43 tests, 210 ms).
 
 Remaining from the standard: error envelope `{error,message?,code?}` exactness,
 turbo/build outputs (P3), `apps/cli` skeleton, module split under

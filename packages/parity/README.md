@@ -10,9 +10,12 @@ pnpm --filter @worca-next/parity graph:differential
 ```
 
 Writes `docs/modernization/graph-differential.json` and fails (exit 1) on any
-disagreement for the implemented codes (V1–V13). Codes the baseline reports
+disagreement for the implemented codes (V1–V18). Codes the baseline reports
 beyond that set are listed as the known parity gap, not as a failure — they are
-the rules still to port (V14+).
+the rules still to port (V19+).
+
+Known partial until T1.4: the V17 `template.sessions` half (unknown session
+settings) is not ported yet; the node/wire halves are covered.
 
 The harness needs the legacy checkout and its node_modules, so it is a local gate
 (`pnpm --filter @worca-next/parity graph:differential`), not part of `pnpm verify`/CI.

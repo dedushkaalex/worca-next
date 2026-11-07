@@ -41,8 +41,8 @@
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
 | T1.2 | Домен: правила V10–V13 (бюджеты циклов, blocking source) + фикстуры дифференциала | T1.1 | M · **done (PR #2)** |
-| T1.3 | Домен: V14–V18 (loop entry, OR/AND, wire-правила) + фикстуры | T1.2 | M |
-| T1.4 | Домен: V19–V24 и V31 (sessions, role reviews) + фикстуры | T1.3 | M |
+| T1.3 | Домен: V14–V18 (expands, reachability, awaitAll, unknown config, double-fire) + фикстуры | T1.2 | M · **in progress** |
+| T1.4 | Домен: V19–V24 и V31 (sessions, role reviews) + фикстуры; V17 session-settings branch | T1.3 | M |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
