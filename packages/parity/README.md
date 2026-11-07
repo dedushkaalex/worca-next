@@ -10,7 +10,7 @@ pnpm --filter @worca-next/parity graph:differential
 ```
 
 Writes `docs/modernization/graph-differential.json` and fails (exit 1) on any
-disagreement for the implemented codes (V1–V13). Codes the baseline reports
+disagreement for the implemented codes (V1–V18). Codes the baseline reports
 beyond that set are listed as the known parity gap, not as a failure — they are
 the rules still to port (V19+).
 
