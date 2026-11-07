@@ -47,11 +47,17 @@ jobs:
           fi
           sych --version
       - name: Migrate local store
-        run: sych db migrate
-      - name: "Review diff (fake models: no paid calls)"
+        env:
+          SYCH_DATABASE_URL: sqlite:${{ runner.temp }}/sych.db
+        run: sych db migrate --config docs/review/sych.ci.yaml
+      - name: Review diff (DeepSeek Flash via OpenCode Go)
+        env:
+          SYCH_OPENCODE_GO_KEY: ${{ secrets.SYCH_OPENCODE_GO_KEY }}
+          SYCH_DATABASE_URL: sqlite:${{ runner.temp }}/sych.db
         run: |
-          sych review --repo . --base "origin/${{ github.base_ref }}" --head "${{ github.sha }}" \
-            --models fake --format markdown --output sych-review.md || true
+          sych review --config docs/review/sych.ci.yaml --repo . \
+            --base "origin/${{ github.base_ref }}" --head "${{ github.sha }}" \
+            --models deepseek_flash --semantic off --format markdown --output sych-review.md || true
       - name: Post or update sticky PR comment
         if: github.event_name == 'pull_request'
         uses: actions/github-script@v7
