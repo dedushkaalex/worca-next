@@ -30,6 +30,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Fetch base branch
+        if: github.event_name != 'push'
         run: git fetch --no-tags origin "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
       - uses: dtolnay/rust-toolchain@stable
         with:
