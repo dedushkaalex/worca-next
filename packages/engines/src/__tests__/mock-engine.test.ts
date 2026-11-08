@@ -26,6 +26,10 @@ const FAILING_LAYER = mockEngineLive({
   error: { reason: "spawn-failed", message: "cli not found" },
 })
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
+const OTHER_REQUEST = {
+  runId: Schema.decodeSync(RunIdSchema)(crypto.randomUUID()),
+  prompt: "Other work",
+}
 
 const countEmission = (seen: Ref.Ref<number>) => (): Effect.Effect<void> =>
   Ref.update(seen, (count) => count + 1)
@@ -44,19 +48,6 @@ engineAdapterContract({
 layer(MockEngineLive, { buildPerTest: true })("MockEngine default script", (it) => {
   it.effect("plays the fixed starting → working → done timeline", () =>
     Effect.gen(function* () {
-      const events = yield* collectEvents()
-
-      assert.deepStrictEqual(events, EXPECTED_SCRIPT)
-    }),
-  )
-
-  it.effect("treats abort of an unknown run as a no-op", () =>
-    Effect.gen(function* () {
-      const adapter = yield* EngineAdapter
-
-      yield* adapter.abort(UNKNOWN_RUN_ID)
-
-      // The unknown id changed nothing: the regular script still plays.
       const events = yield* collectEvents()
 
       assert.deepStrictEqual(events, EXPECTED_SCRIPT)
@@ -124,6 +115,22 @@ layer(CANCELLED_LAYER, { buildPerTest: true })("MockEngine cancelled outcome", (
 })
 
 layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine clock", (it) => {
+  it.effect("aborts only the matching run, not a live session of another run", () =>
+    Effect.gen(function* () {
+      const adapter = yield* EngineAdapter
+      const live = yield* Effect.forkChild(Stream.runCollect(adapter.start(OTHER_REQUEST)))
+
+      yield* Effect.yieldNow
+      yield* adapter.abort(UNKNOWN_RUN_ID)
+      yield* TestClock.adjust(Duration.minutes(EXPECTED_SCRIPT.length))
+
+      const events = yield* Fiber.join(live)
+
+      // The other run's session played its full script: the unknown id was a no-op.
+      assert.deepStrictEqual(events, EXPECTED_SCRIPT)
+    }),
+  )
+
   it.effect("waits for each step on the injected Clock", () =>
     Effect.gen(function* () {
       const adapter = yield* EngineAdapter

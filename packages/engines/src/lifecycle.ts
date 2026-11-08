@@ -1,4 +1,4 @@
-import type { EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
+import type { EngineEvent, EngineOutcome, RunEvent, RunStatus } from "@worca-next/contracts"
 import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { Effect, type DateTime } from "effect"
 
@@ -7,6 +7,13 @@ const OUTCOME_EVENTS: Readonly<Record<EngineOutcome, RunEvent>> = Object.freeze(
   done: "finish",
   failed: "fail",
   cancelled: "cancel",
+})
+
+/** Terminal run status for each outcome, checked at compile time. */
+const OUTCOME_STATUS: Readonly<Record<EngineOutcome, RunStatus>> = Object.freeze({
+  done: "done",
+  failed: "failed",
+  cancelled: "cancelled",
 })
 
 /** The run event an adapter event applies, or `undefined` for telemetry-only
@@ -43,7 +50,7 @@ export const applyEngineEvent = (
   event: EngineEvent,
   at: DateTime.Utc,
 ): Effect.Effect<Run, RunTransitionError> => {
-  if ("outcome" in event && event.outcome === run.status) {
+  if ("outcome" in event && OUTCOME_STATUS[event.outcome] === run.status) {
     return Effect.succeed(run)
   }
 
