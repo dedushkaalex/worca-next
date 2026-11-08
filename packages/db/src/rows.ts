@@ -54,7 +54,9 @@ export const sqlFailureOf = (error: SqlError): SqlFailure => {
 /** The SQLSTATE of a failure, or `undefined` when the driver exposed none. */
 export const sqlStateOf = (error: SqlError): string | undefined => sqlFailureOf(error).sqlState
 
-/** A row count other than one, when the caller requires exactly one. */
+/** The first row is missing: a lookup that requires a row never gets a silent
+ *  `undefined`. A multi-row result yields its first row (callers that need
+ *  exactly one check the count themselves). */
 export class RowNotFoundError extends Schema.TaggedError<
   RowNotFoundError,
   { readonly brand: unique symbol }

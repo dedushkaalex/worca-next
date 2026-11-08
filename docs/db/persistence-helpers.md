@@ -9,8 +9,10 @@ contract, only the error channel is typed now.
 ## `requireRow(rows, table)`
 
 `Effect<Row, RowNotFoundError>` — the first row or a typed `RowNotFoundError`
-(which table, no silent `undefined`). Use it for "exactly one row" paths
-(`UPDATE … RETURNING`, `INSERT … RETURNING`, later count checks).
+(which table, no silent `undefined`). Use it where a missing row is an error
+(`UPDATE … RETURNING`, `INSERT … RETURNING`). It returns the first row and does
+not reject multi-row results, so a caller that needs exactly one checks the
+count itself.
 
 Not used by `findById`: absence of a run there is a normal outcome, so it stays
 `Option.Option<Run>` (`Option.fromUndefinedOr(rows[0])`). The typed error is for
