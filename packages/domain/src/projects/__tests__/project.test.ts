@@ -1,17 +1,26 @@
 import {
-  InvalidProjectName,
-  InvalidProjectPath,
+  InvalidProjectNameError,
+  InvalidProjectPathError,
   PROJECT_ID_RE,
+  PROJECT_NAME_MAX,
+  PROJECT_PATH_MAX,
+  ProjectDtoSchema,
   ProjectIdSchema,
   type ProjectId,
 } from "@worca-next/contracts"
-import { assert, describe, expectTypeOf, it } from "@effect/vitest"
+import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Schema } from "effect"
 import { isFailure } from "effect/Result"
-import { newProject } from "../project.ts"
+import { newProject, type Project } from "../project.ts"
 
 const PROJECT_ID = Schema.decodeSync(ProjectIdSchema)("00000000-0000-4000-8000-000000000001")
 const NOW = Schema.decodeSync(Schema.DateTimeUtcFromString)("2026-11-08T00:00:00.000Z")
+const ASTRAL_NAME = "😀".repeat(PROJECT_NAME_MAX)
+const MAX_PATH = `/${"a".repeat(PROJECT_PATH_MAX - 1)}`
+const ASTRAL_PATH = `/${"😀".repeat(PROJECT_PATH_MAX - 1)}`
+
+const decodesThroughDto = (project: Project): boolean =>
+  Schema.is(ProjectDtoSchema)(Schema.encodeSync(ProjectDtoSchema)(project))
 
 describe("newProject", () => {
   it.effect("builds a normalized project from raw name and path", () =>
@@ -25,10 +34,11 @@ describe("newProject", () => {
       assert.strictEqual(project.name, "My project")
       assert.strictEqual(project.workspacePath, "/work/project")
       assert.strictEqual(DateTime.toEpochMillis(project.createdAt), DateTime.toEpochMillis(NOW))
+      assert.isTrue(decodesThroughDto(project))
     }),
   )
 
-  it.effect("mints an id and a clock when none are injected", () =>
+  it.effect("mints a UUID id and a clock when none are injected", () =>
     Effect.gen(function* () {
       const project = yield* newProject("Do work", "/work/do")
 
@@ -44,7 +54,7 @@ describe("newProject", () => {
       assert.isTrue(isFailure(result))
 
       if (isFailure(result)) {
-        assert.isTrue(result.failure instanceof InvalidProjectName)
+        assert.isTrue(result.failure instanceof InvalidProjectNameError)
         assert.strictEqual(result.failure.reason, "empty")
       }
     }),
@@ -59,9 +69,9 @@ describe("newProject", () => {
       if (isFailure(result)) {
         const failure = result.failure
 
-        assert.isTrue(failure instanceof InvalidProjectPath)
+        assert.isTrue(failure instanceof InvalidProjectPathError)
 
-        if (failure instanceof InvalidProjectPath) {
+        if (failure instanceof InvalidProjectPathError) {
           assert.strictEqual(failure.reason, "traversal")
           assert.strictEqual(failure.path, "/work/../etc")
         }
@@ -77,7 +87,32 @@ describe("newProject", () => {
     }),
   )
 
+  it.effect("agrees with the DTO schema on the astral code-point boundaries", () =>
+    Effect.gen(function* () {
+      const project = yield* newProject(ASTRAL_NAME, ASTRAL_PATH, { id: PROJECT_ID, now: NOW })
+
+      assert.strictEqual(Array.from(project.name).length, PROJECT_NAME_MAX)
+      assert.strictEqual(Array.from(project.workspacePath).length, PROJECT_PATH_MAX)
+      assert.isTrue(decodesThroughDto(project))
+
+      const maxPath = yield* newProject("Name", MAX_PATH, { id: PROJECT_ID, now: NOW })
+
+      assert.strictEqual(maxPath.workspacePath.length, PROJECT_PATH_MAX)
+      assert.isTrue(decodesThroughDto(maxPath))
+
+      const longName = yield* Effect.result(
+        newProject("😀".repeat(PROJECT_NAME_MAX + 1), "/work/project"),
+      )
+      const longPath = yield* Effect.result(newProject("Name", `/${"a".repeat(PROJECT_PATH_MAX)}`))
+
+      assert.isTrue(isFailure(longName))
+      assert.isTrue(isFailure(longPath))
+    }),
+  )
+
   it("keeps the injected id branded at the type level", () => {
-    expectTypeOf(PROJECT_ID).toEqualTypeOf<ProjectId>()
+    const id: ProjectId = PROJECT_ID
+
+    assert.strictEqual(id, PROJECT_ID)
   })
 })

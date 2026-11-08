@@ -2,7 +2,7 @@
 import { Schema } from "effect"
 
 /** A project id is a UUID: the brand makes it unconfusable with other strings,
- *  and the pattern refuses a malformed id at the boundary (not just in a test). */
+ *  and the pattern refuses a malformed id at the boundary. */
 export const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 export const ProjectIdSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(PROJECT_ID_RE)),
@@ -11,56 +11,63 @@ export const ProjectIdSchema = Schema.String.pipe(
 export type ProjectId = typeof ProjectIdSchema.Type
 
 /** Policy limits and vocabularies, single-sourced for the contracts and the
- *  domain policy (`packages/domain/src/projects/policy.ts`). */
+ *  domain policy (`packages/domain/src/projects/policy.ts`). Lengths count
+ *  Unicode code points (`projectTextLength`), so the schema and the policy agree
+ *  on what "80 characters" means for astral input too. */
 export const PROJECT_NAME_MAX = 80
-export const PROJECT_DESCRIPTION_MAX = 280
 export const PROJECT_PATH_MAX = 4096
 
-/** Control characters never allowed in a project name or a workspace path
- *  (baseline `CONTROL_RE` set: C0/C1 controls plus the line/paragraph separators). */
-export const PROJECT_CONTROL_RE =
-  // eslint-disable-next-line no-control-regex -- the baseline CONTROL_RE is the contract here
-  new RegExp("[\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]", "u")
+/** The user-visible length: Unicode code points, not UTF-16 units. */
+export const projectTextLength = (value: string): number => Array.from(value).length
+
+/** Control, zero-width and bidi-format characters never allowed in a project
+ *  name or a workspace path (the session-label CONTROL_RE set plus the bidi and
+ *  zero-width characters that can disguise a path). */
+export const PROJECT_CONTROL_RE = new RegExp(
+  // eslint-disable-next-line no-control-regex -- the baseline CONTROL_RE set is the contract here
+  "[\\u0000-\\u001F\\u007F-\\u009F\\u00AD\\u200B-\\u200F\\u2028\\u2029\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u2069\\uFEFF]",
+  "u",
+)
 
 /** A name never looks like a path. */
 export const PROJECT_NAME_SEPARATOR_RE = /[\\/]/u
 
 /** The absolute path shapes the workspace policy accepts before normalizing:
- *  a POSIX root, a Windows drive root, or a UNC share. A bare `C:` (drive-
- *  relative) or `~`/relative input is not absolute. */
-export const PROJECT_ABSOLUTE_PATH_RE = /^(?:\/|[A-Za-z]:[\\/]|\\\\[^\\/]+[\\/][^\\/]+)/u
+ *  a POSIX root, a Windows drive root, or a UNC share. A bare `C:`
+ *  (drive-relative), `~` or a relative input is not absolute. */
+export const PROJECT_ABSOLUTE_PATH_RE = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
 
-const NAME_MAX_CHECK = Schema.isMaxLength(PROJECT_NAME_MAX)
-const PATH_MAX_CHECK = Schema.isMaxLength(PROJECT_PATH_MAX)
-const DESCRIPTION_MAX_CHECK = Schema.isMaxLength(PROJECT_DESCRIPTION_MAX)
+/** Windows extended-length (`\\?\`) and device (`\\.\`) prefixes are refused:
+ *  their Win32 semantics differ from the canonical workspace paths we store. */
+export const PROJECT_DEVICE_PATH_RE = /^(?:\\\\[?.][\\/]|[\\/]{2}[?.][\\/])/u
 
-/** A project name as stored: non-empty, at most {@link PROJECT_NAME_MAX}
- *  characters. The detailed rules (trim, separators, controls) are policy. */
-export const ProjectNameSchema = Schema.NonEmptyString.pipe(Schema.check(NAME_MAX_CHECK))
+const fitsNameMax = (value: string): value is string => projectTextLength(value) <= PROJECT_NAME_MAX
+const fitsPathMax = (value: string): value is string => projectTextLength(value) <= PROJECT_PATH_MAX
 
-/** A workspace path as stored: non-empty, at most {@link PROJECT_PATH_MAX}
- *  characters. Absoluteness/normalization are policy (the domain returns the
+/** A project name as stored: non-empty, at most {@link PROJECT_NAME_MAX} code
+ *  points. The detailed rules (trim, separators, controls) are policy. */
+export const ProjectNameSchema = Schema.NonEmptyString.pipe(Schema.refine(fitsNameMax))
+
+/** A workspace path as stored: non-empty, at most {@link PROJECT_PATH_MAX} code
+ *  points. Absoluteness/normalization are policy (the domain returns the
  *  canonical stored form). */
-export const WorkspacePathSchema = Schema.NonEmptyString.pipe(Schema.check(PATH_MAX_CHECK))
+export const WorkspacePathSchema = Schema.NonEmptyString.pipe(Schema.refine(fitsPathMax))
 
-const DescriptionSchema = Schema.NonEmptyString.pipe(Schema.check(DESCRIPTION_MAX_CHECK))
-
-/** A saved project: its registry identity, canonical workspace path and creation
- *  time. `description` is optional free text. */
-export const ProjectSchema = Schema.Struct({
+/** The HTTP wire shape of a project: a Struct DTO mapped at the server edge, in
+ *  the same style as `RunDtoSchema` (`createdAt` stays a `DateTimeUtc` at this
+ *  boundary layer; JSON serialization is the API's concern). */
+export const ProjectDtoSchema = Schema.Struct({
   id: ProjectIdSchema,
   name: ProjectNameSchema,
   workspacePath: WorkspacePathSchema,
-  description: Schema.optional(DescriptionSchema),
   createdAt: Schema.DateTimeUtc,
 })
-export type Project = typeof ProjectSchema.Type
+export type ProjectDto = typeof ProjectDtoSchema.Type
 
 /** The create-project input a boundary decodes before the domain policy runs. */
 export const CreateProjectInputSchema = Schema.Struct({
-  name: Schema.NonEmptyString,
-  workspacePath: Schema.NonEmptyString,
-  description: Schema.optional(DescriptionSchema),
+  name: ProjectNameSchema,
+  workspacePath: WorkspacePathSchema,
 })
 export type CreateProjectInput = typeof CreateProjectInputSchema.Type
 
@@ -73,10 +80,10 @@ export const INVALID_PROJECT_NAME_REASONS = Object.freeze([
 ] as const)
 export type InvalidProjectNameReason = (typeof INVALID_PROJECT_NAME_REASONS)[number]
 
-export class InvalidProjectName extends Schema.TaggedError<
-  InvalidProjectName,
+export class InvalidProjectNameError extends Schema.TaggedError<
+  InvalidProjectNameError,
   { readonly brand: unique symbol }
->()("InvalidProjectName", {
+>()("InvalidProjectNameError", {
   projectName: Schema.String,
   reason: Schema.Literals(INVALID_PROJECT_NAME_REASONS),
 }) {}
@@ -88,18 +95,23 @@ export const INVALID_PROJECT_PATH_REASONS = Object.freeze([
   "not-absolute",
   "traversal",
   "control-char",
+  "device-path",
+  "leading-slash",
+  "unc-incomplete",
+  "windows-segment",
 ] as const)
 export type InvalidProjectPathReason = (typeof INVALID_PROJECT_PATH_REASONS)[number]
 
-export class InvalidProjectPath extends Schema.TaggedError<
-  InvalidProjectPath,
+export class InvalidProjectPathError extends Schema.TaggedError<
+  InvalidProjectPathError,
   { readonly brand: unique symbol }
->()("InvalidProjectPath", {
+>()("InvalidProjectPathError", {
   path: Schema.String,
   reason: Schema.Literals(INVALID_PROJECT_PATH_REASONS),
 }) {}
 
-/** A project id that is not in the registry: mapped to 404 at the API edge. */
+/** A project id that is not in the registry: mapped to 404 at the API edge
+ *  (T3.3); kept here so the error contract is single-owned. */
 export class ProjectNotFound extends Schema.TaggedError<
   ProjectNotFound,
   { readonly brand: unique symbol }

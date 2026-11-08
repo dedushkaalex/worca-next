@@ -1,6 +1,6 @@
 import {
-  InvalidProjectName,
-  InvalidProjectPath,
+  InvalidProjectNameError,
+  InvalidProjectPathError,
   PROJECT_NAME_MAX,
   PROJECT_PATH_MAX,
   type InvalidProjectNameReason,
@@ -11,21 +11,28 @@ import { Effect } from "effect"
 import { isFailure, type Result } from "effect/Result"
 import { normalizeWorkspacePath, validateProjectName, workspaceContains } from "../policy.ts"
 
+const MAX_NAME = "😀".repeat(PROJECT_NAME_MAX)
+
 const VALID_PATHS: readonly (readonly [string, string])[] = [
   ["/work/project", "/work/project"],
   ["/work/project/", "/work/project"],
   ["/a//b///c/", "/a/b/c"],
-  ["///x", "/x"],
-  ["////a//b", "/a/b"],
   ["/", "/"],
   ["  /trimmed/path  ", "/trimmed/path"],
   ["/дом/проект", "/дом/проект"],
   ["/a b/c", "/a b/c"],
+  ["/a/./b", "/a/b"],
+  ["/./a", "/a"],
+  ["/a./b", "/a./b"],
   ["C:\\repo\\app", "C:/repo/app"],
   ["C:/repo/", "C:/repo"],
   ["C:\\", "C:/"],
+  ["C:/a/./b", "C:/a/b"],
   ["\\\\server\\share\\x", "//server/share/x"],
   ["//server/share", "//server/share"],
+  ["//server/share/./x", "//server/share/x"],
+  [`/${"a".repeat(PROJECT_PATH_MAX - 1)}`, `/${"a".repeat(PROJECT_PATH_MAX - 1)}`],
+  [`/${"😀".repeat(PROJECT_PATH_MAX - 1)}`, `/${"😀".repeat(PROJECT_PATH_MAX - 1)}`],
 ]
 
 const INVALID_PATHS: readonly (readonly [string, InvalidProjectPathReason])[] = [
@@ -37,16 +44,31 @@ const INVALID_PATHS: readonly (readonly [string, InvalidProjectPathReason])[] = 
   ["~/x", "not-absolute"],
   ["C:rel", "not-absolute"],
   ["C:", "not-absolute"],
-  ["\\\\server", "not-absolute"],
+  ["/a\u0007b", "control-char"],
+  ["/a\u200Bb", "control-char"],
+  ["/a\u202Eb", "control-char"],
+  ["\\\\?\\C:\\repo", "device-path"],
+  ["\\\\.\\pipe", "device-path"],
+  ["//?/C:/repo", "device-path"],
+  ["//./share", "device-path"],
+  ["///x", "leading-slash"],
+  ["////a", "leading-slash"],
+  ["//x", "unc-incomplete"],
+  ["//server", "unc-incomplete"],
+  ["//", "unc-incomplete"],
+  ["\\\\server", "unc-incomplete"],
   ["/a/../b", "traversal"],
-  ["/a/./b", "traversal"],
   ["/a/..", "traversal"],
-  ["\\\\..\\..\\x", "traversal"],
-  ["//../..", "traversal"],
+  ["C:/a/../b", "traversal"],
   ["//server/../x", "traversal"],
-  ["//./share", "traversal"],
-  ["/a/\u0007b", "control-char"],
-  [`/${"x".repeat(PROJECT_PATH_MAX)}`, "too-long"],
+  ["\\\\..\\..\\x", "traversal"],
+  ["C:/work/.. /secret", "windows-segment"],
+  ["C:/work/.../x", "windows-segment"],
+  ["C:/work/ .. /x", "windows-segment"],
+  ["C:/name./x", "windows-segment"],
+  ["C:/name /x", "windows-segment"],
+  [`/${"a".repeat(PROJECT_PATH_MAX)}`, "too-long"],
+  [`/${"😀".repeat(PROJECT_PATH_MAX)}`, "too-long"],
 ]
 
 const VALID_NAMES: readonly (readonly [string, string])[] = [
@@ -54,25 +76,28 @@ const VALID_NAMES: readonly (readonly [string, string])[] = [
   ["  padded  ", "padded"],
   ["Проект", "Проект"],
   ["a".repeat(PROJECT_NAME_MAX), "a".repeat(PROJECT_NAME_MAX)],
+  [MAX_NAME, MAX_NAME],
 ]
 
 const INVALID_NAMES: readonly (readonly [string, InvalidProjectNameReason])[] = [
   ["", "empty"],
   ["   ", "empty"],
   ["a".repeat(PROJECT_NAME_MAX + 1), "too-long"],
+  ["😀".repeat(PROJECT_NAME_MAX + 1), "too-long"],
   ["a/b", "path-separator"],
   ["a\\b", "path-separator"],
   ["a\u0007b", "control-char"],
-  ["a\u2028b", "control-char"],
+  ["a\u200Bb", "control-char"],
+  ["a\u202Eb", "control-char"],
 ]
 
-const reasonOfPath = (result: Result<string, InvalidProjectPath>): string | undefined =>
-  isFailure(result) && result.failure instanceof InvalidProjectPath
+const reasonOfPath = (result: Result<string, InvalidProjectPathError>): string | undefined =>
+  isFailure(result) && result.failure instanceof InvalidProjectPathError
     ? result.failure.reason
     : undefined
 
-const reasonOfName = (result: Result<string, InvalidProjectName>): string | undefined =>
-  isFailure(result) && result.failure instanceof InvalidProjectName
+const reasonOfName = (result: Result<string, InvalidProjectNameError>): string | undefined =>
+  isFailure(result) && result.failure instanceof InvalidProjectNameError
     ? result.failure.reason
     : undefined
 
@@ -131,7 +156,7 @@ describe("validateProjectName", () => {
 })
 
 describe("workspaceContains", () => {
-  it("contains the root itself and everything below it", () => {
+  it("contains the root itself and everything below a normalized root", () => {
     assert.isTrue(workspaceContains("/work", "/work"))
     assert.isTrue(workspaceContains("/work", "/work/a"))
     assert.isTrue(workspaceContains("/work", "/work/a/b"))
@@ -141,12 +166,23 @@ describe("workspaceContains", () => {
     assert.isTrue(workspaceContains("//server/share", "//server/share/x"))
   })
 
-  it("does not leak through prefix lookalikes or other volumes", () => {
+  it("fails closed on empty, unnormalized or lookalike inputs", () => {
+    assert.isFalse(workspaceContains("", "/etc"))
+    assert.isFalse(workspaceContains("/work", ""))
+    assert.isFalse(workspaceContains("", ""))
+    assert.isFalse(workspaceContains("/work/../etc", "/work/x"))
+    assert.isFalse(workspaceContains("/work/", "/work/x"))
+    assert.isFalse(workspaceContains("/work", "/work/x/"))
+    assert.isFalse(workspaceContains("/work", "/work/./x"))
     assert.isFalse(workspaceContains("/work", "/work2"))
     assert.isFalse(workspaceContains("/work", "/works"))
     assert.isFalse(workspaceContains("/work", "/"))
     assert.isFalse(workspaceContains("/work/a", "/work"))
     assert.isFalse(workspaceContains("C:/", "D:/repo"))
     assert.isFalse(workspaceContains("//server/share", "//server/share2"))
+  })
+
+  it("compares Windows volumes case-sensitively (documented false negative)", () => {
+    assert.isFalse(workspaceContains("C:/Repo", "c:/Repo/x"))
   })
 })
