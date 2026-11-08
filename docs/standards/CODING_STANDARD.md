@@ -139,7 +139,8 @@ contracts  ←  domain  ←  application  ←  infrastructure / api
 - Ошибки endpoint'а объявлены схемами; ожидаемые: 400 (decode), 404 (нет
   ресурса), 409 (конфликт/идемпотентность), 403; всё непойманное → 500 без
   внутреннего текста. Тело ошибки: `{ error, message?, code? }`.
-- `Effect.orDie` в хендлерах запрещён для ожидаемых исходов (сейчас стоит везде).
+- `Effect.orDie` в хендлерах запрещён для ожидаемых исходов (T1.8: `RunNotFound` →
+  404-envelope; непойманные дефекты → 500-envelope).
 - OpenAPI генерируется из схем; `/docs` — Scalar.
 - CLI: `effect/cli`, команды декларативные; коды выхода 0/1/2/3 — контракт;
   `--json` — стабильный машиночитаемый вывод.
@@ -246,8 +247,10 @@ contracts  ←  domain  ←  application  ←  infrastructure / api
    появляется первый реальный target (P3 для Stryker, P6 для Playwright).
 6. **Язык:** код, комментарии, коммиты, ADR — английский; пользовательские
    документы и этот стандарт — русский.
-7. **Error envelope:** `{ error, message?, code? }` подтверждён. Перенесён в P3
-   (сейчас `RunNotFound` отдаётся как schema-encoded error с 404).
+7. **Error envelope:** `{ error, message?, code? }` реализован в T1.8:
+   `packages/contracts/src/errors.ts` (схема + коды/статусы) и
+   `apps/server/src/api/errors.ts` (единый маппинг 400/403/404/409/500);
+   403/409-продюсеры — в T3.1/T3.2.
 
 ## 15. План применения (если утвердишь)
 
