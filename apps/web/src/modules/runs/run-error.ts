@@ -1,8 +1,9 @@
 import { Schema } from "effect"
 import { HttpError } from "@/modules/http"
 
-/** One error shape for the list and detail surfaces; `status: 0` means the
- *  request never reached the server, `code` keeps the contract envelope code. */
+/** One error shape for the list and detail surfaces; `status: 0` means no
+ *  HTTP status applies (network failure, or a 200 whose body failed contract
+ *  decoding — see `code: "DECODE"`). `code` keeps the envelope code. */
 export type RunsError = {
   readonly status: number
   readonly message: string

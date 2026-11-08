@@ -3,6 +3,12 @@ import { Button } from "@/common/ui/button"
 
 const RESET_MS = 1200
 
+type CopyState = {
+  readonly state: "idle" | "copied" | "failed"
+  /** Bumped on every click so a repeated copy re-arms the reset timer. */
+  readonly token: number
+}
+
 const CopyIcon = () => (
   <svg
     aria-hidden="true"
@@ -20,29 +26,28 @@ const CopyIcon = () => (
 /** Copies the full id (never a display-truncated value) and confirms in a
  *  polite status region; the button keeps its label. */
 export const CopyRunId = ({ value }: { readonly value: string }) => {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
+  const [copyState, setCopyState] = useState<CopyState>({ state: "idle", token: 0 })
 
   useEffect(() => {
-    const timer =
-      state === "idle"
-        ? undefined
-        : setTimeout(() => {
-            setState("idle")
-          }, RESET_MS)
+    if (copyState.state === "idle") {
+      return () => {}
+    }
+
+    const timer = setTimeout(() => {
+      setCopyState((current) => ({ state: "idle", token: current.token }))
+    }, RESET_MS)
 
     return () => {
-      if (timer !== undefined) {
-        clearTimeout(timer)
-      }
+      clearTimeout(timer)
     }
-  }, [state])
+  }, [copyState])
 
   const copy = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(value)
-      setState("copied")
+      setCopyState((current) => ({ state: "copied", token: current.token + 1 }))
     } catch {
-      setState("failed")
+      setCopyState((current) => ({ state: "failed", token: current.token + 1 }))
     }
   }
 
@@ -61,7 +66,11 @@ export const CopyRunId = ({ value }: { readonly value: string }) => {
         <span className="copy-run-id-label">Copy</span>
       </Button>
       <output className="text-caption text-muted-foreground">
-        {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}
+        {copyState.state === "copied"
+          ? "Copied"
+          : copyState.state === "failed"
+            ? "Copy failed"
+            : ""}
       </output>
     </span>
   )
