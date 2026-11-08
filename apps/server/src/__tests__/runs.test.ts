@@ -11,11 +11,9 @@ import { cancelRun } from "../application/runs.ts"
 import { assert, layer } from "@effect/vitest"
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
-import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
 import { staleRunWrite, toApiError, toTransitionError } from "../api/errors.ts"
 import { storage } from "../application/storage-defects.ts"
-import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import {
@@ -28,8 +26,6 @@ import {
   runsTestApp,
   type CapturedLog,
 } from "./support.ts"
-
-const ApiClient = HttpApiTest.groups(Api, ["runs"])
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provideMerge(RunsRepository.layerMemory),
@@ -56,6 +52,25 @@ const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
 
+const staleRepositoryLayer = (run: Run): Layer.Layer<RunsRepository> =>
+  Layer.succeed(
+    RunsRepository,
+    RunsRepository.of({
+      insert: () => Effect.void,
+      findById: () => Effect.succeedSome(run),
+      list: Effect.succeed([]),
+      update: () => Effect.succeed(false),
+    }),
+  )
+
+const staleApp = (entries: CapturedLog[], run: Run) =>
+  Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() => runsLoggingTestApp(entries, staleRepositoryLayer(run))),
+      releaseApp,
+    ),
+  )
+
 const loggingApp = (entries: CapturedLog[]) =>
   Effect.scoped(
     Effect.acquireRelease(
@@ -79,18 +94,6 @@ const createRun = (
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
 
 layer(TestLayer)("runs endpoints", (test) => {
-  test.effect("creates a 201 waiting run", () =>
-    Effect.gen(function* () {
-      const client = yield* ApiClient
-      const created = yield* client.runs.create({ payload: { prompt: "Add /search" } })
-
-      assert.strictEqual(created.status, "waiting")
-      assert.strictEqual(created.prompt, "Add /search")
-      assert.isUndefined(created.startedAt)
-      assert.isUndefined(created.finishedAt)
-    }),
-  )
-
   test.effect("answers create with 201, the run body and a request id", () =>
     Effect.gen(function* () {
       const app = yield* scopedApp
@@ -225,6 +228,26 @@ layer(TestLayer)("runs endpoints", (test) => {
         message: `run '${created.id}' cannot cancel from status 'cancelled'`,
         code: "CONFLICT",
       })
+      assert.strictEqual(errorLogs(entries).length, 1)
+    }),
+  )
+
+  test.effect("maps a lost compare-and-set to the 409 retry envelope", () =>
+    Effect.gen(function* () {
+      const entries: CapturedLog[] = []
+      const at = DateTime.makeUnsafe(DateTime.toEpochMillis(yield* DateTime.now) - 60_000)
+      const run = new Run({
+        id: missingId,
+        prompt: "stale",
+        status: "waiting",
+        createdAt: at,
+        updatedAt: at,
+      })
+      const app = yield* staleApp(entries, run)
+      const response = yield* postJson(app.handler, `/api/runs/${missingId}/cancel`, {})
+
+      assert.strictEqual(response.status, 409)
+      assert.deepStrictEqual(yield* envelopeOf(response), staleRunWrite(missingId))
       assert.strictEqual(errorLogs(entries).length, 1)
     }),
   )

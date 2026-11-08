@@ -65,10 +65,13 @@ export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsReposi
   )
 
 /** The same runs app with a capture logger, for asserting `http.error` events. */
-export const runsLoggingTestApp = (entries: CapturedLog[]) => {
+export const runsLoggingTestApp = (
+  entries: CapturedLog[],
+  repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
-    Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(repository),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),
