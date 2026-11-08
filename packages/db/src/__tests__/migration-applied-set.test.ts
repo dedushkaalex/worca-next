@@ -237,7 +237,7 @@ layer(PgliteClient.layer({}))("applied set: startup composition", (test) => {
         Effect.exit,
       )
 
-      assert.isTrue(Exit.isFailure(exit))
+      assert.strictEqual(typedFailureOf(exit)?.reason, "gap")
       assert.isFalse(yield* Ref.get(migrated))
     }),
   )
