@@ -8,6 +8,10 @@ import { BASE_PORTS, fx, out, scriptNode, valid } from "./graph-differential-fix
 
 const withScript = () => ({ ...valid, nodes: [...valid.nodes, scriptNode] })
 
+const V15_UNREACHABLE = [
+  { code: "V15", message: "node 'n_script' is unreachable from any entry", nodeId: "n_script" },
+]
+
 const unported = (meta) => ({
   n_script: {
     known: true,
@@ -28,9 +32,7 @@ const scriptFixtures = [
         incomplete: true,
       },
     ],
-    warnings: [
-      { code: "V15", message: "node 'n_script' is unreachable from any entry", nodeId: "n_script" },
-    ],
+    warnings: V15_UNREACHABLE,
   }),
   fx("V4 script config ports invalid", withScript(), unported({ configPortsInvalid: true }), {
     errors: [
@@ -40,9 +42,7 @@ const scriptFixtures = [
         nodeId: "n_script",
       },
     ],
-    warnings: [
-      { code: "V15", message: "node 'n_script' is unreachable from any entry", nodeId: "n_script" },
-    ],
+    warnings: V15_UNREACHABLE,
   }),
   // Legacy code-set mode on purpose: the baseline sentence embeds a HOST probe
   // ("none found on this machine"), so freezing it would make parity depend on

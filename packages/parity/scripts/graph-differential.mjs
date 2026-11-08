@@ -45,7 +45,7 @@ if (selfTestMode) {
   const selfTest = runSelfTest()
 
   for (const failure of selfTest.failures) {
-    console.log(`FAIL comparator self-test: ${failure.name}`)
+    console.log(`FAIL comparator self-test: ${failure.name} — ${failure.failures.join("; ")}`)
   }
 
   console.log(`graph comparator self-test: ${selfTest.passed}/${selfTest.total} cases pass`)

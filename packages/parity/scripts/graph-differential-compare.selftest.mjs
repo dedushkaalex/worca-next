@@ -18,18 +18,21 @@ const compare = (expected, baseline, ours) =>
 /** @returns {CompareResult} */
 const row = (expected, baselineErrors, oursErrors) =>
   compare(expected, { errors: baselineErrors, warnings: [] }, { errors: oursErrors, warnings: [] })
-/** @param {CompareResult} result */
-const pass = (name, result) => ({ name, ok: result.ok })
-/** @param {CompareResult} result */
-const fail = (name, result) => ({ name, ok: !result.ok })
-/** @param {CompareResult} result @param {string} token */
-const complains = (name, result, token) => ({
+const caseOf = (name, result, expected) => ({
   name,
-  ok: !result.ok && result.failures.some((failure) => failure.includes(token)),
+  ok: expected,
+  failures: result.failures,
 })
+/** @param {CompareResult} result */
+const pass = (name, result) => caseOf(name, result, result.ok)
+/** @param {CompareResult} result */
+const fail = (name, result) => caseOf(name, result, !result.ok)
+/** @param {CompareResult} result @param {string} token */
+const complains = (name, result, token) =>
+  caseOf(name, result, !result.ok && result.failures.some((failure) => failure.includes(token)))
 
 /** The comparator contract cases (module-level so the runner stays small).
- *  @type {Array<{ name: string, ok: boolean }>} */
+ *  @type {Array<{ name: string, ok: boolean, failures: readonly string[] }>} */
 const CONTRACT_CASES = [
   pass(
     "absent expected keeps the code-set contract",
@@ -92,8 +95,12 @@ const CONTRACT_CASES = [
     row({ errors: [issue(), issue()] }, [issue(), issue()], [issue(), issue()]),
   ),
   fail(
-    "a duplicate-only frequency difference fails",
-    row({ errors: [issue()] }, [issue(), issue()], [issue(), issue()]),
+    "an ours-side duplicate frequency difference fails",
+    row({ errors: [issue()] }, [issue()], [issue(), issue()]),
+  ),
+  fail(
+    "a baseline-side duplicate frequency difference fails",
+    row({ errors: [issue()] }, [issue(), issue()], [issue()]),
   ),
   pass(
     "wireIds collapse duplicate occurrences to a set",
