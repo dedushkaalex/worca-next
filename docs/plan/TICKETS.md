@@ -166,6 +166,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M · **done (PR #14)** |
 | T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 | T1.12 | Валидатор: V12 or-homogeneity только на declared-port live wires (issue #6 residual) + фикстуры | T1.11 | S · **done (PR #17)** |
+| T1.13 | Parity: опциональный `expected` code+message на строку дифференциала (issue #7) + самопроверка компаратора | T1.11 | S · **in review (PR #18)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
 

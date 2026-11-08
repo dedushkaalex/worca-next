@@ -118,7 +118,9 @@ runner/     орекстратор: поднять старый/новый, пр
 - `graph-differential-session-fixtures.mjs` — сессии V25–V30;
 - `graph-differential-role-review-fixtures.mjs` — провайдерские V31-`secondOpinion`;
 - `graph-differential-type-fixtures.mjs` — V3 пустой `key` и V8 `or.out(any)`-строки;
-- `graph-differential-script-fixtures.mjs` — V4 script sidecar-строки.
+- `graph-differential-script-fixtures.mjs` — V4 script sidecar-строки;
+- `graph-differential-v22-fixtures.mjs` — V22 script config-строки (вынесены из base);
+- `graph-differential-compare.mjs` — компаратор строк и его self-test (T1.13).
 
 `script-meta-differential.mjs` — отдельный корпус sidecar-меты (errors/warnings/meta);
 сами кейсы — в `script-meta-differential-fixtures.mjs` (тот же 300-строчный лимит).
@@ -134,3 +136,62 @@ graph пишет отчёт в `docs/modernization/graph-differential.json`, scr
 `graph-differential-<topic>-fixtures.mjs` и строку конкатенации в раннере.
 Запуск: `node packages/parity/scripts/graph-differential.mjs` (baseline-репозиторий
 ожидается рядом, `../`), отчёт — `docs/modernization/graph-differential.json`.
+
+### 7.1 Контракт строки фикстуры (T1.13, issue #7)
+
+Строка корпуса — `[name, template, portOverrides?, expected?]`:
+
+- **без `expected`** — исторический режим: сравниваются дедуплицированные наборы
+  кодов раздельно по sinks (`errors`/`warnings`): baseline, ограниченный
+  `IMPLEMENTED`, против нашего порта (сообщения в этом режиме не проверяются);
+В отчёте строка без `expected` помечается `"mode": "codes"`, строка с ним —
+`"mode": "messages"`; `summary.messageRows` считает message-строки, и каждая
+такая строка несёт рядом с фактическими кодами свой замороженный `expected`-блок;
+каждая строка также несёт `failures` — компактные per-issue diff'ы компаратора
+(пустой массив при `ok`).
+
+- **с `expected`** — замороженное ожидание
+  `{ errors?: ExpectedIssue[], warnings?: ExpectedIssue[] }`, где
+  `ExpectedIssue = { code, message, nodeId?, wireId?, portId?, wireIds?,
+  incomplete?, sessionId? }`. Сравниваются код, точный `message`, payload-поля
+  (`nodeId`/`wireId`/`portId`/`wireIds`/`sessionId`) и `incomplete`; порядок
+  issues не важен (каноническая сортировка), `wireIds` сравнивается как
+  множество (это identity-список: повторные вхождения схлопываются),
+  транспортные поля (наш внутренний `level`) игнорируются. `incomplete` —
+  boolean: отсутствие и `false` нормализуются одинаково (payload значит «работа
+  ещё не сделана», а не identity), значимо только `true`.
+  Отсутствующий `expected` (или `null`) означает legacy-режим code-set; в
+  message-режиме отсутствующий sink означает «в этом sink ничего не ожидается».
+  Строка проходит, только если **и baseline** (ограниченный `IMPLEMENTED`),
+  **и** наш порт совпадают с замороженным блоком — дрейф самого оракула тоже
+  репортится как расхождение. Baseline фильтруется по `IMPLEMENTED`, поэтому
+  заморозить в `expected` код, который baseline выдаёт, но порт ещё не
+  реализует, нельзя: такая строка упадёт как drift — такие коды добавляются в
+  `expected` только вместе с их реализацией. Такой блок — это локальный гейт:
+  сообщения проверяются только на строках, где он задан (перевод строк —
+  постепенный).
+
+Компаратор живёт в `graph-differential-compare.mjs`, его contract-self-test — в
+соседнем `graph-differential-compare.selftest.mjs` (кейсы: оба sink, порядок,
+точный message, `nodeId`/`portId`/отсутствующий `wireId`, `incomplete`,
+`wireIds`-множество, мультимножество дубликатов, лишний/пропавший issue, неверный
+sink, дрейф baseline, message-mode `IMPLEMENTED`-фильтр, wording failure-строк,
+игнор транспортных полей и legacy-режим). Failure-строки печатают компактный
+per-issue diff (`missing`/`extra`, до 3 issues на строку), а не полный JSON
+ожиданий. Запуск:
+
+```sh
+pnpm parity:graph --self-test
+```
+
+Self-test не требует legacy-чекаута, но сам graph differential требует, поэтому
+он остаётся **локальным гейтом**: `pnpm verify`/CI его не запускают (его можно
+подключить к `verify` отдельной задачей).
+
+Как proof контракта переведены: все 8 V22-строк, V15/V19 warning-строки,
+V3/V8-строки T1.11 (включая honest-mismatch с payload) и 3 V4 script-строки
+(python-строка остаётся в code-set: её baseline-сообщение содержит host-probe) —
+итого 17 строк message-режима. Остальные строки остаются в code-set режиме.
+`script-meta`/`agent-meta` дифференциалы сохраняют свой ordered-list компаратор:
+их issues — упорядоченные строки сообщений, а не объекты кодов (общий компаратор
+не применим без смены их контракта).

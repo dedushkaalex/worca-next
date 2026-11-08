@@ -1,11 +1,16 @@
 // Differential fixtures: templates and port resolutions shared by the baseline
-// validator and our port. Every row is [name, template, port overrides?].
-// Single base fixture home: append non-session rows to `fixtures` (and import
-// the builders from this file); `IMPLEMENTED` gates which codes the runner
-// compares. Session rows (V25–V30) live in graph-differential-session-fixtures.mjs
-// and the V31 provider rows in graph-differential-role-review-fixtures.mjs
-// because this corpus is at the 300-line cap; a new ticket appends to its own
-// corpus module.
+// validator and our port. Every row is [name, template, port overrides?,
+// expected?]; the optional `expected` block freezes the exact issues per sink
+// (see graph-differential-compare.mjs and PARITY_HARNESS.md §7.1) and its absence
+// keeps the legacy code-set comparison. The builders exported here feed every
+// per-area corpus module.
+// Single base fixture home: append non-session rows to `fixtures`; `IMPLEMENTED`
+// gates which codes the runner compares. Session rows (V25–V30) live in
+// graph-differential-session-fixtures.mjs, the V31 provider rows in
+// graph-differential-role-review-fixtures.mjs, V22 in
+// graph-differential-v22-fixtures.mjs and the V3/V8 + V4 script rows in their
+// own modules so every script stays inside the 300-line cap; a new ticket
+// appends to its own corpus module.
 const IMPLEMENTED = new Set(Array.from({ length: 31 }, (_, i) => `V${i + 1}`))
 
 const md = (id, required = false) => ({ id, type: "md", required })
@@ -127,26 +132,6 @@ const tplV23Clean = withAgent(GOOD_CONFIG)
 const tplV24 = { ...valid, wires: trunkWires({ onExhausted: "sometimes" }) }
 const tplV31 = withAgent(BAD_ROLE_REVIEW)
 
-// ── T1.4b fixtures: V22 script config. Bad/clean partner templates. ──
-const V22_OUTPUTS = [out("report", "json"), out("done", "void")]
-const jsonAgent = { id: "n_json", kind: "agent", key: "json", x: 300, y: 0 }
-/** The engine-owned params port a `paramsPort: true` script resolves. */
-const engineParams = port("params", "json", { engine: "params" })
-const scriptMeta = (params, extra = {}) => ({ params, ...extra })
-const v22Spec = (meta, inputs = [], outputs = V22_OUTPUTS) => ({
-  n_script: ports(inputs, outputs, meta),
-})
-const tplV22 = (config) => ({ ...valid, nodes: [...valid.nodes, { ...scriptNode, config }] })
-const tplV22Wired = (config) => ({
-  ...valid,
-  nodes: [...valid.nodes, { ...scriptNode, config }, jsonAgent],
-  wires: [...valid.wires, wire("w3", "n_json", "out", "n_script", "params")],
-})
-const V22_REQUIRED = [
-  { id: "count", type: "number", required: true },
-  { id: "flavor", type: "enum", required: true, options: ["a", "b"] },
-]
-
 /** One connected clean graph covering the clean path of V14–V21, V23, V24 and V31. */
 const cleanTemplate = {
   ...valid,
@@ -177,10 +162,11 @@ const cleanPorts = {
   n_script: BASE_PORTS.n_script,
 }
 
-/** A fixture row: [name, template, port overrides]. */
-const fx = (name, template, portOverrides) => [name, template, portOverrides]
+/** A fixture row: [name, template, port overrides?, expected?] — the optional
+ *  `expected` block freezes exact issues per sink (PARITY_HARNESS.md §7.1). */
+const fx = (name, template, portOverrides, expected) => [name, template, portOverrides, expected]
 
-/** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?]>} */
+/** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?, Record<string, unknown>?]>} */
 const fixtures = [
   fx("valid graph", valid),
   fx("V1 version", { ...valid, version: 1 }),
@@ -232,7 +218,12 @@ const fixtures = [
     agentPorts([md("task", true)], [out("plan", "md", "blocking")]),
   ),
   fx("V14 expands on a non-json input", valid, agentPorts([expands("md")], PLAN)),
-  fx("V15 unreachable node", g([isoNode]), isoPorts),
+  fx("V15 unreachable node", g([isoNode]), isoPorts, {
+    errors: [],
+    warnings: [
+      { code: "V15", message: "node 'n_iso' is unreachable from any entry", nodeId: "n_iso" },
+    ],
+  }),
   fx("V16 awaitAll no-op with one wired input", withAgent({ awaitAll: true })),
   fx("V17 unknown config keys", {
     ...valid,
@@ -255,7 +246,22 @@ const fixtures = [
       n_src: ports([md("in")], [out("out1", "md"), out("out2", "md")]),
     },
   ),
-  fx("V19 blocking output into a keyed input", tplV19, { ...CTX_AGENT, ...SRC_BLOCKING }),
+  fx(
+    "V19 blocking output into a keyed input",
+    tplV19,
+    { ...CTX_AGENT, ...SRC_BLOCKING },
+    {
+      errors: [],
+      warnings: [
+        {
+          code: "V19",
+          message:
+            "blocking output 'n_src.out' is wired into 'n_agent.ctx', which is not a loop input",
+          wireId: "w3",
+        },
+      ],
+    },
+  ),
   fx("V20 task count/input/unwired output", tplV20, {
     ...ODD_TASK,
     ...ZERO_AGENT,
@@ -264,56 +270,6 @@ const fixtures = [
   fx("V21 end count/output/result", tplV21, {
     n_end: ports([], [out("x", "md")]),
     n_end2: ports([], []),
-  }),
-  fx(
-    "V22 bad script params",
-    tplV22({ params: { nope: 1, count: "2" } }),
-    v22Spec(scriptMeta(V22_REQUIRED)),
-  ),
-  fx(
-    "V22 bad paramsPort over a declared params input",
-    tplV22({ paramsPort: true }),
-    v22Spec(scriptMeta([{ id: "q", type: "string" }]), [port("params", "json")]),
-  ),
-  fx(
-    "V22 config.ports on a sidecar script",
-    tplV22({ ports: { inputs: [], outputs: [] } }),
-    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
-  ),
-  fx(
-    "V22 bad mock summary and output",
-    tplV22({ mock: { summary: 1, outputs: { missing: { text: "x" } } } }),
-    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
-  ),
-  fx(
-    "V22 timeout above the 24h cap",
-    tplV22({ timeoutMs: 90000000 }),
-    v22Spec(scriptMeta([{ id: "q", type: "string" }])),
-  ),
-  fx(
-    "V22 bad mock against declared outputs",
-    tplV22({
-      mock: { verdict: { issues: "x" }, outputs: { missing: "x", done: {}, report: "x" } },
-    }),
-    v22Spec(scriptMeta([])),
-  ),
-  fx(
-    "clean V22 script config",
-    tplV22({
-      params: { count: 2 },
-      mock: { summary: "ok", verdict: { issues: [] }, outputs: { report: { text: "x" } } },
-      timeoutMs: 60000,
-    }),
-    v22Spec(
-      scriptMeta([
-        { id: "count", type: "number", required: true },
-        { id: "note", type: "string", required: true, default: "hi" },
-      ]),
-    ),
-  ),
-  fx("clean V22 paramsPort with a wired params input", tplV22Wired({ paramsPort: true }), {
-    ...v22Spec(scriptMeta([{ id: "count", type: "number", required: true }]), [engineParams]),
-    n_json: ports([], [out("out", "json")]),
   }),
   fx("V23 bad agent config", tplV23),
   fx("V24 bad onExhausted on a plain wire", tplV24),
