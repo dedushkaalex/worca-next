@@ -1,8 +1,9 @@
 // Differential oracle: baseline validate.mjs vs our Effect-TS port.
 // Run from the repository root: node packages/parity/scripts/graph-differential.mjs
 // Base fixtures live in graph-differential-fixtures.mjs, session fixtures
-// (V25–V30) in graph-differential-session-fixtures.mjs and the V31 provider
-// rows in graph-differential-role-review-fixtures.mjs.
+// (V25–V30) in graph-differential-session-fixtures.mjs, the V31 provider rows
+// in graph-differential-role-review-fixtures.mjs and the V3/V8 type parity rows
+// in graph-differential-type-fixtures.mjs.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -14,8 +15,14 @@ import {
 } from "./graph-differential-fixtures.mjs"
 import { roleReviewProviderFixtures } from "./graph-differential-role-review-fixtures.mjs"
 import { sessionFixtures } from "./graph-differential-session-fixtures.mjs"
+import { typeFixtures } from "./graph-differential-type-fixtures.mjs"
 
-const fixtures = [...baseFixtures, ...sessionFixtures, ...roleReviewProviderFixtures]
+const fixtures = [
+  ...baseFixtures,
+  ...sessionFixtures,
+  ...roleReviewProviderFixtures,
+  ...typeFixtures,
+]
 
 const here = import.meta.dirname
 const repoRoot = resolve(here, "../../..")

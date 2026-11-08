@@ -1,5 +1,12 @@
 import { OUTPUT_WHEN, type GraphNode, type GraphWire, type PortType } from "@worca-next/contracts"
-import { findPort, type AddIssue, type PortsResolution, type ValidationLimits } from "./types.ts"
+import { sourceTypeContext, wireSourceType, type SourceTypeContext } from "./type-resolution.ts"
+import {
+  findPort,
+  resolvedPorts,
+  type AddIssue,
+  type PortsResolution,
+  type ValidationLimits,
+} from "./types.ts"
 
 /** The flow cards whose input count is `config.arity` (baseline V12's local set). */
 const ARITY_KINDS = new Set<string>(["and", "or", "combine"])
@@ -9,104 +16,6 @@ type PortsOf = (nodeId: string) => PortsResolution | undefined
 
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)
-
-/** The ports only when V4 already resolved them — an unresolved node is its issue, not ours. */
-const resolvedPorts = (portsOf: PortsOf, nodeId: string): PortsResolution | undefined => {
-  const ports = portsOf(nodeId)
-
-  return ports !== undefined && ports.ported ? ports : undefined
-}
-
-/** `inK` order: the numeric suffix, then the wire id (baseline's stable inbound order). */
-const portIndex = (portId: string): number => {
-  const match = /^in(\d+)$/u.exec(portId)
-
-  return match?.[1] === undefined ? Number.MAX_SAFE_INTEGER : Number(match[1])
-}
-
-const compareWires = (a: GraphWire, b: GraphWire): number => {
-  const byPort = portIndex(a.to.port) - portIndex(b.to.port)
-
-  return byPort === 0 ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : byPort
-}
-
-const typeOfOutput = (ports: PortsResolution | undefined, portId: string): PortType | undefined =>
-  findPort(ports?.outputs, portId)?.type
-
-interface SourceContext {
-  readonly nodesById: ReadonlyMap<string, GraphNode>
-  readonly portsOf: PortsOf
-  readonly wires: readonly GraphWire[]
-}
-
-const orThroughWire = (
-  input: SourceContext,
-  wire: GraphWire,
-  seen: Set<string>,
-): PortType | undefined => {
-  const source = input.nodesById.get(wire.from.node)
-
-  if (source === undefined) {
-    return undefined
-  }
-
-  const type = typeOfOutput(input.portsOf(source.id), wire.from.port)
-
-  if (type !== undefined && type !== "any") {
-    return type
-  }
-
-  return source.kind === "or" ? orSourceType(input, source.id, seen) : undefined
-}
-
-/**
- * The type an `or` forwards: the first inbound source with a concrete type, walked
- * through chained `or` nodes (baseline resolveOrOutType). `undefined` = unresolvable.
- */
-const orSourceType = (
-  input: SourceContext,
-  orId: string,
-  seen: Set<string>,
-): PortType | undefined => {
-  if (seen.has(orId)) {
-    return undefined
-  }
-
-  seen.add(orId)
-
-  const inbound = input.wires.filter((wire) => wire.to.node === orId).toSorted(compareWires)
-
-  for (const wire of inbound) {
-    const type = orThroughWire(input, wire, seen)
-
-    if (type !== undefined) {
-      return type
-    }
-  }
-
-  return undefined
-}
-
-/** The payload type a wire carries (baseline sourceTypeOf), `any` included. */
-const sourceType = (input: SourceContext, wire: GraphWire): PortType | undefined => {
-  const source = input.nodesById.get(wire.from.node)
-
-  if (source === undefined) {
-    return undefined
-  }
-
-  const type = typeOfOutput(input.portsOf(source.id), wire.from.port)
-
-  if (type !== undefined && type !== "any") {
-    return type
-  }
-
-  if (source.kind === "or") {
-    return orSourceType(input, source.id, new Set())
-  }
-
-  return type
-}
 
 const checkArity = (node: GraphNode, limits: ValidationLimits, add: AddIssue): void => {
   const arity = node.config?.arity
@@ -142,18 +51,12 @@ const checkGateInputs = (
 }
 
 const checkOrHomogeneity = (
-  input: {
-    node: GraphNode
-    ports: PortsResolution
-    nodesById: ReadonlyMap<string, GraphNode>
-    portsOf: PortsOf
-    wires: readonly GraphWire[]
-  },
+  input: { node: GraphNode; ports: PortsResolution; context: SourceTypeContext },
   add: AddIssue,
 ): void => {
   const typed: { readonly wireId: string; readonly type: PortType }[] = []
 
-  for (const wire of input.wires) {
+  for (const wire of input.context.wires) {
     if (wire.to.node !== input.node.id) {
       continue
     }
@@ -162,10 +65,7 @@ const checkOrHomogeneity = (
       continue
     }
 
-    const type = sourceType(
-      { nodesById: input.nodesById, portsOf: input.portsOf, wires: input.wires },
-      wire,
-    )
+    const type = wireSourceType(input.context, wire)
 
     if (type !== undefined) {
       typed.push({ wireId: wire.id, type })
@@ -196,7 +96,11 @@ export const checkFlowArity = (
   },
   add: AddIssue,
 ): void => {
-  const nodesById = new Map(input.nodes.map((node) => [node.id, node] as const))
+  const context = sourceTypeContext({
+    nodes: input.nodes,
+    wires: input.wires,
+    portsOf: input.portsOf,
+  })
 
   for (const node of input.nodes) {
     if (!ARITY_KINDS.has(node.kind)) {
@@ -214,10 +118,7 @@ export const checkFlowArity = (
     checkGateInputs({ node, ports, wiredInputs: input.wiredInputs }, add)
 
     if (node.kind === "or") {
-      checkOrHomogeneity(
-        { node, ports, nodesById, portsOf: input.portsOf, wires: input.wires },
-        add,
-      )
+      checkOrHomogeneity({ node, ports, context }, add)
     }
   }
 }

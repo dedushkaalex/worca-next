@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T00:17:57.270Z",
+  "generatedAt": "2026-11-08T01:13:49.061Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 65,
+    "fixtures": 69,
     "failed": 0,
-    "passed": 65
+    "passed": 69
   },
   "rows": [
     {
@@ -690,6 +690,46 @@
     },
     {
       "fixture": "clean provider secondOpinion",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V3 empty key",
+      "baseline": ["V3"],
+      "expectedImplemented": ["V3"],
+      "ours": ["V3"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V8 or any out into md",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V8 or resolved json into md",
+      "baseline": ["V8"],
+      "expectedImplemented": ["V8"],
+      "ours": ["V8"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V8 chained or any out into md",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
