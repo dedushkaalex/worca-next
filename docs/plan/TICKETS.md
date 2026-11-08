@@ -341,13 +341,13 @@ errors → 422 с точной reason, дубликат каноническог
 Postgres в проде), T1.8-envelope + T3.1 request-id/логирование; тесты —
 route-level in-process (каждый вид 400/404/409/422, порядок, delete, envelope,
 request-id) + PGlite integration (UNIQUE-конфликт, каскад, порядок); док —
-`docs/api/PROJECTS.md`.
+`docs/api/PROJECTS.md`. PR #34.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **done (PR #27)** |
-| T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done** |
+| T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done (PR #34)** |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |

@@ -294,6 +294,12 @@ const conflictingRepositoryLayer = (): Layer.Layer<ProjectsRepository> =>
         list: Effect.sync(() => [...store.values()]),
         delete: (id) =>
           Effect.sync(() => {
+            const existing = store.get(id)
+
+            if (existing !== undefined) {
+              paths.delete(existing.workspacePath)
+            }
+
             store.delete(id)
           }),
       })
