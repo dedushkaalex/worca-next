@@ -472,7 +472,7 @@ MEDIUM TEST-INTEGRITY item (перемещённый/удалённый test-ф�
 `LIMIT_REACHED`-ограничения видимости) — также артефакт ревью-бюджета, не
 код-дефект. Run detail — отдельная T6.2b (deferred).
 
-**T6.2b — in review:** `/runs/:id` по `docs/design/runs-ui.md` (Run detail) +
+**T6.2b — done (PR #36, squash `7f13b52`, final head `3e23b48`):** `/runs/:id` по `docs/design/runs-ui.md` (Run detail) +
 `docs/product/runs-experience.md` §S2: breadcrumb `Runs / <id8>`, один `h1`
 (первая строка prompt, ≤120 code points), status line (mark + слово; `interrupted`
 → `Stopped`) с `Updated N ago`, facts `<dl>` (Status/Created/Started/Finished/
@@ -514,6 +514,14 @@ design-doc должен обновить владелец дизайна (не �
 (d) shared polling primitives (`polling.ts`: retry ladder, visibility rule,
 timer cleanup) вынесены, но два orchestration-хука (list/detail) остаются —
 полная унификация контроллера записана follow-up риском.
+CI на финальном head: checks 1m26s, web-e2e 1m5s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` / `LIMIT_REACHED`, **findings empty** (no
+MEDIUM/LOW/DEFECT; gaps tool-only EFFECT-01/02 `MODEL_UNKNOWN` + budget), so
+merge-гейт чистый; merge-гейт — ветка включала main `718e76a`. Teardown-LOW
+(abort + clear controller refs) и isRefreshing-id-change LOW исправлены и
+покрыты тестами (web **121/14**). Deferred: events/logs/diff (G7/G8),
+needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
+вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
@@ -559,7 +567,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
-| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list done; run detail in review; diff/events — gaps** |
+| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
