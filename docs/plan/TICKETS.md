@@ -36,9 +36,9 @@ issue на каждый лишний wire), V8 (payload `(from.port -> to.port)`
 chained or, V8-gated `or resolved json -> md`, V3 empty key);
 V4 sidecar-ветки (`configPortsMissing`/`configPortsInvalid`/python
 `runtimeMissing`) -> T1.7. Реальный Sych `deepseek_flash`:
-`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none (1 LOW NIT
-исправлен в `8fe5cf5`; локально semantic/lint tool-cache read-only — CI sych-джоб
-перезапускает со своим кэшем); **217 тестов / 23 файла**. Ветка слита с main
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none (3 advisory
+NIT исправлены: `8fe5cf5`, `592936c`, `ef686a9`; локально semantic/lint tool-cache
+read-only — CI sych-джоб перезапускает со своим кэшем); **218 тестов / 23 файла**. Ветка слита с main
 (`51ceee0`, T1.5).
 
 **T1.5 — done:** PR #10 (squash `8451b60`); контракт workflow-шаблона v2:
