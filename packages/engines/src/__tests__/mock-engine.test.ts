@@ -169,7 +169,11 @@ layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine sessions", (it) => {
       const adapter = yield* EngineAdapter
       const running = yield* Effect.forkChild(Stream.runCollect(adapter.start(REQUEST)))
 
-      yield* Effect.yieldNow
+      // Same steady state as the clock test: give the forked stream every
+      // scheduler turn it could need to register its session.
+      for (let turn = 0; turn < 10; turn += 1) {
+        yield* Effect.yieldNow
+      }
 
       const second = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
 
