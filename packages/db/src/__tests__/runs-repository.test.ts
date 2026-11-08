@@ -246,8 +246,10 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       assert.isDefined(row)
 
       if (row !== undefined) {
-        // Column/value pairing is checked by NAME, so a reordered RUN_FIELDS
-        // would surface here instead of corrupting a row silently.
+        // Each column is checked BY NAME: a wrong `valueOf` mapping (or a value
+        // bound to the wrong field) surfaces here instead of corrupting a row.
+        // A pure RUN_FIELDS reorder cannot mispair by construction (the record
+        // and the generated INSERT share one key order).
         const values = valuesByColumn(row, ROW_COLUMNS)
 
         assert.deepStrictEqual(values.slice(0, 3), [run.id, run.prompt, run.status])
