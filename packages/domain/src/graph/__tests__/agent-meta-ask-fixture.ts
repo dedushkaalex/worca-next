@@ -8,3 +8,16 @@ export const VALID_FORM = {
   layout: [{ widget: "text", field: "name", label: "Name" }],
   example: { name: "x" },
 }
+
+/** A chain of `{ nest: ... }` objects `depth` levels deep (deepest object depth
+ *  `depth + 1`); shared by the unit tests and the parity probe so the depth
+ *  boundary is exercised from one definition. */
+export const nestTo = (depth: number): Record<string, unknown> => {
+  let nested: Record<string, unknown> = { x: 1 }
+
+  for (let level = 0; level < depth; level += 1) {
+    nested = { nest: nested }
+  }
+
+  return nested
+}

@@ -8,7 +8,7 @@ import {
 } from "@worca-next/contracts"
 import { normalizeAgentMeta } from "../agent-meta.ts"
 import { normalizeAskBlock } from "../agent-meta-ask.ts"
-import { VALID_FORM as validForm } from "./agent-meta-ask-fixture.ts"
+import { VALID_FORM as validForm, nestTo } from "./agent-meta-ask-fixture.ts"
 
 const formsOf = (entries: Record<string, unknown>) => ({ forms: entries })
 const meta = (patch: Record<string, unknown> = {}) => ({
@@ -22,16 +22,6 @@ const meta = (patch: Record<string, unknown> = {}) => ({
 const nineForms = Object.fromEntries(
   Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm]),
 )
-const nested = (depth: number): Record<string, unknown> => {
-  let value: Record<string, unknown> = { x: 1 }
-
-  for (let level = 0; level < depth; level += 1) {
-    value = { nest: value }
-  }
-
-  return value
-}
-
 describe("normalizeAskBlock block limits", () => {
   it("returns no forms for an absent or null block", () => {
     expect(normalizeAskBlock()).toEqual({ forms: {}, dropped: [] })
@@ -47,7 +37,7 @@ describe("normalizeAskBlock block limits", () => {
   })
 
   it("drops a block nested deeper than the contract depth limit", () => {
-    const deepBlock = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth + 1) })
+    const deepBlock = formsOf({ pick: nestTo(ASK_BLOCK_LIMITS.maxJsonDepth + 1) })
 
     expect(normalizeAskBlock(deepBlock)).toEqual({
       forms: {},
@@ -65,8 +55,8 @@ describe("normalizeAskBlock block limits", () => {
       { id: "*", reason: '"ask" is larger than 65536 bytes' },
     ])
     // The `{ forms: { pick: ... } }` wrapper adds three levels above the chain.
-    const atDepth = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth - 3) })
-    const pastDepth = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth - 2) })
+    const atDepth = formsOf({ pick: nestTo(ASK_BLOCK_LIMITS.maxJsonDepth - 3) })
+    const pastDepth = formsOf({ pick: nestTo(ASK_BLOCK_LIMITS.maxJsonDepth - 2) })
 
     expect(normalizeAskBlock(atDepth).dropped.some((entry) => entry.id === "*")).toBe(false)
     expect(normalizeAskBlock(pastDepth).dropped).toEqual([
@@ -240,7 +230,7 @@ describe("normalizeAgentMeta ask integration", () => {
 
   it("drops extras on a depth- or byte-rejected block (limits win)", () => {
     const deep = normalizeAgentMeta(
-      meta({ ask: { forms: { pick: nested(300) }, futureFlag: true } }),
+      meta({ ask: { forms: { pick: nestTo(300) }, futureFlag: true } }),
     )
     const bytes = normalizeAgentMeta(
       meta({ ask: { forms: { pick: { title: "Ж".repeat(40000) } }, futureFlag: true } }),

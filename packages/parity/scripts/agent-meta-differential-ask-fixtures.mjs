@@ -12,23 +12,15 @@ const askFixture = await import(
 const contracts = await import(pathToFileURL(resolve(repoRoot, "packages/contracts/src/forms.ts")))
 
 export const VALID_FORM = askFixture.VALID_FORM
+const { nestTo } = askFixture
 
-const nestTo = (depth) => {
-  let nested = { x: 1 }
-
-  for (let level = 0; level < depth; level += 1) {
-    nested = { nest: nested }
-  }
-
-  return nested
-}
-
-/** The block wrapper (`{forms:{pick:...}}`) adds three levels above the chain,
- *  so `maxJsonDepth - 3` is exactly at the limit and one less is one over it —
- *  derived from the contract so moving the constant moves the rows with it. */
+/** The block wrapper (`{forms:{pick:...}}`) adds three levels above the chain:
+ *  `nestTo(maxJsonDepth - 3)` reaches exactly the limit (depth 256) and one
+ *  more level is over it. Derived from the contract so moving the constant
+ *  moves the rows with it. */
 const AT_LIMIT_DEPTH = contracts.ASK_BLOCK_LIMITS.maxJsonDepth - 3
 const DEEP_AT_LIMIT = nestTo(AT_LIMIT_DEPTH)
-const DEEP_PAST_LIMIT = nestTo(AT_LIMIT_DEPTH - 1)
+const DEEP_PAST_LIMIT = nestTo(AT_LIMIT_DEPTH + 1)
 
 export const ASK_CASES = (meta) => {
   const nineForms = Object.fromEntries(
