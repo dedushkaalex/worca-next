@@ -4,11 +4,15 @@ import {
   API_ERROR_STATUS_BY_CODE,
   ApiErrorEnvelope,
   OPAQUE_ID_RULE,
+  PROJECT_CONTROL_RE,
   apiError,
   type ApiErrorBody,
   type ApiErrorBodyWithCode,
   type ApiErrorCode,
   type ApiErrorStatus,
+  type InvalidProjectNameError,
+  type InvalidProjectPathError,
+  type ProjectId,
   type RunEvent,
   type RunId,
   type RunNotFound,
@@ -74,6 +78,56 @@ export const staleRunWrite = (id: RunId): ApiErrorBodyWithCode =>
 /** A request the server understood but will not honour yet → 422. */
 export const unprocessable = (message: string): ApiErrorBodyWithCode =>
   apiError(API_ERROR_CODES.unprocessable, "unprocessable", message)
+
+/** A project id that is not in the registry → 404. */
+export const projectNotFound = (id: ProjectId): ApiErrorBodyWithCode =>
+  apiError(API_ERROR_CODES.notFound, "not found", `project '${id}' not found`)
+
+/** A canonical workspace path already owned by another project (the T2.2 UNIQUE
+ *  identity anchor) → 409. The path is the actionable part; no row ids leak. */
+export const projectPathConflict = (workspacePath: string): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `project for workspace path '${workspacePath}' already exists`,
+  )
+
+/** Client-supplied text in an envelope/log line: control/zero-width characters
+ *  become `?` and long values are truncated, so a rejected value can never inject
+ *  escape sequences or raw control characters into logs or HTTP messages. */
+const SAFE_EXCERPT_MAX = 40
+
+const safeExcerpt = (value: string): string => {
+  const cleaned = Array.from(value)
+    .map((character) => (PROJECT_CONTROL_RE.test(character) ? "?" : character))
+    .join("")
+
+  const characters = Array.from(cleaned)
+
+  return characters.length <= SAFE_EXCERPT_MAX
+    ? cleaned
+    : `${characters.slice(0, SAFE_EXCERPT_MAX).join("")}…`
+}
+
+/** A name the domain policy refused → 422; the message carries the exact policy
+ *  reason (`empty`, `too-long`, `path-separator`, `control-char`) and a sanitized
+ *  excerpt of the value. */
+export const invalidProjectName = (error: InvalidProjectNameError): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.unprocessable,
+    "unprocessable",
+    `project name '${safeExcerpt(error.projectName)}' is invalid: ${error.reason}`,
+  )
+
+/** A path the domain policy refused → 422; the message carries the exact policy
+ *  reason (`not-absolute`, `traversal`, `device-path`, …, see docs/api/PROJECTS.md)
+ *  and a sanitized excerpt of the value. */
+export const invalidProjectPath = (error: InvalidProjectPathError): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.unprocessable,
+    "unprocessable",
+    `workspace path '${safeExcerpt(error.path)}' is invalid: ${error.reason}`,
+  )
 
 const encodeEnvelope = Schema.encodeSync(ApiErrorEnvelope)
 

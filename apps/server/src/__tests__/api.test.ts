@@ -4,7 +4,7 @@ import {
   RunNotFound,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
@@ -18,15 +18,21 @@ import {
 import { describe, expect, it } from "vitest"
 import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
-import { RunsHandlers, SystemHandlers } from "../handlers.ts"
+import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import { apiPipeline } from "../server.ts"
 import { getJson, makeWebApp, postJson, releaseApp, runsTestApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
-const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+const TestLayer = Layer.mergeAll(
+  SystemHandlers,
+  RunsHandlers,
+  ProjectsHandlers,
+  HttpServer.layerServices,
+).pipe(
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 
