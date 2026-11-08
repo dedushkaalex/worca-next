@@ -197,7 +197,7 @@ for (const [name, raw] of cases) {
 
 console.log(
   failures === 0
-    ? `agent-meta differential: ${cases.length + 1}/${cases.length + 1} fixtures match the baseline`
+    ? `agent-meta differential: ${cases.length}/${cases.length} fixtures match the baseline`
     : `agent-meta differential: ${failures} mismatch(es)`,
 )
 process.exit(failures === 0 ? 0 : 1)
