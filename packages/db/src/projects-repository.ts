@@ -1,6 +1,7 @@
-import type { ProjectId } from "@worca-next/contracts"
+/* eslint-disable max-classes-per-file -- one persistence module owns the projects repository and its typed conflict */
+import { WorkspacePathSchema, type ProjectId } from "@worca-next/contracts"
 import { normalizeWorkspacePath, validateProjectName, type Project } from "@worca-next/domain"
-import { Context, DateTime, Effect, Layer, Option } from "effect"
+import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PROJECT_FIELDS, PROJECT_TIMESTAMP_COLUMNS, ProjectRow } from "./projects-row.ts"
 import {
@@ -12,6 +13,16 @@ import {
   UniqueViolationError,
   type MappedSqlError,
 } from "./rows.ts"
+
+/** The UNIQUE workspace-path identity anchor was violated: the DB owns this
+ *  SQLSTATE mapping, so the application layer never reads SQLSTATE/constraint
+ *  names. */
+export class ProjectWorkspacePathConflict extends Schema.TaggedError<
+  ProjectWorkspacePathConflict,
+  { readonly brand: unique symbol }
+>()("ProjectWorkspacePathConflict", {
+  workspacePath: WorkspacePathSchema,
+}) {}
 
 /** Both lists derive from `PROJECT_FIELDS`, so they cannot drift from the row schema. */
 const SELECT_COLUMNS = selectColumnsOf(PROJECT_FIELDS, new Set(PROJECT_TIMESTAMP_COLUMNS))
@@ -112,7 +123,9 @@ const duplicateId = (id: ProjectId): UniqueViolationError =>
 export class ProjectsRepository extends Context.Service<
   ProjectsRepository,
   {
-    readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
+    readonly insert: (
+      project: Project,
+    ) => Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict>
     readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
     readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
     /** Idempotent for a well-formed UUID: deleting a missing project is not an
@@ -129,6 +142,15 @@ export class ProjectsRepository extends Context.Service<
         sql`INSERT INTO projects ${sql.insert(insertRecord(project))}`.pipe(
           Effect.asVoid,
           Effect.mapError(mapSqlError),
+          Effect.catchIf(
+            (error): error is UniqueViolationError =>
+              error instanceof UniqueViolationError &&
+              error.constraint === "projects_workspace_path_key",
+            () =>
+              Effect.fail(
+                new ProjectWorkspacePathConflict({ workspacePath: project.workspacePath }),
+              ),
+          ),
         ),
       )
 

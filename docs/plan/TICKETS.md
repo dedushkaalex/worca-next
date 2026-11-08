@@ -341,7 +341,9 @@ errors → 422 с точной reason, дубликат каноническог
 Postgres в проде), T1.8-envelope + T3.1 request-id/логирование; тесты —
 route-level in-process (каждый вид 400/404/409/422, порядок, delete, envelope,
 request-id) + PGlite integration (UNIQUE-конфликт, каскад, порядок); док —
-`docs/api/PROJECTS.md`. PR #34.
+`docs/api/PROJECTS.md`. PR #34; `pnpm verify` зелёный (root suite + web);
+реальный Sych `deepseek_flash`: NO_BLOCKING/COMPLETE; two-axis review + BE
+advisors — Lead-run (session depth 0), findings закрыты до merge.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|

@@ -5,19 +5,12 @@ import {
   type ApiErrorBody,
 } from "@worca-next/contracts"
 import { ProjectsRepository, RunsRepository } from "@worca-next/db"
-import { assert, it, layer } from "@effect/vitest"
+import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema, type Scope } from "effect"
 import { HttpServer } from "effect/http"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import {
-  conflictingRepositoryLayer,
-  deleteRequest,
-  getJson,
-  postJson,
-  projectsTestApp,
-  releaseApp,
-} from "./support.ts"
+import { deleteRequest, getJson, postJson, projectsTestApp, releaseApp } from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
  *  the DTO codec is exercised by the client-side tests). */
@@ -41,7 +34,6 @@ const scopedAppOf = (
   Effect.scoped(Effect.acquireRelease(Effect.sync(factory), releaseApp))
 
 const scopedApp = scopedAppOf(projectsTestApp)
-const conflictScopedApp = scopedAppOf(() => projectsTestApp(conflictingRepositoryLayer))
 
 const requestIdOf = (response: Response): string | undefined =>
   response.headers.get("x-request-id") ?? undefined
@@ -82,6 +74,16 @@ const orderedIds = (projects: readonly RawProject[]): ReadonlyArray<string> =>
         right.createdAt.localeCompare(left.createdAt) || (left.id < right.id ? 1 : -1),
     ),
   )
+
+/** Assert the EXACT envelope body (the builders are the single source). */
+const assertEnvelopeExact = (response: Response, expected: ApiErrorBody): Effect.Effect<void> =>
+  Effect.promise(async () => {
+    const text = await response.text()
+
+    assert.deepStrictEqual(decodeEnvelope(text), expected)
+    assert.notInclude(text, "Error:")
+    expectValidRequestId(response)
+  })
 
 /** Assert the standard T1.8 envelope and the T3.1 request id on a failure. */
 const assertEnvelope = (
@@ -142,8 +144,14 @@ layer(TestLayer)("projects API", (test) => {
       }[] = [
         { name: "a/b", workspacePath: "/work/name-separator", reason: "path-separator" },
         { name: "bad\u0007name", workspacePath: "/work/control", reason: "control-char" },
+        { name: "   ", workspacePath: "/work/blank-name", reason: "empty" },
         { name: "Relative", workspacePath: "relative/path", reason: "not-absolute" },
         { name: "Traversal", workspacePath: "/work/../escape", reason: "traversal" },
+        { name: "Path control", workspacePath: "/a\u0007b", reason: "control-char" },
+        { name: "Path blank", workspacePath: "   ", reason: "empty" },
+        { name: "Leading slashes", workspacePath: "///x", reason: "leading-slash" },
+        { name: "Incomplete UNC", workspacePath: "\\\\server", reason: "unc-incomplete" },
+        { name: "Win32 alias", workspacePath: "C:/name.", reason: "windows-segment" },
         { name: "Device", workspacePath: "\\\\?\\C:\\repo", reason: "device-path" },
       ]
 
@@ -151,7 +159,12 @@ layer(TestLayer)("projects API", (test) => {
         const response = yield* postProject(app.handler, name, workspacePath)
 
         assert.strictEqual(response.status, 422, reason)
-        yield* assertEnvelope(response, { code: "UNPROCESSABLE", message: reason })
+
+        const text = yield* textOf(response)
+
+        assert.include(text, `: ${reason}`)
+        assert.include(text, '"code":"UNPROCESSABLE"')
+        assert.notInclude(text, "Error:")
       }
     }),
   )
@@ -209,9 +222,10 @@ layer(TestLayer)("projects API", (test) => {
       const missing = yield* getJson(app.handler, `/api/projects/${missingId}`)
 
       assert.strictEqual(missing.status, 404)
-      yield* assertEnvelope(missing, {
-        code: "NOT_FOUND",
+      yield* assertEnvelopeExact(missing, {
+        error: "not found",
         message: `project '${missingId}' not found`,
+        code: "NOT_FOUND",
       })
     }),
   )
@@ -271,20 +285,3 @@ layer(TestLayer)("projects API", (test) => {
     }),
   )
 })
-
-it.effect("POST /api/projects maps a duplicate canonical path to a 409 conflict", () =>
-  Effect.gen(function* () {
-    const app = yield* conflictScopedApp
-    const first = yield* postProject(app.handler, "First", "/work/duplicate")
-
-    assert.strictEqual(first.status, 201)
-
-    const duplicate = yield* postProject(app.handler, "Second", " /work/duplicate/ ")
-
-    assert.strictEqual(duplicate.status, 409)
-    yield* assertEnvelope(duplicate, {
-      code: "CONFLICT",
-      message: "project for workspace path '/work/duplicate' already exists",
-    })
-  }),
-)

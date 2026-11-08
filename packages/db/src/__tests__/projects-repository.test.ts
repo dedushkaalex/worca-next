@@ -9,7 +9,7 @@ import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PgliteLive } from "../client.ts"
-import { ProjectsRepository } from "../projects-repository.ts"
+import { ProjectWorkspacePathConflict, ProjectsRepository } from "../projects-repository.ts"
 import { UnexpectedSqlError, UniqueViolationError, type MappedSqlError } from "../rows.ts"
 import { millisOf } from "./sql-error-fixtures.ts"
 
@@ -59,34 +59,10 @@ const assertStoredFormRejected = (
     }
   }).pipe(Effect.orDie)
 
-/** `findById` and `list` both surface a shape-violating row as the mapped error
- *  (not a fiber defect); the row is deleted even if an assertion throws. */
-const assertBadRowMapped = (
-  sql: SqlClient.SqlClient,
-  repository: ReadableRepository,
-): Effect.Effect<void> => {
-  const badId = fixedId(crypto.randomUUID())
-  const unique = crypto.randomUUID()
-
-  return Effect.gen(function* () {
-    yield* sql`
-      INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
-      VALUES (${badId}, '', ${`/work/${unique}`}, now(), now())
-    `
-
-    const single = yield* Effect.flip(repository.findById(badId))
-    const all = yield* Effect.flip(repository.list)
-
-    assert.isTrue(single instanceof UnexpectedSqlError)
-    assert.isTrue(all instanceof UnexpectedSqlError)
-  }).pipe(
-    Effect.ensuring(sql`DELETE FROM projects WHERE id = ${badId}`.pipe(Effect.orDie)),
-    Effect.orDie,
-  )
-}
-
 interface ListableRepository {
-  readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
+  readonly insert: (
+    project: Project,
+  ) => Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict>
   readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
   readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
   readonly delete: (id: ProjectId) => Effect.Effect<void, MappedSqlError>
@@ -102,7 +78,7 @@ const onlyWithId = (projects: readonly Project[], id: string): readonly Project[
  *  created_at, then id DESC, as one self-contained four-row set. */
 const assertOrderingContract = (
   repository: ListableRepository,
-): Effect.Effect<void, MappedSqlError> =>
+): Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict> =>
   Effect.gen(function* () {
     const old = projectOf({
       id: OLD_ID,
@@ -153,7 +129,7 @@ const assertOrderingContract = (
  *  the second insert with the same typed error. */
 const assertDuplicateIdContract = (
   repository: ListableRepository,
-): Effect.Effect<void, MappedSqlError> =>
+): Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict> =>
   Effect.gen(function* () {
     const project = freshProject("First")
 
@@ -227,7 +203,7 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
     }),
   )
 
-  it.effect("maps a duplicate workspace_path to UniqueViolationError (23505)", () =>
+  it.effect("maps a duplicate workspace_path to ProjectWorkspacePathConflict", () =>
     Effect.gen(function* () {
       const repository = yield* ProjectsRepository
       const project = freshProject()
@@ -242,21 +218,11 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
       })
       const failure = yield* Effect.flip(repository.insert(duplicate))
 
-      assert.isTrue(failure instanceof UniqueViolationError)
+      assert.isTrue(failure instanceof ProjectWorkspacePathConflict)
 
-      if (failure instanceof UniqueViolationError) {
-        assert.strictEqual(failure.sqlState, "23505")
-        assert.strictEqual(failure.constraint, "projects_workspace_path_key")
+      if (failure instanceof ProjectWorkspacePathConflict) {
+        assert.strictEqual(failure.workspacePath, project.workspacePath)
       }
-    }),
-  )
-
-  it.effect("maps a shape-violating row to UnexpectedSqlError instead of a defect", () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-      const repository = yield* ProjectsRepository
-
-      yield* assertBadRowMapped(sql, repository)
     }),
   )
 

@@ -5,18 +5,11 @@ import {
   type InvalidProjectPathError,
   type ProjectId,
 } from "@worca-next/contracts"
-import { ProjectsRepository, type MappedSqlError } from "@worca-next/db"
+import { ProjectsRepository, ProjectWorkspacePathConflict } from "@worca-next/db"
 import { newProject, type Project } from "@worca-next/domain"
 import { DateTime, Effect, Option } from "effect"
 import { ProjectPathConflict } from "./project-path-conflict.ts"
-import { storage } from "./storage-defects.ts"
-
-/** The UNIQUE identity-anchor violation, read from the typed SQL failure by its
- *  SQLSTATE + named constraint. */
-const isWorkspacePathConflict = (error: MappedSqlError): boolean =>
-  error.sqlState === "23505" &&
-  "constraint" in error &&
-  error.constraint === "projects_workspace_path_key"
+import { storage, storageDefect } from "./storage-defects.ts"
 
 /** Create a project through the domain policy, then persist it. A duplicate
  *  canonical path is a typed conflict (409); every other storage failure is a
@@ -38,9 +31,9 @@ export const createProject = (
       .insert(project)
       .pipe(
         Effect.catch((error) =>
-          isWorkspacePathConflict(error)
-            ? Effect.fail(new ProjectPathConflict({ workspacePath: project.workspacePath }))
-            : Effect.die(error),
+          error instanceof ProjectWorkspacePathConflict
+            ? Effect.fail(new ProjectPathConflict({ workspacePath: error.workspacePath }))
+            : storageDefect(error),
         ),
       )
 

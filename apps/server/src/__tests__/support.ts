@@ -1,4 +1,4 @@
-import { ProjectsRepository, RunsRepository, UniqueViolationError } from "@worca-next/db"
+import { ProjectWorkspacePathConflict, ProjectsRepository, RunsRepository } from "@worca-next/db"
 import type { Project } from "@worca-next/domain"
 import { Effect, Layer, Logger, Option, References } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
@@ -109,13 +109,7 @@ export const conflictingRepositoryLayer: Layer.Layer<ProjectsRepository> = Layer
     return ProjectsRepository.of({
       insert: (project) =>
         paths.has(project.workspacePath)
-          ? Effect.fail(
-              new UniqueViolationError({
-                sqlState: "23505",
-                message: "duplicate workspace path",
-                constraint: "projects_workspace_path_key",
-              }),
-            )
+          ? Effect.fail(new ProjectWorkspacePathConflict({ workspacePath: project.workspacePath }))
           : Effect.sync(() => {
               store.set(project.id, project)
               paths.add(project.workspacePath)

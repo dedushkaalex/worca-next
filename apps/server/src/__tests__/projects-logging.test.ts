@@ -1,5 +1,6 @@
+import { ProjectsRepository } from "@worca-next/db"
 import { assert, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Layer } from "effect"
 import {
   conflictingRepositoryLayer,
   errorLogs,
@@ -68,5 +69,35 @@ it.effect("a 404 lookup logs exactly one http.error with NOT_FOUND", () =>
     assert.strictEqual(response.status, 404)
     assert.strictEqual(errorLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "NOT_FOUND")
+  }),
+)
+
+it.effect("a storage defect answers 500 and logs exactly one INTERNAL http.error", () =>
+  Effect.gen(function* () {
+    const entries: CapturedLog[] = []
+    const failingRepository = Layer.succeed(
+      ProjectsRepository,
+      ProjectsRepository.of({
+        insert: () => Effect.die("storage boom"),
+        findById: () => Effect.die("storage boom"),
+        list: Effect.die("storage boom"),
+        delete: () => Effect.die("storage boom"),
+      }),
+    )
+    const app = yield* Effect.scoped(
+      Effect.acquireRelease(
+        Effect.sync(() => projectsLoggingTestApp(entries, failingRepository)),
+        releaseApp,
+      ),
+    )
+    const response = yield* postJson(app.handler, "/api/projects", {
+      name: "Failure",
+      workspacePath: "/work/log-failure",
+    })
+
+    assert.strictEqual(response.status, 500)
+    assert.strictEqual(errorLogs(entries).length, 1)
+    assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "INTERNAL")
+    assert.notInclude(JSON.stringify(errorLogs(entries)), "storage boom")
   }),
 )
