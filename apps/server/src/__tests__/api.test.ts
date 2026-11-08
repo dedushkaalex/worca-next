@@ -16,12 +16,11 @@ import {
   HttpApiTest,
 } from "effect/http-api"
 import { describe, expect, it } from "vitest"
-import { ApiErrorMiddleware, NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
-import { ObservabilityMiddleware } from "../api/observability.ts"
+import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { ApiFoundationLayer } from "../server.ts"
+import { apiPipeline, ApiFoundationLayer } from "../server.ts"
 import { getJson, makeWebApp, releaseApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -74,11 +73,10 @@ const runsApp = () =>
 
 const probeApp = () =>
   makeWebApp(
-    Layer.mergeAll(
-      ObservabilityMiddleware,
-      HttpApiBuilder.layer(ProbeApi),
-      ApiErrorMiddleware,
-    ).pipe(Layer.provide(ProbeHandlers), Layer.provide(HttpServer.layerServices)),
+    apiPipeline(HttpApiBuilder.layer(ProbeApi)).pipe(
+      Layer.provide(ProbeHandlers),
+      Layer.provide(HttpServer.layerServices),
+    ),
   )
 
 const postRaw = (

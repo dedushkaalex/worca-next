@@ -2,9 +2,8 @@ import { Effect, Layer, Logger, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { describe, expect, it } from "vitest"
-import { ApiErrorMiddleware } from "../api/errors.ts"
-import { ObservabilityMiddleware } from "../api/observability.ts"
 import { REQUEST_ID_HEADER } from "../api/request-id.ts"
+import { apiPipeline } from "../server.ts"
 import {
   captureLogger,
   errorLogs,
@@ -37,11 +36,7 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
 
 const probeLoggingApp = (entries: CapturedLog[]) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
-  const appLayer = Layer.mergeAll(
-    ObservabilityMiddleware,
-    HttpApiBuilder.layer(ProbeApi),
-    ApiErrorMiddleware,
-  ).pipe(
+  const appLayer = apiPipeline(HttpApiBuilder.layer(ProbeApi)).pipe(
     Layer.provide(ProbeHandlers),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),

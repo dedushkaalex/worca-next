@@ -1,4 +1,9 @@
-import { InstanceIdentitySchema, OPAQUE_ID_RULE, RunIdSchema } from "@worca-next/contracts"
+import {
+  InstanceIdentitySchema,
+  OPAQUE_ID_PATTERN,
+  OPAQUE_ID_RULE,
+  RunIdSchema,
+} from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Logger, Schema } from "effect"
@@ -46,7 +51,7 @@ layer(
       const client = yield* ApiClient
       const identity = decodeIdentity(yield* client.identity())
 
-      assert.match(identity.instanceId, /^[A-Za-z0-9._:-]{8,128}$/u)
+      assert.isTrue(OPAQUE_ID_PATTERN.test(identity.instanceId))
       assert.strictEqual(identity.service, "worca-next")
       assert.isNotEmpty(identity.version)
     }),
