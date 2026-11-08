@@ -12,6 +12,9 @@ the SQLite store directly and worked with no server; that local-first property i
 Exit codes and `--json` are contracts (`docs/modernization/CONTRACTS.md` §1): a script
 must be able to branch on the code and parse stdout without colours or prompts.
 
+The binary is named `worca` (the approved brief's `apps/cli` bin, matching the legacy
+binary name and the CLI contract in `docs/modernization/CONTRACTS.md` §1).
+
 ## 1. M1 command surface
 
 | command | status | deps |
@@ -68,6 +71,9 @@ change later. `worca run` with `--json` keeps the same exit codes.
   and exit `1`. M1 does **not** auto-start a server.
 - A `--api-url` that is not an absolute `http(s)` URL is a usage error (exit `2`) before
   any request is made.
+- **AC-ENV-1** `--api-url` overrides `WORCA_API_URL`; the precedence is covered by a test;
+  an unreachable URL exits `1` with the actionable message; every API-talking command's
+  synopsis and flag table lists the flag.
 - No auth in M1 (`GET /api/identity` exists but no token is required); instance-token
   support is a later ticket, so the CLI must not send or print secrets.
 - `--json` mode must not depend on locale/TZ: timestamps are the API's ISO-8601 UTC
@@ -93,7 +99,7 @@ change later. `worca run` with `--json` keeps the same exit codes.
 
 ```
 worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
-          [--json] [--yes|--non-interactive]
+          [--json] [--yes|--non-interactive] [--api-url <url>]
 ```
 
 | flag | meaning | M1 |
@@ -108,6 +114,7 @@ worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
 | `--guardrails <mode>` | guardrail set | gap G-CLI-5 (T5.3) |
 | `--project <dir>` | run inside a project | gap G-CLI-6 (T3.3) |
 | `--title <t>` | run title (not in `CreateRunInput`/`RunDto`) | gap G-CLI-7 (T3.2 contract) |
+| `--api-url <url>` | the server to talk to (global, §2.3; overrides `WORCA_API_URL`) | yes |
 | `--no-wait` | print the id and return immediately | not M1 (foreground only; see D-CLI-3) |
 
 `--prompt` with an empty/whitespace-only value is a usage error (`2`): the contract's
@@ -210,13 +217,14 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
 ### 4.1 Usage
 
 ```
-worca runs list [--status <status>] [--json]
+worca runs list [--status <status>] [--json] [--api-url <url>]
 ```
 
 | flag | meaning | M1 |
 |---|---|---|
 | `--status <s>` | exact status filter, case-insensitive; one of the nine `RUN_STATUSES` | yes (client-side; server query is T3.8) |
 | `--json` | `RunDto[]` exactly as `GET /api/runs` returns | yes |
+| `--api-url <url>` | the server to talk to (global, §2.3) | yes |
 | `--project <name>`, `--tag <tag>` | legacy filters | gap G-CLI-6/G-CLI-10 (need fields/API, T3.3/T3.8) — parse and reject with exit `2` naming the gap |
 
 Bare `worca runs` lists (legacy parity). `worca runs list --help` and `worca runs help`
@@ -274,7 +282,7 @@ covered by AC-LIST-3 and AC-LIST-8.
 ### 5.1 Usage
 
 ```
-worca runs show <id> [--json]
+worca runs show <id> [--json] [--api-url <url>]
 worca runs <id>          # legacy alias, same behaviour
 ```
 
@@ -427,8 +435,8 @@ the web "Retry" button is the same `POST /api/runs`).
 
 | id | gap / decision | consequence | owner |
 |---|---|---|---|
-| G-CLI-1 | CLI is API-only; legacy reads worked with no server | needs a running server; auto-start/spawn deferred | D-CLI-2, T4.2/T7.x |
-| G-CLI-2 | no CLI command to start/stop the server | documented manual start for M1 | T4.x/T7.x |
+| G-CLI-1 | CLI is API-only; legacy reads worked with no server | needs a running server; auto-start/spawn deferred | **candidate T4.8** (server lifecycle) — D-CLI-2; to be inserted in the follow-up docs PR |
+| G-CLI-2 | no CLI command to start/stop the server | documented manual start for M1 | **candidate T4.8** (server lifecycle) — to be inserted in the follow-up docs PR |
 | G-CLI-3 | no machine-readable error body for CLI failures | scripts branch on exit codes + stderr; add a JSON error shape later (needs a decision) | T4.5 |
 | G-CLI-4 | `--workflow` needs workflow CRUD/validate | exit `2` with a named-ticket message in M1 | T3.4 |
 | G-CLI-5 | `--guardrails` needs the compiler | exit `2` with a named-ticket message | T5.3 |
@@ -441,8 +449,10 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
 | G-CLI-13 | no CLI cancel (`worca stop`) in M1 | M1 cancel is the web action (`/runs/:id`); `worca stop` lands with the rest of T4.2 after M1 | T4.2 |
 
-G-CLI-1 and G-CLI-2 (server lifecycle) currently have **no dedicated Wave 5 ticket**: they
-are candidates for the same follow-up docs PR that inserts the seven proposed tickets.
+G-CLI-1 and G-CLI-2 (server lifecycle) have **no dedicated ticket on `main` today**: they
+are owned by **candidate T4.8** (`worca server` discovery/status/start hint, outside M1),
+to be evaluated in the same follow-up docs PR that inserts the seven M1 proposals. Until
+then D-CLI-2 (manual start, actionable failure) is the accepted M1 behaviour.
 
 **Frozen decisions (Lead, 2026-11-08):**
 

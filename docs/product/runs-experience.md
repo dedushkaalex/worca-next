@@ -76,8 +76,10 @@ without inventing times.
 
 ## 3. Field map — what the UI may render
 
-Wire shape: `RunDtoSchema` (`packages/contracts/src/run.ts`). Optional bookends are
-**omitted** when absent (the server maps `undefined` away), never sent as `null`.
+Wire shape: `RunDtoSchema` (`packages/contracts/src/run.ts`). Wire keys are camelCase
+exactly as in the contract (`createdAt`, `updatedAt`, `startedAt`, `finishedAt`); the DB
+columns are snake_case and never leak into the DTO. Optional bookends are **omitted** when
+absent (the server maps `undefined` away), never sent as `null`.
 
 | field | type | used for | note |
 |---|---|---|---|

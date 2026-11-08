@@ -121,7 +121,9 @@ run (workflow/engine/guardrails), T6.6 settings, T4.4 schedules, T4.6 CLI parity
 T3.7 HTTP parity, T6.4 workflow editor, T6.5 chat, T6.7 visual parity, T5.2–T5.4 real
 engines/guardrails, and **T3.10** — run control endpoints `pause`/`resume`/`answer` (the
 rest of R4; needs T5.1's executor and an ask contract, so it is post-M1 and not one of the
-seven M1 proposals).
+seven proposed tickets). Also candidate **T4.8** (CLI server lifecycle: discovery/status/
+start hint) — it owns G-CLI-1/G-CLI-2, is outside M1, and is to be evaluated in the
+follow-up docs PR together with the seven proposals.
 
 ## 3. Why this order (the short version)
 
@@ -150,8 +152,9 @@ Format follows `docs/plan/TICKETS.md` (Scope / Acceptance criteria / Evidence / 
 write scope). IDs are proposals for the Lead/architect to approve; they are **not** added
 to TICKETS.md yet because several open tickets currently edit that file (write-scope
 collision). **The seven proposals are exactly:** T3.8, T3.9, T4.7, T6.2a, T6.2b, T6.3a,
-T6.8. `T3.10` (pause/resume/answer) is named only as a post-M1 follow-up in Wave 5 — it is
-**not** one of the seven. `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
+T6.8 (three of them — T3.8/T3.9/T6.8 — land in Wave 4, i.e. **after** M1). `T3.10`
+(pause/resume/answer) is named only as a post-M1 follow-up in Wave 5 — it is **not** one of
+the seven proposals. `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
 replace them (or be linked as sub-rows) on approval.
 
 ### T3.8 — Runs list query contract (`status`, `limit`, `cursor`)
