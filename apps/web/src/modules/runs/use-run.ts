@@ -81,6 +81,7 @@ const resetForNewId = (controller: Controller, update: Update): void => {
   controller.lastSuccessAt = undefined
   controller.retryIndex = 0
   controller.inFlight = false
+  update.setIsRefreshing(false)
   update.setState({ kind: "loading" })
   update.setAnnouncement("")
 }

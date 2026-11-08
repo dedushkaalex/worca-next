@@ -188,6 +188,7 @@ describe("useRun", () => {
 
   it("resets to loading when the id changes (no stale run during navigation)", async () => {
     fetchRun.mockResolvedValueOnce(makeRunDto("one", { status: "failed", prompt: "Old run" }))
+    fetchRun.mockReturnValueOnce(new Promise(() => {}))
     fetchRun.mockResolvedValueOnce(makeRunDto("two", { status: "waiting", prompt: "New run" }))
 
     const { result, rerender } = renderHook(({ id }: { id: string }) => useRun(id), {
@@ -195,7 +196,15 @@ describe("useRun", () => {
     })
 
     await flush()
+
+    act(() => {
+      result.current.refresh()
+    })
+    expect(result.current.isRefreshing).toBe(true)
+
     rerender({ id: "run-two" })
+
+    expect(result.current.isRefreshing).toBe(false)
 
     expect(result.current.state.kind).toBe("loading")
 
