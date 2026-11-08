@@ -1,0 +1,124 @@
+# ADR 0002 — Durable execution for runs (Temporal as a future adapter)
+
+- Status: **proposed / deferred** (do not implement before M1 vertical slice)
+- Date: 2026-11-08
+- Related: `docs/domain/run-lifecycle.md`, `docs/domain/engine-adapter.md`,
+  `docs/product/priorities.md`, tickets T3.2/T3.9/T5.1/T5.2
+
+## Context
+
+A run is a long-lived, side-effectful process: it walks a workflow graph, calls
+external AI engines (Claude/Codex/…), runs scripts/tools, waits for human input
+(ask forms), retries provider failures, and may run for minutes to hours. Today’s
+design keeps the run state in Postgres (`runs` + future `pipeline_steps`) and
+executes it in-process (executor composition after T3.2/T5.1).
+
+Failure modes that lose work or corrupt state:
+
+- provider quota exhaustion / 5xx / timeouts (the LLM is unavailable for a while);
+- worker/process crash, deploy, or host reboot (“power loss”);
+- long human-in-the-loop waits (hours/days) that outlive any process;
+- partial side effects: an engine call completed but the status update did not.
+
+Storing status in Postgres is necessary but not sufficient: it does not replay
+in-flight work, does not retry safely, and an in-process loop cannot resume from
+the exact step after a crash without bespoke bookkeeping.
+
+## Options
+
+### A. Own durable executor on Postgres (steps + leases + idempotency)
+
+A `pipeline_steps` table with per-step state, lease/lock, attempt counter,
+idempotency key, retry/backoff timers, and a recovery scan on startup.
+Pros: no new infrastructure, full control, same SQL/Effect stack.
+Cons: we re-implement scheduling, timers, retries, versioning, history, and
+human-wait resumption; correctness burden is high and easy to get subtly wrong.
+
+### B. Temporal (or equivalent durable execution engine)
+
+One Temporal **Workflow** per run; **Activities** for every non-deterministic
+operation (engine call, script, tool, DB projection write); **Signals/Updates**
+for human input, pause, cancel; **Timers** for retry/backoff/schedules;
+**Queries** for live status; **continue-as-new** for very long histories.
+Pros: crash-safe replay from history, built-in retries/timeouts/heartbeats,
+human-in-the-loop and long waits for free, deterministic workflow code, mature
+operational model (Cloud or self-hosted).
+Cons: new infrastructure and mental model; workflow determinism/versioning
+discipline; event-history and payload-size limits; prompts/artifacts must not
+live in history; dual source of truth (Temporal history vs Postgres) must be
+reconciled.
+
+### C. Managed queue + stateless workers (SQS/Redis/BullMQ)
+
+Good for fire-and-forget jobs, but run semantics (human waits, ordered steps,
+signals, long retries) still need a state machine — ends up as A with less
+guarantees.
+
+## Decision
+
+1. **Do not adopt Temporal for M1.** Keep the in-process executor and Postgres
+   state machine; finish the vertical slice first.
+2. **Design the seam now** so a durable backend can be added without touching
+   domain/contracts:
+   - `RunExecutor` / `ExecutionBackend` port (analogous to `EngineAdapter`):
+     `start(run)`, `signal(runId, signal)`, `cancel(runId)`, `status(runId)`.
+   - Run transitions stay **idempotent and monotonic** (`transitionRun` already
+     enforces legal transitions; every write carries an idempotency key).
+   - Persist a **run event log** (T3.9) as the product projection; the execution
+     backend is not the UI data source.
+3. **When adopting Temporal, it becomes the execution source of truth; Postgres
+   stays the product system of record.** The workflow (or its projection
+   activity) is the single writer of run status; API/UI read Postgres only.
+   Reconciliation is one-way (Temporal → projection), never dual writes from
+   both sides.
+4. Start Temporal as a separate **worker process** (`apps/worker`), not inside
+   the HTTP server; the API only starts/signals/queries.
+
+## Mapping (future)
+
+| Worca concept | Temporal concept |
+|---|---|
+| Run | Workflow execution (`WorkflowId = run.id`, frozen graph template hash) |
+| Graph node execution (agent/script/loop-entry/condition) | deterministic workflow code over a frozen plan; sub-workflows for nested modules/loops |
+| Engine call (Claude/Codex adapter, stream) | Activity with heartbeat + timeout + idempotency key (`runId:nodeId:attempt`) |
+| Script/tool execution | Activity (sandboxed worker/task queue) |
+| Ask form / human input | Signal or Update (durable wait) |
+| Cancel / pause | Signal; maps to `interrupted` / `paused` statuses |
+| Retry/backoff on quota/5xx | Activity retry policy + timers (workflow sleeps, no busy loop) |
+| Run status/time line in UI | Postgres projection written by an idempotent activity/event handler |
+| Artifacts/logs | Object storage / DB, referenced by id from history (never inline large payloads) |
+| Per-engine isolation | Task queues per engine/provider, separate worker pools |
+
+## Invariants / guardrails for that future
+
+- **Frozen graph**: the workflow plan is derived from the graph template and
+  pinned by hash at run start; editing a workflow does not change running runs.
+- **Determinism**: workflow code does no I/O, clock, random, or env reads; all
+  of that lives in activities (`Workflow.now()`/`SideEffect` where unavoidable).
+- **Idempotency**: every activity is safe to retry; engine spend is guarded by
+  idempotency keys and resume tokens.
+- **Payload limits**: prompts/results/artifacts go to storage; history keeps ids.
+- **Versioning**: workflow code changes need Temporal patching/versioning; the
+  graph template version is part of the run record.
+- **One writer**: status projection has exactly one writer; API never writes
+  execution state directly.
+- **Local dev**: Temporal dev server (Docker) + time-skipping test environment;
+  the in-process backend remains available for tests and `mock-config` flows.
+
+## Triggers to revisit
+
+- A run must survive a deploy/restart in production (real users, not just M1).
+- Provider outages/limits require automatic retry across minutes/hours.
+- Human-in-the-loop waits become common (> minutes) or ask forms ship.
+- Run duration/history grows beyond a simple in-process loop.
+- We need audit/replay of failures (“what exactly happened in run X”).
+
+## Open questions
+
+- Temporal Cloud vs self-hosted (ops cost, data residency for prompts).
+- Event-history encryption / PII policy for prompts and artifacts.
+- Cost model of activities vs long-lived worker sessions for streaming engines.
+- Whether sub-agent sessions (Claude resume) map to activities or child
+  workflows.
+- Migration path for runs started on the in-process backend when Temporal lands
+  (drain vs dual-run).
