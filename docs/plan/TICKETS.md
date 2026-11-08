@@ -333,6 +333,14 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 [`components.md`](../design/components.md) — контракты `common/ui`. Доки не изобретают API:
 пробелы помечены (list-пагинация, retry/cancel, причина падения, push).
 
+**Продукт-референс M1 (product spec, обязателен для T6.2–T6.5, T4.x, T3.2):**
+[`docs/product/runs-experience.md`](../product/runs-experience.md) — Runs-опыт M1
+(экраны, состояния, AC-RUN); [`docs/product/cli-journey.md`](../product/cli-journey.md) —
+CLI-джорнеи `worca run/runs/graph validate` (exit-коды, `--json`);
+[`docs/product/priorities.md`](../product/priorities.md) — приоритеты Epic 3–6 и
+7 предложенных M1-тикетов; [`docs/product/definition-of-done.md`](../product/definition-of-done.md) —
+DoD продуктовых тикетов. M1-решения заморожены, пробелы помечены владельцами.
+
 ## Epic 7 — Cutover
 
 | ID | Тикет | Deps | Size |
