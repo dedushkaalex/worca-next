@@ -100,6 +100,9 @@ export class RunsRepository extends Context.Service<
     readonly insert: (run: Run) => Effect.Effect<void, MappedSqlError>
     readonly findById: (id: RunId) => Effect.Effect<Option.Option<Run>, MappedSqlError>
     readonly list: Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
+    /** Persist a transitioned run (status/bookends/updatedAt). The id is the
+     *  WHERE key, so it is excluded from the SET list. */
+    readonly update: (run: Run) => Effect.Effect<void, MappedSqlError>
   }
 >()("worca-next/db/RunsRepository") {
   static readonly layer = Layer.effect(
@@ -127,7 +130,14 @@ export class RunsRepository extends Context.Service<
           Effect.map((rows) => rows.map((row) => decodeRow(row))),
         )
 
-      return RunsRepository.of({ insert, findById, list })
+      const update = Effect.fn("RunsRepository.update")((run: Run) =>
+        sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])} WHERE id = ${run.id}`.pipe(
+          Effect.asVoid,
+          Effect.mapError(mapSqlError),
+        ),
+      )
+
+      return RunsRepository.of({ insert, findById, list, update })
     }),
   )
 
@@ -141,6 +151,7 @@ export class RunsRepository extends Context.Service<
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
         list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
+        update: (run) => Effect.sync(() => void store.set(run.id, run)),
       })
     }),
   )

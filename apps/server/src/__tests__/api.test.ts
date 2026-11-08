@@ -20,8 +20,8 @@ import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { apiPipeline, ApiFoundationLayer } from "../server.ts"
-import { getJson, makeWebApp, releaseApp } from "./support.ts"
+import { apiPipeline } from "../server.ts"
+import { getJson, makeWebApp, postJson, releaseApp, runsTestApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
@@ -61,15 +61,7 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   ),
 )
 
-/** The runs pipeline: the production composition root plus the in-memory repo. */
-const runsApp = () =>
-  makeWebApp(
-    ApiFoundationLayer.pipe(
-      Layer.provide(RunsRepository.layerMemory),
-      Layer.provide(InstanceIdentityLive),
-      Layer.provide(HttpServer.layerServices),
-    ),
-  )
+const runsApp = runsTestApp
 
 const probeApp = () =>
   makeWebApp(
@@ -83,16 +75,7 @@ const postRaw = (
   handler: (request: Request) => Promise<Response>,
   path: string,
   body: string,
-): Effect.Effect<Response> =>
-  Effect.promise(() =>
-    handler(
-      new Request(`http://localhost${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-      }),
-    ),
-  )
+): Effect.Effect<Response> => postJson(handler, path, body)
 
 const bodyOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   Effect.map(
@@ -135,7 +118,7 @@ layer(TestLayer)("worca-next API", (test) => {
       assert.isTrue("code" in missing && missing.code === "NOT_FOUND")
       assert.isTrue("error" in missing && missing.error === "not found")
 
-      const all = yield* client.runs.list()
+      const all = yield* client.runs.list({ query: {} })
       assert.strictEqual(all.length, 1)
       assert.strictEqual(all[0]?.status, created.status)
     })

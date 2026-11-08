@@ -65,7 +65,7 @@ Effect logging only (no `console`), two events:
 - `http.error` — one per failed request, with annotations
   `{ requestId, method, path, status, durationMs, errorCode }`, where
   `errorCode` is the T1.8 envelope code (`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`,
-  `INTERNAL`). It never carries the cause, the payload or a stack — internals
+  `UNPROCESSABLE`, `INTERNAL`). It never carries the cause, the payload or a stack — internals
   stay out of the logs and out of the 500 body. Uncaught defects are answered by
   the error middleware as `{ error: "internal error", code: "INTERNAL" }`, so
   they also get one `http.error` + one access line and the header.
@@ -86,8 +86,9 @@ Log sample (JSON logger annotation shape):
 
 ## Error envelope
 
-Unchanged from T1.8 (`{ error, message?, code? }`, 400/403/404/409/500); the
+Unchanged from T1.8 (`{ error, message?, code? }`, 400/403/404/409/422/500); the
 foundation adds the correlation header and the log code, not a new body shape.
+The runs endpoints are documented in `docs/api/RUNS.md`.
 Tests assert envelope + header consistency on a 404 and on a decode 400.
 
 ## Tests

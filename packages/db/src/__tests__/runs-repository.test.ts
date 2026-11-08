@@ -218,6 +218,26 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
     }),
   )
 
+  it.effect("persists a transitioned run via update", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const created = newRun("update-target", { now: at("2032-01-01T00:00:00.000Z") })
+      yield* repository.insert(created)
+
+      const cancelled = yield* transitionRun(created, "cancel", at("2032-01-01T00:01:00.000Z"))
+
+      yield* repository.update(cancelled)
+
+      const found = Option.getOrThrow(yield* repository.findById(created.id))
+
+      assert.strictEqual(found.status, "cancelled")
+      assert.strictEqual(
+        DateTime.toEpochMillis(found.updatedAt),
+        DateTime.toEpochMillis(at("2032-01-01T00:01:00.000Z")),
+      )
+    }),
+  )
+
   it.effect("lists newest-first by created_at (SQL)", () =>
     Effect.gen(function* () {
       yield* assertOrderingContract(yield* RunsRepository)

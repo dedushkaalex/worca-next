@@ -63,6 +63,7 @@ describe("API error vocabulary", () => {
       forbidden: 403,
       notFound: 404,
       conflict: 409,
+      unprocessable: 422,
       internal: 500,
     })
   })
@@ -73,6 +74,7 @@ describe("API error vocabulary", () => {
       forbidden: "FORBIDDEN",
       notFound: "NOT_FOUND",
       conflict: "CONFLICT",
+      unprocessable: "UNPROCESSABLE",
       internal: "INTERNAL",
     })
   })

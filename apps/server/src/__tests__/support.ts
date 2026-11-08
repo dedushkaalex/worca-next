@@ -1,6 +1,8 @@
-import { Effect, Logger, References } from "effect"
-import type { Layer } from "effect"
-import { HttpRouter } from "effect/http"
+import { RunsRepository } from "@worca-next/db"
+import { Effect, Layer, Logger, References } from "effect"
+import { HttpRouter, HttpServer } from "effect/http"
+import { ApiFoundationLayer } from "../server.ts"
+import { InstanceIdentityLive } from "../identity.ts"
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -50,3 +52,30 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
+
+/** The production API pipeline with the in-memory repository — the one app
+ *  every runs route test drives, so HTTP behaviour is asserted end to end. */
+export const runsTestApp = () =>
+  makeWebApp(
+    ApiFoundationLayer.pipe(
+      Layer.provide(RunsRepository.layerMemory),
+      Layer.provide(InstanceIdentityLive),
+      Layer.provide(HttpServer.layerServices),
+    ),
+  )
+
+/** POST a JSON body (raw, so an undecodable payload can be asserted). */
+export const postJson = (
+  handler: (request: Request) => Promise<Response>,
+  path: string,
+  body: unknown,
+): Effect.Effect<Response> =>
+  Effect.promise(() =>
+    handler(
+      new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    ),
+  )

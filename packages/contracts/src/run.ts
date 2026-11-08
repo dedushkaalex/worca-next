@@ -58,6 +58,20 @@ export const CreateRunInputSchema = Schema.Struct({
 })
 export type CreateRunInput = typeof CreateRunInputSchema.Type
 
+/** The frozen M1 list surface: a status filter and a bounded page size. There
+ *  is no cursor in M1 — clients page by narrowing `status`/`limit` until a
+ *  cursor contract lands with its own ticket; the absence is documented in
+ *  `docs/api/RUNS.md`. */
+export const RUN_LIST_LIMIT_MAX = 100
+const RunListLimitSchema = Schema.Int.pipe(
+  Schema.check(Schema.makeFilter((limit: number) => limit >= 1 && limit <= RUN_LIST_LIMIT_MAX)),
+)
+export const RunListQuerySchema = Schema.Struct({
+  status: Schema.optional(RunStatusSchema),
+  limit: Schema.optional(RunListLimitSchema),
+})
+export type RunListQuery = typeof RunListQuerySchema.Type
+
 export const HealthSchema = Schema.Struct({
   ok: Schema.Literal(true),
   service: Schema.String,

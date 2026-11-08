@@ -1,9 +1,15 @@
-import { RunNotFound, type RunDto } from "@worca-next/contracts"
+import { RunNotFound, RUN_LIST_LIMIT_MAX, type RunDto } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { newRun, type Run } from "@worca-next/domain"
-import { Effect } from "effect"
+import { newRun, transitionRun, type Run } from "@worca-next/domain"
+import { DateTime, Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-import { logApiFailure, statusOfErrorCode, toApiError } from "./api/errors.ts"
+import {
+  logApiFailure,
+  statusOfErrorCode,
+  toApiError,
+  toTransitionError,
+  unprocessable,
+} from "./api/errors.ts"
 import { Api } from "./api/index.ts"
 import { identity } from "./identity.ts"
 
@@ -44,13 +50,30 @@ export const RunsHandlers = HttpApiBuilder.group(
     const repository = yield* RunsRepository
 
     return handlers.handleAll({
-      create: ({ payload }) =>
-        asDefect(
+      create: ({ payload }) => {
+        // Frozen D5: `mock` is honoured by the T5.1 executor; until then the
+        // request is refused with a typed 422 instead of being ignored.
+        const mockRefusal =
+          payload.mock === true ? unprocessable("mock runs are not supported yet") : undefined
+
+        if (mockRefusal !== undefined) {
+          return Effect.fail(mockRefusal).pipe(
+            Effect.tap(() =>
+              logApiFailure({
+                status: statusOfErrorCode(mockRefusal.code),
+                body: mockRefusal,
+              }),
+            ),
+          )
+        }
+
+        return asDefect(
           Effect.sync(() => newRun(payload.prompt)).pipe(
             Effect.tap((run) => repository.insert(run)),
             Effect.map(toRunDto),
           ),
-        ),
+        )
+      },
       getById: ({ params }) =>
         asDefect(repository.findById(params.id)).pipe(
           Effect.flatMap((found) =>
@@ -62,8 +85,29 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.tapError((body) => logApiFailure({ status: statusOfErrorCode(body.code), body })),
           Effect.map(toRunDto),
         ),
-      list: () =>
-        asDefect(repository.list).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
+      list: ({ query }) =>
+        asDefect(repository.list).pipe(
+          Effect.map((runs) => {
+            const filtered =
+              query.status === undefined ? runs : runs.filter((run) => run.status === query.status)
+
+            return filtered.slice(0, query.limit ?? RUN_LIST_LIMIT_MAX).map((run) => toRunDto(run))
+          }),
+        ),
+      cancel: ({ params }) =>
+        asDefect(repository.findById(params.id)).pipe(
+          Effect.flatMap((found) =>
+            Effect.fromOption(found, () => toApiError(new RunNotFound({ id: params.id }))),
+          ),
+          Effect.flatMap((run) =>
+            Effect.mapError(transitionRun(run, "cancel", DateTime.nowUnsafe()), () =>
+              toTransitionError({ id: run.id, status: run.status, event: "cancel" }),
+            ),
+          ),
+          Effect.tap((run) => asDefect(repository.update(run))),
+          Effect.tapError((body) => logApiFailure({ status: statusOfErrorCode(body.code), body })),
+          Effect.map(toRunDto),
+        ),
     })
   }),
 )
