@@ -254,10 +254,8 @@ layer(TestLayer)("runs endpoints", (test) => {
         yield* createRun(app.handler, { prompt: "Cancel me", mock: true }),
         decodeRun,
       )
-      // Prove the run is live (started by the slow engine) before cancelling.
-      const live = yield* pollUntil(app.handler, created.id, isLive)
-
-      assert.strictEqual(live.status === "waiting", false)
+      // The poll proves the run left `waiting` (the slow engine started it).
+      yield* pollUntil(app.handler, created.id, isLive)
 
       const cancelled = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
