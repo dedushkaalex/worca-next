@@ -98,6 +98,10 @@ const CONTRACT_CASES = [
       [issue({ wireIds: ["w1", "w2"] })],
     ),
   ),
+  pass(
+    "an empty wireIds array normalizes like an absent one",
+    row({ errors: [issue({ wireIds: [] })] }, [issue()], [issue()]),
+  ),
   fail(
     "different wireIds fail",
     row(

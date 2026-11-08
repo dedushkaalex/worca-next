@@ -9,8 +9,8 @@
 // graph-differential-session-fixtures.mjs, the V31 provider rows in
 // graph-differential-role-review-fixtures.mjs, V22 in
 // graph-differential-v22-fixtures.mjs and the V3/V8 + V4 script rows in their
-// own modules, because this corpus is at the 300-line cap; a new ticket appends
-// to its own corpus module.
+// own modules so every script stays inside the 300-line cap; a new ticket
+// appends to its own corpus module.
 const IMPLEMENTED = new Set(Array.from({ length: 31 }, (_, i) => `V${i + 1}`))
 
 const md = (id, required = false) => ({ id, type: "md", required })

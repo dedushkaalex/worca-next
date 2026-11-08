@@ -46,9 +46,10 @@ export const normalizeIssue = (issue) => {
     nodeId: source.nodeId ?? null,
     wireId: source.wireId ?? null,
     portId: source.portId ?? null,
-    wireIds: Array.isArray(source.wireIds)
-      ? [...new Set(source.wireIds.map((value) => `${value}`))].toSorted()
-      : null,
+    wireIds:
+      Array.isArray(source.wireIds) && source.wireIds.length > 0
+        ? [...new Set(source.wireIds.map((value) => `${value}`))].toSorted()
+        : null,
     incomplete: source.incomplete === true,
     sessionId: source.sessionId ?? null,
   }
