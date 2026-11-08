@@ -146,7 +146,7 @@ export class ProjectsRepository extends Context.Service<
       )
 
       const list =
-        sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects ORDER BY created_at DESC, id::text COLLATE "C" DESC`.pipe(
+        sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects ORDER BY projects.created_at DESC, id::text COLLATE "C" DESC`.pipe(
           Effect.mapError(mapSqlError),
           Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeRow(row))),
         )
