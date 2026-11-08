@@ -32,7 +32,7 @@ binary name and the CLI contract in `docs/modernization/CONTRACTS.md` §1).
 
 Anything not in the table above must fail with exit `2` and a message naming the missing
 ticket — never a silent no-op and never a fake success. Per-command `help`/`--help` is
-always accepted and exits `0` (§2.1); it is not a missing command.
+always accepted and exits `0` (§2.2); it is not a missing command.
 
 ## 2. Global CLI contract
 
@@ -58,7 +58,7 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 | `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
 | `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
 | `130` | SIGINT escalated: a second Ctrl-C while cancelling, **or** the cancel request could not be delivered (the run may still be live) | interrupted by the person; run state unknown — check `worca runs show` |
-| `143` | SIGTERM (supervisor stop); a cancel was attempted before exiting | stopped by a supervisor |
+| `143` | SIGTERM (supervisor stop): after the run id is known a cancel was attempted before exiting; before the id is printed no request is made (§3.4) | stopped by a supervisor |
 
 M1 mapping detail: because M1 has no pause/resume/answer endpoints, `3` is reachable only
 when a future executor parks a run; the code is specified now so scripts do not need to
