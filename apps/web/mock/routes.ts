@@ -160,10 +160,24 @@ const TOGGLES: RestRequestConfig = {
     {
       data: (request) => {
         try {
-          return setToggles(parseTogglesInput(request.body))
+          const next = parseTogglesInput(request.body)
+
+          // An empty/misspelled body must not look like an applied toggle.
+          return Object.keys(next).length === 0 ? null : setToggles(next)
         } catch {
-          return getToggles()
+          return null
         }
+      },
+      interceptors: {
+        response: (data, { setStatusCode }) => {
+          if (data !== null) {
+            return data
+          }
+
+          setStatusCode(400)
+
+          return wireError(badRequestBody("toggle payload did not decode"))
+        },
       },
     },
   ],

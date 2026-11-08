@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test"
 import {
   E2E_API_BASE_URL,
   MOCK_CONTROL_RESET,
+  MOCK_CONTROL_TOGGLES,
   MOCK_INSTANCE_ID,
   MOCK_SERVICE,
   MOCK_VERSION,
@@ -84,7 +85,18 @@ test("the error toggle drives the error state and reset restores it", async ({ r
   expect(await clean.json()).toStrictEqual([])
 })
 
+test("an unusable toggle payload answers 400 instead of a silent success", async ({ request }) => {
+  test.skip(IS_REAL_API, "control surface is mock-only")
+
+  const response = await request.post(MOCK_CONTROL_TOGGLES, { data: { bogus: true } })
+
+  expect(response.status()).toBe(400)
+  expect(await response.json()).toMatchObject({ error: "invalid request", code: "BAD_REQUEST" })
+})
+
 test("cancel/events endpoints are explicit gaps (not implemented yet)", async ({ request }) => {
+  test.skip(IS_REAL_API, "documents the mock surface only")
+
   const response = await request.post(
     `${E2E_API_BASE_URL}/runs/00000000-0000-4000-8000-000000000000/cancel`,
   )

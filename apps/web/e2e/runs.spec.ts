@@ -48,7 +48,11 @@ test("shows the error state and recovers after retry", async ({ page, request })
   await expect(page.getByRole("alert")).toContainText("Could not load runs")
 
   await setMockToggles(request, { runsErrorCode: null })
-  await page.getByRole("button", { name: "Try again" }).click()
+
+  const retry = page.getByRole("button", { name: "Try again" })
+
+  await retry.focus()
+  await page.keyboard.press("Enter")
 
   await expect(page.getByText("Fix the flaky test")).toBeVisible()
 })

@@ -107,8 +107,8 @@ pnpm e2e:web
    `VITE_API_BASE_URL`, и в контрактные запросы e2e-хелперов; control-запросы
    `/api/__mock/*` остаются на mock-origin. Playwright в этом режиме не
    стартует mock-сервер; mock-only сценарии
-   (loading/error toggles, `409`, lifecycle до `done`) помечены `test.skip` с
-   причиной. Проводка switch-over реализована, но полная приёмка real-режима
+   (empty-state при неизвестном backend, loading/error toggles, `409`,
+   lifecycle до `done`) помечены `test.skip` с причиной. Проводка switch-over реализована, но полная приёмка real-режима
    ждёт T3.2 (GET runs на main) и T5 (engine-driven progress): контрактные
    сценарии (redirect/data, not-found, health/identity, 404) менять селекторы не
    должны; lifecycle снимается со skip после engine.
@@ -119,7 +119,7 @@ pnpm e2e:web
 
 CI-джоба `web-e2e` всегда работает в mock-режиме (детерминированно, без БД и
 движков), поэтому `test.skip(IS_REAL_API, …)` не ослабляет ни один проверяемый
-CI сценарий: в mock-режиме выполняются все 13 flow (было 5 с `page.route`).
+CI сценарий: в mock-режиме выполняются все 14 flow (было 5 с `page.route`).
 Skip включается только в opt-in real-режиме, где до T3.2/T5 эти состояния
 (loading/error toggles, `409`, engine-driven `done`) физически не воспроизвести;
 удаление сценария вместо skip было бы реальным ослаблением.

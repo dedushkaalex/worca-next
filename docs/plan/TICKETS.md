@@ -327,7 +327,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 `apps/web/mock/__tests__/mock-contract.test.ts` декодирует каждый payload.
 Playwright поднимает Vite + mock API (`webServer` массив), e2e ходит через
 `VITE_API_BASE_URL` (mock-код не в бандле, lint-запрет + arch-фикстура),
-**13 smoke-сценариев** включают list states и create→in-progress→done (list-poll
+**14 smoke-сценариев** включают list states и create→in-progress→done (list-poll
 завершает started-run); `E2E_TARGET=real` переключает на реальный backend без
 правок селекторов (полная real-приёмка — после T3.2/T5). Unit: **31
 тестов/6 файлов** (включая store state machine). Политика и switch-over —
