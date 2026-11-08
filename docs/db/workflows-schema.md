@@ -79,9 +79,7 @@ The equality on `project_id` plus the `created_at` ordering is the index prefix
 index column itself: it is a small sort localized to one `created_at` value by
 the prefix, not an index-ordered column. The unique constraint's index serves
 `(project_id, name)` lookups (the future "by name" endpoint); there is no global
-`created_at` list, so no second index. The unique constraint's index
-serves `(project_id, name)` lookups (the future "by name" endpoint); there is no
-global `created_at` list, so no second index. Like `0003`/`0004`, `CREATE INDEX`
+`created_at` list, so no second index. Like `0003`/`0004`, `CREATE INDEX`
 is not `CONCURRENTLY`: migrations run at startup against the local, single-user,
 bounded table (see the `0003` note).
 

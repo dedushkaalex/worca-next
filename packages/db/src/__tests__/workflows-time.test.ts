@@ -54,7 +54,10 @@ layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
         projectId: project.id,
         name: "ordered",
         graph: template,
-        createdAt,
+        // draft.createdAt is BEFORE its updatedAt (a draft-baseline check would
+        // accept it); the stored created_at is AFTER it, so only the stored
+        // baseline rejects the backwards update.
+        createdAt: at("2026-03-01T00:00:00.000Z"),
         updatedAt: at("2026-03-01T12:00:00.000Z"),
       })
       const updateFailure = yield* Effect.flip(workflows.update(stale))

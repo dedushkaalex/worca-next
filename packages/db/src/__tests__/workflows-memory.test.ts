@@ -14,6 +14,9 @@ import {
   template,
 } from "./workflows-fixtures.ts"
 
+const workflowIds = (workflows: readonly { readonly id: string }[]): readonly string[] =>
+  workflows.map((workflow) => workflow.id)
+
 const createdAt = at("2026-03-01T00:00:00.000Z")
 const updatedAt = at("2026-03-02T00:00:00.000Z")
 
@@ -180,8 +183,8 @@ layer(WorkflowsRepository.layerMemory)("WorkflowsRepository (memory)", (it) => {
       const mine = yield* workflows.listByProject(projectId)
       const others = yield* workflows.listByProject(otherId)
 
-      assert.strictEqual(mine.length, 1)
-      assert.strictEqual(others.length, 1)
+      assert.deepStrictEqual(workflowIds(mine), [mineDraft.id])
+      assert.deepStrictEqual(workflowIds(others), [otherDraft.id])
       assert.isTrue(Option.isSome(yield* workflows.findById(mineDraft.id)))
     }),
   )
