@@ -55,7 +55,7 @@ rendered by the page, not by a shared toast primitive.
 | `size` | union above | `default` | `lg` at most once per view (`Start run`); touch screens raise every size to 40px |
 | `loading` | boolean | `false` | renders leading `Spinner`, sets `aria-busy="true"`, blocks pointer and `Enter`; keeps width stable |
 | `disabled` | boolean | `false` | native `disabled`; use `loading` for an in-flight request so focus is not lost |
-| `icon` | ReactNode | — | 14px icon from the shared icon set; never a typed `+`, `×`, `▾` |
+| `icon` | ReactNode | — | `iconSize.sm` (14px) icon from the shared icon set; never a typed `+`, `×`, `▾` |
 | `type` | `"button" \| "submit"` | `"button"` | `submit` only inside a form footer |
 | `asChild` | boolean | `false` | for links; a link keeps its `href` semantics |
 
@@ -63,7 +63,7 @@ Accessibility contract
 
 - Visible label of 1–3 words, verb first (`New run`, `Try again`, `Clear filters`). Icon-only buttons
   **must** carry `aria-label` (`Copy run ID`, `Refresh runs`) and a `title` with the same words.
-- Focus: 2px `ring`, `ring-offset-2`; never removed. Keyboard: `Enter` and `Space` activate.
+- Focus: `focusRing.width` 2px `ring`, offset `focusRing.offset` (2px); never removed. Keyboard: `Enter` and `Space` activate.
 - `loading` is the only busy signal: no page spinner, no toast for progress.
 - `destructive` may be a solid `bg-destructive text-destructive-foreground` button — that pair is
   AA at every size (5.75:1 light, 7.67:1 dark) — or a quiet tinted style
@@ -95,13 +95,13 @@ Accessibility contract
 ## Badge
 
 `variant` = tone: `neutral` · `live` · `attention` · `success` · `danger`; `outline` is a boolean modifier, not a sixth tone.
-`size`: `sm` 18px (default) · `md` 20px.
+`size`: `sm` (`badgeSize.sm` 18px, default) · `md` (`badgeSize.md` 20px).
 
 | Prop | Type | Default | Contract |
 |---|---|---|---|
 | `variant` | 5-tone union | `neutral` | fill/ink map 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink` |
 | `outline` | boolean | `false` | transparent fill, `text-status-<tone>-ink`, `border border-status-<tone>-line` — the only badge with a border |
-| `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-ink` (same ink fill as StatusDot); the **word stays** |
+| `dot` | boolean | `false` | optional leading `indicator.badgeDot` (6px) dot in `status-<tone>-ink` (same ink fill as StatusDot); the **word stays** |
 | `count` | boolean | `false` | tabular numerals, `caption` token (11px/400) |
 | `asChild` | boolean | `false` | only for a Badge acting as a link (rare) |
 
@@ -189,7 +189,7 @@ Accessibility contract
 | `Table` | semantic `<table>`; `w-full`, `border-collapse`; **no outer border**, no card box; `caption` is `sr-only` unless the section head is not adjacent |
 | `TableHead` | `<th scope="col">`, `meta-strong` (12px/600) `muted-foreground`, left aligned, `border-b border-border`, `white-space: nowrap` |
 | `TableHead sortable` | wraps a `<button>` with the column name and a direction icon; `aria-sort` on the `<th>` (`ascending`/`descending`/`none`); the button's `aria-label` is `Sort by Updated, newest first` |
-| `TableRow` | `border-b border-border`, `hover:bg-hover`, focus ring inset `-2px`; one row = one link, see below |
+| `TableRow` | `border-b border-border`, height `rowHeight.default` (48px), `hover:bg-hover`, focus ring inset `focusRing.insetOffset`; one row = one link, see below |
 | `TableCell` | 13px, `padding: 8px 12px 8px 0`; numeric cells `tabular-nums`; first cell keeps the rail mark |
 | `TableCell numeric` | `text-right`; a missing value is `—` (`muted-foreground`), never an empty cell |
 | Responsive | under 520px the table stacks: `display: block` rows, each `TableCell` keeps `data-label` and renders it before the value; the `<thead>` is visually hidden but remains for AT; **never horizontal scroll** |
@@ -207,7 +207,7 @@ focus ring. No `onClick` on `<tr>`.
 | `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`), same `ink` fill with a `background` glyph |
 | `pulse` | boolean | `starting`/`working` only; runs `motion.pulse` (2000ms, opacity 0.55→1, `ease-in-out`); off under `prefers-reduced-motion`, in a hidden tab and at a terminal status; never changes layout |
 | `label` | string? | when the word is **not** adjacent, the dot becomes `role="img" aria-label="<label>"`; otherwise it is `aria-hidden="true"` |
-| `size` | `8px` default · `12px` symbol | 12px only for `symbol` |
+| `size` | `indicator.dot` 8px · `indicator.symbol` 12px | 12px only for `symbol` |
 
 - 8px dot, 12px symbol circle, both filled with `status-<tone>-ink`; the symbol glyph is
   `background` (see [tokens.md](./tokens.md#status-tones)). The tone's `solid` is never used for a

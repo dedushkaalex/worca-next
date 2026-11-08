@@ -188,6 +188,23 @@ the explicit tokens above.
 | `controlSize.touch` | 40px | — | — | minimum height of every control on touch screens |
 
 
+## Icon, indicator and focus sizes
+
+| Token | Value | Use |
+|---|---|---|
+| `iconSize.sm` | 14px | icon inside a control |
+| `iconSize.md` | 16px | standalone icon |
+| `indicator.dot` | 8px | status dot |
+| `indicator.symbol` | 12px | symbol circle (`?`, `!`) |
+| `indicator.badgeDot` | 6px | leading dot inside a Badge |
+| `badgeSize.sm` | 18px | Badge height (default) |
+| `badgeSize.md` | 20px | Badge height (with a count) |
+| `focusRing.width` | 2px | focus-visible ring |
+| `focusRing.offset` | 2px | ring offset |
+| `focusRing.insetOffset` | −2px | rows and tabs use the inset offset |
+| `rowHeight.default` | 48px | a Runs list row |
+| `rowHeight.compact` | 40px | dense panel rows only |
+
 ## Typography
 
 Family: `Inter` (400/500/600, bundled locally) for UI; `JetBrains Mono` for ids, branches, diffs.
