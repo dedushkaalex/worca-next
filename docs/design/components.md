@@ -41,8 +41,8 @@ tone, never a `RunStatus`.
 
 Not in `common/ui` in v1: toast (T6.3), dialog and select wrappers (T6.3), tooltip (T6.2), tabs
 (T6.2 diff/activity), pagination (server-side pagination does not exist — G1). Until the toast
-exists, a confirmation is a page-level `role="status"` line (e.g. `New run started.` + `View run`)
-rendered by the page, not by a shared toast primitive.
+exists, a confirmation is a page-level `role="status"` line (e.g. `New run started.`) rendered by
+the page, not by a shared toast primitive.
 
 ## Button
 
@@ -205,7 +205,7 @@ focus ring. No `onClick` on `<tr>`.
 |---|---|---|
 | `tone` | tone union | fill `bg-status-<tone>-ink` for **every** tone (≥5.3:1 on the page in both themes) |
 | `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`), same `ink` fill with a `background` glyph |
-| `pulse` | boolean | `starting`/`working` only; runs `motion.pulse` (2000ms, opacity 0.55→1, `ease-in-out`); off under `prefers-reduced-motion`, in a hidden tab and at a terminal status; never changes layout |
+| `pulse` | boolean | `starting`/`working` only; runs `motion.pulse` (2000ms, opacity 0.72→1, `ease-in-out`); off under `prefers-reduced-motion`, in a hidden tab and at a terminal status; never changes layout; at 0.72 the dot is still 3.09:1 over the light page |
 | `label` | string? | when the word is **not** adjacent, the dot becomes `role="img" aria-label="<label>"`; otherwise it is `aria-hidden="true"` |
 | `size` | `indicator.dot` 8px · `indicator.symbol` 12px | 12px only for `symbol` |
 

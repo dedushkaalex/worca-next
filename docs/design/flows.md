@@ -113,7 +113,7 @@ no endpoints (G4). The page therefore offers `Refresh`, `Copy run ID`, `New run`
 | C2 | detail | facts card: `Status Failed`, `Finished <time>`, `Duration <value>`; note `This run failed.` — no invented reason, because `RunDto` has none (G3) | — | truthful, may feel thin: accepted gap |
 | C3 | detail | `Retry` (primary, appears only here) + `Copy run ID` | click `Retry` | — |
 | C4 | detail | `Retry` pending: spinner inside the button, `aria-busy`, button disabled, no page-level spinner | `POST /api/runs { prompt: run.prompt }` — the prompt comes from the loaded `RunDto` (`RunDto.prompt`), verbatim | new `RunDto` |
-| C5 | detail → new detail | inline confirmation on the new page: `role="status"` line `New run started.` + link `View run`; navigate to `/runs/<newId>` (the T6.3 toast later replaces the line, same words) | — | new run starts at `waiting`; the failed run stays untouched |
+| C5 | detail → new detail | inline confirmation on the new page: `role="status"` line `New run started.` (no self-link — the person is already on the new run); navigate to `/runs/<newId>` (the T6.3 toast later replaces the line, same words) | — | new run starts at `waiting`; the failed run stays untouched |
 | C6 | list | two rows: the old `failed`, the new `waiting` | — | history preserved |
 
 **Retry rules**

@@ -121,8 +121,10 @@ must read as two colours (legacy rule kept). `solid` is a bar/large-mark fill on
 glyph or text background; text and dots use `ink`, tinted chips use `bg` + `ink`.
 
 **Dot and symbol fill (one rule, all tones):** an 8px dot is filled with the tone's `ink` — 5.30:1
-to 7.40:1 on the light page and 7.67:1 to 12.79:1 on the dark, so every dot clears 3:1 without a
-per-tone exception. A 12px symbol circle (`?`, `!`) is also `ink`-filled; its glyph is
+to 7.40:1 on the light page and 7.67:1 to 12.79:1 on the dark at **full opacity**, so every dot
+clears 3:1 without a per-tone exception. The live dot breathe bottoms out at opacity 0.72
+(3.09:1 over the light page and higher in dark), so even mid-animation the dot stays above the 3:1
+non-text minimum; the 5.3:1 figure is an at-rest measurement. A 12px symbol circle (`?`, `!`) is also `ink`-filled; its glyph is
 `background` (5.60:1 / 5.75:1 light, 9.97:1 / 7.67:1 dark). The tone's `solid` is a **decorative**
 fill for bars and large marks only — it never carries a state by itself and no contrast minimum is
 claimed for it (the light `solid` values are 2.6–3.2:1 on the page).
@@ -251,7 +253,7 @@ No shadow at rest — only a floating surface (menu, popover, dialog, dock) take
 Motion: `quick 150ms`, `change 200ms`, `flash 1200ms`, one easing
 `cubic-bezier(0.2, 0, 0, 1)`. Fade in/out only — never slide, bounce, count-up or page transition.
 Nothing moves by itself, with **one exception**: the live status dot breathes
-(`motion.pulse`: 2000ms period, opacity 0.55→1, `ease-in-out`) while a run is `starting` or
+(`motion.pulse`: 2000ms period, opacity 0.72→1, `ease-in-out`) while a run is `starting` or
 `working` — it never changes layout and stops under `prefers-reduced-motion`, in a hidden tab and at
 a terminal status. `prefers-reduced-motion` makes every duration 0ms and replaces the pulse with a
 static dot.
