@@ -122,3 +122,69 @@ guarantees.
   workflows.
 - Migration path for runs started on the in-process backend when Temporal lands
   (drain vs dual-run).
+
+## Addendum — external consultation (Codex/GPT-6, 2026-11-08)
+
+A second-opinion review of this ADR agreed with “defer for M1” and added these
+corrections/decisions:
+
+1. **Backend choice**: if durability must land before a production promise
+   (“a run survives a deploy/power loss”), prefer a ready backend over a
+   home-grown one. **Temporal Cloud** is the lowest-RAM and lowest-ops option;
+   **DBOS Transact** is the best candidate when “everything in our Postgres” is
+   a hard constraint (library + Postgres; evaluate Conductor/HA/recovery with a
+   short spike first). Restate/Inngest do not satisfy the single-Postgres
+   constraint (separate stores). Self-hosted Temporal only for
+   locality/offline requirements.
+2. **Postgres placement**: do **not** put Temporal in the same database as
+   business tables. Recommended self-hosted start: separate databases in the
+   same PostgreSQL cluster (`worca`, `temporal`, `temporal_visibility`), with
+   separate roles/owners/migrations; the application never reads Temporal’s
+   internal tables. Separate schemas are only conditionally acceptable; a
+   separate cluster is for isolation/availability requirements. Budget
+   connection pools, WAL/IOPS, autovacuum, disk, upgrades and restore drills.
+3. **Idempotency key correction**: `runId:nodeId:attempt` is wrong for external
+   effects (an attempt changes on retry). Use a stable
+   `runId:nodeExecutionId:operation` key; a loop iteration is part of
+   `nodeExecutionId`.
+4. **Transactional outbox**: the API creates `waiting` + an outbox command in
+   one transaction; a dispatcher starts the workflow idempotently
+   (`WorkflowId = runId`, reject re-start of a finished run); activities append
+   a unique event and apply `transitionRun` transactionally. This avoids the
+   non-atomic dual write without pretending it is atomic; reconciliation is
+   still required.
+5. **Event envelope**: `eventId`, `runId`, `nodeExecutionId`, `sequence`,
+   `schemaVersion`, dedupe + CAS. Immutable graph snapshot with canonical hash
+   **plus** an interpreter/worker version — the graph hash alone does not pin
+   the executing code. Use worker build pinning/`patched()` and replay tests.
+6. **Limits/pitfalls**: payload 2 MiB, history 50 MiB / 51 200 events (warn at
+   10 MiB / 10 240), continue-as-new at safe boundaries; prompts/errors must
+   not live in history (references/encryption); PGlite is for repositories —
+   lease/lock semantics need real Postgres; time-skipping does not accelerate
+   real AI calls, so test with mock activities + crash/restart tests.
+7. **Resource budgets (first load test, not measured)**: dev server 0.5–1 GiB;
+   minimal single server 1–2 GiB; single-node prod 2–4 GiB — excluding
+   Postgres, workers, AI processes and monitoring. Reduce with PostgreSQL
+   visibility instead of Elasticsearch, UI/archival off, bounded caches and
+   concurrency; history shards are fixed at cluster creation. Temporalite is
+   deprecated (CLI dev server instead). Cloud pricing: $50/M actions, active
+   storage $0.042/GB·h.
+8. **Own-executor minimum** (if chosen): tables `runs/steps/attempts/commands/
+   events/outbox`; lease + fencing token, `FOR UPDATE SKIP LOCKED`, I/O outside
+   the transaction, recovery scan, durable waits. It gives at-least-once
+   attempts but not replay/versioning/signal correctness/observability, and
+   fencing protects DB writes, not external APIs.
+9. **Provider spend**: neither Temporal nor an own executor guarantees
+   exactly-once provider billing without provider idempotency or result
+   reconciliation; an unknown outcome needs reconciliation/manual decision,
+   not a blind retry.
+10. **Seams now**: one `ExecutionBackend` port (`start`/`signal`/`cancel`,
+    backend pinned per run), separate `apps/worker`, event envelope, outbox,
+    stable command/operation ids. Do not build a universal orchestration
+    framework, a second UI over Temporal, or an activity per token; keep
+    Effect runtime/Layers/Streams inside activities.
+
+**Updated recommendation**: finish M1 without Temporal; before promising
+crash-recovery durability run a short spike (DBOS vs Temporal Cloud) and then
+record the final ADR. Self-hosted Temporal remains an option for
+locality/offline needs, with separate databases, never shared tables.
