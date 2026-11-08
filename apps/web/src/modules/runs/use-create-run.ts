@@ -1,37 +1,38 @@
 import { useEvent } from "@siberiacancode/reactuse"
-import { useState } from "react"
-import { Schema } from "effect"
-import { createRun, HttpError } from "@/modules/http"
+import { useEffect, useRef, useState } from "react"
+import { API_ERROR_CODES } from "@worca-next/contracts"
+import { createRun } from "@/modules/http"
 import type { CreateRunInput } from "@worca-next/contracts"
 import type { Run } from "./run"
+import { toRunsError } from "./run-error"
 import { toRun } from "./to-run"
 
 export type CreateRunFailure = {
   readonly kind: "field" | "engine" | "general"
   readonly message: string
+  readonly code?: string | undefined
+  readonly detail?: string | undefined
 }
 
+/** One error taxonomy (`run-error.ts`) for every HTTP failure; the form only
+ *  adds the field/engine split on top of the envelope status/code. */
 const toFailure = (cause: unknown): CreateRunFailure => {
-  if (cause instanceof HttpError) {
-    if (cause.status === 400) {
-      return { kind: "field", message: cause.detail ?? "Enter a task." }
-    }
+  const error = toRunsError(cause)
+  const base = { code: error.code, detail: error.detail }
 
-    if (cause.status === 422) {
-      return {
-        kind: "engine",
-        message: cause.detail ?? "Real engines arrive with T5.2. Use the mock engine.",
-      }
-    }
-
-    return { kind: "general", message: cause.message }
+  if (error.code === API_ERROR_CODES.badRequest) {
+    return { kind: "field", message: error.detail ?? error.message, ...base }
   }
 
-  if (cause instanceof Schema.SchemaError) {
-    return { kind: "general", message: "The server returned an unexpected response." }
+  if (error.code === API_ERROR_CODES.unprocessable) {
+    return {
+      kind: "engine",
+      message: error.detail ?? "Real engines arrive with T5.2. Use the mock engine.",
+      ...base,
+    }
   }
 
-  return { kind: "general", message: "The server could not be reached." }
+  return { kind: "general", message: error.message, ...base }
 }
 
 /** One create-run mutation for the form: no optimistic row, no retry loop. */
@@ -40,22 +41,44 @@ export const useCreateRun = (): {
   readonly failure: CreateRunFailure | undefined
   readonly submit: (input: CreateRunInput) => Promise<Run | null>
   readonly clearFailure: () => void
+  /** False after the form unmounted; late successes must not navigate. */
+  readonly isActive: () => boolean
 } => {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [failure, setFailure] = useState<CreateRunFailure | undefined>()
+  const abortRef = useRef<AbortController | null>(null)
+  const mountedRef = useRef(true)
+
+  useEffect(() => {
+    mountedRef.current = true
+
+    return () => {
+      mountedRef.current = false
+      abortRef.current?.abort()
+    }
+  }, [])
 
   const submit = useEvent(async (input: CreateRunInput): Promise<Run | null> => {
+    abortRef.current?.abort()
+
+    const controller = new AbortController()
+
+    abortRef.current = controller
     setIsSubmitting(true)
     setFailure(undefined)
 
     try {
-      return toRun(await createRun(input))
+      return toRun(await createRun(input, { signal: controller.signal }))
     } catch (cause) {
-      setFailure(toFailure(cause))
+      if (!controller.signal.aborted && mountedRef.current) {
+        setFailure(toFailure(cause))
+      }
 
       return null
     } finally {
-      setIsSubmitting(false)
+      if (mountedRef.current) {
+        setIsSubmitting(false)
+      }
     }
   })
 
@@ -63,5 +86,7 @@ export const useCreateRun = (): {
     setFailure(undefined)
   })
 
-  return { isSubmitting, failure, submit, clearFailure }
+  const isActive = useEvent((): boolean => mountedRef.current)
+
+  return { isSubmitting, failure, submit, clearFailure, isActive }
 }

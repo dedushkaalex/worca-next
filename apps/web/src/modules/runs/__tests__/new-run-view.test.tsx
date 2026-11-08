@@ -63,6 +63,8 @@ describe("NewRunView", () => {
     expect(screen.getByRole("radio", { name: "Real engine" })).toBeDisabled()
     expect(screen.getByText("Mock engine — real engines arrive with T5.2.")).toBeInTheDocument()
     expect(screen.getByText("0 characters")).toBeInTheDocument()
+    expect(promptField()).toHaveAttribute("aria-required", "true")
+    expect(document.title).toBe("New run · Runs · Worca")
 
     typePrompt("Do the thing")
     expect(screen.getByText("12 characters")).toBeInTheDocument()
@@ -107,7 +109,10 @@ describe("NewRunView", () => {
     clickStart()
     await flush()
 
-    expect(createRun).toHaveBeenCalledWith({ prompt: "Do the thing", mock: true })
+    expect(createRun).toHaveBeenCalledWith(
+      { prompt: "Do the thing", mock: true },
+      expect.anything(),
+    )
     expect(screen.getByText("detail page")).toBeInTheDocument()
   })
 
@@ -129,7 +134,14 @@ describe("NewRunView", () => {
     expect(start).toHaveAttribute("aria-busy", "true")
     expect(start).toBeDisabled()
 
-    fireEvent.click(start)
+    const form = start.closest("form")
+
+    if (form === null) {
+      throw new Error("expected a form")
+    }
+
+    fireEvent.submit(form)
+    fireEvent.submit(form)
     expect(createRun).toHaveBeenCalledTimes(1)
 
     act(() => {
@@ -158,6 +170,31 @@ describe("NewRunView", () => {
 
     act(() => {
       resolveCreate?.(makeRunDto("new", { status: "waiting", prompt: "Leave me" }))
+    })
+    await flush()
+
+    expect(screen.getByText("runs list")).toBeInTheDocument()
+    expect(screen.queryByText("detail page")).toBeNull()
+  })
+
+  it("does not navigate when the person leaves via the breadcrumb mid-submit", async () => {
+    let resolveCreate: ((value: ReturnType<typeof makeRunDto>) => void) | null = null
+    createRun.mockReturnValue(
+      new Promise((resolve) => {
+        resolveCreate = resolve
+      }),
+    )
+
+    renderNewRun()
+    typePrompt("Leave by breadcrumb")
+    clickStart()
+    await flush()
+
+    fireEvent.click(screen.getByRole("link", { name: "Runs" }))
+    expect(screen.getByText("runs list")).toBeInTheDocument()
+
+    act(() => {
+      resolveCreate?.(makeRunDto("new", { status: "waiting", prompt: "Leave by breadcrumb" }))
     })
     await flush()
 
@@ -213,6 +250,7 @@ describe("NewRunView", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Could not start the run.")
     expect(screen.getByRole("alert")).toHaveTextContent("Nothing changed.")
+    expect(screen.getByText("Details")).toBeInTheDocument()
     expect(promptField().value).toBe("Retry task")
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }))

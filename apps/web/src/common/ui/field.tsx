@@ -3,6 +3,7 @@ import { cn } from "@/common/libs/cn"
 
 type ControlAccessibilityProps = {
   readonly id?: string
+  readonly "aria-required"?: boolean | undefined
   readonly "aria-describedby"?: string | undefined
   readonly "aria-invalid"?: boolean | undefined
 }
@@ -17,9 +18,37 @@ export type FieldProps = {
   readonly children: ReactNode
 }
 
-/** One labelled control: visible label (`(required)` marker), help text and a
- *  single error line after the control. Wires htmlFor/aria-describedby/
- *  aria-invalid onto the child control. */
+const describedByFor = (
+  descriptionId: string | undefined,
+  errorId: string | undefined,
+): string | undefined => {
+  const ids = [descriptionId, errorId].filter((value) => value !== undefined)
+
+  return ids.length === 0 ? undefined : ids.join(" ")
+}
+
+type A11yInput = {
+  readonly id: string
+  readonly required: boolean
+  readonly describedBy: string | undefined
+  readonly invalid: boolean
+}
+
+const a11yProps = ({
+  id,
+  required,
+  describedBy,
+  invalid,
+}: A11yInput): ControlAccessibilityProps => ({
+  id,
+  "aria-required": required ? true : undefined,
+  "aria-describedby": describedBy,
+  ...(invalid ? { "aria-invalid": true } : {}),
+})
+
+/** One labelled control: exactly one error line after the control, help text
+ *  after the control (components.md), and wired htmlFor/aria-describedby/
+ *  aria-required/aria-invalid on the child control. */
 export const Field = ({
   id,
   label,
@@ -31,14 +60,10 @@ export const Field = ({
 }: FieldProps) => {
   const descriptionId = description === undefined ? undefined : `${id}-description`
   const errorId = error === undefined ? undefined : `${id}-error`
-  const describedBy = [descriptionId, errorId].filter((value) => value !== undefined).join(" ")
+  const describedBy = describedByFor(descriptionId, errorId)
 
   const control = isValidElement<ControlAccessibilityProps>(children)
-    ? cloneElement(children, {
-        id,
-        "aria-describedby": describedBy === "" ? undefined : describedBy,
-        ...(error === undefined ? {} : { "aria-invalid": true }),
-      })
+    ? cloneElement(children, a11yProps({ id, required, describedBy, invalid: error !== undefined }))
     : children
 
   return (
@@ -47,12 +72,12 @@ export const Field = ({
         {label}
         {required ? <span className="text-muted-foreground"> (required)</span> : null}
       </label>
+      {control}
       {description === undefined ? null : (
         <p id={descriptionId} className="text-caption text-muted-foreground">
           {description}
         </p>
       )}
-      {control}
       {error === undefined ? null : (
         <p id={errorId} className="text-caption text-status-danger-ink">
           {error}

@@ -69,4 +69,24 @@ test("the mock API refuses a non-mock create with 422 (frozen D5)", async ({ req
 
   expect(response.status()).toBe(422)
   await expect(response.json()).resolves.toMatchObject({ code: "UNPROCESSABLE" })
+
+  const omitted = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt: "No flag" } })
+
+  expect(omitted.status()).toBe(422)
+})
+
+test("renders a 422 through the real client with the prompt preserved", async ({
+  page,
+  request,
+}) => {
+  test.skip(IS_REAL_API, "mock-only error toggle")
+
+  await setMockToggles(request, { createErrorCode: "UNPROCESSABLE" })
+  await page.goto("/runs/new")
+
+  await page.getByLabel(/What should the run do/u).fill("Engine check")
+  await page.getByRole("button", { name: "Start run" }).click()
+
+  await expect(page.getByRole("alert")).toContainText("Could not start the run.")
+  await expect(page.getByLabel(/What should the run do/u)).toHaveValue("Engine check")
 })

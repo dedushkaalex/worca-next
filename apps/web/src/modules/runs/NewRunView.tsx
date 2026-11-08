@@ -13,7 +13,11 @@ import { useNewRunForm } from "./use-new-run-form"
 export const NewRunView = () => {
   const promptRef = useRef<HTMLTextAreaElement>(null)
   const confirmRef = useRef<HTMLButtonElement>(null)
-  const form = useNewRunForm(promptRef, confirmRef)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+
+  const form = useNewRunForm(promptRef, confirmRef, () => {
+    cancelRef.current?.focus()
+  })
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
@@ -30,12 +34,7 @@ export const NewRunView = () => {
           label="What should the run do?"
           required
           error={form.errorMessage}
-          description={
-            <span>
-              No maximum length — the contract sets none.{" "}
-              <span>{form.prompt.length} characters</span>
-            </span>
-          }
+          description={<span>{form.prompt.length} characters</span>}
         >
           <Textarea
             ref={promptRef}
@@ -50,13 +49,15 @@ export const NewRunView = () => {
             }}
           />
         </Field>
-        <EngineSelector />
+        <EngineSelector value={form.engine} onChange={form.changeEngine} />
         {form.failure === undefined || form.failure.kind === "field" ? null : (
           <ErrorState
             role="alert"
             title="Could not start the run."
             description={form.failure.message}
             note="Nothing changed."
+            code={form.failure.code}
+            details={form.failure.detail}
             onRetry={() => {
               void form.performSubmit()
             }}
@@ -78,7 +79,7 @@ export const NewRunView = () => {
           >
             Start run
           </Button>
-          <Button type="button" variant="ghost" onClick={form.handleCancel}>
+          <Button ref={cancelRef} type="button" variant="ghost" onClick={form.handleCancel}>
             Cancel
           </Button>
         </div>

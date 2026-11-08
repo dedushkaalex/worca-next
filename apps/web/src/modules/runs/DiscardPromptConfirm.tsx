@@ -16,8 +16,7 @@ export const DiscardPromptConfirm = ({
   onDiscard,
 }: DiscardPromptConfirmProps) =>
   open ? (
-    <div
-      role="alertdialog"
+    <section
       aria-labelledby="discard-prompt-title"
       className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-background px-3 py-2"
     >
@@ -32,5 +31,5 @@ export const DiscardPromptConfirm = ({
           Discard
         </Button>
       </div>
-    </div>
+    </section>
   ) : null

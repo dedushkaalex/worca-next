@@ -1,10 +1,29 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type RefObject } from "react"
+import { CreateRunInputSchema } from "@worca-next/contracts"
+import { Schema } from "effect"
 import { useNavigate } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
 import { useCreateRun } from "./use-create-run"
 
 const TITLE = "New run · Runs · Worca"
+
+const decodeCreateInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
+
+/** Contract validation before the POST; null means the field is empty. */
+const parseCreateInput = (prompt: string): typeof CreateRunInputSchema.Type | null => {
+  const trimmed = prompt.trim()
+
+  if (trimmed === "") {
+    return null
+  }
+
+  try {
+    return decodeCreateInput({ prompt: trimmed, mock: true })
+  } catch {
+    return null
+  }
+}
 
 type NewRunEffectsParams = {
   readonly promptRef: RefObject<HTMLTextAreaElement | null>
@@ -42,41 +61,48 @@ const useNewRunEffects = ({
 export const useNewRunForm = (
   promptRef: RefObject<HTMLTextAreaElement | null>,
   confirmRef: RefObject<HTMLButtonElement | null>,
+  onDismissConfirm: () => void,
 ) => {
   const navigate = useNavigate()
-  const { isSubmitting, failure, submit, clearFailure } = useCreateRun()
+  const { isSubmitting, failure, submit, clearFailure, isActive } = useCreateRun()
   const [prompt, setPrompt] = useState("")
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const leftRef = useRef(false)
+  const [engine, setEngine] = useState<"mock" | "real">("mock")
+  const submittingRef = useRef(false)
 
   useNewRunEffects({ promptRef, confirmRef, failure, confirmOpen })
 
-  const errorMessage = fieldError ?? (failure?.kind === "field" ? failure.message : undefined)
-  const canSubmit = prompt.trim() !== "" && !isSubmitting
-
   const performSubmit = useEvent(async (): Promise<void> => {
+    if (submittingRef.current) {
+      return
+    }
+
     clearFailure()
     setConfirmOpen(false)
 
-    if (prompt.trim() === "") {
+    const input = parseCreateInput(prompt)
+
+    if (input === null) {
       setFieldError("Enter a task.")
 
       return
     }
 
     setFieldError(undefined)
+    submittingRef.current = true
 
-    const run = await submit({ prompt, mock: true })
+    const run = await submit(input)
 
-    if (run !== null && !leftRef.current) {
+    submittingRef.current = false
+
+    if (run !== null && isActive()) {
       void navigate(ROUTES.run(run.id), { replace: true })
     }
   })
 
   const handleCancel = useEvent((): void => {
     if (isSubmitting || prompt.trim() === "") {
-      leftRef.current = true
       void navigate(ROUTES.runs)
 
       return
@@ -87,6 +113,7 @@ export const useNewRunForm = (
 
   const keepEditing = useEvent((): void => {
     setConfirmOpen(false)
+    onDismissConfirm()
   })
 
   const discard = useEvent((): void => {
@@ -95,6 +122,7 @@ export const useNewRunForm = (
 
   const changePrompt = useEvent((value: string): void => {
     setPrompt(value)
+    clearFailure()
 
     if (fieldError !== undefined) {
       setFieldError(undefined)
@@ -104,8 +132,10 @@ export const useNewRunForm = (
   return {
     prompt,
     changePrompt,
-    errorMessage,
-    canSubmit,
+    errorMessage: fieldError ?? (failure?.kind === "field" ? failure.message : undefined),
+    canSubmit: prompt.trim() !== "" && !isSubmitting,
+    engine,
+    changeEngine: setEngine,
     isSubmitting,
     failure,
     confirmOpen,

@@ -27,6 +27,7 @@ const ApiErrorCodeSchema = Schema.Literals([
   API_ERROR_CODES.forbidden,
   API_ERROR_CODES.notFound,
   API_ERROR_CODES.conflict,
+  API_ERROR_CODES.unprocessable,
   API_ERROR_CODES.internal,
 ] as const)
 

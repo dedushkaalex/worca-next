@@ -178,6 +178,11 @@ const CREATE_RUN: RestRequestConfig = {
   path: "/runs",
   routes: [
     {
+      entities: { body: { mock: { checkMode: "notExists" } } },
+      settings: { status: 422 },
+      data: () => wireError(unprocessableBody("the mock engine is required until T5.2")),
+    },
+    {
       entities: { body: { prompt: "conflict" } },
       settings: { status: 409 },
       data: () => wireError(conflictBody()),
@@ -193,6 +198,7 @@ const CREATE_RUN: RestRequestConfig = {
       data: () => invalidCreatePayload(),
     },
     {
+      settings: { status: 201 },
       data: (request) => {
         const input = decodeCreateInput(request.body)
 

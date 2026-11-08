@@ -1,10 +1,24 @@
+export type EngineSelectorProps = {
+  readonly value: "mock" | "real"
+  readonly onChange: (value: "mock" | "real") => void
+}
+
 /** Engine choice: only the mock engine is honoured today (T5.1b-1), so the real
  *  option is disabled with an explanation instead of pretending to work. */
-export const EngineSelector = () => (
+export const EngineSelector = ({ value, onChange }: EngineSelectorProps) => (
   <fieldset className="flex flex-col gap-2">
     <legend className="text-label text-foreground">Engine</legend>
     <div className="flex items-center gap-2">
-      <input id="engine-mock" type="radio" name="engine" value="mock" defaultChecked />
+      <input
+        id="engine-mock"
+        type="radio"
+        name="engine"
+        value="mock"
+        checked={value === "mock"}
+        onChange={() => {
+          onChange("mock")
+        }}
+      />
       <label htmlFor="engine-mock" className="text-body">
         Mock engine
       </label>
@@ -18,6 +32,8 @@ export const EngineSelector = () => (
         type="radio"
         name="engine"
         value="real"
+        checked={value === "real"}
+        readOnly
         disabled
         aria-describedby="engine-real-description"
       />
