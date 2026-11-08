@@ -298,9 +298,29 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 4 — CLI
 
+**T4.1 — done:** `apps/cli` (`@worca-next/cli`, bin `worca`) на `effect/cli` +
+`@effect/platform-node`; `--version`/`version` (версия из `package.json`),
+`--help`/`help` (generated), `health` (`GET /api/health`) и `identity`
+(`GET /api/identity`) через маленький HTTP-модуль; `--json` — глобальный флаг,
+один JSON-документ с DTO-ключами без обёрток; `--api-url` > `WORCA_API_URL` >
+`http://127.0.0.1:4317`, невалидный URL — usage error ДО запроса, недоступный
+сервер — exit 1 с actionable-строкой (D-CLI-2: без автостарта). Таблица exit
+codes 0/1/2/3/130/143 зафиксирована и проверена; реализованы 0/1/2 и 143 (SIGTERM через собственный обработчик), 130 (SIGINT)
+— runtime-сигнал, 3 (parked) объявлен для T4.3 и командами скелетона не
+производится; `process.exit` в командах нет (код едет через
+`Runtime.errorExitCode`). Тесты — реальное дерево команд через
+`Command.runWith` с mocked `HttpClient` (без сети): версия/help, JSON-формы,
+default/flag/env URL и precedence, unreachable/usage/non-2xx/contract, таблица
+кодов. Док — `docs/cli/GETTING_STARTED.md`.
+PR #28 (squash `df76c73`, финальный head `00f319d`; merge-гейт — ветка включала
+main `97321b0`; конфликт скриптов `package.json` с T6.2 разрешён объединением).
+CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`; 1 LOW IMPROVEMENT +
+2 LOW NIT + 2 INFO NIT — кандидаты follow-up polish, не блокируют).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T4.1 | CLI skeleton: `effect/cli`, version/help, коды выхода 0/1/2/3 | T1.8 | S |
+| T4.1 | CLI skeleton: `effect/cli`, version/help/health/identity, `--json`, коды выхода 0/1/2 (+143; 3 зарезервирован за T4.3); док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done (PR #28)** |
 | T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
 | T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
 | T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |
@@ -317,6 +337,28 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 | T5.4 | Codex/Copilot/Cursor адаптеры + capability-матрица | T5.2 | L |
 
 ## Epic 6 — UI
+
+**T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
+main `17c8494`); `mock-config-server` 4.0.3 (devDependency
+`apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
+`GET /api/health`, `GET /api/identity`, `GET /api/runs`, `GET /api/runs/:id`,
+`POST /api/runs`: stateful create→list, 3-секундное polling-окно
+(`waiting → working → done`), delay/error-code toggles и явные `400/404/409/500` с
+`ApiErrorEnvelope`. Contract guard: builder'ы типизированы `@worca-next/contracts`,
+`apps/web/mock/__tests__/mock-contract.test.ts` декодирует каждый payload.
+Playwright поднимает Vite + mock API (`webServer` массив), e2e ходит через
+`VITE_API_BASE_URL` (mock-код не в бандле, lint-запрет + arch-фикстура),
+**14 smoke-сценариев** включают list states и create→in-progress→done (list-poll
+завершает started-run); `E2E_TARGET=real` переключает на реальный backend без
+правок селекторов (полная real-приёмка — после T3.2/T5). Unit: **32
+тестов/6 файлов** (включая store state machine). Политика и switch-over —
+`docs/standards/TESTING.md`. Two-axis review (2 оси) + FE-advisor pass (3/3, 9
+notes: все исправлены). CI на финальном head: checks 1m20s, web-e2e 54s,
+Sych `deepseek_flash` = `NoBlockingFindingsInScope` / `CompleteForScope` (3
+advisory LOW/INFO polish — кандидаты follow-up; unverified-кандидат про
+`E2E_TARGET=real` state isolation — non-blocking). Явные пробелы:
+cancel/events/paging (нет контракта — нет UI). Остаток T6.2 (run page/overview/diff) —
+отдельная работа.
 
 **T6.1 — done:** PR #26 (squash `f443cf2`, final head `93a4045`); FEOD-профиль `apps/web/feod.profile.md` (слои
 `global → common → modules → pages → app`, alias `@/`, public API модулей,
@@ -340,7 +382,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
-| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M |
+| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API done (PR #29); run page — остаток** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

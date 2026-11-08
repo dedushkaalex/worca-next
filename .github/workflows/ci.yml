@@ -63,5 +63,5 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Playwright Chromium
         run: pnpm --filter @worca-next/web exec playwright install --with-deps chromium
-      - name: E2E smoke (Playwright, API mocked with page.route)
+      - name: E2E smoke (Playwright against mock-config-server)
         run: pnpm run e2e:web
