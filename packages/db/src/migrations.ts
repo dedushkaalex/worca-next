@@ -170,4 +170,87 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
       ON workflows (project_id, created_at, id)
     `
   }),
+  "0007_pipeline_steps_artifacts": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // T2.4: the persistence base for the executor and OMP event/artifact
+    // projection (T5.2). `run_id` is TEXT like `runs.id` and cascades, so a
+    // deleted run never leaves step/artifact orphans. `node_execution_id` is
+    // the graph execution identity; one row per node execution per run.
+    //
+    // Leases (`lease_owner`/`lease_until`) and `available_at` are reserved for
+    // the T5.1b-2 recovery/claim loop: storing them now makes the ready scan a
+    // DB contract instead of a later migration of live rows; the lease pair is
+    // all-or-nothing so a half-lease can never look claimable. Outputs/errors
+    // are NOT inline columns: artifacts + the T5.1b event log carry them.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS pipeline_steps (
+        id UUID PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        node_execution_id TEXT NOT NULL,
+        node_id TEXT,
+        state TEXT NOT NULL DEFAULT 'pending',
+        attempt INTEGER NOT NULL DEFAULT 0,
+        available_at TIMESTAMPTZ NOT NULL,
+        lease_owner TEXT,
+        lease_until TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT pipeline_steps_run_node_execution_key UNIQUE (run_id, node_execution_id),
+        CONSTRAINT pipeline_steps_state_check CHECK (
+          state IN ('pending', 'running', 'done', 'failed', 'skipped')
+        ),
+        CONSTRAINT pipeline_steps_attempt_nonnegative CHECK (attempt >= 0),
+        CONSTRAINT pipeline_steps_node_execution_not_empty CHECK (node_execution_id <> ''),
+        CONSTRAINT pipeline_steps_lease_pair CHECK (
+          (lease_owner IS NULL) = (lease_until IS NULL)
+        ),
+        CONSTRAINT pipeline_steps_times_ordered CHECK (updated_at >= created_at)
+      )
+    `
+
+    // Run listing is oldest-first by creation (execution order) with a uuid id
+    // tie-break; the composite makes the ORDER BY index-ordered. The ready scan
+    // (`WHERE state = 'pending' AND available_at <= now()`) is served by the
+    // (state, available_at) prefix; `run_id` is included so a row's run is
+    // available without a heap fetch. Both are plain CREATE INDEX (new, empty
+    // tables; see the 0003 note on CONCURRENTLY).
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS pipeline_steps_run_created_id_idx
+      ON pipeline_steps (run_id, created_at, id)
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS pipeline_steps_ready_idx
+      ON pipeline_steps (state, available_at, run_id)
+    `
+
+    // Artifacts are external pointers (`storage_ref`), never blobs: kind/media
+    // type/byte size/sha256 describe the file so the UI can list it without a
+    // storage round-trip. `node_execution_id` is optional (run-level artifacts
+    // such as a combined log). The newest-first listing contract is
+    // (run_id, created_at DESC, id DESC); the index serves the equality+prefix.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS artifacts (
+        id UUID PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        node_execution_id TEXT,
+        kind TEXT NOT NULL,
+        media_type TEXT,
+        byte_size BIGINT NOT NULL,
+        sha256 TEXT NOT NULL,
+        storage_ref TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT artifacts_kind_not_empty CHECK (kind <> ''),
+        CONSTRAINT artifacts_storage_ref_not_empty CHECK (storage_ref <> ''),
+        CONSTRAINT artifacts_byte_size_nonnegative CHECK (byte_size >= 0),
+        CONSTRAINT artifacts_sha256_lower_hex CHECK (sha256 ~ '^[0-9a-f]{64}$')
+      )
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS artifacts_run_created_idx
+      ON artifacts (run_id, created_at)
+    `
+  }),
 }
