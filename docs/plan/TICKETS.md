@@ -207,6 +207,20 @@ web-e2e 1m1s; Sych `deepseek_flash` — `NoBlockingFindingsInScope` /
 bound, комментарий `UpdateWorkflowInputSchema` про «at least one field» не
 соответствует схеме — non-blocking polish). Тесты: **497 / 58** (root).
 
+**T2.4 — done (PR #38, squash `24951f2`, final head `f5c0d69`):** миграция `0007_pipeline_steps_artifacts` —
+`pipeline_steps` (run FK cascade, node_execution_id, state, attempt,
+available_at, lease_owner/until для T5.1b-2, unique (run_id,node_execution_id),
+ready-scan + run-order индексы) и `artifacts` (метаданные файлов: kind/media/
+byte_size/sha256/storage_ref — внешний указатель, не блоб; index (run_id,
+created_at)); репозитории на T2.5-хелперах (SQL+memory ordering, FK/unique
+маппинг), fresh 0001→0007 + upgrade 0006→0007, docs `docs/db/steps-artifacts.md`.
+`pnpm verify` зелёный (root + CLI + web). ARM review: PR #38. Merge-гейт — ветка включала main `665c7fd`.
+MEDIUM DEFECT из Sych (memory `StepsRepository` дубликаты: `return yield* duplicateError(...)` вместо
+`Effect.fail`) исправлен и подтверждён; финальный Sych — `NoBlockingFindingsInScope` /
+`CompleteForScope` (1 INFO NIT: runless-fixture name говорит про null node, а не missing run —
+follow-up polish). CI на финальном head: checks 1m56s, web-e2e 1m4s. Тесты: root **532 / 66**.
+NIT `stepDraft`/`artifactDraft` из предыдущей итерации закрыты в fix-коммите.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -317,7 +331,7 @@ Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветк
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **done (PR #30)** |
-| T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
+| T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M · **done (PR #38)** |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
 | T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
