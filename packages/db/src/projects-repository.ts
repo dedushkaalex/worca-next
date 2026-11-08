@@ -1,4 +1,4 @@
-import { ProjectIdSchema, type ProjectId } from "@worca-next/contracts"
+import type { ProjectId } from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -77,9 +77,10 @@ const insertRecord = (project: Project): Record<string, unknown> => {
   return record
 }
 
-/** Project a decoded row onto the domain entity (the uuid string is branded). */
+/** Project a decoded row onto the domain entity. The branded id is validated by
+ *  the row schema itself (`ProjectIdSchema`), so this stays total and cannot die. */
 const toProject = (decoded: ProjectRow): Project => ({
-  id: Schema.decodeSync(ProjectIdSchema)(decoded.id),
+  id: decoded.id,
   name: decoded.name,
   workspacePath: decoded.workspace_path,
   createdAt: decoded.created_at,
