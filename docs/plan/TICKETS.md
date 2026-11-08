@@ -281,7 +281,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 6 — UI
 
-**T6.1 — in review:** PR #26 (branch `feat/t6.1-web-shell`, head `c83b4f3`); FEOD-профиль `apps/web/feod.profile.md` (слои
+**T6.1 — done:** PR #26 (squash `f443cf2`, final head `93a4045`); FEOD-профиль `apps/web/feod.profile.md` (слои
 `global → common → modules → pages → app`, alias `@/`, public API модулей,
 `common/{ui,config,libs}` — user-mandated override FEOD); React 19 + Vite 8 +
 TS 7 + Tailwind 4 + shadcn-примитивы; маршруты `/runs` (loading/empty/error/
@@ -292,12 +292,17 @@ data) и 404; единственный `modules/http` с Effect-Schema-деко�
 `no-restricted-imports`, `import/no-relative-parent-imports`, запрет `fetch` вне
 `modules/http`) с fixture-доказательством `test:architecture`; root-скрипты
 `dev:web/build:web/typecheck:web/test:web/e2e:web`, CI-шаги; **17
-unit/component-тестов (4 файла) + 5 Playwright smoke, CI-джоба `web-e2e`**. Follow-up:
-`@o-feod/oxlint-structure-plugin`, type-aware rules, `@worca-next/contracts/types`.
+unit/component-тестов (4 файла) + 5 Playwright smoke, CI-джоба `web-e2e`** (44s
+на финальном head). Two-axis review + FE-advisor pass (3/3, 8 notes: 4 fixed,
+4 follow-ups); CI Sych `deepseek_flash`: `NoBlockingFindingsInScope` (coverage
+PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-гейт —
+ветка включала main `635eeb0`; main CI зелёный. Follow-up:
+`@o-feod/oxlint-structure-plugin`, type-aware rules, `@worca-next/contracts/types`,
+6 advisory LOW/INFO из финального Sych-ревью.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M |
+| T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
