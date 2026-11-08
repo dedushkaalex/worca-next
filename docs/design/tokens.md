@@ -268,6 +268,10 @@ Component-internal stacking uses container queries (the component's own width), 
 
 ## Contrast (WCAG 2.2 AA, measured)
 
+Target: **4.5:1 for normal text** — all text below 24px, and bold text below 18.66px — and **3:1
+only for large text** (≥24px, or ≥18.66px when bold) and for UI component boundaries. The page (22px)
+and title (18px) sizes sit below the 24px branch, so they are held to 4.5:1.
+
 Measured 2026-11-08 from `tokens.json`. Re-measure whenever a value moves; a failing pair blocks the PR.
 
 | Pair | Min | Light | Dark |
