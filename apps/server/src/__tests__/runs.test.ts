@@ -117,7 +117,7 @@ const pollTerminal = (
 const isTerminal = (status: string): boolean =>
   status === "done" || status === "failed" || status === "cancelled"
 
-const isLive = (run: RawRun): boolean => run.status !== "waiting"
+const isLive = (run: RawRun): boolean => run.status === "starting" || run.status === "working"
 
 const pollUntil = (
   handler: (request: Request) => Promise<Response>,

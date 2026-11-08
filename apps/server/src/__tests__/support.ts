@@ -60,8 +60,8 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** Execution services over the caller-provided repository layer: the same
- *  graph as `ExecutionLive`, with the in-memory event store and a test engine. */
+/** Execution services over the shared repositories: the same graph as
+ *  `ExecutionLive`, with the in-memory event store and a test engine. */
 export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
   executionLive({ events: RunEventsRepository.layerMemory, engine })
 
