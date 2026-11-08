@@ -24,7 +24,7 @@ waiting ──start──▶ starting ──progress──▶ working ──fini
 
 | # | Where | Person sees | Action / request | State after |
 |---|---|---|---|---|
-| A1 | `/runs` | `No runs yet.` + `Start a run and its progress will appear here.` + primary `New run` | — | empty, `h1` present, no table, no toolbar |
+| A1 | `/runs` | `No runs yet.` + `Start a run and its progress will appear here.` + primary `New run` + quiet `Refresh` (the EmptyState `secondaryAction`) | — | empty, `h1` present, no table, no toolbar |
 | A2 | same | focus lands on the page `h1` → `New run` | `Enter` on `New run` | New run form opens (dialog) |
 | A3 | form | `New run` title, one field `Prompt` (textarea), `Start run` (primary), `Cancel` (quiet) | type a prompt | `Start run` enabled only when `prompt.trim() !== ""` |
 | A4 | form | submit in flight | `POST /api/runs { prompt }` | button pending: `Spinner` + `aria-busy`, submit disabled, `Cancel` still works (it closes; the request is not cancelled) |

@@ -38,7 +38,6 @@ radius, shadow or z-index: it uses a token.
   --destructive: #B23F33;         --destructive-foreground: #FFFFFF;
   --border: #EEEEF0;              --border-strong: #E2E2E6;
   --input: #7C7C84;               --ring: #18181B;
-  --on-status-solid: #18181B;
   --field: #F4F4F5;               --hover: #F0F0F2;
   --selection: #ECECEF;           --scrim: rgba(24,24,27,0.42);
 ```
@@ -56,7 +55,6 @@ radius, shadow or z-index: it uses a token.
   --destructive: #F08C7E;         --destructive-foreground: #141416;
   --border: #26262B;              --border-strong: #35353B;
   --input: #75757D;               --ring: #EDEDEF;
-  --on-status-solid: #141416;
   --field: #1F1F23;               --hover: #222227;
   --selection: #2A2A30;           --scrim: rgba(0,0,0,0.62);
 ```
@@ -75,7 +73,6 @@ radius, shadow or z-index: it uses a token.
   --color-destructive: var(--destructive);      --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);                --color-border-strong: var(--border-strong);
   --color-input: var(--input);                  --color-ring: var(--ring);
-  --color-on-status-solid: var(--on-status-solid);
   --color-field: var(--field);                  --color-hover: var(--hover);
   --color-selection: var(--selection);          --color-scrim: var(--scrim);
   --color-status-neutral-solid: var(--status-neutral-solid);     /* …and ink/bg/line for all five tones */
@@ -100,7 +97,6 @@ Utility names that follow: `bg-background`, `text-muted-foreground`, `border-bor
 | `border` / `border-strong` | `#EEEEF0` / `#E2E2E6` | `#26262B` / `#35353B` | decorative dividers |
 | `input` | `#7C7C84` | `#75757D` | form-control boundary, ≥3:1 on `field` (WCAG 1.4.11) |
 | `ring` | `#18181B` | `#EDEDEF` | focus ring, 2px + 2px offset |
-| `on-status-solid` | `#18181B` | `#141416` | glyph ink (`?`, `!`) on a filled status dot |
 | `field` | `#F4F4F5` | `#1F1F23` | input/textarea fill |
 | `hover` | `#F0F0F2` | `#222227` | row / menu-item hover |
 | `selection` | `#ECECEF` | `#2A2A30` | selected row, active tab underlay |
@@ -123,10 +119,12 @@ Five tones, and **only** these five may be coloured. A tone has four slots: `sol
 must read as two colours (legacy rule kept). `solid` is a dot/bar fill only — it is never a text
 background at small sizes; tinted text uses `bg` + `ink`.
 
-**Dot fill per tone:** `live`, `attention`, `success`, `danger` dots use `solid` (saturated); the
-`neutral` dot uses `ink` instead, because `neutral.solid` is only 2.57:1 on the light page (an 8px
-grey dot would disappear). A glyph inside a filled dot is `on-status-solid`, **not** `ink` — on dark
-the danger `solid` and `ink` are the same value, so `ink` would render an invisible `!`.
+**Dot and symbol fill (one rule, all tones):** an 8px dot is filled with the tone's `ink` — 5.30:1
+to 7.40:1 on the light page and 7.67:1 to 12.79:1 on the dark, so every dot clears 3:1 without a
+per-tone exception. A 12px symbol circle (`?`, `!`) is also `ink`-filled; its glyph is
+`background` (5.60:1 / 5.75:1 light, 9.97:1 / 7.67:1 dark). The tone's `solid` is a **decorative**
+fill for bars and large marks only — it never carries a state by itself and no contrast minimum is
+claimed for it (the light `solid` values are 2.6–3.2:1 on the page).
 
 ### Run statuses and tone mapping
 
@@ -266,9 +264,8 @@ Measured 2026-11-08 from `tokens.json`. Re-measure whenever a value moves; a fai
 | `danger.ink` on `background` | 4.5 | 5.75 | 7.67 |
 | `input` on `field` (control boundary) | 3.0 | 3.77 | 3.60 |
 | `destructive-foreground` on `destructive` | 4.5 | 5.75 | 7.67 |
-| `on-status-solid` on `live.solid` | 4.5 | 6.37 | 12.79 |
-| `on-status-solid` on `attention.solid` | 4.5 | 5.88 | 7.28 |
-| `on-status-solid` on `danger.solid` | 4.5 | 5.57 | 7.67 |
+| `background` glyph on `attention.ink` symbol circle | 4.5 | 5.60 | 9.97 |
+| `background` glyph on `danger.ink` symbol circle | 4.5 | 5.75 | 7.67 |
 | `ring` on `background` (focus indicator) | 3.0 | 17.72 | 15.74 |
 
 Notes and deliberate deviations from the legacy stylesheet:
@@ -285,6 +282,6 @@ Notes and deliberate deviations from the legacy stylesheet:
    disabled mark or icon fill with a text alternative. Any text uses `muted-foreground`.
 4. Focus is always visible: 2px `ring` with 2px offset, on `:focus-visible` only; inside a table row
    or tab the offset is `-2px`. Never remove the ring, never rely on colour alone.
-5. Tinted status chips pass AA. A solid status circle carries only the glyph `?`/`!`, in
-   `on-status-solid` (never `ink`: on dark, `danger.ink` equals `danger.solid`). No white text on a
-   solid dot at small sizes.
+5. Tinted status chips pass AA. A symbol circle carries only the glyph `?`/`!`, in `background` on
+   an `ink` fill (5.60:1/5.75:1 light, 9.97:1/7.67:1 dark). No white text on a light `solid` fill at
+   small sizes; `solid` is never a text or dot background.

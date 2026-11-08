@@ -94,18 +94,19 @@ Accessibility contract
 
 ## Badge
 
-`variant` = tone: `neutral` · `live` · `attention` · `success` · `danger` · `outline`.
+`variant` = tone: `neutral` · `live` · `attention` · `success` · `danger`; `outline` is a boolean modifier, not a sixth tone.
 `size`: `sm` 18px (default) · `md` 20px.
 
 | Prop | Type | Default | Contract |
 |---|---|---|---|
-| `variant` | tone union | `neutral` | fill/ink map 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink`; the `status-<tone>-line` border is added only by the `outline` variant |
+| `variant` | 5-tone union | `neutral` | fill/ink map 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink` |
+| `outline` | boolean | `false` | transparent fill, `text-status-<tone>-ink`, `border border-status-<tone>-line` — the only badge with a border |
 | `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-solid`; the **word stays** |
 | `count` | boolean | `false` | tabular numerals, `caption` token (11px/400) |
 | `asChild` | boolean | `false` | only for a Badge acting as a link (rare) |
 
-- 18px tall, `caption-strong` (11px/500), radius `xs` 4px, filled tint, no border by default (`outline` adds
-  `status-<tone>-line`). Sentence case, never uppercase.
+- 18px tall, `caption-strong` (11px/500), radius `xs` 4px, filled tint; only `outline` adds the
+  `status-<tone>-line` border and drops the fill. Sentence case, never uppercase.
 - Colour never carries meaning alone: the label is always present. A badge whose tone is the only
   difference between two states is a bug.
 - Status labels are the 9 from [tokens.md](./tokens.md#run-statuses-and-tone-mapping); a badge never
@@ -202,14 +203,15 @@ focus ring. No `onClick` on `<tr>`.
 
 | Prop | Type | Contract |
 |---|---|---|
-| `tone` | tone union | fill `bg-status-<tone>-solid` for `live`/`attention`/`success`/`danger`; `neutral` uses `bg-status-neutral-ink` (the grey `solid` is 2.57:1 on the light page) |
-| `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`) |
+| `tone` | tone union | fill `bg-status-<tone>-ink` for **every** tone (≥5.3:1 on the page in both themes) |
+| `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`), same `ink` fill with a `background` glyph |
 | `pulse` | boolean | `starting`/`working` only; disabled under `prefers-reduced-motion` |
 | `label` | string? | when the word is **not** adjacent, the dot becomes `role="img" aria-label="<label>"`; otherwise it is `aria-hidden="true"` |
 | `size` | `8px` default · `12px` symbol | 12px only for `symbol` |
 
-- 8px dot, 12px symbol circle; the symbol glyph uses `on-status-solid` on `status-<tone>-solid`
-  (not `status-<tone>-ink`, not white — see [tokens.md](./tokens.md#status-tones)).
+- 8px dot, 12px symbol circle, both filled with `status-<tone>-ink`; the symbol glyph is
+  `background` (see [tokens.md](./tokens.md#status-tones)). The tone's `solid` is never used for a
+  dot or a glyph — it is a decorative bar/large-mark fill only.
 - A dot never stands alone without a text alternative somewhere in the same row/heading.
 - No tooltip as the only source of the state; the word (or `aria-label`) carries it.
 
