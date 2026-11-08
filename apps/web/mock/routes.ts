@@ -18,6 +18,7 @@ import {
   wireHealth,
   wireIdentity,
   wireRun,
+  unprocessableBody,
   wireRuns,
 } from "./fixtures"
 import { parseTogglesInput } from "./toggles"
@@ -177,9 +178,19 @@ const CREATE_RUN: RestRequestConfig = {
   path: "/runs",
   routes: [
     {
+      entities: { body: { mock: { checkMode: "notExists" } } },
+      settings: { status: 422 },
+      data: () => wireError(unprocessableBody("the mock engine is required until T5.2")),
+    },
+    {
       entities: { body: { prompt: "conflict" } },
       settings: { status: 409 },
       data: () => wireError(conflictBody()),
+    },
+    {
+      entities: { body: { mock: false } },
+      settings: { status: 422 },
+      data: () => wireError(unprocessableBody("real engines arrive with T5.2")),
     },
     {
       entities: { body: { prompt: { checkMode: "notExists" } } },
@@ -187,6 +198,7 @@ const CREATE_RUN: RestRequestConfig = {
       data: () => invalidCreatePayload(),
     },
     {
+      settings: { status: 201 },
       data: (request) => {
         const input = decodeCreateInput(request.body)
 
@@ -194,13 +206,21 @@ const CREATE_RUN: RestRequestConfig = {
       },
       interceptors: {
         response: (data, { setStatusCode }) => {
-          if (data !== null) {
+          if (data === null) {
+            setStatusCode(400)
+
+            return invalidCreatePayload()
+          }
+
+          const errorCode = getToggles().createErrorCode
+
+          if (errorCode === null) {
             return data
           }
 
-          setStatusCode(400)
+          setStatusCode(toggleErrorStatus(errorCode))
 
-          return invalidCreatePayload()
+          return wireError(toggleErrorBody(errorCode))
         },
       },
     },

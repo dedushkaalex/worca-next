@@ -220,7 +220,7 @@ describe("RunDetailView actions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create a new run with the same prompt" }))
     await flush()
 
-    expect(createRun).toHaveBeenCalledWith({ prompt: "Retry me" })
+    expect(createRun).toHaveBeenCalledWith({ prompt: "Retry me", mock: true })
     expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toHaveFocus()
     expect(screen.getByText("New run started.")).toBeInTheDocument()
