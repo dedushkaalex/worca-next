@@ -12,6 +12,7 @@ import {
   fixedWorkflowId,
   freshProject,
   idsOf,
+  randomWorkflowId,
   template,
 } from "./workflows-fixtures.ts"
 
@@ -94,7 +95,7 @@ layer(DbTestLayer)("WorkflowsRepository ordering (SQL)", (it) => {
       yield* assertOrderingContract(workflows, project.id)
 
       const otherDraft = draftOf({
-        id: fixedWorkflowId(crypto.randomUUID()),
+        id: randomWorkflowId(),
         projectId: other.id,
         name: "other",
         graph: template,
