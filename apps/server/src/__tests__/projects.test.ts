@@ -10,7 +10,14 @@ import { Effect, Layer, Schema, type Scope } from "effect"
 import { HttpServer } from "effect/http"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { deleteRequest, getJson, postJson, projectsTestApp, releaseApp } from "./support.ts"
+import {
+  deleteRequest,
+  getJson,
+  postJson,
+  projectsTestApp,
+  releaseApp,
+  workflowsMemoryRuntime,
+} from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
  *  the DTO codec is exercised by the client-side tests). */
@@ -114,7 +121,9 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provideMerge(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

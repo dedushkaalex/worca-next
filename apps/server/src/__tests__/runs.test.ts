@@ -25,6 +25,7 @@ import {
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
+  workflowsMemoryRuntime,
 } from "./support.ts"
 
 const TestLayer = Layer.mergeAll(
@@ -34,7 +35,9 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 
