@@ -1,12 +1,8 @@
 import { Context } from "effect"
+import type { CliEnvironmentValue } from "./api-url.ts"
 
-/** The environment surface the CLI reads. It is a reference so commands stay
- *  pure functions of an injected value and tests never depend on the ambient
- *  `process.env` (only the production default reads it). */
-export interface CliEnvironmentValue {
-  readonly WORCA_API_URL?: string | undefined
-}
-
+/** The CLI's injected environment. Production defaults to `process.env` only
+ *  here; commands and tests take the value from this reference. */
 export const CliEnvironment = Context.Reference<CliEnvironmentValue>("worca/cli/Environment", {
   defaultValue: () => ({
     WORCA_API_URL: process.env["WORCA_API_URL"],

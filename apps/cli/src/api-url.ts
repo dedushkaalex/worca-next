@@ -5,38 +5,67 @@ import { InvalidApiUrlError } from "./errors.ts"
  *  `PORT`/legacy UI port. M1 never auto-starts a server. */
 export const DEFAULT_API_URL = "http://127.0.0.1:4317"
 
-interface Environment {
+/** The environment surface the CLI reads (injected as a `CliEnvironment`
+ *  reference, so tests never depend on the ambient `process.env`). */
+export interface CliEnvironmentValue {
   readonly WORCA_API_URL?: string | undefined
+  /** Internal knob for bounded requests; tests shorten it. */
+  readonly requestTimeoutMillis?: number | undefined
 }
 
-const isAbsoluteHttpUrl = (value: string): boolean => {
+const TRIM_SLASHES = /\/+$/u
+
+/** Redact credentials/query/fragment from any value we might echo in a message:
+ *  a usage error must never leak a secret typed into `--api-url`. */
+const redacted = (value: string): string => {
   try {
     const url = new URL(value)
 
-    return url.protocol === "http:" || url.protocol === "https:"
+    return `${url.origin}${url.pathname.replace(TRIM_SLASHES, "")}`
   } catch {
-    return false
+    return "<invalid URL>"
   }
 }
 
-const withoutTrailingSlash = (value: string): string =>
-  value.endsWith("/") ? value.slice(0, -1) : value
+const normalized = (value: string): string | undefined => {
+  try {
+    const url = new URL(value)
 
-const invalid = (apiUrl: string, source: "flag" | "env"): InvalidApiUrlError =>
-  new InvalidApiUrlError({
-    apiUrl,
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return undefined
+    }
+
+    if (url.username !== "" || url.password !== "") {
+      return undefined
+    }
+
+    // The API base is an origin + optional path prefix; query/fragment are not
+    // part of it and `${base}${path}` must stay a valid URL join.
+    if (url.search !== "" || url.hash !== "") {
+      return undefined
+    }
+
+    return `${url.origin}${url.pathname.replace(TRIM_SLASHES, "")}`
+  } catch {
+    return undefined
+  }
+}
+
+const invalid = (value: string, source: "flag" | "env"): InvalidApiUrlError => {
+  const option = source === "flag" ? "--api-url" : "WORCA_API_URL"
+
+  return new InvalidApiUrlError({
+    apiUrl: redacted(value),
     source,
-    message:
-      source === "flag"
-        ? `--api-url must be an absolute http(s) URL, got ${JSON.stringify(apiUrl)}`
-        : `WORCA_API_URL must be an absolute http(s) URL, got ${JSON.stringify(apiUrl)}`,
+    message: `${option} must be an absolute http(s) URL without credentials, query or fragment, got ${JSON.stringify(redacted(value))}`,
   })
+}
 
 /** Resolve and validate the base URL. An invalid explicit value is a usage error
  *  (exit 2) BEFORE any request is attempted; the default is always valid. */
 export const resolveApiUrl = (
   flag: Option.Option<string>,
-  env: Environment = process.env,
+  env: CliEnvironmentValue,
 ): Effect.Effect<string, InvalidApiUrlError> => {
   const explicit = Option.match(flag, {
     onNone: () =>
@@ -48,9 +77,13 @@ export const resolveApiUrl = (
     return Effect.succeed(DEFAULT_API_URL)
   }
 
-  if (!isAbsoluteHttpUrl(explicit)) {
-    return Effect.fail(invalid(explicit, Option.isSome(flag) ? "flag" : "env"))
-  }
+  const apiUrl = normalized(explicit)
 
-  return Effect.succeed(withoutTrailingSlash(explicit))
+  return apiUrl === undefined
+    ? Effect.fail(invalid(explicit, Option.isSome(flag) ? "flag" : "env"))
+    : Effect.succeed(apiUrl)
 }
+
+/** `http://host` + `/api/health` — the base never has a trailing slash after
+ *  normalization, so this is a plain join with no double/single slash surprises. */
+export const endpointUrl = (apiUrl: string, path: string): string => `${apiUrl}${path}`

@@ -317,7 +317,7 @@ default/flag/env URL и precedence, unreachable/usage/non-2xx/contract, табл
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T4.1 | CLI skeleton: `effect/cli`, version/help, коды выхода 0/1/2/3 | T1.8 | S |
+| T4.1 | CLI skeleton: `effect/cli`, version/help, коды выхода 0/1/2/3; док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done** |
 | T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
 | T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
 | T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |

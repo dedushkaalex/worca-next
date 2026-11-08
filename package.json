@@ -28,7 +28,7 @@
     "typecheck:web": "pnpm --filter @worca-next/web typecheck",
     "test:web": "pnpm --filter @worca-next/web test && pnpm --filter @worca-next/web test:architecture",
     "cli": "node --experimental-strip-types apps/cli/src/main.ts",
-    "build:cli": "effect-tsgo tsc -p tsconfig.json",
+    "build:cli": "pnpm --filter @worca-next/cli build",
     "e2e:web": "pnpm --filter @worca-next/web e2e"
   },
   "dependencies": {

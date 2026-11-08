@@ -2,14 +2,14 @@ import { CliError } from "effect/cli"
 import { Predicate } from "effect"
 
 /** The frozen product table (`docs/product/cli-journey.md` §2.2). This skeleton
- *  IMPLEMENTS 0/1/2 and leaves the rest documented:
+ *  IMPLEMENTS 0/1/2 and DECLARES the rest so scripts do not change later:
  *  - 0 success (also `--help`/`--version`);
- *  - 1 runtime failure / unreachable server / non-2xx / contract mismatch;
- *  - 2 usage errors (unknown flag, invalid `--api-url`, no command);
- *  - 3 parked run — reserved for `worca run` (T4.3); no command in this skeleton
- *    can produce it;
- *  - 130 SIGINT / 143 SIGTERM are produced by the Node runtime's signal
- *    handling, not by this code (no custom signal handlers are installed). */
+ *  - 1 runtime failure / unreachable or timed-out server / non-2xx / contract mismatch;
+ *  - 2 usage errors (unknown flag, invalid `--api-url`, no command, stub commands);
+ *  - 3 parked run — reserved for `worca run` (T4.3); no skeleton command can produce it;
+ *  - 130 SIGINT — produced by the Node runtime;
+ *  - 143 SIGTERM — produced by the CLI's own SIGTERM handler (the runtime maps every
+ *    signal to interrupt/130, which would contradict the frozen table). */
 export const EXIT_CODES = Object.freeze({
   success: 0,
   failure: 1,
@@ -19,7 +19,21 @@ export const EXIT_CODES = Object.freeze({
   sigterm: 143,
 } as const)
 
+/** The declared table (what the contract promises). */
 export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES]
+
+/** The codes `runCli` can actually return today (0/1/2). */
+export type CliExitCode =
+  | typeof EXIT_CODES.success
+  | typeof EXIT_CODES.failure
+  | typeof EXIT_CODES.usage
+
+/** The codes this skeleton produces; 3/130/143 are declared-only for now. */
+export const PRODUCED_EXIT_CODES: ReadonlyArray<CliExitCode> = Object.freeze([
+  EXIT_CODES.success,
+  EXIT_CODES.failure,
+  EXIT_CODES.usage,
+])
 
 export const tagOf = (error: unknown): string | undefined => {
   if (!Predicate.isObject(error)) {
@@ -32,9 +46,9 @@ export const tagOf = (error: unknown): string | undefined => {
 }
 
 /** The exit-code classification for every typed failure this skeleton can see.
- *  `effect/cli` parse/validation errors are usage errors (2); its built-in
- *  help/version `ShowHelp` error is success (0). */
-export const exitCodeOf = (error: unknown): ExitCode => {
+ *  `effect/cli` parse/validation errors are usage (2); its built-in help/version
+ *  `ShowHelp` is success (0) when it carries no errors. */
+export const exitCodeOf = (error: unknown): CliExitCode => {
   if (CliError.isCliError(error)) {
     if (tagOf(error) !== "ShowHelp") {
       return EXIT_CODES.usage

@@ -1,194 +1,57 @@
-import { assert, layer } from "@effect/vitest"
-import {
-  Array as EffectArray,
-  Console,
-  Effect,
-  FileSystem,
-  Layer,
-  Path,
-  Ref,
-  Stdio,
-  Terminal,
-} from "effect"
-import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
-import type { HttpClientRequest } from "effect/http"
-import { ChildProcessSpawner } from "effect/process"
-import { TestConsole } from "effect/testing"
-import { rootCommand } from "../command.ts"
-import { CliEnvironment, type CliEnvironmentValue } from "../environment.ts"
-import { EXIT_CODES } from "../exit-codes.ts"
-import { runCli } from "../run.ts"
-import { CLI_VERSION } from "../version.ts"
+import { assert, it, layer } from "@effect/vitest"
+import { Effect } from "effect"
+import { EXIT_CODES, PRODUCED_EXIT_CODES } from "../exit-codes.ts"
+import { CLI_NAME, cliVersion } from "../version.ts"
+import { HEALTH, IDENTITY, parsedJson, runCase, TestEnv } from "./test-harness.ts"
 
-const FileSystemLayer = FileSystem.layerNoop({})
-const PathLayer = Path.layer
-const StdioLayer = Stdio.layerTest({})
+layer(TestEnv)("worca CLI skeleton", (suite) => {
+  suite.effect("`version` and `--version` print the same text version", () =>
+    Effect.gen(function* () {
+      const version = yield* cliVersion
+      const byCommand = yield* runCase(["version"])
+      const byFlag = yield* runCase(["--version"])
 
-const TerminalLayer = Layer.succeed(
-  Terminal.Terminal,
-  Terminal.make({
-    columns: Effect.succeed(80),
-    rows: Effect.succeed(24),
-    size: Effect.die("unused"),
-    readInput: Effect.die("unused"),
-    readLine: Effect.die("unused"),
-    display: () => Effect.void,
-  }),
-)
-
-const ChildProcessLayer = Layer.succeed(
-  ChildProcessSpawner.ChildProcessSpawner,
-  ChildProcessSpawner.make(() => Effect.die("unused")),
-)
-
-const TestEnv = Layer.mergeAll(
-  FileSystemLayer,
-  PathLayer,
-  StdioLayer,
-  TerminalLayer,
-  ChildProcessLayer,
-)
-
-interface Route {
-  readonly status: number
-  readonly body: unknown
-}
-
-type Routes = Readonly<Record<string, Route>>
-
-const emptyRoutes: Routes = {}
-
-const unreachable = (
-  request: HttpClientRequest.HttpClientRequest,
-): HttpClientError.HttpClientError =>
-  new HttpClientError.HttpClientError({
-    reason: new HttpClientError.TransportError({
-      request,
-      description: "connection refused (mock)",
-    }),
-  })
-
-const responseFor = (
-  request: HttpClientRequest.HttpClientRequest,
-  route: Route,
-): HttpClientResponse.HttpClientResponse =>
-  HttpClientResponse.fromWeb(
-    request,
-    new Response(JSON.stringify(route.body), {
-      status: route.status,
-      headers: { "content-type": "application/json" },
+      assert.strictEqual(byCommand.code, EXIT_CODES.success)
+      assert.strictEqual(byFlag.code, EXIT_CODES.success)
+      assert.strictEqual(byCommand.stdout, `${CLI_NAME} ${version}`)
+      assert.strictEqual(byFlag.stdout, byCommand.stdout)
+      assert.deepStrictEqual(byCommand.requests, [])
     }),
   )
 
-/** Run the real command tree against a mocked `HttpClient` (never the network).
- *  The console is a fresh `TestConsole` per run, so captured output never leaks
- *  between cases. */
-interface CaseOptions {
-  readonly env?: CliEnvironmentValue
-}
-
-const emptyEnv: CliEnvironmentValue = {}
-
-const runCase = (
-  args: ReadonlyArray<string>,
-  routes: Routes = emptyRoutes,
-  options: CaseOptions = {},
-) =>
-  Effect.gen(function* () {
-    const requests = yield* Ref.make<ReadonlyArray<string>>([])
-    const client = HttpClient.make((request, url) =>
-      Effect.gen(function* () {
-        yield* Ref.update(requests, EffectArray.append(url.toString()))
-
-        const route = routes[url.pathname]
-
-        return route === undefined ? yield* unreachable(request) : responseFor(request, route)
-      }),
-    )
-    const testConsole = yield* TestConsole.make
-
-    const run = runCli(rootCommand, args).pipe(
-      Effect.provideService(HttpClient.HttpClient, client),
-      Effect.provideService(Console.Console, testConsole),
-      Effect.provideService(CliEnvironment, options.env ?? emptyEnv),
-    )
-    const code = yield* run
-    const stdout = (yield* testConsole.logLines).filter(
-      (line): line is string => typeof line === "string",
-    )
-    const stderr = (yield* testConsole.errorLines).filter(
-      (line): line is string => typeof line === "string",
-    )
-
-    return {
-      code,
-      stdout: stdout.join("\n"),
-      stderr: stderr.join("\n"),
-      requests: yield* Ref.get(requests),
-    }
-  })
-
-const parsedJson = (stdout: string): unknown => JSON.parse(stdout)
-
-const HEALTH: Route = { status: 200, body: { ok: true, service: "worca-next" } }
-const IDENTITY: Route = {
-  status: 200,
-  body: { instanceId: "instance-0001", service: "worca-next", version: "0.0.0" },
-}
-
-layer(TestEnv)("worca CLI skeleton", (it) => {
-  it.effect("prints the version from the package manifest", () =>
+  suite.effect("`--version --json` respects --json (one JSON document)", () =>
     Effect.gen(function* () {
-      const result = yield* runCase(["--version"])
+      const version = yield* cliVersion
+      const result = yield* runCase(["--version", "--json"])
 
       assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.include(result.stdout, CLI_VERSION)
-      assert.deepStrictEqual(result.requests, [])
-    }),
-  )
-
-  it.effect("`version --json` prints exactly one JSON document", () =>
-    Effect.gen(function* () {
-      const result = yield* runCase(["version", "--json"])
-
-      assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.deepStrictEqual(parsedJson(result.stdout), {
-        name: "worca",
-        version: CLI_VERSION,
-      })
+      assert.deepStrictEqual(parsedJson(result.stdout), { name: CLI_NAME, version })
       assert.strictEqual(result.stdout.split("\n").length, 1)
     }),
   )
 
-  it.effect("accepts --json before the subcommand as well", () =>
+  suite.effect("accepts --json before the subcommand as well", () =>
     Effect.gen(function* () {
+      const version = yield* cliVersion
       const result = yield* runCase(["--json", "version"])
 
-      assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.deepStrictEqual(parsedJson(result.stdout), {
-        name: "worca",
-        version: CLI_VERSION,
-      })
+      assert.deepStrictEqual(parsedJson(result.stdout), { name: CLI_NAME, version })
     }),
   )
 
-  it.effect("`--help` and `help` print the generated help and exit 0", () =>
+  suite.effect("`--help`, `help` and `health --help` exit 0 with help on stdout", () =>
     Effect.gen(function* () {
-      const flagHelp = yield* runCase(["--help"])
+      for (const args of [["--help"], ["help"], ["health", "--help"]]) {
+        const result = yield* runCase(args)
 
-      assert.strictEqual(flagHelp.code, EXIT_CODES.success)
-      assert.include(flagHelp.stdout, "USAGE")
-      assert.include(flagHelp.stdout, "health")
-
-      const commandHelp = yield* runCase(["help"])
-
-      assert.strictEqual(commandHelp.code, EXIT_CODES.success)
-      assert.include(commandHelp.stdout, "USAGE")
-      assert.deepStrictEqual(commandHelp.requests, [])
+        assert.strictEqual(result.code, EXIT_CODES.success, args.join(" "))
+        assert.include(result.stdout, "USAGE", args.join(" "))
+        assert.strictEqual(result.stderr, "", args.join(" "))
+      }
     }),
   )
 
-  it.effect("health calls GET /api/health on the default URL and exits 0", () =>
+  suite.effect("health calls GET /api/health on the default URL and exits 0", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health"], { "/api/health": HEALTH })
 
@@ -198,47 +61,63 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("`health --json` prints the contract DTO unchanged", () =>
+  suite.effect("`health --json` prints the contract DTO unchanged", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health", "--json"], { "/api/health": HEALTH })
 
-      assert.strictEqual(result.code, EXIT_CODES.success)
       assert.deepStrictEqual(parsedJson(result.stdout), { ok: true, service: "worca-next" })
       assert.strictEqual(result.stdout.split("\n").length, 1)
+      assert.strictEqual(result.stderr, "")
     }),
   )
 
-  it.effect("--api-url overrides the default and wins over WORCA_API_URL", () =>
+  suite.effect("--api-url overrides the default, wins over env and accepts = form", () =>
     Effect.gen(function* () {
-      const result = yield* runCase(
+      const explicit = yield* runCase(
         ["health", "--api-url", "http://127.0.0.1:9999"],
-        {
-          "/api/health": HEALTH,
-        },
+        { "/api/health": HEALTH },
         { env: { WORCA_API_URL: "http://127.0.0.1:7777" } },
       )
 
-      assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.deepStrictEqual(result.requests, ["http://127.0.0.1:9999/api/health"])
+      assert.deepStrictEqual(explicit.requests, ["http://127.0.0.1:9999/api/health"])
+
+      const equalsForm = yield* runCase(["health", "--api-url=http://127.0.0.1:8888"], {
+        "/api/health": HEALTH,
+      })
+
+      assert.deepStrictEqual(equalsForm.requests, ["http://127.0.0.1:8888/api/health"])
     }),
   )
 
-  it.effect("WORCA_API_URL is used when no flag is given", () =>
+  suite.effect("WORCA_API_URL is used when set, with trailing slashes normalized", () =>
     Effect.gen(function* () {
       const result = yield* runCase(
         ["health"],
         { "/api/health": HEALTH },
         {
-          env: { WORCA_API_URL: "http://127.0.0.1:7777/" },
+          env: { WORCA_API_URL: "http://127.0.0.1:7777///" },
         },
       )
 
-      assert.strictEqual(result.code, EXIT_CODES.success)
       assert.deepStrictEqual(result.requests, ["http://127.0.0.1:7777/api/health"])
     }),
   )
 
-  it.effect("unreachable server exits 1 with the frozen actionable message", () =>
+  suite.effect("an empty WORCA_API_URL falls back to the default URL", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(
+        ["health"],
+        { "/api/health": HEALTH },
+        {
+          env: { WORCA_API_URL: "" },
+        },
+      )
+
+      assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/health"])
+    }),
+  )
+
+  suite.effect("unreachable server exits 1 with the frozen actionable message", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health"])
 
@@ -251,7 +130,7 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("an invalid --api-url is a usage error BEFORE any request", () =>
+  suite.effect("an invalid --api-url is a usage error BEFORE any request", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health", "--api-url", "not-a-url"], {
         "/api/health": HEALTH,
@@ -259,11 +138,24 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
 
       assert.strictEqual(result.code, EXIT_CODES.usage)
       assert.deepStrictEqual(result.requests, [])
-      assert.include(result.stderr, "--api-url must be an absolute http(s) URL")
+      assert.include(result.stderr, "must be an absolute http(s) URL")
     }),
   )
 
-  it.effect("an invalid WORCA_API_URL is a usage error BEFORE any request", () =>
+  suite.effect("credentials in --api-url are a usage error and never echoed", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(["health", "--api-url", "http://user:secret@127.0.0.1:4317"], {
+        "/api/health": HEALTH,
+      })
+
+      assert.strictEqual(result.code, EXIT_CODES.usage)
+      assert.notInclude(result.stderr, "secret")
+      assert.notInclude(result.stdout, "secret")
+      assert.deepStrictEqual(result.requests, [])
+    }),
+  )
+
+  suite.effect("an invalid WORCA_API_URL is a usage error BEFORE any request", () =>
     Effect.gen(function* () {
       const result = yield* runCase(
         ["health"],
@@ -279,18 +171,29 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("an unknown flag is a usage error (2) and makes no request", () =>
+  suite.effect("an unknown flag is a usage error: stderr only, no help on stdout", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["--bogus"])
 
       assert.strictEqual(result.code, EXIT_CODES.usage)
-      assert.deepStrictEqual(result.requests, [])
+      assert.strictEqual(result.stdout, "")
       assert.include(result.stderr, "Unrecognized flag: --bogus")
-      assert.include(result.stdout, "USAGE")
+      assert.include(result.stderr, "see: worca help")
+      assert.deepStrictEqual(result.requests, [])
     }),
   )
 
-  it.effect("no command is a usage error (2)", () =>
+  suite.effect("--json does not leak usage errors to stdout", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(["--json", "--bogus"])
+
+      assert.strictEqual(result.code, EXIT_CODES.usage)
+      assert.strictEqual(result.stdout, "")
+      assert.include(result.stderr, "Unrecognized flag: --bogus")
+    }),
+  )
+
+  suite.effect("no command is a usage error (2)", () =>
     Effect.gen(function* () {
       const result = yield* runCase([])
 
@@ -299,7 +202,20 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("a non-2xx health response exits 1", () =>
+  suite.effect("unimplemented commands name the missing ticket and exit 2", () =>
+    Effect.gen(function* () {
+      const run = yield* runCase(["run"])
+      const runs = yield* runCase(["runs"])
+
+      assert.strictEqual(run.code, EXIT_CODES.usage)
+      assert.include(run.stderr, "run is not implemented yet (T4.3)")
+      assert.strictEqual(runs.code, EXIT_CODES.usage)
+      assert.include(runs.stderr, "runs is not implemented yet (T4.2)")
+      assert.deepStrictEqual(run.requests, [])
+    }),
+  )
+
+  suite.effect("a non-2xx health response exits 1", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health"], {
         "/api/health": { status: 503, body: { error: "unavailable" } },
@@ -310,7 +226,7 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("a contract-violating health body exits 1", () =>
+  suite.effect("a contract-violating health body exits 1", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health"], { "/api/health": { status: 200, body: {} } })
 
@@ -319,21 +235,24 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
     }),
   )
 
-  it.effect("identity prints the contract DTO unchanged in --json mode", () =>
+  suite.effect("identity prints the DTO unchanged in --json and a human line otherwise", () =>
     Effect.gen(function* () {
-      const result = yield* runCase(["identity", "--json"], { "/api/identity": IDENTITY })
+      const json = yield* runCase(["identity", "--json"], { "/api/identity": IDENTITY })
 
-      assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.deepStrictEqual(parsedJson(result.stdout), {
+      assert.deepStrictEqual(parsedJson(json.stdout), {
         instanceId: "instance-0001",
         service: "worca-next",
         version: "0.0.0",
       })
-      assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/identity"])
+
+      const human = yield* runCase(["identity"], { "/api/identity": IDENTITY })
+
+      assert.strictEqual(human.stdout, "worca-next 0.0.0 (instance instance-0001)")
+      assert.deepStrictEqual(human.requests, ["http://127.0.0.1:4317/api/identity"])
     }),
   )
 
-  it.effect("the frozen exit-code table is what the skeleton documents", () =>
+  suite.effect("the frozen exit-code table is declared, and 0/1/2 are the produced set", () =>
     Effect.sync(() => {
       assert.deepStrictEqual(EXIT_CODES, {
         success: 0,
@@ -343,6 +262,21 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
         sigint: 130,
         sigterm: 143,
       })
+      assert.deepStrictEqual(PRODUCED_EXIT_CODES, [0, 1, 2])
     }),
   )
 })
+
+it.live("a hung server times out as exit 1 instead of hanging the CLI", () =>
+  Effect.gen(function* () {
+    const started = Date.now()
+    const result = yield* runCase(["health"], {}, { hangRoutes: ["/api/health"] }).pipe(
+      // eslint-disable-next-line effecttsgo/strict-effect-provide -- test harness provides the CLI environment for this standalone live-clock case
+      Effect.provide(TestEnv),
+    )
+
+    assert.strictEqual(result.code, EXIT_CODES.failure)
+    assert.include(result.stderr, "no Worca server at")
+    assert.isBelow(Date.now() - started, 2000)
+  }),
+)
