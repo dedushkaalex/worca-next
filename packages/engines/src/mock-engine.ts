@@ -90,7 +90,7 @@ const failCancelled = (run: MockRun): Effect.Effect<void> =>
   })
 
 const sleepOrCancel = (run: MockRun, delay: Duration.Duration): Effect.Effect<void> =>
-  Duration.toMillis(delay) > 0
+  Duration.isPositive(delay)
     ? Deferred.await(run.cancelled).pipe(
         Effect.timeoutOrElse({ duration: delay, orElse: () => Effect.void }),
       )

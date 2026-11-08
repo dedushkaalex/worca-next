@@ -83,7 +83,11 @@ layer(THREE_STEPS_LAYER, { buildPerTest: true })("MockEngine progress steps", (i
       }
 
       assert.deepStrictEqual(first, second)
-      assert.strictEqual(logs.length, 3)
+      assert.deepStrictEqual(logs, [
+        { _tag: "log", level: "info", message: "mock step 1/3" },
+        { _tag: "log", level: "info", message: "mock step 2/3" },
+        { _tag: "log", level: "info", message: "mock step 3/3" },
+      ])
       assert.deepStrictEqual(progress, [
         { _tag: "progress", step: 1, total: 3 },
         { _tag: "progress", step: 2, total: 3 },

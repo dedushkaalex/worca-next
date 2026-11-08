@@ -109,7 +109,10 @@ injected `Clock` (`stepDelay`, awaited as the cancel deferred under an
 `Effect.timeoutOrElse`; a zero delay skips the wait entirely), so tests drive it
 with `TestClock` and never wait in wall time.
 `abort(runId)` ends a running session with
-`done`/`cancelled`; aborting an unknown or finished run is a no-op. One run has
+`done`/`cancelled`; aborting an unknown or finished run is a no-op. Abort is
+only meaningful while the script actually suspends on `stepDelay`: a zero-delay
+mock runs to completion without yielding, so there is no window to cancel it
+(tests that exercise abort pass a positive `stepDelay`). One run has
 at most one live session: a second `start` for a `runId` that is still running
 fails with `EngineError`/`protocol` instead of silently replacing the session,
 and a finished session removes only its own registry entry. A scripted
