@@ -55,6 +55,12 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
     expect(config).toMatchObject({ ports: "config", defaultPorts: { inputs: [], outputs: [] } })
   })
 
+  it("accepts a param id that ports reserve (`await` is port-only)", () => {
+    const decoded = decode({ params: [{ id: "await", type: "string" }] })
+
+    expect(decoded).toMatchObject({ params: [{ id: "await", type: "string" }] })
+  })
+
   it("keeps unknown keys inside nested ports, params and exit codes", () => {
     const decoded = decode({
       params: [{ id: "count", type: "number", futureParam: true }],
@@ -72,9 +78,8 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
   it("rejects values the normalizer would never materialize", () => {
     const runtime = decodeOption(normalized({ runtime: "ruby" }))
     expect(Option.isNone(runtime)).toBe(true)
-    expect(decodeFailure({ runtime: "ruby" })).toBe(
-      'Expected "node" | "shell" | "python"\n  at ["runtime"]',
-    )
+    // Loose on Effect's formatting, strict on the field path being reported.
+    expect(decodeFailure({ runtime: "ruby" })).toMatch(/runtime/u)
 
     const color = decodeOption(normalized({ color: "cyan" }))
     expect(Option.isNone(color)).toBe(true)

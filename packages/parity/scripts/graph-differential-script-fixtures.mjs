@@ -6,7 +6,13 @@ import { BASE_PORTS, fx, out, scriptNode, valid } from "./graph-differential-fix
 const withScript = () => ({ ...valid, nodes: [...valid.nodes, scriptNode] })
 
 const unported = (meta) => ({
-  n_script: { known: true, ported: false, inputs: [], outputs: [], meta },
+  n_script: {
+    known: true,
+    ported: false,
+    inputs: [],
+    outputs: [],
+    meta: { placeable: true, ...meta },
+  },
 })
 
 const scriptFixtures = [

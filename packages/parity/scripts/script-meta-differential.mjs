@@ -113,6 +113,8 @@ const corpus = [
     }),
   ],
   ["array port entry", base({ inputs: [["x"]] })],
+  ["param id await is port-only reserved", base({ params: [{ id: "await", type: "string" }] })],
+
   ["non-object", null],
   ["empty", {}],
   ["bad key", base({ key: "bad key" })],

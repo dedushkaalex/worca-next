@@ -33,10 +33,10 @@
 строки сохраняют unknown keys), `normalizeScriptMeta` (baseline-exact: defaults,
 best-effort meta и на ошибочных sidecar, baseline-verbatim sentences, warnings),
 V4-ветки `configPortsMissing`/`configPortsInvalid`/python `runtimeMissing`
-(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **54/54**
-корпусных sidecar (errors + warnings + meta, включая error-кейсы),
+(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **55/55**
+корпусных sidecar (errors + warnings + meta, включая error-кейсы; `await` — port-only reserved),
 graph differential **73/73** (4 V4 script-строки), `pnpm verify` зелёный,
-**292 теста / 33 файла**; schema-тесты — в `packages/contracts/src/__tests__`; probes —
+**293 теста / 33 файла**; schema-тесты — в `packages/contracts/src/__tests__`; probes —
 `pnpm parity:script-meta` / `pnpm parity:graph` (локальные гейты). Реальный Sych
 `deepseek_flash`: `NoBlockingFindingsInScope`; два раунда ревью-фиксов
 (extraFiles-void, partial platform map, array-port message, best-effort meta,

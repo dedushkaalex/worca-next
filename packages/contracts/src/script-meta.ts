@@ -118,16 +118,16 @@ export const pythonMissingSentence = (key: string): string =>
   `script "${key}" needs python 3.8 or newer — none found on this machine (set WORCA_PYTHON)`
 
 /** A string or a per-platform map with a `default` and any subset of the rest
- *  (baseline `readPlatformValue` — the others are optional). */
-const PlatformValueSchema = Schema.Union([
-  Schema.String,
-  Schema.Struct({
-    default: Schema.String,
-    win32: Schema.optional(Schema.String),
-    darwin: Schema.optional(Schema.String),
-    linux: Schema.optional(Schema.String),
-  }),
-])
+ *  (baseline `readPlatformValue` — the others are optional). The field list is
+ *  built from `PLATFORM_KEYS`, so reader and decode cannot drift. */
+const PLATFORM_VALUE_FIELDS = Object.fromEntries(
+  PLATFORM_KEYS.map((platform) => [
+    platform,
+    platform === "default" ? Schema.String : Schema.optional(Schema.String),
+  ]),
+)
+
+const PlatformValueSchema = Schema.Union([Schema.String, Schema.Struct(PLATFORM_VALUE_FIELDS)])
 export type ScriptPlatformValue = Schema.Schema.Type<typeof PlatformValueSchema>
 
 /** Reserved `await` is refused; the rest is the shared graph port id grammar. */
@@ -217,8 +217,12 @@ const ScriptExitCodesFields = Schema.Struct({
   blocking: Schema.Array(ExitCodeSchema),
 })
 
+/** Params use the bare port-id grammar: baseline `readParams` does not reserve
+ *  `await` for a param (only port declarations do). */
+const ScriptParamIdSchema = Schema.String.pipe(Schema.check(Schema.isPattern(PORT_ID_RE)))
+
 const ScriptParamFields = Schema.Struct({
-  id: ScriptPortIdSchema,
+  id: ScriptParamIdSchema,
   type: Schema.Literals(PARAM_TYPES),
   required: Schema.optional(Schema.Boolean),
   label: Schema.optional(Schema.String),
