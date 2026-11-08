@@ -1,0 +1,179 @@
+import type {
+  EngineCapabilities,
+  EngineEvent,
+  EngineOutcome,
+  EngineRequest,
+  RunId,
+} from "@worca-next/contracts"
+import { Deferred, Duration, Effect, Exit, Layer, Queue, Ref, Stream } from "effect"
+import type { Cause } from "effect"
+import { EngineAdapter } from "./engine-adapter.ts"
+
+/** How the deterministic mock script behaves. Every option has a stable default:
+ *  no delay, two progress steps and a successful `done`. */
+export interface MockEngineOptions {
+  /** Delay before each scripted event, driven by the injected `Clock`. */
+  readonly stepDelay?: Duration.Input | undefined
+  /** Progress steps (each emits one log line plus one progress event). */
+  readonly progressSteps?: number | undefined
+  /** Scripted terminal outcome; the default is `done`. */
+  readonly outcome?: EngineOutcome | undefined
+  /** Message carried by a scripted `failed` outcome. */
+  readonly failureMessage?: string | undefined
+  /** Capability overrides; the mock declares streaming and abort. */
+  readonly capabilities?: Partial<EngineCapabilities> | undefined
+}
+
+const DEFAULT_PROGRESS_STEPS = 2
+
+const MOCK_CAPABILITIES: EngineCapabilities = Object.freeze({
+  resume: false,
+  stream: true,
+  abort: true,
+})
+
+const CANCELLED: EngineEvent = Object.freeze({ _tag: "done", outcome: "cancelled" })
+
+interface MockRun {
+  readonly queue: Queue.Queue<EngineEvent, Cause.Done>
+  readonly cancelled: Deferred.Deferred<void>
+}
+
+const stepsOf = (options: MockEngineOptions): number =>
+  Math.max(0, Math.trunc(options.progressSteps ?? DEFAULT_PROGRESS_STEPS))
+
+const delayOf = (options: MockEngineOptions): Duration.Duration =>
+  Duration.fromInputUnsafe(options.stepDelay ?? 0)
+
+const capabilitiesOf = (options: MockEngineOptions): EngineCapabilities =>
+  Object.freeze({ ...MOCK_CAPABILITIES, ...options.capabilities })
+
+const progressEvents = (steps: number): readonly EngineEvent[] =>
+  Array.from({ length: steps }, (_, index): readonly EngineEvent[] => [
+    { _tag: "log", level: "info", message: `mock step ${index + 1}/${steps}` },
+    { _tag: "progress", step: index + 1, total: steps },
+  ]).flat()
+
+const doneEvent = (options: MockEngineOptions): EngineEvent => {
+  const outcome = options.outcome ?? "done"
+
+  if (outcome !== "failed") {
+    return { _tag: "done", outcome }
+  }
+
+  return {
+    _tag: "done",
+    outcome,
+    message: options.failureMessage ?? "mock engine failed",
+  }
+}
+
+/** The fixed timeline: `starting → working → (log, progress)* → done`. */
+const scriptOf = (options: MockEngineOptions): readonly EngineEvent[] => [
+  { _tag: "status", status: "starting" },
+  { _tag: "status", status: "working" },
+  ...progressEvents(stepsOf(options)),
+  doneEvent(options),
+]
+
+const failCancelled = (run: MockRun): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    yield* Queue.offer(run.queue, CANCELLED)
+    yield* Queue.end(run.queue)
+  })
+
+const sleepOrCancel = (run: MockRun, delay: Duration.Duration): Effect.Effect<void> =>
+  Duration.toMillis(delay) > 0
+    ? Deferred.await(run.cancelled).pipe(
+        Effect.timeoutOrElse({ duration: delay, orElse: () => Effect.void }),
+      )
+    : Effect.void
+
+const driveScript = (input: {
+  readonly run: MockRun
+  readonly script: readonly EngineEvent[]
+  readonly delay: Duration.Duration
+}): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    for (const event of input.script) {
+      yield* sleepOrCancel(input.run, input.delay)
+
+      if (yield* Deferred.isDone(input.run.cancelled)) {
+        yield* failCancelled(input.run)
+
+        return
+      }
+
+      yield* Queue.offer(input.run.queue, event)
+    }
+
+    yield* Queue.end(input.run.queue)
+  })
+
+const removeRun = (
+  runs: ReadonlyMap<RunId, MockRun>,
+  runId: RunId,
+): ReadonlyMap<RunId, MockRun> => {
+  const next = new Map(runs)
+  next.delete(runId)
+
+  return next
+}
+
+const startOf =
+  (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
+  (request: EngineRequest): Stream.Stream<EngineEvent> =>
+    Stream.unwrap(
+      Effect.gen(function* () {
+        const queue = yield* Queue.unbounded<EngineEvent, Cause.Done>()
+        const cancelled = yield* Deferred.make<void>()
+        const run: MockRun = { queue, cancelled }
+
+        yield* Ref.update(runs, (current) => new Map(current).set(request.runId, run))
+
+        yield* Effect.forkScoped(
+          driveScript({ run, script: scriptOf(options), delay: delayOf(options) }),
+        )
+
+        return Stream.fromQueue(queue).pipe(
+          Stream.ensuring(Ref.update(runs, (current) => removeRun(current, request.runId))),
+        )
+      }),
+    )
+
+const abortOf =
+  (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>) =>
+  (runId: RunId): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const run = (yield* Ref.get(runs)).get(runId)
+
+      if (run === undefined) {
+        return
+      }
+
+      yield* Deferred.done(run.cancelled, Exit.void)
+    })
+
+/** The mock engine service. Deterministic: the same options and request always
+ *  produce the same event sequence, and every wait goes through the injected
+ *  `Clock` (tests drive it with `TestClock`). */
+const mockEngineOf = (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
+  EngineAdapter.of({
+    name: "mock",
+    capabilities: capabilitiesOf(options),
+    start: startOf(runs, options),
+    abort: abortOf(runs),
+  })
+
+/** A fresh mock engine per layer build; options configure the script. */
+export const mockEngineLayer = (options: MockEngineOptions = {}): Layer.Layer<EngineAdapter> => {
+  const runs = Ref.make<ReadonlyMap<RunId, MockRun>>(new Map())
+
+  return Layer.effect(
+    EngineAdapter,
+    Effect.map(runs, (created) => mockEngineOf(created, options)),
+  )
+}
+
+/** The default mock: no delay, two progress steps, `done`. */
+export const MockEngineLayer: Layer.Layer<EngineAdapter> = mockEngineLayer()

@@ -1,0 +1,58 @@
+import type { EngineEvent, EngineOutcome, RunEvent, RunStatus } from "@worca-next/contracts"
+import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { Effect, type DateTime } from "effect"
+
+/** The run event an adapter event applies, or `undefined` for telemetry-only
+ *  events (`log`, `artifact`), which never move the lifecycle. */
+export const runEventOf = (event: EngineEvent): RunEvent | undefined => {
+  if ("outcome" in event) {
+    return event.outcome === "done" ? "finish" : event.outcome === "failed" ? "fail" : "cancel"
+  }
+
+  if ("status" in event) {
+    return event.status === "starting" ? "start" : "progress"
+  }
+
+  if ("step" in event) {
+    return "progress"
+  }
+
+  return undefined
+}
+
+/** The run status an outcome settles on (the mapper's terminal row). */
+export const runStatusOfOutcome = (outcome: EngineOutcome): RunStatus =>
+  outcome === "done" ? "done" : outcome === "failed" ? "failed" : "cancelled"
+
+/** Apply one adapter event to a run at `at`. Telemetry events return the run
+ *  unchanged; a pair outside the lifecycle table (or a stale timestamp) fails
+ *  with `RunTransitionError`, so an engine cannot move a run illegally. */
+export const applyEngineEvent = (
+  run: Run,
+  event: EngineEvent,
+  at: DateTime.Utc,
+): Effect.Effect<Run, RunTransitionError> => {
+  const runEvent = runEventOf(event)
+
+  return runEvent === undefined ? Effect.succeed(run) : transitionRun(run, runEvent, at)
+}
+
+export interface EngineEventAt {
+  readonly event: EngineEvent
+  readonly at: DateTime.Utc
+}
+
+/** Fold a sequence of adapter events; the first illegal transition stops it. */
+export const applyEngineEvents = (
+  run: Run,
+  entries: readonly EngineEventAt[],
+): Effect.Effect<Run, RunTransitionError> =>
+  Effect.gen(function* () {
+    let current = run
+
+    for (const entry of entries) {
+      current = yield* applyEngineEvent(current, entry.event, entry.at)
+    }
+
+    return current
+  })

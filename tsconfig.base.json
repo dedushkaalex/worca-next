@@ -27,7 +27,8 @@
     "paths": {
       "@worca-next/contracts": ["./packages/contracts/src/index.ts"],
       "@worca-next/domain": ["./packages/domain/src/index.ts"],
-      "@worca-next/db": ["./packages/db/src/index.ts"]
+      "@worca-next/db": ["./packages/db/src/index.ts"],
+      "@worca-next/engines": ["./packages/engines/src/index.ts"]
     }
   }
 }
