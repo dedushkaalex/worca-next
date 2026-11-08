@@ -43,9 +43,6 @@ const FRESH_COLUMNS: readonly ColumnFact[] = [
   { name: "updated_at", type: "timestamp with time zone", nullable: "NO" },
 ]
 
-const compareText = (left: string, right: string): number =>
-  left < right ? -1 : left > right ? 1 : 0
-
 const assertFreshSchema = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const applied = yield* runMigrations(migrations)
@@ -97,10 +94,7 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
       .map((match) => match[1])
       .filter((status): status is string => status !== undefined)
 
-    assert.deepStrictEqual(
-      checkedStatuses.toSorted(compareText),
-      [...RUN_STATUSES].toSorted(compareText),
-    )
+    assert.deepStrictEqual(checkedStatuses.toSorted(), [...RUN_STATUSES].toSorted())
 
     for (const rejectedStatus of ["queued", "running", "bogus"]) {
       const rejected = yield* Effect.flip(
