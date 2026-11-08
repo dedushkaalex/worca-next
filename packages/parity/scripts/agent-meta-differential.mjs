@@ -144,9 +144,11 @@ const cases = [
 ]
 
 /** Our unknown-key warning is an extension: the baseline silently ignores
- *  unknown top-level keys, we warn and preserve them. Every other warning must
- *  match verbatim. */
-const WARNING_EXTENSION = new Set(["unknown key"])
+ *  unknown top-level keys, we warn and preserve them. Keyed by case name so
+ *  more extension cases can be added without touching the comparison. */
+const WARNING_EXTENSION = new Map([
+  ["unknown key", ['unknown meta key "futureKey" — preserved and ignored']],
+])
 
 let failures = 0
 
@@ -158,11 +160,13 @@ for (const [name, raw] of cases) {
   const oursResult = ours.normalizeAgentMeta(structuredClone(raw))
   const errorsOk = JSON.stringify(baselineResult.errors) === JSON.stringify(oursResult.errors)
 
-  const warningsOk = WARNING_EXTENSION.has(name)
-    ? JSON.stringify(baselineWarnings) === "[]" &&
-      JSON.stringify(oursResult.warnings) ===
-        JSON.stringify(['unknown meta key "futureKey" — preserved and ignored'])
-    : JSON.stringify(baselineWarnings) === JSON.stringify(oursResult.warnings)
+  const expectedWarnings = WARNING_EXTENSION.get(name)
+
+  const warningsOk =
+    expectedWarnings === undefined
+      ? JSON.stringify(baselineWarnings) === JSON.stringify(oursResult.warnings)
+      : JSON.stringify(baselineWarnings) === "[]" &&
+        JSON.stringify(oursResult.warnings) === JSON.stringify(expectedWarnings)
   const metaOk =
     baselineResult.meta === null || oursResult.meta === null
       ? baselineResult.meta === oursResult.meta
