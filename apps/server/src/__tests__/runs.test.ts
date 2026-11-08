@@ -5,7 +5,7 @@ import {
   RunStatusSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { RunsRepository, UnexpectedSqlError } from "@worca-next/db"
+import { ProjectsRepository, RunsRepository, UnexpectedSqlError } from "@worca-next/db"
 import { Run, newRun, transitionRun } from "@worca-next/domain"
 import { cancelRun } from "../application/runs.ts"
 import { assert, layer } from "@effect/vitest"
@@ -14,7 +14,7 @@ import { HttpServer } from "effect/http"
 import { describe, expect, it } from "vitest"
 import { staleRunWrite, toApiError, toTransitionError } from "../api/errors.ts"
 import { storage } from "../application/storage-defects.ts"
-import { RunsHandlers, SystemHandlers } from "../handlers.ts"
+import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import {
   errorLogs,
@@ -27,8 +27,14 @@ import {
   type CapturedLog,
 } from "./support.ts"
 
-const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+const TestLayer = Layer.mergeAll(
+  SystemHandlers,
+  RunsHandlers,
+  ProjectsHandlers,
+  HttpServer.layerServices,
+).pipe(
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 

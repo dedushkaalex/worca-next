@@ -1,7 +1,8 @@
 import type { MappedSqlError } from "@worca-next/db"
 import { Effect } from "effect"
 
-const sqlDefect = (error: MappedSqlError): Effect.Effect<never> =>
+/** Log the cause before dying, so a 500 is diagnosable (no silent defects). */
+export const storageDefect = (error: MappedSqlError): Effect.Effect<never> =>
   Effect.logError(error).pipe(Effect.flatMap(() => Effect.die(error)))
 
 /** Every storage failure is a server defect (500 at the edge), never a
@@ -10,11 +11,11 @@ const sqlDefect = (error: MappedSqlError): Effect.Effect<never> =>
 export const storage = <A>(effect: Effect.Effect<A, MappedSqlError>): Effect.Effect<A> =>
   effect.pipe(
     Effect.catchTags({
-      CheckViolationError: sqlDefect,
-      ConnectionFailureError: sqlDefect,
-      ForeignKeyViolationError: sqlDefect,
-      NotNullViolationError: sqlDefect,
-      UnexpectedSqlError: sqlDefect,
-      UniqueViolationError: sqlDefect,
+      CheckViolationError: storageDefect,
+      ConnectionFailureError: storageDefect,
+      ForeignKeyViolationError: storageDefect,
+      NotNullViolationError: storageDefect,
+      UnexpectedSqlError: storageDefect,
+      UniqueViolationError: storageDefect,
     }),
   )

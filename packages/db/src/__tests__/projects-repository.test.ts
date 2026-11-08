@@ -9,7 +9,7 @@ import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PgliteLive } from "../client.ts"
-import { ProjectsRepository } from "../projects-repository.ts"
+import { ProjectWorkspacePathConflict, ProjectsRepository } from "../projects-repository.ts"
 import { UnexpectedSqlError, UniqueViolationError, type MappedSqlError } from "../rows.ts"
 import { millisOf } from "./sql-error-fixtures.ts"
 
@@ -86,7 +86,9 @@ const assertBadRowMapped = (
 }
 
 interface ListableRepository {
-  readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
+  readonly insert: (
+    project: Project,
+  ) => Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict>
   readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
   readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
   readonly delete: (id: ProjectId) => Effect.Effect<void, MappedSqlError>
@@ -102,7 +104,7 @@ const onlyWithId = (projects: readonly Project[], id: string): readonly Project[
  *  created_at, then id DESC, as one self-contained four-row set. */
 const assertOrderingContract = (
   repository: ListableRepository,
-): Effect.Effect<void, MappedSqlError> =>
+): Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict> =>
   Effect.gen(function* () {
     const old = projectOf({
       id: OLD_ID,
@@ -153,7 +155,7 @@ const assertOrderingContract = (
  *  the second insert with the same typed error. */
 const assertDuplicateIdContract = (
   repository: ListableRepository,
-): Effect.Effect<void, MappedSqlError> =>
+): Effect.Effect<void, MappedSqlError | ProjectWorkspacePathConflict> =>
   Effect.gen(function* () {
     const project = freshProject("First")
 
@@ -227,7 +229,7 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
     }),
   )
 
-  it.effect("maps a duplicate workspace_path to UniqueViolationError (23505)", () =>
+  it.effect("maps a duplicate workspace_path to ProjectWorkspacePathConflict", () =>
     Effect.gen(function* () {
       const repository = yield* ProjectsRepository
       const project = freshProject()
@@ -242,11 +244,10 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
       })
       const failure = yield* Effect.flip(repository.insert(duplicate))
 
-      assert.isTrue(failure instanceof UniqueViolationError)
+      assert.isTrue(failure instanceof ProjectWorkspacePathConflict)
 
-      if (failure instanceof UniqueViolationError) {
-        assert.strictEqual(failure.sqlState, "23505")
-        assert.strictEqual(failure.constraint, "projects_workspace_path_key")
+      if (failure instanceof ProjectWorkspacePathConflict) {
+        assert.strictEqual(failure.workspacePath, project.workspacePath)
       }
     }),
   )

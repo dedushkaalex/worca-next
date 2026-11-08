@@ -1,5 +1,6 @@
-import { RunsRepository } from "@worca-next/db"
-import { Effect, Layer, Logger, References } from "effect"
+import { ProjectWorkspacePathConflict, ProjectsRepository, RunsRepository } from "@worca-next/db"
+import type { Project } from "@worca-next/domain"
+import { Effect, Layer, Logger, Option, References } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -59,6 +60,21 @@ export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsReposi
   makeWebApp(
     ApiFoundationLayer.pipe(
       Layer.provide(repository),
+      Layer.provide(ProjectsRepository.layerMemory),
+      Layer.provide(InstanceIdentityLive),
+      Layer.provide(HttpServer.layerServices),
+    ),
+  )
+
+/** The same in-process app with the projects repository under test (runs stay
+ *  in-memory; the projects routes are what these tests drive). */
+export const projectsTestApp = (
+  repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
+) =>
+  makeWebApp(
+    ApiFoundationLayer.pipe(
+      Layer.provide(repository),
+      Layer.provide(RunsRepository.layerMemory),
       Layer.provide(InstanceIdentityLive),
       Layer.provide(HttpServer.layerServices),
     ),
@@ -72,6 +88,7 @@ export const runsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(repository),
+    Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),
@@ -79,6 +96,63 @@ export const runsLoggingTestApp = (
 
   return makeWebApp(appLayer, { logs: true })
 }
+
+/** A projects repository double that enforces the DB's workspace-path UNIQUE
+ *  constraint (the memory layer mirrors only the primary key), so the route-level
+ *  409 mapping is asserted without a database. */
+export const conflictingRepositoryLayer: Layer.Layer<ProjectsRepository> = Layer.effect(
+  ProjectsRepository,
+  Effect.gen(function* () {
+    const store = yield* Effect.sync(() => new Map<string, Project>())
+    const paths = yield* Effect.sync(() => new Set<string>())
+
+    return ProjectsRepository.of({
+      insert: (project) =>
+        paths.has(project.workspacePath)
+          ? Effect.fail(new ProjectWorkspacePathConflict({ workspacePath: project.workspacePath }))
+          : Effect.sync(() => {
+              store.set(project.id, project)
+              paths.add(project.workspacePath)
+            }),
+      findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
+      list: Effect.sync(() => [...store.values()]),
+      delete: (id) =>
+        Effect.sync(() => {
+          const existing = store.get(id)
+
+          if (existing !== undefined) {
+            paths.delete(existing.workspacePath)
+          }
+
+          store.delete(id)
+        }),
+    })
+  }),
+)
+
+/** The projects app with a capture logger (error-log assertions). */
+export const projectsLoggingTestApp = (
+  entries: CapturedLog[],
+  repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
+) => {
+  const loggerLayer = Logger.layer([captureLogger(entries)])
+  const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(repository),
+    Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
+    Layer.provideMerge(loggerLayer),
+  )
+
+  return makeWebApp(appLayer, { logs: true })
+}
+
+/** DELETE with no body (204 assertions). */
+export const deleteRequest = (
+  handler: (request: Request) => Promise<Response>,
+  path: string,
+): Effect.Effect<Response> =>
+  Effect.promise(() => handler(new Request(`http://localhost${path}`, { method: "DELETE" })))
 
 /** POST a JSON body (raw, so an undecodable payload can be asserted). */
 export const postJson = (
