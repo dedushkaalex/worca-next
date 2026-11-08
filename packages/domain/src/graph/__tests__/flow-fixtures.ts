@@ -1,5 +1,6 @@
 import type { GraphNode, GraphWire, Port, PortType } from "@worca-next/contracts"
 import { checkFlowArity, checkVerdictWiring } from "../flow-rules.ts"
+import { liveWiresOf } from "../loops.ts"
 import type { AddIssue } from "../rules.ts"
 import { DEFAULT_LIMITS } from "../types.ts"
 import type { Issue, PortsResolution } from "../types.ts"
@@ -115,12 +116,17 @@ export const arityIssues = (input: {
   readonly wires?: readonly GraphWire[]
 }): Issue[] =>
   collect((add) => {
+    const portsOf = lookup(input.entries)
+    const wires = input.wires ?? []
+    const nodeById = new Map(input.nodes.map((item) => [item.id, item] as const))
+
     checkFlowArity(
       {
         nodes: input.nodes,
-        portsOf: lookup(input.entries),
+        portsOf,
         wiredInputs: input.wiredKeys ?? new Set<string>(),
-        wires: input.wires ?? [],
+        liveWires: liveWiresOf(nodeById, wires, portsOf),
+        wires,
         limits: DEFAULT_LIMITS,
       },
       add,
