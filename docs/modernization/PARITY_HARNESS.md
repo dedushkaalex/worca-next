@@ -144,6 +144,10 @@ graph пишет отчёт в `docs/modernization/graph-differential.json`, scr
 - **без `expected`** — исторический режим: сравниваются дедуплицированные наборы
   кодов раздельно по sinks (`errors`/`warnings`): baseline, ограниченный
   `IMPLEMENTED`, против нашего порта (сообщения в этом режиме не проверяются);
+В отчёте строка без `expected` помечается `"mode": "codes"`, строка с ним —
+`"mode": "messages"`; `summary.messageRows` считает message-строки, и каждая
+такая строка несёт рядом с фактическими кодами свой замороженный `expected`-блок.
+
 - **с `expected`** — замороженное ожидание
   `{ errors?: ExpectedIssue[], warnings?: ExpectedIssue[] }`, где
   `ExpectedIssue = { code, message, nodeId?, wireId?, portId?, wireIds?,
@@ -165,7 +169,7 @@ graph пишет отчёт в `docs/modernization/graph-differential.json`, scr
   постепенный).
 
 Компаратор живёт в `graph-differential-compare.mjs`, его contract-self-test — в
-соседнем `graph-differential-compare.selftest.mjs` (29 кейсов: оба sink, порядок,
+соседнем `graph-differential-compare.selftest.mjs` (кейсы: оба sink, порядок,
 точный message, `nodeId`/`portId`/отсутствующий `wireId`, `incomplete`,
 `wireIds`-множество, мультимножество дубликатов, лишний/пропавший issue, неверный
 sink, дрейф baseline, message-mode `IMPLEMENTED`-фильтр, wording failure-строк,

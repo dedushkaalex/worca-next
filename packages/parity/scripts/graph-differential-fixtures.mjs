@@ -166,7 +166,7 @@ const cleanPorts = {
  *  `expected` block freezes exact issues per sink (PARITY_HARNESS.md §7.1). */
 const fx = (name, template, portOverrides, expected) => [name, template, portOverrides, expected]
 
-/** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?]>} */
+/** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?, Record<string, unknown>?]>} */
 const fixtures = [
   fx("valid graph", valid),
   fx("V1 version", { ...valid, version: 1 }),

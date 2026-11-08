@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T06:35:24.602Z",
+  "generatedAt": "2026-11-08T06:41:49.250Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -346,6 +346,16 @@
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
+      "expected": {
+        "errors": [],
+        "warnings": [
+          {
+            "code": "V15",
+            "message": "node 'n_iso' is unreachable from any entry",
+            "nodeId": "n_iso"
+          }
+        ]
+      },
       "failures": [],
       "ok": true
     },
@@ -394,6 +404,16 @@
       "baselineWarnings": ["V19"],
       "expectedWarnings": ["V19"],
       "oursWarnings": ["V19"],
+      "expected": {
+        "errors": [],
+        "warnings": [
+          {
+            "code": "V19",
+            "message": "blocking output 'n_src.out' is wired into 'n_agent.ctx', which is not a loop input",
+            "wireId": "w3"
+          }
+        ]
+      },
       "failures": [],
       "ok": true
     },
@@ -742,6 +762,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V3",
+            "message": "agent node 'n_agent' must declare a key",
+            "nodeId": "n_agent"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -754,6 +784,10 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -766,6 +800,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V8",
+            "message": "wire 'w5' type mismatch: json -> md (n_or.out -> n_sink.in1)",
+            "wireId": "w5"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -778,6 +822,10 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -790,6 +838,23 @@
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
+      "expected": {
+        "errors": [
+          {
+            "code": "V4",
+            "message": "script \"report\" takes its ports per card — add them in the inspector",
+            "nodeId": "n_script",
+            "incomplete": true
+          }
+        ],
+        "warnings": [
+          {
+            "code": "V15",
+            "message": "node 'n_script' is unreachable from any entry",
+            "nodeId": "n_script"
+          }
+        ]
+      },
       "failures": [],
       "ok": true
     },
@@ -802,6 +867,22 @@
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
+      "expected": {
+        "errors": [
+          {
+            "code": "V4",
+            "message": "script \"report\" has invalid ports in its config — fix them in the inspector",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": [
+          {
+            "code": "V15",
+            "message": "node 'n_script' is unreachable from any entry",
+            "nodeId": "n_script"
+          }
+        ]
+      },
       "failures": [],
       "ok": true
     },
@@ -814,6 +895,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V4",
+            "message": "script \"report\" needs python 3.8 or newer — none found on this machine (set WORCA_PYTHON)",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -826,6 +917,10 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -838,6 +933,27 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' is missing required param 'flavor'",
+            "nodeId": "n_script",
+            "incomplete": true
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' param 'count': must be a finite number (got \"2\")",
+            "nodeId": "n_script"
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' sets unknown param 'nope' — script \"report\" declares count, flavor",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -850,6 +966,22 @@
       "baselineWarnings": ["V15"],
       "expectedWarnings": ["V15"],
       "oursWarnings": ["V15"],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' enables paramsPort but script \"report\" already declares an input named 'params'",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": [
+          {
+            "code": "V15",
+            "message": "node 'n_script' is unreachable from any entry",
+            "nodeId": "n_script"
+          }
+        ]
+      },
       "failures": [],
       "ok": true
     },
@@ -862,6 +994,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' carries config.ports but script \"report\" declares its ports in its sidecar",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -874,6 +1016,21 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.outputs.missing: not a declared output port",
+            "nodeId": "n_script"
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.summary must be a string",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -886,6 +1043,16 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' timeoutMs must be at most 86400000 ms (24 h) (got 90000000)",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -898,6 +1065,31 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.outputs.done: void ports carry no text",
+            "nodeId": "n_script"
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.outputs.missing: not a declared output port",
+            "nodeId": "n_script"
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.outputs.report: must be { text: string }",
+            "nodeId": "n_script"
+          },
+          {
+            "code": "V22",
+            "message": "script node 'n_script' config.mock: mock.verdict must be { issues: [...] }",
+            "nodeId": "n_script"
+          }
+        ],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -910,6 +1102,10 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     },
@@ -922,6 +1118,10 @@
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
+      "expected": {
+        "errors": [],
+        "warnings": []
+      },
       "failures": [],
       "ok": true
     }

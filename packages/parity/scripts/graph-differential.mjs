@@ -107,6 +107,9 @@ for (const [name, template, portOverrides = {}, expected] of fixtures) {
     baselineWarnings: codeSet(baselineResult.warnings),
     expectedWarnings: onlyImplemented(codeSet(baselineResult.warnings)),
     oursWarnings: codeSet(oursResult.warnings),
+    ...(result.mode === "messages"
+      ? { expected: { errors: expected.errors ?? [], warnings: expected.warnings ?? [] } }
+      : {}),
     failures: result.failures,
     ok: result.ok,
   })
