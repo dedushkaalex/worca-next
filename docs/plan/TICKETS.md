@@ -305,15 +305,13 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 один JSON-документ с DTO-ключами без обёрток; `--api-url` > `WORCA_API_URL` >
 `http://127.0.0.1:4317`, невалидный URL — usage error ДО запроса, недоступный
 сервер — exit 1 с actionable-строкой (D-CLI-2: без автостарта). Таблица exit
-codes 0/1/2/3/130/143 зафиксирована и проверена; реализованы 0/1/2, коды 3 (parked,
-T4.3) и 130/143 (runtime-сигналы) задокументированы, но не производятся
-командами скелетона; `process.exit` в командах нет (код едет через
+codes 0/1/2/3/130/143 зафиксирована и проверена; реализованы 0/1/2 и 143 (SIGTERM через собственный обработчик), 130 (SIGINT)
+— runtime-сигнал, 3 (parked) объявлен для T4.3 и командами скелетона не
+производится; `process.exit` в командах нет (код едет через
 `Runtime.errorExitCode`). Тесты — реальное дерево команд через
 `Command.runWith` с mocked `HttpClient` (без сети): версия/help, JSON-формы,
 default/flag/env URL и precedence, unreachable/usage/non-2xx/contract, таблица
 кодов. Док — `docs/cli/GETTING_STARTED.md`.
-
-## Epic 4 — CLI
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|

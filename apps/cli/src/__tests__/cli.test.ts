@@ -35,7 +35,9 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
       const version = yield* cliVersion
       const result = yield* runCase(["--json", "version"])
 
+      assert.strictEqual(result.code, EXIT_CODES.success)
       assert.deepStrictEqual(parsedJson(result.stdout), { name: CLI_NAME, version })
+      assert.strictEqual(result.stderr, "")
     }),
   )
 
