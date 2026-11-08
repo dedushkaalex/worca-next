@@ -153,8 +153,9 @@ the domain, the run lifecycle or the adapter contract changes for that step.
    `engineAdapterContract({ name, layer, abortFixture, failureFixture })`
    (`packages/engines/src/__tests__/adapter-contract.ts`) — the shared suite
    checks the port shape, event schema, terminal `done`, the legal lifecycle
-   fold, a mid-run `abort` → `done`/`cancelled` (required slow fixture) and,
-   when provided, a typed `EngineError` no-start fixture.
+   fold, a mid-run `abort` → `done`/`cancelled` (required slow fixture; its
+   `totalDuration` tells the suite how far to advance virtual time — it aborts
+   at half of it) and, when provided, a typed `EngineError` no-start fixture.
 4. Select the layer in the server/CLI composition root. Nothing in
    `packages/domain` or the run lifecycle changes: adapters speak events, the
    mapper speaks transitions.

@@ -1,6 +1,6 @@
 import { EngineError, RunIdSchema, type EngineEvent } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
-import { Duration, Effect, Fiber, Schema, Stream } from "effect"
+import { Duration, Effect, Fiber, Ref, Schema, Stream } from "effect"
 import { isFailure } from "effect/Result"
 import * as TestClock from "effect/testing/TestClock"
 import { EngineAdapter } from "../engine-adapter.ts"
@@ -27,24 +27,21 @@ const FAILING_LAYER = mockEngineLive({
 })
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
+const recordCount =
+  (seen: Ref.Ref<number>) =>
+  (events: readonly EngineEvent[]): Effect.Effect<void> =>
+    Ref.set(seen, events.length)
+
 engineAdapterContract({
   name: "mock",
   layer: MockEngineLive,
-  abortFixture: { layer: CLOCK_LAYER, request: REQUEST },
+  abortFixture: {
+    layer: CLOCK_LAYER,
+    request: REQUEST,
+    totalDuration: Duration.minutes(EXPECTED_SCRIPT.length),
+  },
   failureFixture: { layer: FAILING_LAYER, request: REQUEST },
 })
-
-/** Start a clocked session and drive every wait through the injected TestClock. */
-const drain = (): Effect.Effect<readonly EngineEvent[], EngineError, EngineAdapter> =>
-  Effect.gen(function* () {
-    const adapter = yield* EngineAdapter
-    const fiber = yield* Effect.forkChild(Stream.runCollect(adapter.start(REQUEST)))
-
-    yield* Effect.yieldNow
-    yield* TestClock.adjust(Duration.minutes(10))
-
-    return yield* Fiber.join(fiber)
-  })
 
 layer(MockEngineLive, { buildPerTest: true })("MockEngine default script", (it) => {
   it.effect("plays the fixed starting → working → done timeline", () =>
@@ -125,10 +122,29 @@ layer(CANCELLED_LAYER, { buildPerTest: true })("MockEngine cancelled outcome", (
 })
 
 layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine clock", (it) => {
-  it.effect("uses the injected Clock for every wait", () =>
+  it.effect("waits for each step on the injected Clock", () =>
     Effect.gen(function* () {
-      const events = yield* drain()
+      const adapter = yield* EngineAdapter
+      const seen = yield* Ref.make(0)
+      const fiber = yield* Stream.runCollect(adapter.start(REQUEST)).pipe(
+        Effect.tap(recordCount(seen)),
+        Effect.forkChild,
+      )
 
+      // Give the forked consumer every scheduler turn it could need; a script
+      // without waits would have completed all of them by now.
+      for (let turn = 0; turn < 10; turn += 1) {
+        yield* Effect.yieldNow
+      }
+
+      // Nothing is emitted before virtual time advances: the script really waits.
+      assert.strictEqual(yield* Ref.get(seen), 0)
+
+      yield* TestClock.adjust(Duration.minutes(EXPECTED_SCRIPT.length))
+
+      const events = yield* Fiber.join(fiber)
+
+      assert.strictEqual(yield* Ref.get(seen), EXPECTED_SCRIPT.length)
       assert.deepStrictEqual(events, EXPECTED_SCRIPT)
     }),
   )

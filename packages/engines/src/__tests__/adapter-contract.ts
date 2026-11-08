@@ -9,7 +9,7 @@ import {
 } from "@worca-next/contracts"
 import { newRun } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Fiber, Schema, Stream } from "effect"
+import { DateTime, Duration, Effect, Fiber, Schema, Stream } from "effect"
 import { isFailure } from "effect/Result"
 import * as TestClock from "effect/testing/TestClock"
 import type { Layer } from "effect"
@@ -47,11 +47,18 @@ export interface AdapterFixture {
   readonly request: EngineRequest
 }
 
+export interface AdapterAbortFixture extends AdapterFixture {
+  /** Virtual time the fixture's full script needs to finish. The contract
+   *  advances to half of it before aborting, so the abort always lands
+   *  mid-session instead of after the fixture already settled. */
+  readonly totalDuration: Duration.Input
+}
+
 export interface AdapterContractOptions {
   readonly name: string
   readonly layer: Layer.Layer<EngineAdapter>
   /** Required slow fixture proving the abort half of the port contract. */
-  readonly abortFixture: AdapterFixture
+  readonly abortFixture: AdapterAbortFixture
   /** Optional fixture whose session fails with `EngineError` (no-start path). */
   readonly failureFixture?: AdapterFixture | undefined
 }
@@ -142,7 +149,7 @@ export const engineAdapterContract = (options: AdapterContractOptions): void => 
           )
 
           yield* Effect.yieldNow
-          yield* TestClock.adjust(1_000)
+          yield* TestClock.adjust(Duration.toMillis(abortFixture.totalDuration) / 2)
           yield* engine.abort(abortRunId)
 
           const events = yield* Fiber.join(fiber)
