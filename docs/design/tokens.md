@@ -273,9 +273,9 @@ Notes and deliberate deviations from the legacy stylesheet:
 
 1. **`destructive-foreground` on `destructive` passes AA at every size** (5.75:1 light, 7.67:1
    dark), so a solid destructive button is legal. The 3.18:1 figure belongs to a *different* pair —
-   white text on `status-danger-solid` (`#E76A5A`, the dot colour) — which is exactly why that token
-   is only a dot/bar fill: its glyph is `status-danger-ink` (5.57:1 light; `#141416` on the dark
-   solid is 7.67:1), never white text.
+   white text on `status-danger-solid` (`#E76A5A`). That token is a decorative bar/large-mark fill,
+   so no text or glyph is ever placed on it in v1; dots, symbol circles and glyphs use `ink` and
+   `background` (rules above), which are measured.
 2. **`input` is stronger than the legacy quiet border** (`#E2E2E6`, 1.29:1). WCAG 1.4.11 requires
    the control boundary to reach 3:1, so the new UI takes `#7C7C84` / `#75757D`. This is a visible
    change from legacy and must be accepted in the T6.7 parity baseline.
