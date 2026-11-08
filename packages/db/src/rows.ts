@@ -1,6 +1,6 @@
 /* eslint-disable max-classes-per-file -- one persistence module owns the SQL error vocabulary and its tagged classes */
 import { Effect, Predicate, Schema } from "effect"
-import { ConstraintError, UniqueViolation } from "effect/sql/SqlError"
+import { UniqueViolation } from "effect/sql/SqlError"
 import type { SqlError, SqlErrorReason } from "effect/sql/SqlError"
 import type { Row } from "effect/sql/SqlConnection"
 
@@ -26,22 +26,15 @@ const stringField = (source: Record<string, unknown>, key: string): string | und
   return typeof value === "string" ? value : undefined
 }
 
-/** Effect SQL classifies some failures into typed reasons; that classification
- *  is the fallback when the driver's SQLSTATE code is not exposed in the cause. */
+/** Effect SQL classifies unique violations into a typed reason; that is the
+ *  ONLY unambiguous fallback when the driver exposes no SQLSTATE. A code-less
+ *  `ConstraintError` cannot tell NOT NULL/FK/CHECK apart, so it stays
+ *  `UnexpectedSqlError` rather than being mis-typed as a CHECK violation. */
 const reasonConstraintOf = (reason: SqlErrorReason): string | undefined =>
   reason instanceof UniqueViolation ? reason.constraint : undefined
 
-const reasonStateOf = (reason: SqlErrorReason): string | undefined => {
-  if (reason instanceof UniqueViolation) {
-    return UNIQUE_VIOLATION
-  }
-
-  if (reason instanceof ConstraintError) {
-    return CHECK_VIOLATION
-  }
-
-  return undefined
-}
+const reasonStateOf = (reason: SqlErrorReason): string | undefined =>
+  reason instanceof UniqueViolation ? UNIQUE_VIOLATION : undefined
 
 /** Read the SQLSTATE + constraint diagnostics out of an `SqlError`. */
 export const sqlFailureOf = (error: SqlError): SqlFailure => {

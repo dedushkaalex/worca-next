@@ -48,8 +48,10 @@ describe("columnList / insertColumns", () => {
     )
   })
 
-  it("uses the same source and order for INSERT", () => {
-    expect(insertColumns(RUN_FIELDS)).toBe(columnList(RUN_FIELDS))
+  it("derives the INSERT list from the same source with its own expectation", () => {
+    expect(insertColumns(RUN_FIELDS)).toBe(
+      '"id", "prompt", "status", "created_at", "started_at", "finished_at", "updated_at"',
+    )
   })
 
   it("renders projections through the optional renderer and quotes identifiers", () => {
@@ -112,13 +114,14 @@ describe("sqlStateOf / mapSqlError", () => {
 
   it("falls back to the Effect reason classification when no code is exposed", () => {
     const uniqueReason = new UniqueViolation({ cause: new Error("x"), constraint: "runs_pkey" })
-    const checkReason = new ConstraintError({ cause: new Error("x") })
+    const constraintReason = new ConstraintError({ cause: new Error("x") })
 
     const unique = mapSqlError(new SqlError({ reason: uniqueReason }))
-    const check = mapSqlError(new SqlError({ reason: checkReason }))
+    const ambiguous = mapSqlError(new SqlError({ reason: constraintReason }))
 
     expect(unique).toBeInstanceOf(UniqueViolationError)
     expect(unique).toMatchObject({ sqlState: "23505", constraint: "runs_pkey" })
-    expect(check).toBeInstanceOf(CheckViolationError)
+    // A code-less ConstraintError cannot distinguish NOT NULL/FK/CHECK.
+    expect(ambiguous).toBeInstanceOf(UnexpectedSqlError)
   })
 })

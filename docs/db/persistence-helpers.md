@@ -31,9 +31,10 @@ order is the schema's order, so a SELECT and its INSERT cannot drift:
 ## SQLSTATE mapping: `sqlStateOf` / `mapSqlError`
 
 `sqlStateOf(error)` reads the driver's `code` from the `SqlError` cause (and
-falls back to Effect SQL's reason classification — `UniqueViolation` → `23505`,
-`ConstraintError` → `23514` — when the driver did not expose a code; on that path
-the `constraint` is read from the typed reason when it carries one).
+falls back to Effect SQL's reason classification when the driver did not expose
+a code: `UniqueViolation` → `23505` (with the reason's `constraint`). A code-less
+`ConstraintError` cannot distinguish NOT NULL/FK/CHECK, so it stays
+`UnexpectedSqlError` instead of being mis-typed as a CHECK violation).
 
 `mapSqlError(error)` returns a closed `MappedSqlError` union of
 `Schema.TaggedError`s:
