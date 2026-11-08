@@ -1,6 +1,7 @@
 import { assert, it, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { EXIT_CODES, PRODUCED_EXIT_CODES } from "../exit-codes.ts"
+import { DEFAULT_REQUEST_TIMEOUT_MILLIS } from "../http.ts"
 import { CLI_NAME, cliVersion } from "../version.ts"
 import { HEALTH, IDENTITY, parsedJson, runCase, TestEnv } from "./test-harness.ts"
 
@@ -69,6 +70,7 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
 
       assert.strictEqual(result.code, EXIT_CODES.success)
       assert.strictEqual(result.stdout, "ok worca-next at http://127.0.0.1:4317")
+      assert.strictEqual(DEFAULT_REQUEST_TIMEOUT_MILLIS, 5000)
     }),
   )
 
