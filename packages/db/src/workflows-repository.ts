@@ -218,12 +218,11 @@ const memoryUpdate =
   (draft: WorkflowDraft): Effect.Effect<void, WorkflowsRepositoryError> =>
     Effect.gen(function* () {
       const existing = store.get(draft.id)
+      const prepared = yield* prepareDraft(draft, existing?.createdAt)
 
       if (existing === undefined) {
         return yield* new RowNotFoundError({ table: "workflows" })
       }
-
-      const prepared = yield* prepareDraft(draft, existing.createdAt)
       // SQL UPDATE never changes project_id: uniqueness uses the stored project.
       const named = { ...draft, name: prepared.name, projectId: existing.projectId }
 
