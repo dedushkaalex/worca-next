@@ -1,9 +1,4 @@
-import {
-  CreateRunInputSchema,
-  RunDtoSchema,
-  RunIdSchema,
-  RunListQuerySchema,
-} from "@worca-next/contracts"
+import { CreateRunInputSchema, RunDtoSchema, RunIdSchema } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
 import { ConflictEnvelope, NotFoundEnvelope, UnprocessableEnvelope } from "./errors.ts"
@@ -24,10 +19,7 @@ export class RunsApi extends HttpApiGroup.make("runs").add(
     success: RunDtoSchema,
     error: NotFoundEnvelope,
   }),
-  HttpApiEndpoint.get("list", "/api/runs", {
-    query: RunListQuerySchema,
-    success: Schema.Array(RunDtoSchema),
-  }),
+  HttpApiEndpoint.get("list", "/api/runs", { success: Schema.Array(RunDtoSchema) }),
   HttpApiEndpoint.post("cancel", "/api/runs/:id/cancel", {
     params: { id: RunIdSchema },
     success: RunDtoSchema,

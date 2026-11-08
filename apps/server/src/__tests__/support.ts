@@ -64,6 +64,19 @@ export const runsTestApp = () =>
     ),
   )
 
+/** The same runs app with a capture logger, for asserting `http.error` events. */
+export const runsLoggingTestApp = (entries: CapturedLog[]) => {
+  const loggerLayer = Logger.layer([captureLogger(entries)])
+  const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
+    Layer.provideMerge(loggerLayer),
+  )
+
+  return makeWebApp(appLayer, { logs: true })
+}
+
 /** POST a JSON body (raw, so an undecodable payload can be asserted). */
 export const postJson = (
   handler: (request: Request) => Promise<Response>,

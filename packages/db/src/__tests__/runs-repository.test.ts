@@ -226,7 +226,10 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
 
       const cancelled = yield* transitionRun(created, "cancel", at("2032-01-01T00:01:00.000Z"))
 
-      yield* repository.update(cancelled)
+      assert.isTrue(yield* repository.update(cancelled, created.updatedAt))
+      // The row now carries the cancelled updatedAt; the old expected version is
+      // stale, so the second writer loses without changing the row.
+      assert.isFalse(yield* repository.update(cancelled, created.updatedAt))
 
       const found = Option.getOrThrow(yield* repository.findById(created.id))
 

@@ -1,33 +1,42 @@
 import {
   ApiErrorEnvelope,
-  RUN_LIST_LIMIT_MAX,
   RunIdSchema,
   RunNotFound,
   RunStatusSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
+import { newRun, transitionRun } from "@worca-next/domain"
+import { cancelRun } from "../application/runs.ts"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { DateTime, Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
-import { toApiError } from "../api/errors.ts"
+import { staleRunWrite, toApiError, toTransitionError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { getJson, postJson, releaseApp, runsTestApp } from "./support.ts"
+import {
+  errorLogs,
+  getJson,
+  postJson,
+  releaseApp,
+  requestLogs,
+  runsLoggingTestApp,
+  runsTestApp,
+  type CapturedLog,
+} from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["runs"])
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
-  Layer.provide(RunsRepository.layerMemory),
+  Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 
-/** The run wire shape as a JSON codec decoded from text: DTO assertions only
- *  need the wire fields, and the ISO strings stay strings (the DTO's
- *  `DateTimeUtc` encoding is exercised by the schema/client tests). */
+/** The run wire shape decoded from response text: the ISO strings stay strings
+ *  (the DTO's `DateTimeUtc` codec is exercised by the client tests). */
 const RawRunSchema = Schema.Struct({
   id: Schema.String,
   prompt: Schema.String,
@@ -42,16 +51,17 @@ const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
 const decodeRuns = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(RawRunSchema)))
 const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
 
-const idsOf = (runs: ReadonlyArray<{ readonly id: string }>): string[] => runs.map((run) => run.id)
-const everyDone = (runs: ReadonlyArray<{ readonly status: string }>): boolean =>
-  runs.every((run) => run.status === "done")
-
 const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
-const createRun = (
-  handler: (request: Request) => Promise<Response>,
-  body: unknown,
-): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
+const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
+
+const loggingApp = (entries: CapturedLog[]) =>
+  Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() => runsLoggingTestApp(entries)),
+      releaseApp,
+    ),
+  )
 
 const jsonOf = <A>(response: Response, decode: (input: string) => A): Effect.Effect<A> =>
   Effect.map(
@@ -62,8 +72,24 @@ const jsonOf = <A>(response: Response, decode: (input: string) => A): Effect.Eff
 const envelopeOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   jsonOf(response, decodeEnvelope)
 
-/** Raw app with its own in-memory repository (isolated per acquisition). */
-const appScoped = Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp).pipe(Effect.scoped)
+const createRun = (
+  handler: (request: Request) => Promise<Response>,
+  body: unknown,
+): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
+
+/** Newest-first, id DESC tie-break — the repository ordering contract. */
+const newestFirst = (
+  left: { readonly id: string; readonly createdAt: string },
+  right: { readonly id: string; readonly createdAt: string },
+): number => {
+  if (left.createdAt !== right.createdAt) {
+    return left.createdAt < right.createdAt ? 1 : -1
+  }
+
+  return left.id < right.id ? 1 : left.id > right.id ? -1 : 0
+}
+
+const idsOf = (runs: ReadonlyArray<{ readonly id: string }>): string[] => runs.map((run) => run.id)
 
 layer(TestLayer)("runs endpoints", (test) => {
   test.effect("creates a 201 waiting run", () =>
@@ -80,8 +106,8 @@ layer(TestLayer)("runs endpoints", (test) => {
 
   test.effect("answers create with 201, the run body and a request id", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const response = yield* createRun(handler, { prompt: "Ship it" })
+      const app = yield* scopedApp
+      const response = yield* createRun(app.handler, { prompt: "Ship it" })
 
       assert.strictEqual(response.status, 201)
       assert.isNotNull(response.headers.get("x-request-id"))
@@ -94,10 +120,11 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("refuses mock runs with a typed 422 (frozen D5)", () =>
+  test.effect("refuses mock runs with a typed 422, logs it, and creates nothing", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const response = yield* createRun(handler, { prompt: "Dry run", mock: true })
+      const entries: CapturedLog[] = []
+      const app = yield* loggingApp(entries)
+      const response = yield* createRun(app.handler, { prompt: "Dry run", mock: true })
 
       assert.strictEqual(response.status, 422)
       assert.deepStrictEqual(yield* envelopeOf(response), {
@@ -105,13 +132,21 @@ layer(TestLayer)("runs endpoints", (test) => {
         message: "mock runs are not supported yet",
         code: "UNPROCESSABLE",
       })
+      // Every non-2xx answers exactly one http.error, plus one access line.
+      assert.strictEqual(requestLogs(entries).length, 1)
+      assert.strictEqual(errorLogs(entries).length, 1)
+      assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "UNPROCESSABLE")
+
+      const list = yield* getJson(app.handler, "/api/runs")
+
+      assert.deepStrictEqual(yield* jsonOf(list, decodeRuns), [])
     }),
   )
 
   test.effect("honours an explicit mock: false", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const response = yield* createRun(handler, { prompt: "Real run", mock: false })
+      const app = yield* scopedApp
+      const response = yield* createRun(app.handler, { prompt: "Real run", mock: false })
 
       assert.strictEqual(response.status, 201)
     }),
@@ -119,8 +154,8 @@ layer(TestLayer)("runs endpoints", (test) => {
 
   test.effect("rejects an empty prompt with a 400 envelope", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const response = yield* createRun(handler, { prompt: "" })
+      const app = yield* scopedApp
+      const response = yield* createRun(app.handler, { prompt: "" })
 
       assert.strictEqual(response.status, 400)
       assert.deepStrictEqual(yield* envelopeOf(response), {
@@ -131,62 +166,42 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("lists runs newest-first and filters by status", () =>
+  test.effect("lists the full run set newest-first", () =>
     Effect.gen(function* () {
-      const client = yield* ApiClient
-      const before = yield* client.runs.list({ query: {} })
-      const first = yield* client.runs.create({ payload: { prompt: "First" } })
-      const second = yield* client.runs.create({ payload: { prompt: "Second" } })
+      const app = yield* scopedApp
 
-      const all = yield* client.runs.list({ query: {} })
-      assert.strictEqual(all.length, before.length + 2)
+      for (const prompt of ["first", "second", "third"]) {
+        yield* createRun(app.handler, { prompt })
+      }
 
-      const waiting = yield* client.runs.list({ query: { status: "waiting" } })
-      const waitingIds = idsOf(waiting)
+      const runs = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
 
-      assert.include(waitingIds, first.id)
-      assert.include(waitingIds, second.id)
-
-      const done = yield* client.runs.list({ query: { status: "done" } })
-
-      assert.isTrue(everyDone(done))
+      assert.strictEqual(runs.length, 3)
+      assert.deepStrictEqual(idsOf(runs), idsOf([...runs].toSorted(newestFirst)))
     }),
   )
 
-  test.effect("bounds the list limit and rejects out-of-range values", () =>
+  test.effect("answers an unknown run with a 404 envelope", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      for (const prompt of ["one", "two", "three"]) {
-        yield* createRun(handler, { prompt })
-      }
+      const app = yield* scopedApp
+      const response = yield* getJson(app.handler, `/api/runs/${missingId}`)
 
-      const one = yield* getJson(handler, "/api/runs?limit=1")
-
-      assert.strictEqual(one.status, 200)
-      assert.strictEqual((yield* jsonOf(one, decodeRuns)).length, 1)
-
-      for (const query of ["limit=0", `limit=${RUN_LIST_LIMIT_MAX + 1}`, "limit=1.5"]) {
-        const rejected = yield* getJson(handler, `/api/runs?${query}`)
-
-        assert.strictEqual(rejected.status, 400)
-        assert.deepStrictEqual(yield* envelopeOf(rejected), {
-          error: "invalid request",
-          message: "query did not decode",
-          code: "BAD_REQUEST",
-        })
-      }
-
-      const badStatus = yield* getJson(handler, "/api/runs?status=bogus")
-
-      assert.strictEqual(badStatus.status, 400)
+      assert.strictEqual(response.status, 404)
+      assert.deepStrictEqual(
+        yield* envelopeOf(response),
+        toApiError(new RunNotFound({ id: missingId })),
+      )
     }),
   )
 
   test.effect("cancels a waiting run and persists the new state", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const created = yield* jsonOf(yield* createRun(handler, { prompt: "Cancel me" }), decodeRun)
-      const cancelled = yield* postJson(handler, `/api/runs/${created.id}/cancel`, {})
+      const app = yield* scopedApp
+      const created = yield* jsonOf(
+        yield* createRun(app.handler, { prompt: "Cancel me" }),
+        decodeRun,
+      )
+      const cancelled = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
       assert.strictEqual(cancelled.status, 200)
 
@@ -196,19 +211,44 @@ layer(TestLayer)("runs endpoints", (test) => {
       assert.strictEqual(body.id, created.id)
       assert.isUndefined(body.finishedAt)
 
-      const fetched = yield* getJson(handler, `/api/runs/${created.id}`)
+      const fetched = yield* getJson(app.handler, `/api/runs/${created.id}`)
 
       assert.strictEqual((yield* jsonOf(fetched, decodeRun)).status, "cancelled")
     }),
   )
 
+  test.effect("sets finishedAt when cancelling a started run", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now)
+      const t0 = DateTime.makeUnsafe(nowMillis - 120_000)
+      const t1 = DateTime.makeUnsafe(nowMillis - 60_000)
+      const run = newRun("started", { now: t0 })
+
+      yield* repository.insert(run)
+
+      const started = yield* transitionRun(run, "start", t1)
+
+      yield* repository.update(started, run.updatedAt)
+
+      const cancelled = yield* cancelRun(run.id)
+
+      assert.strictEqual(cancelled.status, "cancelled")
+      assert.isDefined(cancelled.startedAt)
+      assert.isAtLeast(
+        DateTime.toEpochMillis(cancelled.finishedAt ?? t0),
+        DateTime.toEpochMillis(t1),
+      )
+    }),
+  )
+
   test.effect("answers a repeated cancel with a 409 conflict envelope", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const created = yield* jsonOf(yield* createRun(handler, { prompt: "Twice" }), decodeRun)
+      const app = yield* scopedApp
+      const created = yield* jsonOf(yield* createRun(app.handler, { prompt: "Twice" }), decodeRun)
 
-      yield* postJson(handler, `/api/runs/${created.id}/cancel`, {})
-      const conflict = yield* postJson(handler, `/api/runs/${created.id}/cancel`, {})
+      yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
+      const conflict = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
       assert.strictEqual(conflict.status, 409)
       assert.deepStrictEqual(yield* envelopeOf(conflict), {
@@ -221,8 +261,8 @@ layer(TestLayer)("runs endpoints", (test) => {
 
   test.effect("answers cancelling a missing run with a 404 envelope", () =>
     Effect.gen(function* () {
-      const handler = (yield* appScoped).handler
-      const response = yield* postJson(handler, `/api/runs/${missingId}/cancel`, {})
+      const app = yield* scopedApp
+      const response = yield* postJson(app.handler, `/api/runs/${missingId}/cancel`, {})
 
       assert.strictEqual(response.status, 404)
       assert.deepStrictEqual(
@@ -231,17 +271,42 @@ layer(TestLayer)("runs endpoints", (test) => {
       )
     }),
   )
+
+  test.effect("accepts a cancel whose expected state is still current (CAS)", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const t0 = DateTime.makeUnsafe("2033-02-01T00:00:00.000Z")
+      const t1 = DateTime.makeUnsafe("2033-02-01T00:01:00.000Z")
+      const run = newRun("cas", { now: t0 })
+      const cancelled = yield* transitionRun(run, "cancel", t1)
+
+      yield* repository.insert(run)
+
+      assert.isTrue(yield* repository.update(cancelled, run.updatedAt))
+      // The same expected version is now stale: a second writer loses.
+      assert.isFalse(yield* repository.update(cancelled, run.updatedAt))
+    }),
+  )
 })
 
 describe("runs error mapping", () => {
-  it("maps a refused cancel to the 409 envelope code", () => {
-    const id = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
-    const body = {
+  const id = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
+
+  it("maps a forbidden transition and a stale write to 409 bodies", () => {
+    expect(
+      toTransitionError({ id, status: "cancelled", event: "cancel", reason: "forbidden" }),
+    ).toEqual({
       error: "conflict",
       message: `run '${id}' cannot cancel from status 'cancelled'`,
-      code: "CONFLICT" as const,
-    }
-
-    expect(Schema.encodeSync(ApiErrorEnvelope)(body)).toMatchObject({ code: "CONFLICT" })
+      code: "CONFLICT",
+    })
+    expect(
+      toTransitionError({ id, status: "waiting", event: "cancel", reason: "timestamp" }).message,
+    ).toContain("backwards in time")
+    expect(staleRunWrite(id)).toEqual({
+      error: "conflict",
+      message: `run '${id}' changed while the request was applied — retry`,
+      code: "CONFLICT",
+    })
   })
 })

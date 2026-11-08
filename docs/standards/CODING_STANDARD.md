@@ -249,7 +249,7 @@ contracts  ←  domain  ←  application  ←  infrastructure / api
    документы и этот стандарт — русский.
 7. **Error envelope:** `{ error, message?, code? }` реализован в T1.8:
    `packages/contracts/src/errors.ts` (схема + коды/статусы) и
-   `apps/server/src/api/errors.ts` (единый маппинг 400/403/404/409/500);
+   `apps/server/src/api/errors.ts` (единый маппинг 400/403/404/409/422/500);
    403/409-продюсеры — в T3.1/T3.2.
 
 ## 15. План применения (если утвердишь)

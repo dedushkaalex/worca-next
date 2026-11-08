@@ -61,8 +61,6 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   ),
 )
 
-const runsApp = runsTestApp
-
 const probeApp = () =>
   makeWebApp(
     apiPipeline(HttpApiBuilder.layer(ProbeApi)).pipe(
@@ -118,7 +116,7 @@ layer(TestLayer)("worca-next API", (test) => {
       assert.isTrue("code" in missing && missing.code === "NOT_FOUND")
       assert.isTrue("error" in missing && missing.error === "not found")
 
-      const all = yield* client.runs.list({ query: {} })
+      const all = yield* client.runs.list()
       assert.strictEqual(all.length, 1)
       assert.strictEqual(all[0]?.status, created.status)
     })
@@ -126,7 +124,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers an undecodable body with a 400 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
       const response = yield* postRaw(app.handler, "/api/runs", "{not json")
 
       yield* expectEnvelope(response, 400, {
@@ -139,7 +137,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers a missing run with a 404 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
       const response = yield* getJson(app.handler, `/api/runs/${runId}`)
 
       yield* expectEnvelope(response, 404, {
@@ -152,7 +150,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers an unknown route with a 404 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
       const response = yield* getJson(app.handler, "/api/no-such-route")
 
       yield* expectEnvelope(response, 404, { error: "not found", code: "NOT_FOUND" })

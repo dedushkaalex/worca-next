@@ -92,9 +92,14 @@ export class RunsRepository extends Context.Service<
     readonly insert: (run: Run) => Effect.Effect<void, MappedSqlError>
     readonly findById: (id: RunId) => Effect.Effect<Option.Option<Run>, MappedSqlError>
     readonly list: Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
-    /** Persist a transitioned run (status/bookends/updatedAt). The id is the
-     *  WHERE key, so it is excluded from the SET list. */
-    readonly update: (run: Run) => Effect.Effect<void, MappedSqlError>
+    /** Compare-and-set persist of a transitioned run: the row must still carry
+     *  `expectedUpdatedAt`, otherwise nothing is written and `false` is returned
+     *  (a concurrent writer won). The id is the WHERE key, so it is excluded
+     *  from the SET list. */
+    readonly update: (
+      run: Run,
+      expectedUpdatedAt: DateTime.Utc,
+    ) => Effect.Effect<boolean, MappedSqlError>
   }
 >()("worca-next/db/RunsRepository") {
   static readonly layer = Layer.effect(
@@ -128,11 +133,14 @@ export class RunsRepository extends Context.Service<
           Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeRow(row))),
         )
 
-      const update = Effect.fn("RunsRepository.update")((run: Run) =>
-        sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])} WHERE id = ${run.id}`.pipe(
-          Effect.asVoid,
-          Effect.mapError(mapSqlError),
-        ),
+      const update = Effect.fn("RunsRepository.update")(
+        (run: Run, expectedUpdatedAt: DateTime.Utc) =>
+          sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])}
+              WHERE id = ${run.id} AND updated_at = ${DateTime.formatIso(expectedUpdatedAt)}
+              RETURNING id`.pipe(
+            Effect.mapError(mapSqlError),
+            Effect.map((rows) => rows.length === 1),
+          ),
       )
 
       return RunsRepository.of({ insert, findById, list, update })
@@ -149,7 +157,22 @@ export class RunsRepository extends Context.Service<
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
         list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
-        update: (run) => Effect.sync(() => void store.set(run.id, run)),
+        update: (run, expectedUpdatedAt) =>
+          Effect.sync(() => {
+            const current = store.get(run.id)
+
+            if (
+              current === undefined ||
+              DateTime.toEpochMillis(current.updatedAt) !==
+                DateTime.toEpochMillis(expectedUpdatedAt)
+            ) {
+              return false
+            }
+
+            store.set(run.id, run)
+
+            return true
+          }),
       })
     }),
   )

@@ -41,28 +41,22 @@ Errors: `400 BAD_REQUEST` (body does not decode — e.g. empty prompt, non-JSON)
 
 ## `GET /api/runs` — list
 
-Query (`RunListQuerySchema`):
+No query parameters in M1. The response is the **full** list, **newest-first**
+(`created_at DESC`, `id COLLATE "C" DESC` tie-break — the repository's ordering
+contract). Frozen product decision G9: the web renders the full list and filters
+**client-side**; a server-side `status`/`limit`/`cursor` pagination surface is
+T3.8's work (`docs/product/runs-experience.md` §4 G9, `docs/product/priorities.md`).
+This endpoint therefore deliberately has no `status`, `limit` or `cursor`
+parameters — their absence is the frozen M1 contract, not an omission.
 
-| query | semantics |
-|---|---|
-| `status` | optional; one of the nine `RUN_STATUSES` (`waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted`, `done`, `failed`, `cancelled`). An unknown value is a `400`. |
-| `limit` | optional integer, `1..100` (`RUN_LIST_LIMIT_MAX`). Absent returns the **full** list (M1 renders it and filters client-side — runs-experience G9); an explicit limit caps the page. Out-of-range/non-integer values are a `400`. |
-| `cursor` | **not part of M1.** No cursor contract exists yet (T3.8 owns pagination); the absence is deliberate, not an omission. |
-
-Response: **200**, JSON array of `RunDto`, **newest-first** (`created_at DESC`,
-`id COLLATE "C" DESC` tie-break — the repository's ordering contract). The
-optional `status`/`limit` narrowing is applied by the handler over that ordered
-list; without them the response is the full list (M1's client-side filtering
-path, product G9).
-
-Errors: `400 BAD_REQUEST` when `status`/`limit` do not decode.
+Response: **200**, JSON array of `RunDto`.
 
 ## `GET /api/runs/:id` — fetch
 
 Response: **200** `RunDto` for an existing run.
 
-Errors: `404 NOT_FOUND` — `{ "error": "not found", "message": "run '<id>' not found", "code": "NOT_FOUND" }`;
-`400` when `:id` is not a valid run id (path params did not decode).
+Errors: `404 NOT_FOUND` — `{ "error": "not found", "message": "run '<id>' not found", "code": "NOT_FOUND" }`.
+`:id` is an opaque string on the wire; an unknown value is simply a 404.
 
 ## `POST /api/runs/:id/cancel` — cancel (frozen D2)
 
@@ -92,7 +86,8 @@ Every response — success or envelope — carries `x-request-id`; failures log 
 
 `apps/server/src/__tests__/runs.test.ts` drives the in-process `HttpRouter`
 pipeline used by `ServerLive`: create→get→list round-trips, the 201 body and
-header, the mock 422, status/limit validation 400s, cancel persistence,
-repeated-cancel 409 and missing-run 404 envelopes.
+header, the mock 422 (+ exactly one `http.error` and nothing created), the full
+newest-first list, repo CAS on cancel, started-run `finishedAt`, repeated-cancel
+409 and missing-run 404 envelopes.
 `packages/db/src/__tests__/runs-repository.test.ts` covers the `update`
 persistence cancel relies on (PGlite).

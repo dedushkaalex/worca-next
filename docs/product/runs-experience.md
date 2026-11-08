@@ -63,7 +63,7 @@ actions; the rest are gaps, not hidden features to fake.
 
 | action | allowed from | endpoint | M1 |
 |---|---|---|---|
-| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` → `200` + `RunDto`; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — T3.2, not yet implemented (D2) | yes |
+| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` → `200` + `RunDto`; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — T3.2 (D2) | yes |
 | Retry (new run, same prompt) | `done`, `failed`, `cancelled` (offered for `failed`; others optional) | `POST /api/runs` (`CreateRunInput`) | yes |
 | Pause | `starting`, `working`, `needs-you` | not in API | gap G5 |
 | Resume | `paused`, `interrupted` | not in API | gap G5 |
@@ -114,14 +114,14 @@ Current server on `main` (`apps/server/src/api/*.ts`): `GET /api/health`, `POST 
 `GET /api/runs`, `GET /api/runs/:id`; `GET /api/identity` is T3.1, still in review, so it
 must not be a hard dependency of any M1 screen criterion.
 Error body is the one envelope `{ error, message?, code? }` with
-`BAD_REQUEST`/`FORBIDDEN`/`NOT_FOUND`/`CONFLICT`/`INTERNAL` (`packages/contracts/src/errors.ts`).
+`BAD_REQUEST`/`FORBIDDEN`/`NOT_FOUND`/`CONFLICT`/`UNPROCESSABLE`/`INTERNAL` (`packages/contracts/src/errors.ts`).
 
 | UI need | endpoint | status | gap |
 |---|---|---|---|
 | create run | `POST /api/runs` → `RunDto` | exists (contract `CreateRunInput`) | `mock` not honoured (G10) |
 | list runs | `GET /api/runs` → `RunDto[]`, newest-first | exists | no filter/limit/cursor (G9) |
 | read one run | `GET /api/runs/:id` → `RunDto` / 404 envelope | exists | — |
-| cancel | `POST /api/runs/:id/cancel` | T3.2 (planned) | frozen (D2): `200` + authoritative `RunDto`; `404` unknown; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — never `204` |
+| cancel | `POST /api/runs/:id/cancel` | T3.2 | frozen (D2): `200` + authoritative `RunDto`; `404` unknown; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — never `204` |
 | live updates | WS event contract | T3.5 (planned) | M1 polls instead |
 | event timeline | `GET /api/runs/:id/events` | not planned | T3.9 proposal (needs a persisted event contract) |
 

@@ -58,20 +58,6 @@ export const CreateRunInputSchema = Schema.Struct({
 })
 export type CreateRunInput = typeof CreateRunInputSchema.Type
 
-/** Optional list narrowing: a status filter and a bounded page size. M1 sends
- *  neither (the web renders the full newest-first list and filters client-side,
- *  G9); they are the server-side surface T3.8 builds pagination on. There is no
- *  cursor yet — see `docs/api/RUNS.md`. */
-export const RUN_LIST_LIMIT_MAX = 100
-const RunListLimitSchema = Schema.Int.pipe(
-  Schema.check(Schema.makeFilter((limit: number) => limit >= 1 && limit <= RUN_LIST_LIMIT_MAX)),
-)
-export const RunListQuerySchema = Schema.Struct({
-  status: Schema.optional(RunStatusSchema),
-  limit: Schema.optional(RunListLimitSchema),
-})
-export type RunListQuery = typeof RunListQuerySchema.Type
-
 export const HealthSchema = Schema.Struct({
   ok: Schema.Literal(true),
   service: Schema.String,

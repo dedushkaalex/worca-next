@@ -47,17 +47,28 @@ export const invalidRequest = (message: string): ApiErrorBodyWithCode =>
 export const toApiError = (error: RunNotFound): ApiErrorBodyWithCode =>
   apiError(API_ERROR_CODES.notFound, "not found", `run '${error.id}' not found`)
 
-/** A refused lifecycle transition → 409. The message names only the status and
- *  event the client can act on, never internal state. */
+/** A refused lifecycle transition → 409. The message names only the status,
+ *  event and reason class the client can act on, never internal state. */
 export const toTransitionError = (input: {
   readonly id: RunId
   readonly status: RunStatus
   readonly event: RunEvent
+  readonly reason: "forbidden" | "timestamp"
 }): ApiErrorBodyWithCode =>
   apiError(
     API_ERROR_CODES.conflict,
     "conflict",
-    `run '${input.id}' cannot ${input.event} from status '${input.status}'`,
+    input.reason === "timestamp"
+      ? `run '${input.id}' cannot ${input.event}: the transition moves backwards in time`
+      : `run '${input.id}' cannot ${input.event} from status '${input.status}'`,
+  )
+
+/** The compare-and-set lost to another writer → 409 (retry with fresh state). */
+export const staleRunWrite = (id: RunId): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `run '${id}' changed while the request was applied — retry`,
   )
 
 /** A request the server understood but will not honour yet → 422. */

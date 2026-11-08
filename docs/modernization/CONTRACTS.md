@@ -65,7 +65,7 @@ Live-обновления: WebSocket-канал с событиями run/progre
 Ошибки: единая форма `{ error, message?, code? }` с HTTP-кодами 400/403/404/
 409/500. `error` — короткая человеческая фраза, `message` — необязательная
 деталь, `code` — стабильный машинный код из `API_ERROR_CODES` (`BAD_REQUEST`,
-`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `INTERNAL`); непойманный дефект → 500
+`FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE`, `INTERNAL`); непойманный дефект → 500
 `{ "error": "internal error", "code": "INTERNAL" }` без внутреннего текста.
 Реализация: `packages/contracts/src/errors.ts` + `apps/server/src/api/errors.ts`;
 baseline — `ui/server.mjs` и `ui/routes/**`.
