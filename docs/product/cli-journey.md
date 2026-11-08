@@ -27,7 +27,7 @@ binary name and the CLI contract in `docs/modernization/CONTRACTS.md` §1).
 | `worca runs show <id>` (legacy alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
 | `worca runs help` (also `worca runs --help`) | M1 | T4.2 |
 | `worca graph validate <file>` | M1 (new; proposed T4.7) | domain validator; T4.1 |
-| `worca logs/stop/pause/resume` | Epic 4, after M1 (cancel in M1 is the web action only) | T4.2 (control endpoints) |
+| `worca logs/stop/pause/resume` | Epic 4, after M1. The `worca stop` **verb** is not M1; the only M1 CLI cancel path is the `worca run` Ctrl-C handshake (§3.4) | T4.2 (control endpoints) |
 | `worca schedule`, `plugin`, `marketplace`, `models`, `workflow`, `script`, … | later epics | per TICKETS |
 
 Anything not in the table above must fail with exit `2` and a message naming the missing
@@ -477,7 +477,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-10 | `--tag` needs run tags/labels | exit `2`; not in M1 | **candidate T3.11** (run tags/labels) — to be evaluated in the follow-up docs PR |
 | G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
-| G-CLI-13 | no CLI cancel (`worca stop`) in M1 | M1 cancel is the web action (`/runs/:id`); `worca stop` lands with the rest of T4.2 after M1 | T4.2 |
+| G-CLI-13 | no `worca stop` **verb** in M1 | M1 cancel = the web action (`/runs/:id`) plus the `worca run` Ctrl-C handshake (§3.4); the `stop`/`pause`/`resume` verbs land with the rest of T4.2 after M1 | T4.2 |
 
 G-CLI-1 and G-CLI-2 (server lifecycle) have **no dedicated ticket on `main` today**: they
 are owned by **candidate T4.8** (`worca server` discovery/status/start hint, outside M1),

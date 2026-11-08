@@ -81,7 +81,7 @@ not an implementation choice.
   with no ticket on `main` yet must name a **candidate ticket** and the follow-up docs PR
   that will insert it (never `T4.x`/`T7.x` placeholders).
 
-## 5. Review and merge bar (process, unchanged from AGENTS.md)
+## 5. Review and merge bar (process: R1–R4 unchanged from AGENTS.md; R5 is new in this file)
 
 - [ ] **R1** `pnpm verify` green on the final head; `pnpm check:file` run on touched files.
 - [ ] **R2** `review-change` two-axis review (Standards + Spec) run by the ticket owner;
