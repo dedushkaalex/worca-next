@@ -70,7 +70,9 @@ It returns the **updated run**, not an empty acknowledgement:
     `{ "error": "conflict", "message": "run '<id>' cannot cancel from status '<status>'", "code": "CONFLICT" }`;
   - lost compare-and-set (another writer changed the run first):
     `{ "error": "conflict", "message": "run '<id>' changed while the request was applied — retry", "code": "CONFLICT" }` —
-    re-read the run and decide from its fresh state.
+    re-read the run and decide from its fresh state. Both cases share
+    `CONFLICT`; this **exact** retry message is the stable discriminator
+    (pinned by the server test and used by `docs/product/cli-journey.md`).
 - **404 NOT_FOUND** when the id does not exist.
 
 The cancel instant comes from the server clock; the client sends no body.
