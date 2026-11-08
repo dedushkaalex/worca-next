@@ -1,6 +1,7 @@
 import { CliError, Command } from "effect/cli"
 import { Effect } from "effect"
 import { resolveApiUrl } from "./api-url.ts"
+import { CliEnvironment } from "./environment.ts"
 import { UsageError } from "./errors.ts"
 import { ApiUrlFlag, JsonFlag } from "./flags.ts"
 import { fetchHealth, fetchIdentity } from "./http.ts"
@@ -19,7 +20,8 @@ const healthCommand = Command.make(
   {},
   Effect.fnUntraced(function* () {
     const json = yield* JsonFlag
-    const apiUrl = yield* resolveApiUrl(yield* ApiUrlFlag)
+    const env = yield* CliEnvironment
+    const apiUrl = yield* resolveApiUrl(yield* ApiUrlFlag, env)
     const health = yield* fetchHealth(apiUrl)
 
     yield* printHealth(health, apiUrl, json)
@@ -31,7 +33,8 @@ const identityCommand = Command.make(
   {},
   Effect.fnUntraced(function* () {
     const json = yield* JsonFlag
-    const apiUrl = yield* resolveApiUrl(yield* ApiUrlFlag)
+    const env = yield* CliEnvironment
+    const apiUrl = yield* resolveApiUrl(yield* ApiUrlFlag, env)
     const identity = yield* fetchIdentity(apiUrl)
 
     yield* printIdentity(identity, json)

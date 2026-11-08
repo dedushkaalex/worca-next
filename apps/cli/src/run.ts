@@ -2,7 +2,7 @@ import { Command } from "effect/cli"
 import { Console, Effect, Predicate } from "effect"
 import type { HttpClient } from "effect/http"
 import { CLI_VERSION } from "./version.ts"
-import { EXIT_CODES, exitCodeOf, type ExitCode } from "./exit-codes.ts"
+import { EXIT_CODES, exitCodeOf, tagOf, type ExitCode } from "./exit-codes.ts"
 
 const PRINTED_ERROR_TAGS: ReadonlySet<string> = new Set([
   "UsageError",
@@ -11,16 +11,6 @@ const PRINTED_ERROR_TAGS: ReadonlySet<string> = new Set([
   "ServerResponseError",
   "ContractViolationError",
 ])
-
-const tagOf = (error: unknown): string | undefined => {
-  if (!Predicate.isObject(error)) {
-    return undefined
-  }
-
-  const tag = error["_tag"]
-
-  return typeof tag === "string" ? tag : undefined
-}
 
 /** Only the CLI's own typed failures are printed here: `effect/cli` already
  *  rendered parse/validation errors and its help output. */

@@ -21,7 +21,7 @@ export const EXIT_CODES = Object.freeze({
 
 export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES]
 
-const tagOf = (error: unknown): string | undefined => {
+export const tagOf = (error: unknown): string | undefined => {
   if (!Predicate.isObject(error)) {
     return undefined
   }

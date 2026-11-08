@@ -15,6 +15,7 @@ import type { HttpClientRequest } from "effect/http"
 import { ChildProcessSpawner } from "effect/process"
 import { TestConsole } from "effect/testing"
 import { rootCommand } from "../command.ts"
+import { CliEnvironment, type CliEnvironmentValue } from "../environment.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
 import { runCli } from "../run.ts"
 import { CLI_VERSION } from "../version.ts"
@@ -82,7 +83,17 @@ const responseFor = (
 /** Run the real command tree against a mocked `HttpClient` (never the network).
  *  The console is a fresh `TestConsole` per run, so captured output never leaks
  *  between cases. */
-const runCase = (args: ReadonlyArray<string>, routes: Routes = emptyRoutes) =>
+interface CaseOptions {
+  readonly env?: CliEnvironmentValue
+}
+
+const emptyEnv: CliEnvironmentValue = {}
+
+const runCase = (
+  args: ReadonlyArray<string>,
+  routes: Routes = emptyRoutes,
+  options: CaseOptions = {},
+) =>
   Effect.gen(function* () {
     const requests = yield* Ref.make<ReadonlyArray<string>>([])
     const client = HttpClient.make((request, url) =>
@@ -99,6 +110,7 @@ const runCase = (args: ReadonlyArray<string>, routes: Routes = emptyRoutes) =>
     const run = runCli(rootCommand, args).pipe(
       Effect.provideService(HttpClient.HttpClient, client),
       Effect.provideService(Console.Console, testConsole),
+      Effect.provideService(CliEnvironment, options.env ?? emptyEnv),
     )
     const code = yield* run
     const stdout = (yield* testConsole.logLines).filter(
@@ -123,26 +135,6 @@ const IDENTITY: Route = {
   status: 200,
   body: { instanceId: "instance-0001", service: "worca-next", version: "0.0.0" },
 }
-
-const withEnv = <A, E, R>(value: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R> =>
-  Effect.acquireUseRelease(
-    Effect.sync(() => {
-      const previous = process.env["WORCA_API_URL"]
-      process.env["WORCA_API_URL"] = value
-
-      return previous
-    }),
-    () => effect,
-    (previous) =>
-      Effect.sync(() => {
-        if (previous === undefined) {
-          delete process.env["WORCA_API_URL"]
-          return
-        }
-
-        process.env["WORCA_API_URL"] = previous
-      }),
-  )
 
 layer(TestEnv)("worca CLI skeleton", (it) => {
   it.effect("prints the version from the package manifest", () =>
@@ -218,11 +210,12 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
 
   it.effect("--api-url overrides the default and wins over WORCA_API_URL", () =>
     Effect.gen(function* () {
-      const result = yield* withEnv(
-        "http://127.0.0.1:7777",
-        runCase(["health", "--api-url", "http://127.0.0.1:9999"], {
+      const result = yield* runCase(
+        ["health", "--api-url", "http://127.0.0.1:9999"],
+        {
           "/api/health": HEALTH,
-        }),
+        },
+        { env: { WORCA_API_URL: "http://127.0.0.1:7777" } },
       )
 
       assert.strictEqual(result.code, EXIT_CODES.success)
@@ -232,9 +225,12 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
 
   it.effect("WORCA_API_URL is used when no flag is given", () =>
     Effect.gen(function* () {
-      const result = yield* withEnv(
-        "http://127.0.0.1:7777/",
-        runCase(["health"], { "/api/health": HEALTH }),
+      const result = yield* runCase(
+        ["health"],
+        { "/api/health": HEALTH },
+        {
+          env: { WORCA_API_URL: "http://127.0.0.1:7777/" },
+        },
       )
 
       assert.strictEqual(result.code, EXIT_CODES.success)
@@ -269,7 +265,13 @@ layer(TestEnv)("worca CLI skeleton", (it) => {
 
   it.effect("an invalid WORCA_API_URL is a usage error BEFORE any request", () =>
     Effect.gen(function* () {
-      const result = yield* withEnv("ftp://nope", runCase(["health"], { "/api/health": HEALTH }))
+      const result = yield* runCase(
+        ["health"],
+        { "/api/health": HEALTH },
+        {
+          env: { WORCA_API_URL: "ftp://nope" },
+        },
+      )
 
       assert.strictEqual(result.code, EXIT_CODES.usage)
       assert.deepStrictEqual(result.requests, [])
