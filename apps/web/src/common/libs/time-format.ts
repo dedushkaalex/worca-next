@@ -11,7 +11,12 @@ const monthDayYear = new Intl.DateTimeFormat("en", {
 })
 
 const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
-const clock = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false })
+
+const clock = new Intl.DateTimeFormat("en", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+})
 
 /** Relative time in the list/detail copy: `just now`, `2 min ago`, `3h ago`,
  *  then a calendar date (`Sep 12`, `Sep 12, 2025`). Values from the future read

@@ -149,13 +149,32 @@ describe("cancelRun", () => {
 })
 
 describe("pollRun terminal safety", () => {
-  it("never advances a failed or cancelled run", () => {
-    const [failed, cancelled] = seedRuns([
-      { prompt: "Failed", status: "failed" },
-      { prompt: "Cancelled", status: "cancelled" },
-    ])
+  it("finishes a working run only inside the window, then never touches it again", () => {
+    const [run] = seedRuns([{ prompt: "Working", status: "working" }])
+    const id = seedId(run)
 
+    expect(pollRun(id)?.status).toBe("working")
+
+    setToggles({ pollWindowMs: 0 })
+
+    expect(pollRun(id)?.status).toBe("done")
+    expect(pollRun(id)?.status).toBe("done")
+  })
+
+  it("never advances a failed or cancelled run", () => {
+    const [working, failed] = seedRuns([
+      { prompt: "Working", status: "working" },
+      { prompt: "Failed", status: "failed" },
+    ])
+    const cancelled = cancelRun(seedId(working))
+
+    if (!cancelled.ok) {
+      throw new Error("expected cancel to succeed")
+    }
+
+    setToggles({ pollWindowMs: 0 })
+
+    expect(pollRun(cancelled.run.id)?.status).toBe("cancelled")
     expect(pollRun(seedId(failed))?.status).toBe("failed")
-    expect(pollRun(seedId(cancelled))?.status).toBe("cancelled")
   })
 })
