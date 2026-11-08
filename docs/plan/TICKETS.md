@@ -213,7 +213,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
-**T2.3 — in progress:** миграция `0005_create_workflows` — UUID PK,
+**T2.3 — in review:** миграция `0005_create_workflows` — UUID PK,
 `project_id` FK→`projects` `ON DELETE CASCADE`, `name`, канонический
 `GraphTemplate` в JSONB, `created_at`/`updated_at TIMESTAMPTZ`, `UNIQUE
  (project_id, name)`, индекс `(project_id, created_at, id)` для списка;

@@ -61,11 +61,12 @@ both layers return the same canonical document; a shape violation is the mapped
   so the repository cannot write a row its own read schema rejects. Label length
   and format stay the API/domain rules (the same split as `runs.prompt`).
 - `workflows_times_ordered` — `CHECK (updated_at >= created_at)`: a row never
-  claims to have been modified before it existed. The repository validates the
-  input order pre-write (insert vs its `created_at`, update vs the stored row's
-  `created_at`) and maps a DB CHECK failure back to the same typed `kind:
-  "times"` error; monotonicity relative to the previous `updated_at` (If-Match /
-  CAS) is T3.4's work, not a DB invariant here.
+  claims to have been modified before it existed. Insert validates the order
+  pre-write on both layers; `memoryUpdate` compares against the stored row's
+  `created_at`, while the SQL `UPDATE` leaves that baseline to this CHECK and
+  maps the violation back to the same typed `kind: "times"` error
+  (`mapWorkflowSqlError`). Monotonicity relative to the previous `updated_at`
+  (If-Match / CAS) is T3.4's work, not a DB invariant here.
 
 ## Index
 
