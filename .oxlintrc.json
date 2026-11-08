@@ -143,23 +143,6 @@
       }
     },
     {
-      "files": [
-        "scripts/**/*.{js,mjs}",
-        "tools/**/*.{js,mjs,ts}",
-        "apps/web/scripts/**/*.{js,mjs}"
-      ],
-      "rules": {
-        "typescript/no-unsafe-member-access": "off",
-        "typescript/no-unsafe-call": "off",
-        "typescript/no-unsafe-assignment": "off",
-        "typescript/no-unsafe-return": "off",
-        "typescript/no-unsafe-argument": "off",
-        "typescript/strict-boolean-expressions": "off",
-        "typescript/strict-void-return": "off",
-        "no-console": "off"
-      }
-    },
-    {
       "files": ["packages/domain/src/**/*.ts"],
       "rules": {
         "no-restricted-imports": [
@@ -338,7 +321,7 @@
       }
     },
     {
-      "files": ["apps/web/src/common/ui/**/*.{ts,tsx}"],
+      "files": ["apps/web/src/common/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
           "error",
@@ -374,6 +357,14 @@
               {
                 "group": ["@/app/**", "@/app"],
                 "message": "Only the app layer composes app code; inside app/ use relative imports."
+              },
+              {
+                "group": ["@/modules/**", "@/modules"],
+                "message": "common must not depend on modules; use IoC (interface in common, implementation wired in app)."
+              },
+              {
+                "group": ["@/pages/**", "@/pages"],
+                "message": "common must not depend on pages."
               },
               {
                 "group": ["@/common/config/**", "@/common/config"],
@@ -605,16 +596,33 @@
       }
     },
     {
-      "files": ["apps/web/src/common/ui/**/*.tsx"],
+      "files": ["apps/web/src/common/ui/button.tsx"],
+      "plugins": ["react"],
       "rules": {
         "react/button-has-type": "off"
-      },
-      "plugins": ["react"]
+      }
     },
     {
       "files": ["apps/web/src/app/main.tsx", "apps/web/vitest.setup.ts"],
       "rules": {
         "import/no-unassigned-import": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/**/*.{js,mjs}",
+        "tools/**/*.{js,mjs,ts}",
+        "apps/web/scripts/**/*.{js,mjs}"
+      ],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "no-console": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/strict-void-return": "off"
       }
     }
   ]

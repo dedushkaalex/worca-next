@@ -11,26 +11,26 @@ const describeError = (error: unknown): string => {
   return error instanceof Error ? error.message : "Unexpected application error"
 }
 
-/** Router-level error boundary. It is a plain component because React Router
- *  renders it as a route `errorElement`, so no class component is needed. */
+/** Error content for failures raised below the layout. React Router renders it
+ *  through the nested pathless route's `errorElement`, so the app shell
+ *  (header, navigation, skip link) stays in place. */
 export const AppErrorPage = () => {
   const error = useRouteError()
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 py-16">
-      <ErrorState
-        title="Something went wrong"
-        description={describeError(error)}
-        action={
-          <Button
-            onClick={() => {
-              window.location.assign(ROUTES.runs)
-            }}
-          >
-            Back to runs
-          </Button>
-        }
-      />
-    </main>
+    <ErrorState
+      headingLevel="h1"
+      title="Something went wrong"
+      description={describeError(error)}
+      action={
+        <Button
+          onClick={() => {
+            window.location.assign(ROUTES.runs)
+          }}
+        >
+          Back to runs
+        </Button>
+      }
+    />
   )
 }

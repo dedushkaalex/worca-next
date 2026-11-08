@@ -1,8 +1,8 @@
 /** Client-side run model. Deliberately independent from the wire DTO in
  *  `@worca-next/contracts`: the UI must not break when the server shape
- *  changes. `modules/runs/model/to-run.ts` is the only translator. */
+ *  changes. `modules/runs/to-run.ts` is the only translator. */
 
-export const RUN_STATUSES = Object.freeze([
+export const RUN_STATUSES = [
   "waiting",
   "starting",
   "working",
@@ -12,7 +12,7 @@ export const RUN_STATUSES = Object.freeze([
   "done",
   "failed",
   "cancelled",
-] as const)
+] as const
 
 export type RunStatus = (typeof RUN_STATUSES)[number]
 

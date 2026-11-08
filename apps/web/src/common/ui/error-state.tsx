@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { createElement, type ReactNode } from "react"
 import { cn } from "@/common/libs/cn"
 
 export type ErrorStateProps = {
@@ -6,11 +6,19 @@ export type ErrorStateProps = {
   readonly description?: string
   readonly action?: ReactNode
   readonly className?: string
+  /** `h1` when the error replaces page content; `h2` inside an existing page. */
+  readonly headingLevel?: "h1" | "h2"
 }
 
 /** Error panel announced to assistive technology. The caller supplies the
  *  recovery action, so a retry or a navigation stays in the owning layer. */
-export const ErrorState = ({ title, description, action, className }: ErrorStateProps) => (
+export const ErrorState = ({
+  title,
+  description,
+  action,
+  className,
+  headingLevel = "h2",
+}: ErrorStateProps) => (
   <div
     role="alert"
     className={cn(
@@ -18,7 +26,7 @@ export const ErrorState = ({ title, description, action, className }: ErrorState
       className,
     )}
   >
-    <h2 className="text-base font-semibold text-foreground">{title}</h2>
+    {createElement(headingLevel, { className: "text-base font-semibold text-foreground" }, title)}
     {description === undefined ? null : (
       <p className="text-sm text-muted-foreground">{description}</p>
     )}

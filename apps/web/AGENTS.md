@@ -74,7 +74,7 @@ pnpm dev:web          # vite dev server, port 5175 (from repo root)
 pnpm typecheck:web
 pnpm test:web         # vitest + RTL + architecture check
 pnpm build:web
-pnpm e2e:web          # playwright, API mocked with page.route
+pnpm e2e:web          # playwright, API mocked with page.route (CI job web-e2e)
 pnpm check:file apps/web/src/... # format + lint the file you touched
 ```
 

@@ -1,7 +1,7 @@
 import { Badge, type BadgeVariant } from "@/common/ui/badge"
 import type { RunStatus } from "./run"
 
-const STATUS_LABEL: Readonly<Record<RunStatus, string>> = Object.freeze({
+const STATUS_LABEL: Readonly<Record<RunStatus, string>> = {
   waiting: "Waiting",
   starting: "Starting",
   working: "Working",
@@ -11,9 +11,9 @@ const STATUS_LABEL: Readonly<Record<RunStatus, string>> = Object.freeze({
   done: "Done",
   failed: "Failed",
   cancelled: "Cancelled",
-})
+}
 
-const STATUS_VARIANT: Readonly<Record<RunStatus, BadgeVariant>> = Object.freeze({
+const STATUS_VARIANT: Readonly<Record<RunStatus, BadgeVariant>> = {
   waiting: "outline",
   starting: "default",
   working: "default",
@@ -23,7 +23,7 @@ const STATUS_VARIANT: Readonly<Record<RunStatus, BadgeVariant>> = Object.freeze(
   done: "success",
   failed: "destructive",
   cancelled: "outline",
-})
+}
 
 /** Maps the client run status to a human label and a token-based colour.
  *  The mapping lives next to the run UI, not in `common/ui`. */

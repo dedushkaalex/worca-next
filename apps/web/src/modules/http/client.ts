@@ -7,7 +7,6 @@ import { getWebEnv } from "@/common/config/env"
  *  server (network error, abort aside). Decode failures surface as the
  *  Effect Schema error, so bad payloads are never silently trusted. */
 export class HttpError extends Error {
-  readonly _tag = "HttpError"
   readonly status: number
 
   constructor(status: number, message: string, options?: ErrorOptions) {
@@ -17,7 +16,7 @@ export class HttpError extends Error {
   }
 }
 
-const REQUEST_HEADERS = Object.freeze({ accept: "application/json" })
+const REQUEST_HEADERS = { accept: "application/json" } as const
 
 /** The contract schemas describe the in-memory shape, so the wire payload
  *  goes through the canonical JSON codec: it turns ISO date strings back into
@@ -52,8 +51,8 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
   return response.json()
 }
 
-/** Lists runs. The payload is decoded with the shared contract schema, so the
- *  UI only ever renders `RunDto` values. */
+/** Lists runs. The payload is decoded with the shared contract schema at this
+ *  boundary; `modules/runs` then maps the DTOs to its client model. */
 export const fetchRuns = async (options?: {
   readonly signal?: AbortSignal
 }): Promise<ReadonlyArray<RunDto>> => decodeRuns(await requestJson("/runs", options?.signal))

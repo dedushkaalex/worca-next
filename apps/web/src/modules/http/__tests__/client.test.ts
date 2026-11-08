@@ -65,7 +65,7 @@ describe("fetchRuns", () => {
   it("rejects a payload that does not match the contract", async () => {
     mockFetch().mockResolvedValue(jsonResponse([{ prompt: "missing everything else" }]))
 
-    await expect(fetchRuns()).rejects.toThrow()
+    await expect(fetchRuns()).rejects.toBeInstanceOf(Schema.SchemaError)
   })
 
   it("maps a non-2xx response to HttpError with its status", async () => {

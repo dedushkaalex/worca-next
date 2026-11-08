@@ -11,20 +11,33 @@ import { fileURLToPath } from "node:url"
 
 const WEB_ROOT = fileURLToPath(new URL("..", import.meta.url))
 const REPO_ROOT = join(WEB_ROOT, "..", "..")
-const FIXTURE_ROOT = join(WEB_ROOT, "src", "pages", "__architecture_check__")
+const SRC_ROOT = join(WEB_ROOT, "src")
 const EFFECT_TSGO = join(REPO_ROOT, "node_modules", ".bin", "effect-tsgo")
 
-const COMPONENT_CASE = `import { useState } from "react"
-
-export function LegacyComponent() {
-  const [value] = useState(0)
-  return <div>{value}</div>
+const COMPONENT_CASE = `export function C() {
+  return <div>legacy</div>
 }
 `
 
-const FC_CASE = `import type { FC } from "react"
+const FC_CASE = `import type * as React from "react"
 
-export const TypedComponent: FC = () => <div>typed</div>
+export const C: React.FC = () => <div>typed</div>
+`
+
+const CLASS_COMPONENT_CASE = `import { Component } from "react"
+
+export class C extends Component {
+  render() {
+    return <div>class</div>
+  }
+}
+`
+
+const FORWARD_REF_CASE = `import { forwardRef } from "react"
+
+export const C = forwardRef<HTMLButtonElement, object>((props, ref) => (
+  <button ref={ref} type="button" {...props} />
+))
 `
 
 const DEEP_MODULE_IMPORT_CASE = `import { RunCard } from "@/modules/runs/ui/RunCard"
@@ -42,6 +55,11 @@ const RELATIVE_PARENT_IMPORT_CASE = `import { ROUTES } from "../runs/RunsPage"
 export const route = ROUTES
 `
 
+const COMMON_MODULE_IMPORT_CASE = `import { RunsView } from "@/modules/runs"
+
+export const view = RunsView
+`
+
 const FETCH_OUTSIDE_HTTP_CASE = `export const load = async (): Promise<unknown> => fetch("/api/runs")
 `
 
@@ -56,10 +74,22 @@ const FAILING_CASES = [
     expected: ["react/function-component-definition"],
   },
   {
-    name: "FC type alias",
+    name: "React.FC type alias",
     file: "typed-component.tsx",
     source: FC_CASE,
-    expected: ["no-restricted-imports", "typescript/no-restricted-types"],
+    expected: ["typescript/no-restricted-types"],
+  },
+  {
+    name: "class component",
+    file: "class-component.tsx",
+    source: CLASS_COMPONENT_CASE,
+    expected: ["react/prefer-function-component"],
+  },
+  {
+    name: "forwardRef import",
+    file: "forward-ref.tsx",
+    source: FORWARD_REF_CASE,
+    expected: ["no-restricted-imports"],
   },
   {
     name: "deep module import",
@@ -78,6 +108,13 @@ const FAILING_CASES = [
     file: "fetch-outside-http.ts",
     source: FETCH_OUTSIDE_HTTP_CASE,
     expected: ["no-restricted-globals"],
+  },
+  {
+    name: "common importing a module",
+    dir: "common/libs",
+    file: "module-import.ts",
+    source: COMMON_MODULE_IMPORT_CASE,
+    expected: ["no-restricted-imports"],
   },
 ]
 
@@ -116,10 +153,13 @@ const lintFixture = (file) => {
   }))
 }
 
-const writeFixture = (file, source) => {
-  const path = join(FIXTURE_ROOT, file)
+const fixturePath = (testCase) =>
+  join(SRC_ROOT, testCase.dir ?? "pages", "__architecture_check__", testCase.file)
+
+const writeFixture = (testCase) => {
+  const path = fixturePath(testCase)
   mkdirSync(dirname(path), { recursive: true })
-  writeFileSync(path, source)
+  writeFileSync(path, testCase.source)
 
   return path
 }
@@ -128,7 +168,7 @@ const failures = []
 
 try {
   for (const testCase of FAILING_CASES) {
-    const diagnostics = lintFixture(writeFixture(testCase.file, testCase.source))
+    const diagnostics = lintFixture(writeFixture(testCase))
     const codes = diagnostics.map((diagnostic) => diagnostic.code)
 
     const matched = testCase.expected.filter((expected) =>
@@ -149,7 +189,7 @@ try {
   }
 
   for (const testCase of ALLOWED_CASES) {
-    const diagnostics = lintFixture(writeFixture(testCase.file, testCase.source))
+    const diagnostics = lintFixture(writeFixture(testCase))
     const codes = diagnostics.map((diagnostic) => diagnostic.code)
 
     if (codes.includes("no-restricted-imports")) {
@@ -160,7 +200,9 @@ try {
     console.log(`ok: ${testCase.name} is allowed`)
   }
 } finally {
-  rmSync(FIXTURE_ROOT, { recursive: true, force: true })
+  for (const testCase of [...FAILING_CASES, ...ALLOWED_CASES]) {
+    rmSync(dirname(fixturePath(testCase)), { recursive: true, force: true })
+  }
 }
 
 if (failures.length > 0) {

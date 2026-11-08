@@ -87,6 +87,11 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 - `react/button-has-type`, `react/jsx-pascal-case`, `react/self-closing-comp`,
   `react/jsx-boolean-value` — error; `react/react-in-jsx-scope` — off
   (`jsx: react-jsx`).
+- Naming: компоненты — `PascalCase` (`RunCard`), функции/хуки —
+  `camelCase` (`useRuns`, `toRun`), константы — `UPPER_SNAKE` только для
+  истинно глобальных (в остальном `camelCase`), файлы — `kebab-case.tsx`
+  (`run-card.tsx`) либо имя компонента файлом (`RunCard.tsx`) для компонентов;
+  props-тип — `<Component>Props`.
 - Props: named type alias при >1 поле, поля `readonly`; колбэки — `onX`;
   children — `ReactNode`. Дефолты — в деструктуризации, не `defaultProps`.
 - Default export запрещён, кроме будущих lazy-роутов, где его требует
@@ -183,6 +188,9 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 - Границы ошибок — route-level `errorElement` в `app/router.tsx`
   (`AppErrorPage`, обычная функция). Классы не нужны: React Router рендерит
   `errorElement` сам; `react/prefer-function-component` не отключаем.
+- Ошибки ниже layout ловит вложенный pathless-route, чтобы shell (header/nav/
+  skip-link) оставался на месте; падение самого layout обрабатывает
+  `AppShellErrorPage` со своим `<main id="main">`.
 - Ошибка показывается через `common/ui/error-state` с действием восстановления
   (retry/back). Стек и внутренние детали не показываем.
 - Suspense: использовать по мере появления lazy-роутов; fallback — на уровне
@@ -228,7 +236,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
   подмену `fetch` в компонентных тестах; сам `modules/http` тестируется
   отдельно с моком глобального `fetch`.
 - Playwright (`e2e/`): один-два smoke-сценария на маршрут, API замокан
-  `page.route`; проверяем заголовки, landmarks, переходы, состояния.
+  `page.route`; проверяем заголовки, landmarks, переходы, состояния. CI-джоба
+  `web-e2e` ставит Chromium и гоняет `pnpm e2e:web`.
 - `pnpm test:web` дополнительно прогоняет `test:architecture`: фикстуры
   доказывают, что линтер реально ловит `function C()`, `FC`, глубокий импорт,
   `../`, `fetch` вне `modules/http`.
@@ -245,6 +254,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
   `complexity`, `max-depth`, `max-params`, `max-statements`,
   `max-nested-callbacks`).
 - `typescript/no-explicit-any`, `no-non-null-assertion` — error.
+- `Object.freeze` для констант не используем: readonly-тип + `as const` дают
+  тот же контракт без лишнего шума (`ROUTES = { ... } as const`).
 - Ноль warning'ов (`scripts/lint-gate.mjs`); allowlist только для
   `effecttsgo(unstable-api-usage)`.
 - Формат — oxfmt; после правки `pnpm check:file <path>`.
@@ -266,6 +277,12 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 | a11y | `jsx-a11y/*` |
 | токены/утилиты | review + `common/ui` rules выше |
 | ACL, состояние, тест-качество | review (Spec/Standards) |
+
+`no-restricted-imports` продублирован по слоям: oxlint не наследует настройки
+правила между overrides, поэтому у `common`, `modules`, `pages` и
+`common/config` свои полные списки. При изменении паттернов обнови все копии
+(инвариант проверяется `test:architecture` для ключевых границ); follow-up —
+структурный плагин.
 
 ## 17. Follow-up (не в T6.1)
 

@@ -4,17 +4,25 @@ import { NotFoundPage } from "@/pages/not-found/NotFoundPage"
 import { RunsPage } from "@/pages/runs/RunsPage"
 import { AppErrorPage } from "./AppErrorPage"
 import { AppLayout } from "./AppLayout"
+import { AppShellErrorPage } from "./AppShellErrorPage"
 
 /** Single route table. Pages stay thin; layout and error handling are app
- *  concerns, so they are declared once here. */
+ *  concerns, so they are declared once here. The nested pathless route keeps
+ *  page errors inside the shell: only a broken layout falls back to
+ *  `AppShellErrorPage`. */
 export const router = createBrowserRouter([
   {
     element: <AppLayout />,
-    errorElement: <AppErrorPage />,
+    errorElement: <AppShellErrorPage />,
     children: [
-      { index: true, element: <Navigate to={ROUTES.runs} replace /> },
-      { path: "runs", element: <RunsPage /> },
-      { path: "*", element: <NotFoundPage /> },
+      {
+        errorElement: <AppErrorPage />,
+        children: [
+          { index: true, element: <Navigate to={ROUTES.runs} replace /> },
+          { path: "runs", element: <RunsPage /> },
+          { path: "*", element: <NotFoundPage /> },
+        ],
+      },
     ],
   },
 ])

@@ -23,6 +23,27 @@ test("redirects to /runs and renders mocked runs", async ({ page }) => {
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
 })
 
+test("skip link is keyboard reachable and retry works from the keyboard", async ({ page }) => {
+  let calls = 0
+
+  await page.route("**/api/runs", (route) => {
+    calls += 1
+
+    return calls === 1
+      ? route.fulfill({ status: 500, json: { error: "boom" } })
+      : route.fulfill({ json: [runFixture] })
+  })
+
+  await page.goto("/runs")
+  await page.keyboard.press("Tab")
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused()
+
+  await expect(page.getByRole("alert")).toContainText("Could not load runs")
+  await page.getByRole("button", { name: "Try again" }).focus()
+  await page.keyboard.press("Enter")
+  await expect(page.getByText("Fix the flaky test")).toBeVisible()
+})
+
 test("shows the empty state when the API has no runs", async ({ page }) => {
   await page.route("**/api/runs", (route) => route.fulfill({ json: [] }))
 
