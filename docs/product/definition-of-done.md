@@ -14,25 +14,25 @@ not an implementation choice.
 
 ## 1. Functional bar (always)
 
-- [ ] **D1 — Acceptance criteria are traceable.** Each acceptance criterion from the
+- [ ] **DoD-1 — Acceptance criteria are traceable.** Each acceptance criterion from the
   ticket (and from `docs/product/runs-experience.md` / `cli-journey.md` when the ticket is
   listed in their traceability tables) is checked off in the PR with one line of evidence:
   a test name, a screenshot, a command transcript, or a golden file.
-- [ ] **D2 — Behaviour is tested at the user boundary.** API tickets test the HTTP
+- [ ] **DoD-2 — Behaviour is tested at the user boundary.** API tickets test the HTTP
   request/response (status, body, headers, envelope); CLI tickets assert stdout, stderr,
   exit code and side effects; UI tickets assert the rendered state and the interaction, not
   implementation internals.
-- [ ] **D3 — No invented contract.** Every field the surface renders/serialises exists in
+- [ ] **DoD-3 — No invented contract.** Every field the surface renders/serialises exists in
   `packages/contracts` (or the ticket adds it deliberately, with a contract change and a
   decision note). Gaps are listed, not filled with placeholder data.
-- [ ] **D4 — States are real.** For every new screen or command, the empty, loading,
+- [ ] **DoD-4 — States are real.** For every new screen or command, the empty, loading,
   error and partial/stale states exist and are each covered by a test where the surface has
   them (`runs-experience.md` §6.2 matrix; CLI error/exit table in `cli-journey.md` §2.2).
-- [ ] **D5 — Error path is the contract's error path.** The unified envelope
+- [ ] **DoD-5 — Error path is the contract's error path.** The unified envelope
   (`{ error, message?, code? }`) is decoded and handled per code where the product spec
   says behaviour differs (`404` → not-found state, `409` → refetch + notice, `400` →
   inline); no raw status text, stack or internal detail reaches the person.
-- [ ] **D6 — Regression is guarded.** A bug fix reproduces the failure in a test first;
+- [ ] **DoD-6 — Regression is guarded.** A bug fix reproduces the failure in a test first;
   a new behaviour has at least one negative case (what must *not* appear/execute).
 
 ## 2. Interaction and accessibility bar (UI tickets)

@@ -148,7 +148,7 @@ Run 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11 created
 
 Failure prints the final status and a one-line reason from the envelope (when the API
 supplied one) to stderr, e.g.
-`worca: run 3f2a91c4 failed (500 INTERNAL) — see: worca runs show 3f2a91c4`.
+`worca: run 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11 failed (500 INTERNAL) — see: worca runs show 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11`.
 
 | outcome | exit | stdout |
 |---|---|---|
@@ -468,4 +468,4 @@ are candidates for the same follow-up docs PR that inserts the seven proposed ti
 | AC-VAL-1…AC-VAL-7 | `GraphTemplate`, `ValidationResult`, `Issue` | `validateGraph` (in-process; no endpoint) | T4.7 |
 
 Every AC in this file is therefore backed by a contract shape and an owning ticket, which
-is what `docs/product/definition-of-done.md` D1 asks for.
+is what `docs/product/definition-of-done.md` DoD-1 asks for.
