@@ -48,7 +48,7 @@ cannot move a run illegally:
 | `starting` | `status: working`, `progress` | `progress` | `working` |
 | `working` | `progress` | `progress` | `working` |
 | `working` | `done: done` | `finish` | `done` |
-| `working` | `done: failed` | `fail` | `failed` |
+| `starting` or `working` | `done: failed` | `fail` | `failed` |
 | `waiting` or any live status | `done: cancelled` | `cancel` | `cancelled` |
 | any | `log`, `artifact` | — | unchanged |
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { engineSelectionFor } from "../selection.ts"
 
 describe("engine selection (D5)", () => {
