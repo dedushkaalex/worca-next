@@ -376,7 +376,7 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
-**T5.1b-1 — in review:** execution seam: `ExecutionBackend` port
+**T5.1b-1 — in review (PR #35):** execution seam: `ExecutionBackend` port
 (`start`/`signal`/`cancel`, idempotent, backend-neutral), in-process backend that
 claims `waiting→starting` through the single `RunStatusWriter` and folds the mock
 engine stream into `run_events`; single-writer CAS + projection events
@@ -407,7 +407,7 @@ web **32**.
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
-| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **in review** |
+| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **in review (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
