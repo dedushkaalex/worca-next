@@ -299,6 +299,10 @@
               {
                 "group": ["axios", "ky", "node-fetch", "got", "superagent"],
                 "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
               }
             ]
           }
@@ -391,6 +395,10 @@
               {
                 "group": ["axios", "ky", "node-fetch", "got", "superagent"],
                 "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
               }
             ]
           }
@@ -508,6 +516,10 @@
               {
                 "group": ["axios", "ky", "node-fetch", "got", "superagent"],
                 "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
               }
             ]
           }
@@ -577,6 +589,10 @@
               {
                 "group": ["axios", "ky", "node-fetch", "got", "superagent"],
                 "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
               }
             ]
           }
@@ -590,7 +606,7 @@
       }
     },
     {
-      "files": ["apps/web/src/**/__tests__/**/*.{ts,tsx}", "apps/web/src/**/*.test.{ts,tsx}"],
+      "files": ["apps/web/**/__tests__/**/*.{ts,tsx}", "apps/web/**/*.test.{ts,tsx}"],
       "rules": {
         "import/no-relative-parent-imports": "off"
       }
@@ -623,6 +639,23 @@
         "no-console": "off",
         "typescript/strict-boolean-expressions": "off",
         "typescript/strict-void-return": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/web/mock/**/*.ts",
+        "apps/web/mock-server.config.ts",
+        "apps/web/e2e/**/*.ts",
+        "apps/web/playwright.config.ts"
+      ],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "no-restricted-imports": "off",
+        "import/no-relative-parent-imports": "off"
       }
     }
   ]

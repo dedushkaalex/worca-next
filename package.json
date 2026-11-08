@@ -30,6 +30,7 @@
     "cli": "node --experimental-strip-types apps/cli/src/main.ts",
     "build:cli": "pnpm --filter @worca-next/cli build",
     "e2e:web": "pnpm --filter @worca-next/web e2e",
+    "mock:web": "pnpm --filter @worca-next/web mock:server",
     "test:cli": "vitest run apps/cli"
   },
   "dependencies": {
