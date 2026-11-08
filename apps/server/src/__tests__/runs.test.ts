@@ -88,6 +88,15 @@ const jsonOf = <A>(response: Response, decode: (input: string) => A): Effect.Eff
 const envelopeOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   jsonOf(response, decodeEnvelope)
 
+const sortedStrings = (values: ReadonlyArray<string>): string[] =>
+  [...values].toSorted((left, right) => (left < right ? -1 : 1))
+
+const allWaiting = (runs: ReadonlyArray<{ readonly status: string }>): boolean =>
+  runs.every((run) => run.status === "waiting")
+
+const promptsOf = (runs: ReadonlyArray<{ readonly prompt: string }>): string[] =>
+  runs.map((run) => run.prompt)
+
 const createRun = (
   handler: (request: Request) => Promise<Response>,
   body: unknown,
@@ -149,6 +158,22 @@ layer(TestLayer)("runs endpoints", (test) => {
         message: "payload did not decode",
         code: "BAD_REQUEST",
       })
+    }),
+  )
+
+  test.effect("lists every created run with its full DTO payload", () =>
+    Effect.gen(function* () {
+      const app = yield* scopedApp
+
+      for (const prompt of ["first", "second"]) {
+        yield* createRun(app.handler, { prompt })
+      }
+
+      const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
+
+      assert.strictEqual(listed.length, 2)
+      assert.deepStrictEqual(sortedStrings(promptsOf(listed)), ["first", "second"])
+      assert.isTrue(allWaiting(listed))
     }),
   )
 
