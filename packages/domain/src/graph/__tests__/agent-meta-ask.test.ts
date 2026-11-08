@@ -73,6 +73,26 @@ describe("normalizeAskBlock block limits", () => {
     })
   })
 
+  it("never throws when a block getter throws while measuring limits", () => {
+    const throwing = {
+      forms: {},
+      get boom(): unknown {
+        throw new Error("boom")
+      },
+    }
+
+    expect(normalizeAskBlock(throwing).dropped).toEqual([
+      { id: "*", reason: '"ask" is not JSON-serializable' },
+    ])
+  })
+
+  it("never throws on a block JSON cannot serialize", () => {
+    expect(() => normalizeAskBlock({ forms: {}, big: 1n })).not.toThrow()
+    expect(normalizeAskBlock({ forms: {}, big: 1n }).dropped).toEqual([
+      { id: "*", reason: '"ask" is not JSON-serializable' },
+    ])
+  })
+
   it("caps SURVIVORS, not examined entries", () => {
     const entries: Record<string, unknown> = { bad0: 42, bad1: 42, bad2: 42 }
 

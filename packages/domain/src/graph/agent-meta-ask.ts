@@ -141,21 +141,22 @@ const nestsDeeperThan = (value: unknown, max: number): boolean => {
 }
 
 const blockLimitIssue = (raw: Record<string, unknown>): string | undefined => {
-  if (nestsDeeperThan(raw, ASK_BLOCK_LIMITS.maxJsonDepth)) {
-    return `"ask" is nested deeper than ${ASK_BLOCK_LIMITS.maxJsonDepth} levels`
-  }
-
-  let bytes: number
-
+  // A hostile/odd object (throwing getter, BigInt) must cost the agent its
+  // forms, never the whole sidecar: both the depth walk and the byte measure
+  // read the block, so both live inside the guard.
   try {
-    bytes = new TextEncoder().encode(JSON.stringify(raw)).length
+    if (nestsDeeperThan(raw, ASK_BLOCK_LIMITS.maxJsonDepth)) {
+      return `"ask" is nested deeper than ${ASK_BLOCK_LIMITS.maxJsonDepth} levels`
+    }
+
+    const bytes = new TextEncoder().encode(JSON.stringify(raw)).length
+
+    return bytes > ASK_BLOCK_LIMITS.askBlockBytes
+      ? `"ask" is larger than ${ASK_BLOCK_LIMITS.askBlockBytes} bytes`
+      : undefined
   } catch {
     return '"ask" is not JSON-serializable'
   }
-
-  return bytes > ASK_BLOCK_LIMITS.askBlockBytes
-    ? `"ask" is larger than ${ASK_BLOCK_LIMITS.askBlockBytes} bytes`
-    : undefined
 }
 
 const validatedForm = (
