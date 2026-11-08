@@ -13,8 +13,8 @@ const ours = await import(
 const contracts = await import(
   pathToFileURL(resolve(repoRoot, "packages/contracts/src/agent-meta.ts"))
 )
-const askFixture = await import(
-  pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/__tests__/agent-meta-ask-fixture.ts"))
+const { ASK_CASES, VALID_FORM } = await import(
+  pathToFileURL(resolve(here, "agent-meta-differential-ask-fixtures.mjs"))
 )
 
 const out = (patch = {}) => ({ id: "plan", type: "md", filename: "{base}-plan.md", ...patch })
@@ -98,24 +98,7 @@ const project = (value) => ({
 
 const ninePorts = Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, type: "md" }))
 
-const validForm = askFixture.VALID_FORM
-const nineForms = Object.fromEntries(
-  Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm]),
-)
-const nestTo = (depth) => {
-  let nested = { x: 1 }
-
-  for (let level = 0; level < depth; level += 1) {
-    nested = { nest: nested }
-  }
-
-  return nested
-}
-/** The block wrapper (`{forms:{pick:...}}`) adds three levels above the chain:
- *  nestTo(253) reaches exactly `ASK_BLOCK_LIMITS.maxJsonDepth` (256), one more
- *  level is over the limit. */
-const deepAtLimit = nestTo(253)
-const deepPastLimit = nestTo(254)
+const validForm = VALID_FORM
 
 const cases = [
   ["non-object meta", "nope"],
@@ -187,42 +170,7 @@ const cases = [
   ],
   ["placeable false", meta({ placeable: false })],
   ["bad identity", meta({ key: "BAD KEY", metaVersion: 1 })],
-  ["ask valid form", meta({ ask: { forms: { pick: validForm } } })],
-  ["ask dropped form", meta({ ask: { forms: { bad: 42 } } })],
-  ["ask mixed forms", meta({ ask: { forms: { bad: 42, pick: validForm } } })],
-  ["ask non-object block", meta({ ask: "nope" })],
-  ["ask too many forms", meta({ ask: { forms: nineForms } })],
-  ["ask depth at limit", meta({ ask: { forms: { pick: deepAtLimit } } })],
-  ["ask depth one past limit", meta({ ask: { forms: { pick: deepPastLimit } } })],
-  ["ask byte limit", meta({ ask: { forms: { pick: { title: "Ж".repeat(40000) } } } })],
-  ["ask object without forms", meta({ ask: { futureFlag: true } })],
-  [
-    "ask depth limit with extras",
-    meta({ ask: { forms: { pick: deepPastLimit }, futureFlag: true } }),
-  ],
-  ["ask empty forms block", meta({ ask: { forms: {} } })],
-  [
-    "ask extras with surviving form (known divergence)",
-    meta({ ask: { forms: { pick: validForm }, futureFlag: true } }),
-  ],
-  [
-    "ask layout-invalid form (known divergence)",
-    meta({ ask: { forms: { pick: { ...validForm, layout: [{ widget: "nope" }] } } } }),
-  ],
-  ["ask invalid shape", meta({ ask: { forms: { bad: { version: 0, title: "" } } } })],
-  [
-    "ask cap over survivors",
-    meta({
-      ask: {
-        forms: {
-          bad0: 42,
-          bad1: 42,
-          bad2: 42,
-          ...Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm])),
-        },
-      },
-    }),
-  ],
+  ...ASK_CASES(meta),
   [
     "deferred keys",
     meta({
@@ -248,24 +196,36 @@ const WARNING_EXTENSION = new Map([
  *  passing them: the per-form gate is SHAPE-only (the layout walk, schema
  *  dialect and auto-answer checks are later tickets), and unknown ask-block
  *  keys are preserved (T1.6b) where the baseline strips them. Each checker
- *  asserts BOTH sides explicitly, so a change on either side fails the run. */
+ *  asserts BOTH sides explicitly — the full projected meta except the
+ *  intentional `ask` difference, plus the exact warning lists — so an extra or
+ *  missing warning (or any other field regression) fails the run. */
+const withoutAsk = (value) => {
+  const projected = value === null ? null : project(value)
+
+  return JSON.stringify({ ...projected, ask: undefined })
+}
+const sameExceptAsk = (baselineResult, oursResult) =>
+  withoutAsk(baselineResult.meta) === withoutAsk(oursResult.meta)
+
 const KNOWN_DIVERGENCE = new Map([
   [
     "ask layout-invalid form (known divergence)",
-    ({ baselineResult, oursResult, baselineWarnings }) => {
-      const drop = baselineWarnings.find((warning) => warning.includes("planner/pick: layout#1:"))
-
-      return (
-        baselineResult.meta?.ask === undefined &&
-        drop !== undefined &&
-        String(drop).includes("not in the catalog") &&
-        oursResult.meta?.ask?.forms?.pick !== undefined
-      )
-    },
+    ({ baselineResult, oursResult, baselineWarnings }) =>
+      sameExceptAsk(baselineResult, oursResult) &&
+      JSON.stringify(baselineWarnings) ===
+        JSON.stringify([
+          '[agent-registry] BAD_ASK_FORM: planner/pick: layout#1: "nope" is not in the catalog and has no usable fallback',
+        ]) &&
+      JSON.stringify(oursResult.warnings) === "[]" &&
+      baselineResult.meta?.ask === undefined &&
+      oursResult.meta?.ask?.forms?.pick !== undefined,
   ],
   [
     "ask extras with surviving form (known divergence)",
-    ({ baselineResult, oursResult }) =>
+    ({ baselineResult, oursResult, baselineWarnings }) =>
+      sameExceptAsk(baselineResult, oursResult) &&
+      JSON.stringify(baselineWarnings) === "[]" &&
+      JSON.stringify(oursResult.warnings) === "[]" &&
       JSON.stringify(baselineResult.meta?.ask) === JSON.stringify({ forms: { pick: validForm } }) &&
       JSON.stringify(oursResult.meta?.ask) ===
         JSON.stringify({ futureFlag: true, forms: { pick: validForm } }),
