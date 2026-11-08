@@ -281,7 +281,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 6 — UI
 
-**T6.1 — in review:** FEOD-профиль `apps/web/feod.profile.md` (слои
+**T6.1 — in review:** PR #26 (branch `feat/t6.1-web-shell`, head `c83b4f3`); FEOD-профиль `apps/web/feod.profile.md` (слои
 `global → common → modules → pages → app`, alias `@/`, public API модулей,
 `common/{ui,config,libs}` — user-mandated override FEOD); React 19 + Vite 8 +
 TS 7 + Tailwind 4 + shadcn-примитивы; маршруты `/runs` (loading/empty/error/
