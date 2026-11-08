@@ -71,41 +71,7 @@ export const scriptMetaOf = (meta: unknown): ScriptSidecarMeta => {
   return meta.ports === "config" ? { params, ports: "config" } : { params }
 }
 
-const textValueError = (value: unknown): string =>
-  typeof value === "string" ? "" : `must be a string (got ${JSON.stringify(value)})`
-
-const numberValueError = (value: unknown): string =>
-  typeof value === "number" && Number.isFinite(value)
-    ? ""
-    : `must be a finite number (got ${JSON.stringify(value)})`
-
-const booleanValueError = (value: unknown): string =>
-  typeof value === "boolean" ? "" : `must be true or false (got ${JSON.stringify(value)})`
-
-const enumValueError = (options: readonly string[], value: unknown): string =>
-  typeof value === "string" && options.includes(value)
-    ? ""
-    : `must be one of ${options.join(", ")} (got ${JSON.stringify(value)})`
-
-/** Empty string when `value` fits the param's type, else the reason (baseline `paramValueError`). */
-export const paramValueError = (param: ScriptParamDecl, value: unknown): string => {
-  switch (param.type) {
-    case "string":
-    case "command":
-    case "code":
-      return textValueError(value)
-    case "number":
-      return numberValueError(value)
-    case "boolean":
-      return booleanValueError(value)
-    case "enum":
-      return enumValueError(param.options ?? [], value)
-    default:
-      return `has an unknown param type ${JSON.stringify(param.type)}`
-  }
-}
-
-/** Param declarations a wire may set (baseline `wirableParams`). */
+/** Param types a WIRE may set (baseline `wirableParams`). */
 export const wirableParams = (meta: ScriptSidecarMeta): readonly ScriptParamDecl[] =>
   meta.params.filter((param) => WIRABLE_PARAM_TYPES.includes(param.type))
 
@@ -114,51 +80,6 @@ export const wirableParams = (meta: ScriptSidecarMeta): readonly ScriptParamDecl
 export const isEngineParamsPort = (port: unknown): boolean =>
   isObject(port) && port.id === PARAMS_PORT.id && port.engine === PARAMS_PORT.engine
 
-const mockOutputErrors = (value: unknown, outputs: readonly Port[]): string[] => {
-  if (!isObject(value)) {
-    return ["mock.outputs must be an object keyed by output port id"]
-  }
-
-  const errors: string[] = []
-  const byId = new Map(outputs.map((port) => [port.id, port] as const))
-
-  for (const [id, spec] of Object.entries(value)) {
-    const port = byId.get(id)
-
-    if (port === undefined) {
-      errors.push(`mock.outputs.${id}: not a declared output port`)
-    } else if (port.type === "void") {
-      errors.push(`mock.outputs.${id}: void ports carry no text`)
-    } else if (!isObject(spec) || typeof spec.text !== "string") {
-      errors.push(`mock.outputs.${id}: must be { text: string }`)
-    }
-  }
-
-  return errors
-}
-
-/** The sidecar `mock` shape against the declared outputs (baseline `mockErrors`). */
-export const mockErrors = (mock: unknown, outputs: readonly Port[]): string[] => {
-  if (!isObject(mock)) {
-    return ["mock must be an object { summary?, verdict?, outputs? }"]
-  }
-
-  const errors: string[] = []
-
-  if (mock.summary !== undefined && typeof mock.summary !== "string") {
-    errors.push("mock.summary must be a string")
-  }
-
-  if (
-    mock.verdict !== undefined &&
-    (!isObject(mock.verdict) || !Array.isArray(mock.verdict.issues))
-  ) {
-    errors.push("mock.verdict must be { issues: [...] }")
-  }
-
-  if (mock.outputs !== undefined) {
-    errors.push(...mockOutputErrors(mock.outputs, outputs))
-  }
-
-  return errors
-}
+export { paramValueError, readParams } from "./script-meta-values.ts"
+export { mockErrors } from "./script-meta-facts.ts"
+export { normalizeScriptMeta, type NormalizedScriptMetaResult } from "./script-meta-normalize.ts"

@@ -120,7 +120,7 @@ const checkRequiredParams = (
       continue
     }
 
-    if (param.required && values[param.id] === undefined && param.default === undefined) {
+    if (param.required === true && values[param.id] === undefined && param.default === undefined) {
       add(`V22`, `script node '${node.id}' is missing required param '${param.id}'`, {
         nodeId: node.id,
         incomplete: true,
