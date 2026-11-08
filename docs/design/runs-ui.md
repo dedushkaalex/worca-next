@@ -214,8 +214,8 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 | `Cancel`, `Pause`, `Resume`, `Stop` | — | **not rendered** — no endpoint exists | no |
 
 `Retry` guardrails: disabled while the previous POST is in flight; confirms nothing (it creates a
-new run, it does not destroy the failed one); the new run gets a toast `New run started.` with a
-link; `Retry` is never auto-triggered.
+new run, it does not destroy the failed one); the new run's page opens with a `role="status"` line
+`New run started.` + `View run` (the T6.3 toast reuses the words); `Retry` is never auto-triggered.
 
 ### States
 
