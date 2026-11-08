@@ -135,10 +135,11 @@ layer(TestLayer)("worca-next API", (test) => {
     return Effect.gen(function* () {
       const client = yield* ApiClient
       const created = yield* client.runs.create({ payload: { prompt: "Add /search" } })
-      assert.strictEqual(created.status, "queued")
+      assert.strictEqual(created.status, "waiting")
 
       const fetched = yield* client.runs.getById({ params: { id: created.id } })
       assert.strictEqual(fetched.prompt, "Add /search")
+      assert.strictEqual(fetched.status, created.status)
 
       const missing = yield* Effect.flip(client.runs.getById({ params: { id: missingId } }))
       assert.isTrue("code" in missing && missing.code === "NOT_FOUND")
@@ -146,6 +147,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
       const all = yield* client.runs.list()
       assert.strictEqual(all.length, 1)
+      assert.strictEqual(all[0]?.status, created.status)
     })
   })
 
