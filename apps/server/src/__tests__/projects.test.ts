@@ -4,14 +4,20 @@ import {
   ProjectIdSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository, UniqueViolationError } from "@worca-next/db"
-import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Option, Schema, type Scope } from "effect"
+import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { assert, it, layer } from "@effect/vitest"
+import { Effect, Layer, Schema, type Scope } from "effect"
 import { HttpServer } from "effect/http"
-import type { Project } from "@worca-next/domain"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { deleteRequest, getJson, postJson, projectsTestApp, releaseApp } from "./support.ts"
+import {
+  conflictingRepositoryLayer,
+  deleteRequest,
+  getJson,
+  postJson,
+  projectsTestApp,
+  releaseApp,
+} from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
  *  the DTO codec is exercised by the client-side tests). */
@@ -35,7 +41,7 @@ const scopedAppOf = (
   Effect.scoped(Effect.acquireRelease(Effect.sync(factory), releaseApp))
 
 const scopedApp = scopedAppOf(projectsTestApp)
-const conflictApp = () => projectsTestApp(conflictingRepositoryLayer())
+const conflictScopedApp = scopedAppOf(() => projectsTestApp(conflictingRepositoryLayer))
 
 const requestIdOf = (response: Response): string | undefined =>
   response.headers.get("x-request-id") ?? undefined
@@ -266,72 +272,19 @@ layer(TestLayer)("projects API", (test) => {
   )
 })
 
-/** A repository double that enforces the DB's workspace-path UNIQUE constraint
- *  (the memory layer only mirrors the primary key), so the route-level 409
- *  mapping is asserted without a database. */
-const conflictingRepositoryLayer = (): Layer.Layer<ProjectsRepository> =>
-  Layer.effect(
-    ProjectsRepository,
-    Effect.gen(function* () {
-      const store = yield* Effect.sync(() => new Map<string, Project>())
-      const paths = yield* Effect.sync(() => new Set<string>())
+it.effect("POST /api/projects maps a duplicate canonical path to a 409 conflict", () =>
+  Effect.gen(function* () {
+    const app = yield* conflictScopedApp
+    const first = yield* postProject(app.handler, "First", "/work/duplicate")
 
-      return ProjectsRepository.of({
-        insert: (project) =>
-          paths.has(project.workspacePath)
-            ? Effect.fail(
-                new UniqueViolationError({
-                  sqlState: "23505",
-                  message: "duplicate workspace path",
-                  constraint: "projects_workspace_path_key",
-                }),
-              )
-            : Effect.sync(() => {
-                store.set(project.id, project)
-                paths.add(project.workspacePath)
-              }),
-        findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
-        list: Effect.sync(() => [...store.values()]),
-        delete: (id) =>
-          Effect.sync(() => {
-            const existing = store.get(id)
+    assert.strictEqual(first.status, 201)
 
-            if (existing !== undefined) {
-              paths.delete(existing.workspacePath)
-            }
+    const duplicate = yield* postProject(app.handler, "Second", " /work/duplicate/ ")
 
-            store.delete(id)
-          }),
-      })
-    }),
-  )
-
-const ConflictTestLayer = Layer.mergeAll(
-  SystemHandlers,
-  RunsHandlers,
-  ProjectsHandlers,
-  HttpServer.layerServices,
-).pipe(
-  Layer.provideMerge(RunsRepository.layerMemory),
-  Layer.provideMerge(conflictingRepositoryLayer()),
-  Layer.provide(InstanceIdentityLive),
+    assert.strictEqual(duplicate.status, 409)
+    yield* assertEnvelope(duplicate, {
+      code: "CONFLICT",
+      message: "project for workspace path '/work/duplicate' already exists",
+    })
+  }),
 )
-
-layer(ConflictTestLayer)("projects API (path-unique repository)", (test) => {
-  test.effect("POST /api/projects maps a duplicate canonical path to a 409 conflict", () =>
-    Effect.gen(function* () {
-      const app = yield* scopedAppOf(conflictApp)
-      const first = yield* postProject(app.handler, "First", "/work/duplicate")
-
-      assert.strictEqual(first.status, 201)
-
-      const duplicate = yield* postProject(app.handler, "Second", " /work/duplicate/ ")
-
-      assert.strictEqual(duplicate.status, 409)
-      yield* assertEnvelope(duplicate, {
-        code: "CONFLICT",
-        message: "project for workspace path '/work/duplicate' already exists",
-      })
-    }),
-  )
-})

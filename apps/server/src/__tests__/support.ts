@@ -1,5 +1,6 @@
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
-import { Effect, Layer, Logger, References } from "effect"
+import { ProjectsRepository, RunsRepository, UniqueViolationError } from "@worca-next/db"
+import type { Project } from "@worca-next/domain"
+import { Effect, Layer, Logger, Option, References } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -95,6 +96,45 @@ export const runsLoggingTestApp = (
 
   return makeWebApp(appLayer, { logs: true })
 }
+
+/** A projects repository double that enforces the DB's workspace-path UNIQUE
+ *  constraint (the memory layer mirrors only the primary key), so the route-level
+ *  409 mapping is asserted without a database. */
+export const conflictingRepositoryLayer: Layer.Layer<ProjectsRepository> = Layer.effect(
+  ProjectsRepository,
+  Effect.gen(function* () {
+    const store = yield* Effect.sync(() => new Map<string, Project>())
+    const paths = yield* Effect.sync(() => new Set<string>())
+
+    return ProjectsRepository.of({
+      insert: (project) =>
+        paths.has(project.workspacePath)
+          ? Effect.fail(
+              new UniqueViolationError({
+                sqlState: "23505",
+                message: "duplicate workspace path",
+                constraint: "projects_workspace_path_key",
+              }),
+            )
+          : Effect.sync(() => {
+              store.set(project.id, project)
+              paths.add(project.workspacePath)
+            }),
+      findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
+      list: Effect.sync(() => [...store.values()]),
+      delete: (id) =>
+        Effect.sync(() => {
+          const existing = store.get(id)
+
+          if (existing !== undefined) {
+            paths.delete(existing.workspacePath)
+          }
+
+          store.delete(id)
+        }),
+    })
+  }),
+)
 
 /** The projects app with a capture logger (error-log assertions). */
 export const projectsLoggingTestApp = (

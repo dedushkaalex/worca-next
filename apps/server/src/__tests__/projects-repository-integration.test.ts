@@ -1,7 +1,9 @@
+import { ProjectIdSchema } from "@worca-next/contracts"
 import { PgliteLive, ProjectsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import { newProject } from "@worca-next/domain"
 import { createProject, deleteProject, listProjects } from "../application/projects.ts"
 import { ProjectPathConflict } from "../application/project-path-conflict.ts"
 
@@ -32,16 +34,9 @@ const onlyIds = <A extends { readonly id: string }>(
   ids: ReadonlySet<string>,
 ): ReadonlyArray<A> => projects.filter((project) => ids.has(project.id))
 
-const newestFirstIds = (
-  projects: readonly { readonly id: string; readonly createdAt: DateTime.Utc }[],
-): ReadonlyArray<string> =>
-  idsOf(
-    [...projects].toSorted(
-      (left, right) =>
-        DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt) ||
-        (left.id < right.id ? 1 : -1),
-    ),
-  )
+const TIE_AT = Schema.decodeSync(Schema.DateTimeUtcFromString)("2026-11-12T00:00:00.000Z")
+const LOW_ID = Schema.decodeSync(ProjectIdSchema)("11111111-1111-4111-8111-111111111111")
+const HIGH_ID = Schema.decodeSync(ProjectIdSchema)("ffffffff-ffff-4fff-8fff-ffffffffffff")
 
 layer(SqlDbLayer)("projects application (PGlite)", (test) => {
   test.effect("createProject maps the UNIQUE workspace path to ProjectPathConflict", () =>
@@ -79,15 +74,19 @@ layer(SqlDbLayer)("projects application (PGlite)", (test) => {
     }),
   )
 
-  test.effect("listProjects is newest-first with the id tie-break", () =>
+  test.effect("listProjects orders equal timestamps by id DESC (tie-break)", () =>
     Effect.gen(function* () {
-      const older = yield* createProject({ name: "Older", workspacePath: "/work/order-older" })
-      const newer = yield* createProject({ name: "Newer", workspacePath: "/work/order-newer" })
-      const created = [older, newer]
-      const ours = new Set(idsOf(created))
+      const repository = yield* ProjectsRepository
+      const low = yield* newProject("Tie low", "/work/tie-low", { id: LOW_ID, now: TIE_AT })
+      const high = yield* newProject("Tie high", "/work/tie-high", { id: HIGH_ID, now: TIE_AT })
+
+      yield* repository.insert(low)
+      yield* repository.insert(high)
+
+      const ours = new Set([low.id, high.id])
       const listed = onlyIds(yield* listProjects, ours)
 
-      assert.deepStrictEqual(idsOf(listed), newestFirstIds(created))
+      assert.deepStrictEqual(idsOf(listed), [HIGH_ID, LOW_ID])
     }),
   )
 })
