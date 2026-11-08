@@ -22,12 +22,13 @@ import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import { apiPipeline } from "../server.ts"
 import {
-  executionTestLayer,
   getJson,
   makeWebApp,
   postJson,
   releaseApp,
   runsTestApp,
+  workflowsMemoryRuntime,
+  executionTestLayer,
 } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -40,7 +41,9 @@ const TestLayer = Layer.mergeAll(
 ).pipe(
   Layer.provide(executionTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

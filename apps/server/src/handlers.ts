@@ -1,12 +1,23 @@
 import type { ApiErrorBodyWithCode, ProjectDto, RunDto } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import {
+  ProjectsRepository,
+  RunsRepository,
+  WorkflowsCasRepository,
+  WorkflowsRepository,
+} from "@worca-next/db"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import type { Project, Run } from "@worca-next/domain"
+import type { Workflow } from "@worca-next/db"
 import { type Context, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import {
   invalidProjectName,
+  rejectWorkflowIssues,
+  workflowGraphInvalid,
+  workflowNameConflict,
+  workflowNotFound,
+  workflowStale,
   invalidProjectPath,
   logApiFailure,
   projectNotFound,
@@ -19,6 +30,14 @@ import {
 } from "./api/errors.ts"
 import { Api } from "./api/index.ts"
 import { createProject, deleteProject, getProject, listProjects } from "./application/projects.ts"
+import {
+  createWorkflow,
+  deleteWorkflow,
+  getWorkflow,
+  listWorkflows,
+  updateWorkflow,
+  validateWorkflowGraph,
+} from "./application/workflows.ts"
 import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
 import { identity } from "./identity.ts"
 
@@ -48,6 +67,16 @@ const toProjectDto = (project: Project): ProjectDto => ({
   name: project.name,
   workspacePath: project.workspacePath,
   createdAt: project.createdAt,
+})
+
+/** The workflow DTO: the domain entity as the contract wire shape. */
+const toWorkflowDto = (workflow: Workflow) => ({
+  id: workflow.id,
+  projectId: workflow.projectId,
+  name: workflow.name,
+  graph: workflow.graph,
+  createdAt: workflow.createdAt,
+  updatedAt: workflow.updatedAt,
 })
 
 /** The one failure response helper: logs exactly one `http.error`, then fails
@@ -152,6 +181,67 @@ export const ProjectsHandlers = HttpApiBuilder.group(
         ),
       delete: ({ params }) =>
         withRepository(ProjectsRepository, repository, deleteProject(params.id)),
+    })
+  }),
+)
+
+export const WorkflowsHandlers = HttpApiBuilder.group(
+  Api,
+  "workflows",
+  Effect.fn(function* (handlers) {
+    const workflowRepository = yield* WorkflowsRepository
+    const projects = yield* ProjectsRepository
+    const cas = yield* WorkflowsCasRepository
+
+    const provide = <A, E>(
+      effect: Effect.Effect<
+        A,
+        E,
+        ProjectsRepository | WorkflowsRepository | WorkflowsCasRepository
+      >,
+    ) =>
+      effect.pipe(
+        Effect.provideService(WorkflowsRepository, workflowRepository),
+        Effect.provideService(ProjectsRepository, projects),
+        Effect.provideService(WorkflowsCasRepository, cas),
+      )
+
+    return handlers.handleAll({
+      create: ({ params, payload }) =>
+        provide(createWorkflow(params.projectId, payload)).pipe(
+          Effect.catchTags({
+            ProjectNotFound: (error) => reject(projectNotFound(error.id)),
+            WorkflowGraphInvalid: (error) =>
+              rejectWorkflowIssues(workflowGraphInvalid(error.issues)),
+            WorkflowNameConflict: (error) =>
+              reject(workflowNameConflict(error.projectId, error.workflowName)),
+          }),
+          Effect.map(toWorkflowDto),
+        ),
+      list: ({ params }) =>
+        provide(listWorkflows(params.projectId)).pipe(
+          Effect.catchTag("ProjectNotFound", (error) => reject(projectNotFound(error.id))),
+          Effect.map((workflows) => workflows.map((workflow) => toWorkflowDto(workflow))),
+        ),
+      getById: ({ params }) =>
+        provide(getWorkflow(params.id)).pipe(
+          Effect.catchTag("WorkflowNotFound", (error) => reject(workflowNotFound(error.id))),
+          Effect.map(toWorkflowDto),
+        ),
+      update: ({ params, payload }) =>
+        provide(updateWorkflow(params.id, payload)).pipe(
+          Effect.catchTags({
+            WorkflowNotFound: (error) => reject(workflowNotFound(error.id)),
+            WorkflowGraphInvalid: (error) =>
+              rejectWorkflowIssues(workflowGraphInvalid(error.issues)),
+            WorkflowNameConflict: (error) =>
+              reject(workflowNameConflict(error.projectId, error.workflowName)),
+            WorkflowStale: (error) => reject(workflowStale(error.id)),
+          }),
+          Effect.map(toWorkflowDto),
+        ),
+      delete: ({ params }) => provide(deleteWorkflow(params.id)),
+      validate: ({ payload }) => Effect.succeed(validateWorkflowGraph(payload.graph)),
     })
   }),
 )

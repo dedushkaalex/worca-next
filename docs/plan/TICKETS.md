@@ -192,6 +192,21 @@ V17 session-settings перенесён в T1.4 (sessions).
 `NoBlockingFindingsInScope`, `CompleteForScope`; two-axis review findings fixed;
 `pnpm verify` + single-source guard green.
 
+**T3.4 — done (PR #37, squash `9227973`, final head `ee25ab0`):** `WorkflowsApi` — create/list под проектом,
+get/patch/delete по id + `POST /api/workflows/validate`; контракты `WorkflowId`/
+`WorkflowDto`/`WorkflowIssuesEnvelope`/issue-shape; `validateGraph` (V1–V31) до
+записи, 422 с `issues[]` (`GRAPH_SHAPE` для contract-decode), CAS PATCH по
+`expectedUpdatedAt` (409 stale), 409 duplicate `(project,name)`, идемпотентный
+DELETE, docs `docs/api/WORKFLOWS.md`. `pnpm verify` зелёный (root 497, CLI 26,
+web 73); V10 покрыт через ports-регистр seam (`workflows-v10.test.ts`), HTTP-путь
+включит V4-подобные правила с engine registry (T5.x). ARM review: PR #37.
+Merge-гейт — ветка включала main `85589ed`; CI на финальном head: checks 2m16s,
+web-e2e 1m1s; Sych `deepseek_flash` — `NoBlockingFindingsInScope` /
+`CompleteForScope` (3 LOW NIT: дублирующийся `workflowsMemoryRuntime` provider в
+четырёх test-pipe, `safeMessage` может превысить документированный 240-символьный
+bound, комментарий `UpdateWorkflowInputSchema` про «at least one field» не
+соответствует схеме — non-blocking polish). Тесты: **497 / 58** (root).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -358,7 +373,7 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **done (PR #27)** |
 | T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done (PR #34)** |
-| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
+| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M · **done (PR #37)** |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |

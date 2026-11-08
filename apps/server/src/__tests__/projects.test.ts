@@ -12,11 +12,12 @@ import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import {
   deleteRequest,
-  executionTestLayer,
   getJson,
   postJson,
   projectsTestApp,
   releaseApp,
+  workflowsMemoryRuntime,
+  executionTestLayer,
 } from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
@@ -122,7 +123,9 @@ const TestLayer = Layer.mergeAll(
 ).pipe(
   Layer.provide(executionTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provideMerge(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

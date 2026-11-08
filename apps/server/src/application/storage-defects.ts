@@ -5,6 +5,10 @@ import { Effect } from "effect"
 export const storageDefect = (error: MappedSqlError): Effect.Effect<never> =>
   Effect.logError(error).pipe(Effect.flatMap(() => Effect.die(error)))
 
+/** Log + die for a non-SQL fault from a repository's wider error channel. */
+export const storageFault = (error: unknown): Effect.Effect<never> =>
+  Effect.logError(error).pipe(Effect.flatMap(() => Effect.die(error)))
+
 /** Every storage failure is a server defect (500 at the edge), never a
  *  client-shaped envelope. One combinator so use cases expose domain failures
  *  only and no API adapter has to know the SQL error tags. */

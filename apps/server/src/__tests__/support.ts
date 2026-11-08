@@ -3,13 +3,21 @@ import {
   ProjectsRepository,
   RunEventsRepository,
   RunsRepository,
+  WorkflowsCasRepository,
+  WorkflowsRepository,
 } from "@worca-next/db"
 import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
 import type { Project } from "@worca-next/domain"
-import { Effect, Layer, Logger, Option, References } from "effect"
+import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
+
+/** The workflow services as one provider: CAS builds on the repository, so the
+ *  repository is provided to it and re-exported for the handlers. */
+export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
+  Layer.provideMerge(WorkflowsRepository.layerMemory),
+)
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -23,6 +31,12 @@ export const makeWebApp = (
 
 export const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
   Effect.promise(app.dispose)
+
+/** Acquire/release one in-process app for a test. */
+export const scopedAppOf = <App extends { readonly dispose: () => Promise<void> }>(
+  factory: () => App,
+): Effect.Effect<App, never, Scope.Scope> =>
+  Effect.scoped(Effect.acquireRelease(Effect.sync(factory), releaseApp))
 
 /** GET with optional request headers (request-id tests). */
 export const getJson = (
@@ -60,13 +74,13 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
+/** The production API pipeline with the in-memory repository — the one app
+ *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 /** Execution services over the shared repositories: the same graph as
  *  `ExecutionLive`, with the in-memory event store and a test engine. */
 export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
   executionLive({ events: RunEventsRepository.layerMemory, engine })
 
-/** The production API pipeline with the in-memory repositories — the one app
- *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 export const runsTestApp = (
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
   engine: Layer.Layer<EngineAdapter> = MockEngineLive,
@@ -75,6 +89,7 @@ export const runsTestApp = (
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -91,6 +106,7 @@ export const projectsTestApp = (
     Layer.provide(executionTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -109,6 +125,7 @@ export const runsLoggingTestApp = (
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),
@@ -160,6 +177,7 @@ export const projectsLoggingTestApp = (
     Layer.provide(executionTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),

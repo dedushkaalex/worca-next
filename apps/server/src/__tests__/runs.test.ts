@@ -127,7 +127,7 @@ const pollUntil = (
   const attempt = (remaining: number): Effect.Effect<RawRun> =>
     Effect.gen(function* () {
       if (remaining <= 0) {
-        return yield* Effect.die("run did not reach a terminal status")
+        return yield* Effect.die("run did not reach the awaited state")
       }
 
       const response = yield* getJson(handler, `/api/runs/${id}`)

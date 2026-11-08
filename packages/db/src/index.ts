@@ -1,7 +1,15 @@
 export type { MappedSqlError } from "./rows.ts"
 /** Exported so server adapters can unit-test the storage-failure boundary with
  *  real union members (the repositories are the only SQL entry points). */
-export { UnexpectedSqlError, UniqueViolationError } from "./rows.ts"
+export {
+  CheckViolationError,
+  ConnectionFailureError,
+  ForeignKeyViolationError,
+  NotNullViolationError,
+  RowNotFoundError,
+  UnexpectedSqlError,
+  UniqueViolationError,
+} from "./rows.ts"
 export * from "./client.ts"
 export * from "./migrations.ts"
 export * from "./migration-applied-set.ts"
@@ -10,3 +18,4 @@ export * from "./run-events-repository.ts"
 export * from "./projects-repository.ts"
 export * from "./workflows-repository.ts"
 export * from "./workflows-row.ts"
+export * from "./workflows-cas.ts"

@@ -64,8 +64,6 @@ const valueOf = (column: RunColumn, run: Run): unknown => {
 const insertRecord = (run: Run): Record<string, unknown> =>
   insertRecordOf(RUN_FIELDS, (column) => (isRunColumn(column) ? valueOf(column, run) : undefined))
 
-/** Non-throwing decode: a shape-violating row is a mapped error, not a defect. */
-
 const rowEngine = (row: { readonly engine?: unknown } | undefined): Option.Option<string> => {
   const engine = row?.engine
 
@@ -76,6 +74,7 @@ const decodeRows = (
   rows: ReadonlyArray<unknown>,
 ): Effect.Effect<ReadonlyArray<Run>, MappedSqlError> => Effect.forEach(rows, decodeRow)
 
+/** Non-throwing decode: a shape-violating row is a mapped error, not a defect. */
 const decodeRow = (row: unknown): Effect.Effect<Run, MappedSqlError> =>
   Effect.flatMap(decodeRowEffect(RunRow, row, "runs"), (decoded) =>
     Effect.map(

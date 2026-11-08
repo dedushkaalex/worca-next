@@ -21,7 +21,9 @@ export const createRun = (
   input: CreateRunInput,
 ): Effect.Effect<Run, RunEngineUnsupported, RunsRepository | RunStatusWriter | ExecutionBackend> =>
   Effect.gen(function* () {
-    if (engineSelectionFor(input.mock) !== "mock") {
+    const engine = engineSelectionFor(input.mock)
+
+    if (engine !== "mock") {
       return yield* new RunEngineUnsupported()
     }
 
@@ -31,9 +33,7 @@ export const createRun = (
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
 
-    yield* storage(
-      repository.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined }),
-    )
+    yield* storage(repository.insertExecution({ run, engine, graphSnapshotHash: undefined }))
 
     yield* writer
       .record({

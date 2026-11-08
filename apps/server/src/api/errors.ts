@@ -5,6 +5,9 @@ import {
   ApiErrorEnvelope,
   OPAQUE_ID_RULE,
   PROJECT_CONTROL_RE,
+  type GraphIssue,
+  type WorkflowId,
+  type WorkflowIssuesBody,
   apiError,
   type ApiErrorBody,
   type ApiErrorBodyWithCode,
@@ -251,3 +254,44 @@ const envelopeMiddleware = <E, R>(
 ) => Effect.catchCauseIf(app, isAnswerableCause, respondFailure)
 
 export const ApiErrorMiddleware = HttpRouter.middleware(envelopeMiddleware, { global: true })
+
+/** A workflow id that is not in the registry → 404. */
+export const workflowNotFound = (id: WorkflowId): ApiErrorBodyWithCode =>
+  apiError(API_ERROR_CODES.notFound, "not found", `workflow '${id}' not found`)
+
+/** A workflow name already used inside its project → 409. */
+export const workflowNameConflict = (
+  projectId: string,
+  workflowName: string,
+): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `workflow '${workflowName}' already exists in project '${projectId}'`,
+  )
+
+/** The PATCH CAS precondition no longer matches the stored row → 409. */
+export const workflowStale = (id: WorkflowId): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `workflow '${id}' changed while the request was applied — retry`,
+  )
+
+/** An invalid graph → 422 with the structured validator issues (T1.8 envelope
+ *  plus `issues`; never a stack or schema internals). */
+export const workflowGraphInvalid = (issues: ReadonlyArray<GraphIssue>): WorkflowIssuesBody => ({
+  error: "unprocessable",
+  code: "UNPROCESSABLE",
+  message: "workflow graph is invalid",
+  issues: [...issues],
+})
+
+/** The one rejection for the issues envelope: logs a single `http.error`, then
+ *  fails with the 422-annotated body. */
+export const rejectWorkflowIssues = (
+  body: WorkflowIssuesBody,
+): Effect.Effect<never, WorkflowIssuesBody, HttpServerRequest.HttpServerRequest> =>
+  logApiFailure({ status: API_ERROR_STATUS.unprocessable, body }).pipe(
+    Effect.flatMap(() => Effect.fail(body)),
+  )
