@@ -293,6 +293,9 @@ PGlite-тесты: fresh, migrated, unknown row, deleted middle row, custom/mixe
 `docs/db/migrations.md`. Реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope` / `CompleteForScope` (1 INFO-нит по списку тестов в доке
 исправлен); `pnpm verify` зелёный: **470 тестов / 52 файла** (+ CLI 26, web 32).
+Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветка включала main
+`3c41bf8`; CI на финальном head: checks 1m22s, web-e2e 50s; Sych `deepseek_flash` —
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
