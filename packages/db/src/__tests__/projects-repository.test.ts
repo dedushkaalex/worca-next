@@ -30,6 +30,61 @@ const projectOf = (input: {
   readonly createdAt: DateTime.Utc
 }): Project => input
 
+interface ReadableRepository {
+  readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
+}
+
+/** Assert out-of-band rows are rejected as mapped errors, deleting each even
+ *  when the assertion throws (the PGlite database is shared by the suite). */
+const assertStoredFormRejected = (
+  sql: SqlClient.SqlClient,
+  repository: ReadableRepository,
+  cases: readonly { readonly label: string; readonly name: string; readonly path: string }[],
+): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    for (const { label, name, path } of cases) {
+      const id = fixedId(crypto.randomUUID())
+
+      yield* sql`
+        INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
+        VALUES (${id}, ${name}, ${path}, now(), now())
+      `
+
+      yield* Effect.gen(function* () {
+        const failure = yield* Effect.flip(repository.findById(id))
+
+        assert.isTrue(failure instanceof UnexpectedSqlError, label)
+      }).pipe(Effect.ensuring(sql`DELETE FROM projects WHERE id = ${id}`.pipe(Effect.orDie)))
+    }
+  }).pipe(Effect.orDie)
+
+/** `findById` and `list` both surface a shape-violating row as the mapped error
+ *  (not a fiber defect); the row is deleted even if an assertion throws. */
+const assertBadRowMapped = (
+  sql: SqlClient.SqlClient,
+  repository: ReadableRepository,
+): Effect.Effect<void> => {
+  const badId = fixedId(crypto.randomUUID())
+  const unique = crypto.randomUUID()
+
+  return Effect.gen(function* () {
+    yield* sql`
+      INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
+      VALUES (${badId}, '', ${`/work/${unique}`}, now(), now())
+    `
+
+    const single = yield* Effect.flip(repository.findById(badId))
+    const all = yield* Effect.flip(repository.list)
+
+    assert.isTrue(single instanceof UnexpectedSqlError)
+    assert.isTrue(all instanceof UnexpectedSqlError)
+  }).pipe(
+    Effect.ensuring(sql`DELETE FROM projects WHERE id = ${badId}`.pipe(Effect.orDie)),
+    Effect.orDie,
+  )
+}
+
 interface ListableRepository {
   readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
   readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
@@ -92,6 +147,32 @@ const assertOrderingContract = (
         DateTime.toEpochMillis(old.createdAt),
       ],
     )
+  })
+
+/** The duplicate-id contract BOTH implementations share: the primary key rejects
+ *  the second insert with the same typed error. */
+const assertDuplicateIdContract = (
+  repository: ListableRepository,
+): Effect.Effect<void, MappedSqlError> =>
+  Effect.gen(function* () {
+    const project = freshProject("First")
+
+    yield* repository.insert(project)
+
+    const sameId = projectOf({
+      id: project.id,
+      name: "Second",
+      workspacePath: "/work/another",
+      createdAt: at("2026-05-01T00:00:00.000Z"),
+    })
+    const failure = yield* Effect.flip(repository.insert(sameId)).pipe(Effect.orDie)
+
+    assert.isTrue(failure instanceof UniqueViolationError)
+
+    if (failure instanceof UniqueViolationError) {
+      assert.strictEqual(failure.sqlState, "23505")
+      assert.strictEqual(failure.constraint, "projects_pkey")
+    }
   })
 
 /** A fresh project row per test: the suite shares one PGlite database. */
@@ -174,47 +255,14 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const repository = yield* ProjectsRepository
-      const project = freshProject("Shape")
-      const badId = fixedId(crypto.randomUUID())
 
-      // An out-of-band write bypassing the domain policy: the DB type/NOT NULL
-      // rules allow it, the row schema's NonEmptyString does not.
-      yield* sql`
-        INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
-        VALUES (${badId}, '', ${project.workspacePath}, now(), now())
-      `
-
-      const single = yield* Effect.flip(repository.findById(badId))
-      const all = yield* Effect.flip(repository.list)
-
-      assert.isTrue(single instanceof UnexpectedSqlError)
-      assert.isTrue(all instanceof UnexpectedSqlError)
-
-      yield* sql`DELETE FROM projects WHERE id = ${badId}`
+      yield* assertBadRowMapped(sql, repository)
     }),
   )
 
   it.effect("maps a duplicate id to UniqueViolationError (projects_pkey, 23505)", () =>
     Effect.gen(function* () {
-      const repository = yield* ProjectsRepository
-      const project = freshProject("First")
-
-      yield* repository.insert(project)
-
-      const sameId = projectOf({
-        id: project.id,
-        name: "Second",
-        workspacePath: "/work/another",
-        createdAt: at("2026-05-01T00:00:00.000Z"),
-      })
-      const failure = yield* Effect.flip(repository.insert(sameId))
-
-      assert.isTrue(failure instanceof UniqueViolationError)
-
-      if (failure instanceof UniqueViolationError) {
-        assert.strictEqual(failure.sqlState, "23505")
-        assert.strictEqual(failure.constraint, "projects_pkey")
-      }
+      yield* assertDuplicateIdContract(yield* ProjectsRepository)
     }),
   )
 
@@ -238,22 +286,7 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
         },
       ]
 
-      for (const { label, name, path } of cases) {
-        const id = fixedId(crypto.randomUUID())
-
-        // Out-of-band write around the domain policy: the table's type/NOT NULL
-        // rules accept it, the stored-form decode must not.
-        yield* sql`
-          INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
-          VALUES (${id}, ${name}, ${path}, now(), now())
-        `
-
-        const failure = yield* Effect.flip(repository.findById(id))
-
-        assert.isTrue(failure instanceof UnexpectedSqlError, label)
-
-        yield* sql`DELETE FROM projects WHERE id = ${id}`
-      }
+      yield* assertStoredFormRejected(sql, repository, cases)
     }),
   )
 
@@ -291,25 +324,7 @@ layer(ProjectsRepository.layerMemory)("ProjectsRepository (memory)", (it) => {
 
   it.effect("rejects a duplicate id like the SQL primary key (memory)", () =>
     Effect.gen(function* () {
-      const repository = yield* ProjectsRepository
-      const project = freshProject("First")
-
-      yield* repository.insert(project)
-
-      const sameId = projectOf({
-        id: project.id,
-        name: "Second",
-        workspacePath: "/work/another",
-        createdAt: at("2026-05-01T00:00:00.000Z"),
-      })
-      const failure = yield* Effect.flip(repository.insert(sameId))
-
-      assert.isTrue(failure instanceof UniqueViolationError)
-
-      if (failure instanceof UniqueViolationError) {
-        assert.strictEqual(failure.sqlState, "23505")
-        assert.strictEqual(failure.constraint, "projects_pkey")
-      }
+      yield* assertDuplicateIdContract(yield* ProjectsRepository)
     }),
   )
 
