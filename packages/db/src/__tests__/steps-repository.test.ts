@@ -76,6 +76,12 @@ layer(stepsArtifactsDbTestLayer)("StepsRepository (PGlite)", (it) => {
         nodeId: "n_task",
         nodeExecutionId: "exec-running",
       })
+
+      const runless = stepDraft({ runId: run, nodeExecutionId: "exec-null-node", nodeId: null })
+
+      yield* repository.insert(runless)
+
+      assert.isNull(getOrThrow(yield* repository.findById(runless.id)).nodeId)
     }),
   )
 

@@ -53,6 +53,7 @@ layer(stepsArtifactsDbTestLayer)("ArtifactsRepository (PGlite)", (it) => {
         nodeExecutionId: "exec-1",
         kind: "log",
         mediaType: null,
+        byteSize: 0,
       })
 
       yield* repository.insert(scoped)
@@ -61,6 +62,7 @@ layer(stepsArtifactsDbTestLayer)("ArtifactsRepository (PGlite)", (it) => {
 
       assert.strictEqual(scopedRow.nodeExecutionId, "exec-1")
       assert.isNull(scopedRow.mediaType)
+      assert.strictEqual(scopedRow.byteSize, 0)
     }),
   )
 

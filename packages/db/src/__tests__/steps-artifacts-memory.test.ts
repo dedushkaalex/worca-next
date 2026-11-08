@@ -72,6 +72,10 @@ layer(MemoryLayer)("steps/artifacts memory layers", (it) => {
       const failure = yield* Effect.flip(repository.insert(duplicate))
 
       assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.constraint, "artifacts_pkey")
+      }
     }),
   )
 })

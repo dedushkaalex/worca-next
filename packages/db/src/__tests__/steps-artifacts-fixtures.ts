@@ -64,7 +64,7 @@ export const stepDraft = (input: StepInput): StepDraft => {
     id: input.id ?? randomStepId(),
     runId: input.runId,
     nodeExecutionId: input.nodeExecutionId ?? "exec-1",
-    nodeId: input.nodeId ?? "n_task",
+    nodeId: input.nodeId === undefined ? "n_task" : input.nodeId,
     state: input.state ?? "pending",
     attempt: input.attempt ?? 0,
     availableAt: createdAt,

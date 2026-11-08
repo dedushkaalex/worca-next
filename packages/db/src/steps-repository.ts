@@ -43,8 +43,11 @@ const decodeSteps = (
 ): Effect.Effect<ReadonlyArray<PipelineStep>, MappedSqlError> =>
   Effect.forEach(rows, (row) => decodeStep(row))
 
-const duplicateError = (constraint: string, message: string): UniqueViolationError =>
-  new UniqueViolationError({ sqlState: "23505", message, constraint })
+const duplicateError = (
+  constraint: string,
+  message: string,
+): Effect.Effect<never, UniqueViolationError> =>
+  Effect.fail(new UniqueViolationError({ sqlState: "23505", message, constraint }))
 
 /** Projection of the executor's step queue: one row per graph-node execution of
  *  a run. Insert/list/find only in T2.4 — state transitions and lease claims are
