@@ -48,7 +48,6 @@ rendered by the page, not by a shared toast primitive.
 
 `variant`: `secondary` (default) · `primary` · `outline` · `ghost` · `destructive` · `link`.
 `size`: `sm` (28px) · `default` (32px) · `lg` (40px) · `icon` (square) — each size is a `controlSize` token (height, `paddingX`, type) in [tokens.json](./tokens.json); `lg` is at most once per view.
-`tone`: `default` · `danger`.
 
 | Prop | Type | Default | Contract |
 |---|---|---|---|
@@ -206,7 +205,7 @@ focus ring. No `onClick` on `<tr>`.
 |---|---|---|
 | `tone` | tone union | fill `bg-status-<tone>-ink` for **every** tone (≥5.3:1 on the page in both themes) |
 | `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`), same `ink` fill with a `background` glyph |
-| `pulse` | boolean | `starting`/`working` only; disabled under `prefers-reduced-motion` |
+| `pulse` | boolean | `starting`/`working` only; runs `motion.pulse` (2000ms, opacity 0.55→1, `ease-in-out`); off under `prefers-reduced-motion`, in a hidden tab and at a terminal status; never changes layout |
 | `label` | string? | when the word is **not** adjacent, the dot becomes `role="img" aria-label="<label>"`; otherwise it is `aria-hidden="true"` |
 | `size` | `8px` default · `12px` symbol | 12px only for `symbol` |
 

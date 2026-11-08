@@ -180,11 +180,11 @@ the explicit tokens above.
 
 | Token | Height | Padding X | Type | Use |
 |---|---|---|---|---|
-| `controlSize.sm` | 28px | 10px (`space[2.5]`) | 12px/500 | `btn-sm`, icon buttons, filter chips, row actions |
-| `controlSize.default` | 32px | 12px (`space[3]`) | 13px/500 | buttons, tabs, dialog actions |
-| `controlSize.lg` | 40px | 16px (`space[4]`) | 13px/600 | at most one per view (`Start run`) |
+| `controlSize.sm` | 28px | 10px (`space[2.5]`) | `label-sm` | `btn-sm`, icon buttons, filter chips, row actions |
+| `controlSize.default` | 32px | 12px (`space[3]`) | `label` | buttons, tabs, dialog actions |
+| `controlSize.lg` | 40px | 16px (`space[4]`) | `body-strong` | at most one per view (`Start run`) |
 | `controlSize.icon` | pairs with the size | 0 | — | square icon button |
-| `controlSize.field` | 32px | 10px (`space[2.5]`) | 13px/400 | input, textarea, select; stays 32px on touch |
+| `controlSize.field` | 32px | 10px (`space[2.5]`) | `body` | input, textarea, select; stays 32px on touch |
 | `controlSize.touch` | 40px | — | — | minimum height of every control on touch screens |
 
 
@@ -199,7 +199,9 @@ No 700. Sentence case everywhere, no uppercase kickers.
 | `caption-strong` | 11px / 1.5 | 500 | chips, badges, kind markers |
 | `meta` | 12px / 1.5 | 400 | meta lines, help, status detail, time values |
 | `meta-strong` | 12px / 1.5 | 600 | table headers, section sub-heads |
-| `body` | 13px / 1.5 | 400 | rows, fields, buttons, tabs, prompts |
+| `label-sm` | 12px / 1.5 | 500 | sm control labels, filter chips, row actions |
+| `body` | 13px / 1.5 | 400 | rows, fields, prompts |
+| `label` | 13px / 1.5 | 500 | default control labels, buttons, tabs |
 | `body-strong` | 13px / 1.5 | 600 | a row title that must lead |
 | `heading` | 15px / 1.25 | 600 | section head, status word in a card head, figures |
 | `title` | 18px / 1.25 | 600 | detail page title |
@@ -231,7 +233,11 @@ No shadow at rest — only a floating surface (menu, popover, dialog, dock) take
 
 Motion: `quick 150ms`, `change 200ms`, `flash 1200ms`, one easing
 `cubic-bezier(0.2, 0, 0, 1)`. Fade in/out only — never slide, bounce, count-up or page transition.
-Nothing moves by itself. `prefers-reduced-motion` makes every duration 0ms.
+Nothing moves by itself, with **one exception**: the live status dot breathes
+(`motion.pulse`: 2000ms period, opacity 0.55→1, `ease-in-out`) while a run is `starting` or
+`working` — it never changes layout and stops under `prefers-reduced-motion`, in a hidden tab and at
+a terminal status. `prefers-reduced-motion` makes every duration 0ms and replaces the pulse with a
+static dot.
 
 | Breakpoint | Value | Meaning |
 |---|---|---|
