@@ -1,21 +1,15 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
-import { Schema } from "effect"
-import { fetchRuns, HttpError } from "@/modules/http"
+import { fetchRuns } from "@/modules/http"
 import type { Run, RunStatus } from "./run"
 import { isPollingRun } from "./run-list"
 import { statusLabel } from "./status"
+import { toRunsError } from "./run-error"
+import type { RunsError } from "./run-error"
 import { toRun } from "./to-run"
 
 export const LIST_POLL_INTERVAL_MS = 5000
 export const RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
-
-export type RunsError = {
-  readonly status: number
-  readonly message: string
-  readonly code?: string
-  readonly detail?: string
-}
 
 export type RunsState =
   | { readonly kind: "loading" }
@@ -62,23 +56,6 @@ const createController = (): PollController => ({
   intervalMs: LIST_POLL_INTERVAL_MS,
   mounted: false,
 })
-
-const toRunsError = (cause: unknown): RunsError => {
-  if (cause instanceof Schema.SchemaError) {
-    return { status: 0, message: "The server returned an unexpected response.", code: "DECODE" }
-  }
-
-  if (cause instanceof HttpError) {
-    return {
-      status: cause.status,
-      message: cause.message,
-      ...(cause.code === undefined ? {} : { code: cause.code }),
-      ...(cause.detail === undefined ? {} : { detail: cause.detail }),
-    }
-  }
-
-  return { status: 0, message: "The server could not be reached" }
-}
 
 const clearTimer = (controller: PollController): void => {
   if (controller.timer !== undefined) {

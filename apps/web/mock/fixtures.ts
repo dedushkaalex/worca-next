@@ -76,6 +76,13 @@ export const notFoundBody = (id: string): ApiErrorBody =>
 export const conflictBody = (): ApiErrorBody =>
   errorBody(API_ERROR_CODES.conflict, "conflict", "a run with this prompt is already active")
 
+export const cancelConflictBody = (id: string, status: RunStatus): ApiErrorBody =>
+  errorBody(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `run '${id}' cannot cancel from status '${status}'`,
+  )
+
 export const badRequestBody = (message: string): ApiErrorBody =>
   errorBody(API_ERROR_CODES.badRequest, "invalid request", message)
 

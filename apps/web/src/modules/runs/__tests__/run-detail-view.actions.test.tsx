@@ -1,0 +1,161 @@
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { HttpError } from "@/modules/http"
+import { renderDetail } from "./detail-view-render"
+import { makeRunDto } from "./test-dto"
+
+const fetchRun = vi.hoisted(() => vi.fn())
+const createRun = vi.hoisted(() => vi.fn())
+const cancelRun = vi.hoisted(() => vi.fn())
+
+vi.mock("@/modules/http", async (importOriginal) => {
+  const actual = await importOriginal<Record<string, unknown>>()
+
+  return { ...actual, fetchRun, createRun, cancelRun }
+})
+
+const writeText = vi.fn()
+
+const flush = async (): Promise<void> => {
+  await act(async () => {
+    await Promise.resolve()
+    await Promise.resolve()
+    await Promise.resolve()
+  })
+}
+
+beforeEach(() => {
+  fetchRun.mockReset()
+  createRun.mockReset()
+  cancelRun.mockReset()
+  writeText.mockReset().mockReturnValue(Promise.resolve())
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText },
+  })
+})
+
+afterEach(() => {
+  cleanup()
+  Reflect.deleteProperty(navigator, "clipboard")
+})
+
+describe("RunDetailView actions", () => {
+  it("confirms a cancel with a dialog, Esc closes and focus returns", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+
+    const dialog = screen.getByRole("dialog", { name: "Cancel this run?" })
+
+    expect(dialog).toBeInTheDocument()
+    expect(within(dialog).getByRole("button", { name: "Keep running" })).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(screen.getByRole("button", { name: "Cancel run" })).toHaveFocus()
+  })
+
+  it("renders the authoritative cancelled DTO and stops offering cancel", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    cancelRun.mockResolvedValue(makeRunDto("one", { status: "cancelled", prompt: "Live run" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+    await flush()
+
+    expect(cancelRun).toHaveBeenCalledWith("run-0one")
+    expect(screen.getAllByText("Cancelled", { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.queryByRole("button", { name: "Cancel run" })).toBeNull()
+  })
+
+  it("closes the dialog, notices the finished run and refetches on 409", async () => {
+    fetchRun
+      .mockResolvedValueOnce(makeRunDto("one", { status: "needs-you", prompt: "Settled run" }))
+      .mockResolvedValueOnce(makeRunDto("one", { status: "done", prompt: "Settled run" }))
+    cancelRun.mockRejectedValue(new HttpError(409, "conflict", { code: "CONFLICT" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+    await flush()
+
+    expect(screen.getByText("This run already finished.")).toBeInTheDocument()
+    expect(screen.getAllByText("Done", { exact: true }).length).toBeGreaterThan(0)
+    expect(fetchRun).toHaveBeenCalledTimes(2)
+  })
+
+  it("retries a failed run by creating a new one and navigating to it", async () => {
+    fetchRun
+      .mockResolvedValueOnce(makeRunDto("one", { status: "failed", prompt: "Retry me" }))
+      .mockResolvedValueOnce(makeRunDto("new", { status: "waiting", prompt: "Retry me" }))
+    createRun.mockResolvedValue(makeRunDto("new", { status: "waiting", prompt: "Retry me" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await flush()
+
+    expect(createRun).toHaveBeenCalledWith({ prompt: "Retry me" })
+    expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toBeInTheDocument()
+    expect(screen.getByText("New run started.")).toBeInTheDocument()
+    expect(fetchRun).toHaveBeenLastCalledWith("run-0new", expect.anything())
+  })
+
+  it("shows the retry failure inline and keeps the failed run", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "failed", prompt: "Retry me" }))
+    createRun.mockRejectedValue(new HttpError(500, "internal error", { code: "INTERNAL" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    await flush()
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not start the run.")
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing changed.")
+    expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toBeInTheDocument()
+  })
+
+  it("copies the full run id and confirms it", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "done", prompt: "Copy me" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy run ID" }))
+    await flush()
+
+    expect(writeText).toHaveBeenCalledWith("run-0one")
+    expect(screen.getByText("Copied")).toBeInTheDocument()
+  })
+
+  it("exposes one h1, breadcrumb navigation and the facts list", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "done", prompt: "Accessible run" }))
+
+    renderDetail()
+    await flush()
+
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1)
+    expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument()
+    expect(screen.getByText("Run ID")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Refresh run" })).toHaveAttribute(
+      "title",
+      "Refresh run",
+    )
+    expect(screen.getByRole("button", { name: "Copy run ID" })).toHaveAttribute(
+      "title",
+      "Copy run ID",
+    )
+  })
+})

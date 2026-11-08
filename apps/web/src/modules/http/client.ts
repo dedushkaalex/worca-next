@@ -1,5 +1,5 @@
 import { ApiErrorEnvelope, HealthSchema, RunDtoSchema } from "@worca-next/contracts"
-import type { ApiErrorBody, Health, RunDto } from "@worca-next/contracts"
+import type { ApiErrorBody, CreateRunInput, Health, RunDto } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { getWebEnv } from "@/common/config/env"
 
@@ -34,8 +34,15 @@ const REQUEST_HEADERS = { accept: "application/json" } as const
  *  goes through the canonical JSON codec: it turns ISO date strings back into
  *  `DateTime.Utc` and keeps the decoded value inside the contract type. */
 const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
+const decodeRun = Schema.decodeUnknownSync(Schema.toCodecJson(RunDtoSchema))
 const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
 const decodeErrorEnvelope = Schema.decodeUnknownSync(Schema.toCodecJson(ApiErrorEnvelope))
+
+type RequestInitOptions = {
+  readonly signal?: AbortSignal | undefined
+  readonly method?: "GET" | "POST" | undefined
+  readonly body?: unknown
+}
 
 const isAbort = (cause: unknown): boolean =>
   cause instanceof DOMException && cause.name === "AbortError"
@@ -52,12 +59,23 @@ const readEnvelope = (payload: unknown): ApiErrorBody | undefined => {
   }
 }
 
-const fetchOrThrow = async (url: string, signal?: AbortSignal): Promise<Response> => {
+const requestInitFor = (options?: RequestInitOptions): RequestInit => {
+  const headers =
+    options?.body === undefined
+      ? REQUEST_HEADERS
+      : { ...REQUEST_HEADERS, "content-type": "application/json" }
+
+  return {
+    headers,
+    ...(options?.method === undefined ? {} : { method: options.method }),
+    ...(options?.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+    ...(options?.signal === undefined ? {} : { signal: options.signal }),
+  }
+}
+
+const fetchOrThrow = async (url: string, options?: RequestInitOptions): Promise<Response> => {
   try {
-    return await fetch(
-      url,
-      signal === undefined ? { headers: REQUEST_HEADERS } : { headers: REQUEST_HEADERS, signal },
-    )
+    return await fetch(url, requestInitFor(options))
   } catch (cause) {
     if (isAbort(cause)) {
       throw cause
@@ -91,8 +109,8 @@ const errorForResponse = (response: Response, body: ParsedBody): HttpError => {
   )
 }
 
-const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown> => {
-  const response = await fetchOrThrow(`${getWebEnv().apiBaseUrl}${path}`, signal)
+const requestJson = async (path: string, options?: RequestInitOptions): Promise<unknown> => {
+  const response = await fetchOrThrow(`${getWebEnv().apiBaseUrl}${path}`, options)
   const body = await parseBody(response)
 
   if (!response.ok) {
@@ -110,7 +128,23 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
  *  boundary; `modules/runs` then maps the DTOs to its client model. */
 export const fetchRuns = async (options?: {
   readonly signal?: AbortSignal
-}): Promise<ReadonlyArray<RunDto>> => decodeRuns(await requestJson("/runs", options?.signal))
+}): Promise<ReadonlyArray<RunDto>> =>
+  decodeRuns(await requestJson("/runs", { signal: options?.signal }))
+
+/** One run for the detail page; an unknown id surfaces as `HttpError` 404. */
+export const fetchRun = async (
+  id: string,
+  options?: { readonly signal?: AbortSignal },
+): Promise<RunDto> =>
+  decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}`, { signal: options?.signal }))
+
+/** Creates a run; used by retry (a NEW run, never an in-place mutation). */
+export const createRun = async (input: CreateRunInput): Promise<RunDto> =>
+  decodeRun(await requestJson("/runs", { method: "POST", body: input }))
+
+/** Cancels a live run; the response body is the authoritative updated DTO. */
+export const cancelRun = async (id: string): Promise<RunDto> =>
+  decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }))
 
 /** Reads the API health probe used by deployment checks. */
 export const fetchHealth = async (): Promise<Health> => decodeHealth(await requestJson("/health"))

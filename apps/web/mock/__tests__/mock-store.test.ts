@@ -1,6 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import type { RunDto } from "@worca-next/contracts"
 import { MOCK_POLL_WINDOW_MS } from "../../network"
-import { createRun, getToggles, listRuns, pollRun, resetStore, runById, setToggles } from "../store"
+import {
+  cancelRun,
+  createRun,
+  getToggles,
+  listRuns,
+  pollRun,
+  resetStore,
+  runById,
+  seedRuns,
+  setToggles,
+} from "../store"
 
 const advance = (ms: number): void => {
   vi.setSystemTime(new Date(Date.now() + ms))
@@ -84,5 +95,55 @@ describe("mock store", () => {
       runsErrorCode: "INTERNAL",
       pollWindowMs: MOCK_POLL_WINDOW_MS,
     })
+  })
+})
+
+const seedId = (run: RunDto | undefined): string => {
+  if (run === undefined) {
+    throw new Error("expected a seeded run")
+  }
+
+  return run.id
+}
+
+describe("cancelRun", () => {
+  it("cancels a waiting run without inventing a finished bookend", () => {
+    const [run] = seedRuns([{ prompt: "Cancel me", status: "waiting" }])
+    const result = cancelRun(seedId(run))
+
+    expect(result.ok).toBe(true)
+
+    if (!result.ok) {
+      throw new Error("expected ok")
+    }
+
+    expect(result.run.status).toBe("cancelled")
+    expect(result.run.finishedAt).toBeUndefined()
+  })
+
+  it("sets finishedAt for a run that had started", () => {
+    const [run] = seedRuns([
+      {
+        prompt: "Started",
+        status: "working",
+        startedAt: "2026-11-08T10:00:00.000Z",
+      },
+    ])
+    const result = cancelRun(seedId(run))
+
+    if (!result.ok) {
+      throw new Error("expected ok")
+    }
+
+    expect(result.run.finishedAt).toBeDefined()
+  })
+
+  it("reports missing and terminal conflicts distinctly", () => {
+    expect(cancelRun("missing")).toStrictEqual({ ok: false, reason: "missing" })
+
+    const [run] = seedRuns([{ prompt: "Done", status: "done" }])
+    const result = cancelRun(seedId(run))
+
+    expect(result).toStrictEqual({ ok: false, reason: "conflict", status: "done" })
   })
 })

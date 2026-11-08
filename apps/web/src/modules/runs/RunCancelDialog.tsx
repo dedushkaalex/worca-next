@@ -1,0 +1,65 @@
+import { useEffect, useRef } from "react"
+import { Button } from "@/common/ui/button"
+
+export type RunCancelDialogProps = {
+  readonly open: boolean
+  readonly isPending: boolean
+  readonly onConfirm: () => void
+  readonly onClose: () => void
+}
+
+/** Confirmation dialog (product S2-6): Esc closes, the safe choice (`Keep
+ *  running`) takes initial focus, and the destructive action states its effect. */
+export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCancelDialogProps) => {
+  const safeRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (open && event.key === "Escape") {
+        event.preventDefault()
+        onClose()
+      }
+    }
+
+    if (open) {
+      safeRef.current?.focus()
+    }
+
+    document.addEventListener("keydown", onKeyDown)
+
+    return () => {
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [open, onClose])
+
+  if (!open) {
+    return null
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+      <dialog
+        open
+        aria-modal="true"
+        aria-labelledby="cancel-run-title"
+        aria-describedby="cancel-run-description"
+        className="flex w-full max-w-md flex-col gap-4 rounded-md border border-border bg-card p-6 text-foreground shadow-lg"
+      >
+        <h2 id="cancel-run-title" className="text-title text-foreground">
+          Cancel this run?
+        </h2>
+        <p id="cancel-run-description" className="text-body text-muted-foreground">
+          The run will stop and keeps its history. Finished runs are not affected.
+        </p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button ref={safeRef} variant="secondary" onClick={onClose} disabled={isPending}>
+            Keep running
+          </Button>
+          <Button variant="destructive" loading={isPending} onClick={onConfirm}>
+            Cancel run
+          </Button>
+        </div>
+      </dialog>
+    </div>
+  )
+}

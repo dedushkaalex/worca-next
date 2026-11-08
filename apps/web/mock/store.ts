@@ -88,6 +88,49 @@ export const createRun = (prompt: string): StoredRun => {
   return run
 }
 
+/** Statuses that accept the cancel event (frozen D2). */
+const CANCELLABLE: ReadonlySet<RunStatus> = new Set([
+  "waiting",
+  "starting",
+  "working",
+  "needs-you",
+  "paused",
+  "interrupted",
+])
+
+export type CancelResult =
+  | { readonly ok: true; readonly run: StoredRun }
+  | { readonly ok: false; readonly reason: "missing" | "conflict"; readonly status?: RunStatus }
+
+/** Cancel is a lifecycle event: the run becomes `cancelled` and the response
+ *  is the authoritative updated DTO; a never-started run gets no `finishedAt`
+ *  bookend (D2). */
+export const cancelRun = (id: string): CancelResult => {
+  const run = runById(id)
+
+  if (run === undefined) {
+    return { ok: false, reason: "missing" }
+  }
+
+  if (!CANCELLABLE.has(run.status)) {
+    return { ok: false, reason: "conflict", status: run.status }
+  }
+
+  const now = DateTime.makeUnsafe(new Date())
+
+  const next: StoredRun = {
+    ...run,
+    status: "cancelled",
+    updatedAt: now,
+    ...(run.startedAt === undefined ? {} : { finishedAt: now }),
+  }
+
+  state.pollStartedAt.delete(id)
+  state.runs.set(id, next)
+
+  return { ok: true, run: next }
+}
+
 const transition = (run: StoredRun, status: RunStatus): StoredRun => {
   const now = DateTime.makeUnsafe(new Date())
 
