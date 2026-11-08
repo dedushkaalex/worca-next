@@ -84,6 +84,26 @@ describe("RunDetailView actions", () => {
     expect(fetchRun).toHaveBeenCalledTimes(2)
   })
 
+  it("does not steal focus back when the dialog becomes pending", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    cancelRun.mockReturnValue(new Promise(() => {}))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+
+    const destructive = within(screen.getByRole("dialog")).getByRole("button", {
+      name: "Cancel run",
+    })
+
+    destructive.focus()
+    fireEvent.click(destructive)
+    await flush()
+
+    expect(destructive).toHaveFocus()
+  })
+
   it("keeps the dialog open on Esc while the cancel request is pending", async () => {
     fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
     let resolveCancel: ((value: ReturnType<typeof makeRunDto>) => void) | null = null

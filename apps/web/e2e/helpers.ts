@@ -161,5 +161,15 @@ export const seedRuns = async (
     throw new TypeError("seed runs: response was not an array")
   }
 
-  return payload.filter((item) => isWireRun(item))
+  const seededRuns: WireRun[] = []
+
+  for (const [index, item] of payload.entries()) {
+    if (!isWireRun(item)) {
+      throw new TypeError(`seed runs: response entry ${index} is not a run`)
+    }
+
+    seededRuns.push(item)
+  }
+
+  return seededRuns
 }

@@ -48,6 +48,14 @@ export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCanc
   const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
+    if (!open) {
+      return
+    }
+
+    safeRef.current?.focus()
+  }, [open])
+
+  useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
       if (!open) {
         return
@@ -66,10 +74,6 @@ export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCanc
       if (event.key === "Tab") {
         trapTab(event, dialogRef.current)
       }
-    }
-
-    if (open) {
-      safeRef.current?.focus()
     }
 
     document.addEventListener("keydown", onKeyDown)

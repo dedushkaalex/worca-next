@@ -3,8 +3,12 @@
 
 export const RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
 
+const LAST_RETRY_DELAY_MS = RETRY_DELAYS_MS.at(-1) ?? 30_000
+
+/** Clamped ladder lookup; the fallback only satisfies the noUnchecked index. */
 export const retryDelayAt = (index: number): number =>
-  RETRY_DELAYS_MS[Math.min(index, RETRY_DELAYS_MS.length - 1)] ?? 30_000
+  RETRY_DELAYS_MS.at(Math.max(0, Math.min(index, RETRY_DELAYS_MS.length - 1))) ??
+  LAST_RETRY_DELAY_MS
 
 /** One freshness rule for both hooks: a snapshot is stale once the configured
  *  interval has elapsed since the last successful fetch. */

@@ -483,7 +483,7 @@ error с retry), **Retry** только для `failed` (создаёт НОВЫ
 `POST /api/runs/:id/cancel`, matrix разрешает — dead-button запрещён, поэтому
 действие живое. Mock: `POST /api/__mock/runs` теперь возвращает созданные DTO
 (id для e2e), добавлен `POST /api/runs/:id/cancel` (200 RunDto / 404 / 409) и
-тесты store-переходов. Тесты: **118 unit/component (14 файлов)** + **23
+тесты store-переходов. Тесты: **119 unit/component (14 файлов)** + **23
 Playwright** (list→detail, direct 404, cancel+Esc, retry→new run). Deferred:
 events/logs/diff (G7/G8), answer-affordance для `needs-you` (нет ask-контракта),
 `/runs/new` (T6.3a), toast вместо inline `New run started.` (T6.3), server-side
