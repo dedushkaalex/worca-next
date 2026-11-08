@@ -42,6 +42,21 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
     }),
   )
 
+  suite.effect("an unknown flag is not swallowed by the --version shortcut", () =>
+    Effect.gen(function* () {
+      const mixed = yield* runCase(["--bogus", "--version"])
+
+      assert.strictEqual(mixed.code, EXIT_CODES.usage)
+      assert.strictEqual(mixed.stdout, "")
+      assert.include(mixed.stderr, "Unrecognized flag: --bogus")
+
+      const trailing = yield* runCase(["--version", "extra"])
+
+      assert.strictEqual(trailing.code, EXIT_CODES.usage)
+      assert.strictEqual(trailing.stdout, "")
+    }),
+  )
+
   suite.effect("`--help`, `help` and `health --help` exit 0 with help on stdout", () =>
     Effect.gen(function* () {
       for (const args of [["--help"], ["help"], ["health", "--help"]]) {

@@ -6,8 +6,13 @@ import { printVersion } from "./output.ts"
 
 const VERSION_FLAGS: ReadonlySet<string> = new Set(["--version", "-v"])
 
+/** Tokens the version shortcut can consume. Anything else means the command tree
+ *  must parse the invocation, so an unknown flag still fails with exit 2 (the
+ *  shortcut may not swallow it). */
+const VERSION_PATH_TOKENS: ReadonlySet<string> = new Set(["--version", "-v", "--json"])
+
 const isVersionRequest = (args: ReadonlyArray<string>): boolean =>
-  args.some((arg) => VERSION_FLAGS.has(arg))
+  args.some((arg) => VERSION_FLAGS.has(arg)) && args.every((arg) => VERSION_PATH_TOKENS.has(arg))
 
 const wantsJson = (args: ReadonlyArray<string>): boolean => args.includes("--json")
 
