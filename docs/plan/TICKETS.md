@@ -336,6 +336,13 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 порт/события/маппинг/матрица/capability/D5: [engine-adapter.md](../domain/engine-adapter.md).
 Реальные адаптеры — T5.2/T5.4; проводка исполнителя (чтение `CreateRunInput.mock`
 и fold стрима) — T3.2/T4.3.
+PR #31 (squash `35c4a7f`, финальный head `dbe2b8b`; merge-гейт — ветка включала
+main `3add396`). CI на финальном head: checks 1m35s, web-e2e 1m6s; Sych
+`deepseek_flash` — `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool
+`INVALID_REFERENCE`; 1 LOW IMPROVEMENT: contract-suite проверяет capabilities
+только по типу, не по declared values — follow-up polish, не блокирует; INFO nit
+про duplicated settle loop оставлен осознанно). Тесты: root **424**, CLI **26**,
+web **32**.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
