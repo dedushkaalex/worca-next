@@ -425,16 +425,22 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
-**T5.2 — in review:** OMP (oh-my-pi) adapter: `omp --mode rpc` spawn with argv
-arrays, JSONL frame decode (protocol v1 + v2 `rpc_chunk` reassembly with 1 MiB /
-64 MiB caps), neutral event mapping (status/progress/log/artifact/done), session
-id/file capture and `--resume`/`--restore`, model roles (`--model/--smol/
---slow/--plan`), `--thinking`, `--max-time`/`--max-cost` (exit 3 → typed
-`EngineError`), bounded abort (stdin → SIGTERM/SIGINT/SIGKILL), stderr kept
-separate; `OmpConfig` validation + T5.3 guardrail seam (`extraArgs`); doctor
-(`ompDoctor`: version ≥18 + `--mode rpc`, actionable errors); CI-safe contract
-tests against a recorded JSONL fixture + fake spawner, real smoke opt-in
-(`WORCA_OMP_SMOKE=1`, never in CI); docs `docs/domain/omp-adapter.md`.
+**T5.2 — done (PR #39, squash `a04fcb8`, final head `aa84140`):** OMP (oh-my-pi) engine adapter over
+`omp --mode rpc`: argv-only spawn in the run cwd with per-run `--session-dir`, JSONL decode with
+protocol-v1 pass-through + v2 `rpc_chunk` reassembly (1 MiB frame / 64 MiB reassembled caps), typed
+`EngineError/protocol` on malformed frames (no throws, no defects), neutral event mapping
+(status/progress/log/artifact, exactly one terminal `done`), session id/file artifacts +
+`--resume`/`--restore`, model roles (`--model/--smol/--slow/--plan`), `--thinking`, `--max-time`,
+`--max-cost` (exit 3 → typed cost-limit error), bounded abort (stdin → SIGTERM/SIGINT) with child
+cleanup on stream failure/interrupt, stderr isolated, validated `OmpConfig` (maxCost/maxTime/tools
+conflicts) with a T5.3 `extraArgs` seam, `ompDoctor` preflight. Auth stays OMP-native (child inherits
+env; documented operator responsibility); real `omp` smoke is opt-in (`WORCA_OMP_SMOKE=1`) and was
+not run — the user performs real runs. Two-axis review findings fixed in `aa84140` (typed decode,
+single terminal event, `omp-config` tests, docs alignment).
+Merge-гейт: CI at `6643865` green (checks/web-e2e/Sych findings none); at `aa84140` GitHub Actions
+jobs could not start (account billing/spending limit) — merged under a documented Lead exception:
+local `pnpm verify` green (570 passed / 1 skipped; CLI 26; web 134; lint/effect/single-source clean)
+and the delta since the green CI was engines/docs/tests only. Re-run main CI when billing is restored.
 
 **T5.1b-1 — done (PR #35, squash `a3905a6`, final head `b789644`):** execution seam: `ExecutionBackend` port
 (`start`/`signal`/`cancel`, idempotent, backend-neutral), in-process backend that
@@ -480,7 +486,7 @@ web **32**.
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
 | T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
-| T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L · **in review** |
+| T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 
