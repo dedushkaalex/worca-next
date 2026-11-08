@@ -1,12 +1,13 @@
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
+import type { SqlError } from "effect/sql/SqlError"
 
 /**
  * Migrations as an id-keyed record: deterministic, no filesystem and no
  * network, so tests and CI run the same set everywhere.
  * Each key is `<id>_<name>`; the migrator applies them in id order, once.
  */
-export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>> = {
+export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.SqlClient>> = {
   "0001_create_runs": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
@@ -23,11 +24,12 @@ export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.S
   "0002_run_lifecycle": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
-    // Legacy rows: queued → waiting, running → working (contract header documents
-    // the mapping). The presentation-only `ready`/`stopped` words were never stored.
+    // The OLD check would reject the rewritten words, so it goes first. Legacy
+    // rows: queued → waiting, running → working (contract header documents the
+    // mapping). The presentation-only `ready`/`stopped` words were never stored.
+    yield* sql`ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_status_check`
     yield* sql`UPDATE runs SET status = 'waiting' WHERE status = 'queued'`
     yield* sql`UPDATE runs SET status = 'working' WHERE status = 'running'`
-    yield* sql`ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_status_check`
     yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS started_at TIMESTAMPTZ`
     yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS finished_at TIMESTAMPTZ`
     yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ`
