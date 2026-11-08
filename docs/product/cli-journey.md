@@ -57,7 +57,7 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 | `1` | failure or rejection: run `failed` or `cancelled`; API/network/server error; `show` got `404`; `graph validate` found errors (the workflow is rejected); no server reachable | the operation failed, or the artefact was checked and refused |
 | `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
 | `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
-| `130` | SIGINT escalated: a second Ctrl-C while cancelling, **or** the cancel request could not be delivered (the run may still be live) | interrupted by the person; run state unknown — check `worca runs show` |
+| `130` | SIGINT: a first Ctrl-C before the run id is printed (nothing to cancel), a second Ctrl-C while cancelling, **or** a cancel request that could not be delivered (the run may still be live) | interrupted by the person; run state unknown — check `worca runs show <id>` if an id was printed, else `worca runs list` |
 | `143` | SIGTERM (supervisor stop): after the run id is known a cancel was attempted before exiting; before the id is printed no request is made (§3.4) | stopped by a supervisor |
 
 M1 mapping detail: because M1 has no pause/resume/answer endpoints, `3` is reachable only
@@ -195,9 +195,10 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   and exit `1` (the command cannot report a terminal outcome; the exit does not claim the
   run is cancelled).
 - **Interrupt while `POST /api/runs` is still in flight** (the id has not been printed yet):
-  there is no run id to cancel, so print
+  there is no run id to cancel and none to print, so print
   `worca: interrupted before the run was created; the outcome is unknown — check: worca runs list`
-  and exit `130` (SIGINT) / `143` (SIGTERM). Never retry automatically. Once the
+  and exit `130` (SIGINT) / `143` (SIGTERM). After the id line exists, the message and the
+  handshake are the cancel ones (`worca runs show <id>`). Never retry automatically. Once the
   `Run <full id> created` line has been printed, every interrupt takes the cancel
   handshake above (the id is known; do not claim the run may not exist).
 - SIGTERM: same cancel attempt, exit `143`.
