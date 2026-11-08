@@ -170,6 +170,7 @@ describe("normalizeAskBlock per-form gate", () => {
 
   it("reports the remaining shape reasons individually", () => {
     const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...validForm, version: 1.5 }, 'version: "version" is a positive integer'],
       [{ ...validForm, data: "no" }, 'data: "data" is an object schema'],
       [{ ...validForm, answer: [] }, 'answer: "answer" is an object schema'],
       [{ ...validForm, layout: [] }, 'layout: "layout" is a non-empty list'],
@@ -197,7 +198,13 @@ describe("normalizeAskBlock per-form gate", () => {
     expect(normalizeAskBlock(formsOf({ pick: layoutBroken })).forms).toEqual({ pick: layoutBroken })
   })
 
-  it("defends against a lite/schema disagreement (unreachable for JSON input)", () => {
+  it("keeps a huge integer version the way the baseline raw gate does", () => {
+    const hugeVersion = { ...validForm, version: 1e21 }
+
+    expect(normalizeAskBlock(formsOf({ pick: hugeVersion })).forms).toEqual({ pick: hugeVersion })
+  })
+
+  it("defends against a lite/schema disagreement (defensive path)", () => {
     const validLayout = [{ widget: "text", field: "name", label: "Name" }]
     // A getter that is valid for the first N reads and broken after: some N
     // makes the lite gate pass and the schema guard reject, which must drop the
@@ -338,6 +345,8 @@ describe("ask block contract", () => {
     const decode = Schema.decodeUnknownSync(FormDefSchema)
 
     expect(() => decode({ ...validForm, version: 0 })).toThrow()
+    expect(() => decode({ ...validForm, version: 1.5 })).toThrow()
+    expect(decode({ ...validForm, version: 1e21 })).toMatchObject({ version: 1e21 })
     expect(() => decode({ ...validForm, title: "" })).toThrow()
     expect(() => decode({ ...validForm, surface: "cli" })).toThrow()
     expect(() => decode({ ...validForm, data: "no" })).toThrow()

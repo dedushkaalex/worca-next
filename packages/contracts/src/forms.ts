@@ -30,8 +30,11 @@ const FormObjectSchema = Schema.StructWithRest(Schema.Struct({ type: Schema.Lite
   Schema.Record(Schema.String, Schema.Unknown),
 ])
 
-const PositiveIntSchema = Schema.Int.pipe(
-  Schema.check(Schema.makeFilter((version: number) => version >= 1)),
+/** Baseline raw rule: `Number.isInteger(version) && version >= 1`. Deliberately
+ *  NOT `Schema.Int` — that is safe-integer bounded, while a JSON sidecar's
+ *  integer is not, and the raw gate must accept exactly what the baseline does. */
+const PositiveIntSchema = Schema.Finite.pipe(
+  Schema.check(Schema.makeFilter((version: number) => Number.isInteger(version) && version >= 1)),
 )
 
 const FormTitleSchema = Schema.String.pipe(
