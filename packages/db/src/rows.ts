@@ -28,6 +28,9 @@ const stringField = (source: Record<string, unknown>, key: string): string | und
 
 /** Effect SQL classifies some failures into typed reasons; that classification
  *  is the fallback when the driver's SQLSTATE code is not exposed in the cause. */
+const reasonConstraintOf = (reason: SqlErrorReason): string | undefined =>
+  reason instanceof UniqueViolation ? reason.constraint : undefined
+
 const reasonStateOf = (reason: SqlErrorReason): string | undefined => {
   if (reason instanceof UniqueViolation) {
     return UNIQUE_VIOLATION
@@ -48,7 +51,7 @@ export const sqlFailureOf = (error: SqlError): SqlFailure => {
 
   return {
     sqlState: stringField(source, "code") ?? reasonState,
-    constraint: stringField(source, "constraint"),
+    constraint: stringField(source, "constraint") ?? reasonConstraintOf(error.reason),
     column: stringField(source, "column"),
     table: stringField(source, "table"),
     message: error.message,

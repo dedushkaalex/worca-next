@@ -118,6 +118,7 @@ describe("sqlStateOf / mapSqlError", () => {
     const check = mapSqlError(new SqlError({ reason: checkReason }))
 
     expect(unique).toBeInstanceOf(UniqueViolationError)
+    expect(unique).toMatchObject({ sqlState: "23505", constraint: "runs_pkey" })
     expect(check).toBeInstanceOf(CheckViolationError)
   })
 })

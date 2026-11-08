@@ -32,7 +32,8 @@ order is the schema's order, so a SELECT and its INSERT cannot drift:
 
 `sqlStateOf(error)` reads the driver's `code` from the `SqlError` cause (and
 falls back to Effect SQL's reason classification — `UniqueViolation` → `23505`,
-`ConstraintError` → `23514` — when the driver did not expose a code).
+`ConstraintError` → `23514` — when the driver did not expose a code; on that path
+the `constraint` is read from the typed reason when it carries one).
 
 `mapSqlError(error)` returns a closed `MappedSqlError` union of
 `Schema.TaggedError`s:
