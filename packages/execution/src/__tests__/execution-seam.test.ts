@@ -109,10 +109,11 @@ layer(executionLayer())("ExecutionBackend (in-process)", (it) => {
     }),
   )
 
-  it.effect("start is idempotent by run id", () =>
+  it.effect("start is idempotent by run id (one session, not just done)", () =>
     Effect.gen(function* () {
       const runs = yield* RunsRepository
       const backend = yield* ExecutionBackend
+      const events = yield* RunEventsRepository
       const at = yield* DateTime.now
       const run = newRun("twice", { now: at })
 
@@ -121,6 +122,11 @@ layer(executionLayer())("ExecutionBackend (in-process)", (it) => {
       yield* backend.start(run.id)
 
       assert.isTrue(yield* awaitStatus(runs, run.id, "done"))
+
+      const list = yield* events.listByRun(run.id)
+
+      assert.strictEqual(countType(eventTypes(list), "started"), 1)
+      assert.deepStrictEqual(eventSequences(list), rangeOf(list.length))
     }),
   )
 

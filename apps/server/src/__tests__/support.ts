@@ -74,13 +74,13 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** The production API pipeline with the in-memory repository — the one app
- *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 /** Execution services over the shared repositories: the same graph as
  *  `ExecutionLive`, with the in-memory event store and a test engine. */
 export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
   executionLive({ events: RunEventsRepository.layerMemory, engine })
 
+/** The production API pipeline with the in-memory repositories — the one app
+ *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 export const runsTestApp = (
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
   engine: Layer.Layer<EngineAdapter> = MockEngineLive,
