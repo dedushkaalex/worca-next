@@ -14,6 +14,7 @@ import {
   requireRow,
   RowNotFoundError,
   selectColumnsOf,
+  UnexpectedSqlError,
   UniqueViolationError,
   type MappedSqlError,
 } from "./rows.ts"
@@ -147,21 +148,26 @@ const toWorkflow = (decoded: WorkflowRow, graph: GraphTemplate): Workflow => ({
 })
 
 /** Re-canonicalise a stored graph: encode to the canonical JSON, then decode
- *  back, so reads return the same document the write path stored. */
+ *  back, so reads return the same document the write path stored. A stored row
+ *  that cannot round-trip is a SERVER-side fault, so it maps to
+ *  `UnexpectedSqlError` (the documented read contract), not the write-input
+ *  validation error. */
 const canonicalStoredGraph = (
   graph: GraphTemplate,
-): Effect.Effect<GraphTemplate, InvalidWorkflowInputError> =>
+): Effect.Effect<GraphTemplate, UnexpectedSqlError> =>
   Effect.flatMap(
     Effect.try({
       try: () => encodeWorkflowTemplate(graph),
-      catch: (cause) => invalid("graph", `stored graph is not JSON-encodable: ${String(cause)}`),
+      catch: (cause) =>
+        new UnexpectedSqlError({ message: `stored graph is not JSON-encodable: ${String(cause)}` }),
     }),
     (canonical) => {
       const raw: unknown = canonical
 
       return Schema.decodeUnknownEffect(GraphTemplateSchema)(raw).pipe(
-        Effect.mapError((error) =>
-          invalid("graph", `stored graph did not decode: ${error.message}`),
+        Effect.mapError(
+          (error) =>
+            new UnexpectedSqlError({ message: `stored graph did not decode: ${error.message}` }),
         ),
       )
     },
