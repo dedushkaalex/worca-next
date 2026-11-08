@@ -154,8 +154,9 @@ describe("checkFlowArity (V12)", () => {
         n_json: source("json"),
       },
       wiredKeys: wired("n_or.in1", "n_or.in2", "n_bad.in1"),
+      // No explicit liveWires: the fixture's declared-port liveness default is
+      // what must exclude the undeclared source.
       wires: [badSource, jsonIntoBad, mdIntoOr],
-      liveWires: [jsonIntoBad, mdIntoOr],
     })
 
     expect(issues).toEqual([])
