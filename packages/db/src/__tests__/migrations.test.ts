@@ -1,25 +1,15 @@
-import { PgliteClient, PgliteMigrator } from "@effect/sql-pglite"
+import { PgliteClient } from "@effect/sql-pglite"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 import type { Row } from "effect/sql/SqlConnection"
 import { migrations } from "../migrations.ts"
-import { migrationIdsOf, millisOf, rejectionOf, statusesOf } from "./sql-error-fixtures.ts"
+import { legacyOnly, migrationIdsOf, runMigrations } from "./migration-helpers.ts"
+import { millisOf, rejectionOf, statusesOf } from "./sql-error-fixtures.ts"
 
 /** The bare client: the test drives the migrator per phase itself, so the
  *  0001-only scope comes from `legacyOnly()`, not from this layer. */
 const LegacyLayer = PgliteClient.layer({})
-
-type MigrationRecord = Record<string, (typeof migrations)[string]>
-
-const legacyOnly = (): MigrationRecord =>
-  Object.fromEntries(Object.entries(migrations).filter(([id]) => id === "0001_create_runs"))
-
-/** The REAL migrator: it owns the tracking table and the applied set, so the
- *  0001 → seed → 0002 → 0003 sequence is the same code path a deployed upgrade
- *  takes. */
-const runMigrations = (record: MigrationRecord) =>
-  PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(record) })
 
 interface BookendFlags {
   readonly started: boolean

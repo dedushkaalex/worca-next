@@ -1,12 +1,13 @@
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
+import type { SqlError } from "effect/sql/SqlError"
 
 /**
  * Migrations as an id-keyed record: deterministic, no filesystem and no
  * network, so tests and CI run the same set everywhere.
  * Each key is `<id>_<name>`; the migrator applies them in id order, once.
  */
-export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.SqlClient>> = {
+export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.SqlClient>> = {
   "0001_create_runs": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
@@ -54,15 +55,20 @@ export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.S
     const sql = yield* SqlClient.SqlClient
 
     // Listing paths (see docs/db/runs-schema.md):
-    //   - per-status listing (?status=, T3.2) is equality on `status` plus
-    //     newest-first `created_at`; the leading equality column makes the
-    //     composite the only index that serves that filter+order, and a btree
-    //     scans backwards for DESC without a second index;
     //   - the unfiltered list (`RunsRepository.list`) orders by `created_at`
-    //     alone, which the composite cannot serve (status leads it), so it gets
-    //     its own index.
-    // No index on updated_at/started_at/finished_at: there is no query path for
-    // them yet; add one with the query that needs it, not speculatively.
+    //     alone; the composite cannot serve it (status leads), so it gets its
+    //     own index — this path exists today;
+    //   - per-status listing (`?status=`, the already-planned T3.2 endpoint in
+    //     docs/plan/TICKETS.md) is equality on `status` plus newest-first
+    //     `created_at`; the leading equality column makes the composite the only
+    //     index for that filter+order, and a btree scans backwards for DESC.
+    // No index on updated_at/started_at/finished_at: no planned query reads them
+    // yet; unlike T3.2 (a committed ticket), adding one now would be speculative.
+    // NOTE: `CREATE INDEX` is not CONCURRENTLY — it takes a SHARE lock on a
+    // populated `runs` table (blocks writes) for the duration. Migrations run at
+    // startup against the supervisor's local, small `runs` table (single user,
+    // bounded history), so the lock is negligible; if that ever stops being
+    // true, index creation has to move out-of-band with CONCURRENTLY.
     yield* sql`CREATE INDEX IF NOT EXISTS runs_status_created_at_idx ON runs (status, created_at)`
     yield* sql`CREATE INDEX IF NOT EXISTS runs_created_at_idx ON runs (created_at)`
   }),

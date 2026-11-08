@@ -3,6 +3,7 @@ import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import type { SqlError } from "effect/sql/SqlError"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
@@ -70,6 +71,33 @@ const promptsOf = (runs: readonly Run[]): readonly string[] => runs.map((run) =>
 
 const newestFirst = (left: number, right: number): number => right - left
 
+const orderedPrompts = (runs: readonly Run[]): readonly string[] =>
+  promptsOf(runs.filter((run) => run.prompt.startsWith("order-")))
+
+/** The ordering contract both implementations share: newest-first by
+ *  created_at, id tie-break, and a self-contained three-row set. */
+interface ListableRepository {
+  readonly insert: (run: Run) => Effect.Effect<void, SqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Run>, SqlError>
+}
+
+const assertOrderingContract = (repository: ListableRepository): Effect.Effect<void, SqlError> =>
+  Effect.gen(function* () {
+    const oldest = newRun("order-oldest", { now: at("2030-01-01T00:00:00.000Z") })
+    const middle = newRun("order-middle", { now: at("2030-01-01T00:01:00.000Z") })
+    const newest = newRun("order-newest", { now: at("2030-01-01T00:02:00.000Z") })
+
+    for (const run of [middle, newest, oldest]) {
+      yield* repository.insert(run)
+    }
+
+    const listed = yield* repository.list
+    const millis = createdMillisOf(listed)
+
+    assert.deepStrictEqual(millis, [...millis].toSorted(newestFirst))
+    assert.deepStrictEqual(orderedPrompts(listed), ["order-newest", "order-middle", "order-oldest"])
+  })
+
 const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()
 
 layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
@@ -121,25 +149,9 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
     }),
   )
 
-  it.effect("lists newest-first by created_at", () =>
+  it.effect("lists newest-first by created_at (SQL)", () =>
     Effect.gen(function* () {
-      const repository = yield* RunsRepository
-      const L0 = at("2026-11-08T03:00:00.000Z")
-      const L1 = at("2026-11-08T03:01:00.000Z")
-      const L2 = at("2026-11-08T03:02:00.000Z")
-      const first = newRun("oldest", { now: L0 })
-      const middle = newRun("middle", { now: L1 })
-      const newest = newRun("newest", { now: L2 })
-
-      for (const run of [middle, newest, first]) {
-        yield* repository.insert(run)
-      }
-
-      const listed = yield* repository.list
-      const createdMillis = createdMillisOf(listed)
-
-      assert.deepStrictEqual(createdMillis, [...createdMillis].toSorted(newestFirst))
-      assert.deepStrictEqual(promptsOf(listed).slice(0, 3), ["newest", "middle", "oldest"])
+      yield* assertOrderingContract(yield* RunsRepository)
     }),
   )
 
@@ -161,6 +173,14 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
           column: undefined,
         })
       }
+    }),
+  )
+})
+
+layer(RunsRepository.layerMemory)("RunsRepository (memory)", (it) => {
+  it.effect("lists newest-first by created_at (memory)", () =>
+    Effect.gen(function* () {
+      yield* assertOrderingContract(yield* RunsRepository)
     }),
   )
 })

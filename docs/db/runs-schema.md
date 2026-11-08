@@ -30,6 +30,10 @@ on the server time zone.
   `0002` replaced the retired four-value check; a retired status (`queued`,
   `running`) or an unknown one is rejected with SQLSTATE `23514` naming this
   constraint (tested in `migrations-schema.test.ts` and the repository suite).
+  **Changing the contract's `RUN_STATUSES` therefore REQUIRES a new migration:**
+  the schema test parses `pg_get_constraintdef` and compares the checked set to
+  `RUN_STATUSES` verbatim, so contract and migration drift hard-fails the suite
+  before any deployment.
 - `updated_at NOT NULL` — every row has a transition instant; an insert without
   it fails with `23502` on `updated_at`.
 - `started_at`/`finished_at` are intentionally nullable: `waiting` rows have no
@@ -39,21 +43,38 @@ Deliberately NOT a DB constraint: `prompt <> ''` — the API/contract boundary
 (`CreateRunInputSchema` / `Schema.NonEmptyString`) owns message validation; the
 row check would only duplicate it and break legacy fixtures.
 
+Also deliberately domain-only: bookend/status consistency (e.g. `status = 'done'`
+must have `finished_at`, a `waiting` row must not have `started_at`) is enforced
+by `transitionRun` in `@worca-next/domain` and its transition matrix, NOT by a
+DB `CHECK`. The database only enforces the status vocabulary, `updated_at NOT
+NULL`, and the column types; a row written around the repository could violate
+the bookend invariants, which is an accepted boundary (all writes go through the
+domain transitions — CAS and the API will keep it that way, T3.2).
+
 ## Indexes (migration `0003_runs_indexes`)
 
 | index | columns | serves |
 |---|---|---|
-| `runs_status_created_at_idx` | `(status, created_at)` | per-status listing (`GET /runs?status=…`, T3.2): equality on the leading `status`, then newest-first `created_at`. One btree also serves `ORDER BY created_at DESC` backwards, so no second index for the filtered path. |
+| `runs_status_created_at_idx` | `(status, created_at)` | per-status listing (`GET /runs?status=…`), **the already-planned T3.2 endpoint** (committed in `docs/plan/TICKETS.md`): equality on the leading `status`, then newest-first `created_at`. One btree also serves `ORDER BY created_at DESC` backwards, so no second index for the filtered path. Forward-looking by one planned ticket, not speculative: the query and its shape are committed. |
 | `runs_created_at_idx` | `(created_at)` | the unfiltered list (`RunsRepository.list`, `ORDER BY created_at DESC`). The composite cannot serve it: `status` leads that index, so the planner cannot use it for a global time order. |
 
-No index on `updated_at`, `started_at` or `finished_at`: there is no query path
-for them yet. Add an index together with the query that needs it (resume sweeps,
-analytics) rather than speculatively — each index costs writes and vacuum.
+No index on `updated_at`, `started_at` or `finished_at`: no planned query reads
+them yet (unlike `(status, created_at)`, which serves the committed T3.2 list).
+Add an index together with the query that needs it (resume sweeps, analytics)
+rather than speculatively — each index costs writes and vacuum.
 
 Both indexes use the default btree and `CREATE INDEX IF NOT EXISTS`, so
 `0003` is idempotent on PGlite and PostgreSQL alike; they are created on a fresh
-database and on top of an existing `0002` one (both covered by
-`migrations-schema.test.ts`).
+database and on top of an existing `0002` one, and re-applying the migration is a
+no-op (all covered by `migrations-schema.test.ts`).
+
+**Startup cost assumption:** `CREATE INDEX` is not `CONCURRENTLY` — on a
+populated `runs` table it takes a `SHARE` lock (reads proceed, writes wait) for
+the duration of the build. Migrations run at supervisor startup against the
+local `runs` table, which is single-user and bounded in size, so the lock is
+negligible. If the table ever grows beyond that assumption, index creation has
+to move out-of-band (`CONCURRENTLY`) instead of running in the startup
+migration; the migrations are plain Effects, so nothing blocks that path.
 
 ## Query paths
 

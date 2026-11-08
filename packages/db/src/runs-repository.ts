@@ -16,6 +16,14 @@ const RUN_COLUMNS = `id, prompt, status,
   ${isoProjection("finished_at")},
   ${isoProjection("updated_at")}`
 
+/** Newest-first, id as the stable tie-break: the same contract as the SQL
+ *  `ORDER BY created_at DESC`; used by the in-memory implementation. */
+const newestFirst = (left: Run, right: Run): number => {
+  const delta = DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt)
+
+  return delta === 0 ? left.id.localeCompare(right.id) : delta
+}
+
 const isoOrNull = (value: DateTime.Utc | undefined): string | null =>
   value === undefined ? null : DateTime.formatIso(value)
 
@@ -90,7 +98,7 @@ export class RunsRepository extends Context.Service<
       return RunsRepository.of({
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
-        list: Effect.sync(() => [...store.values()]),
+        list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
       })
     }),
   )

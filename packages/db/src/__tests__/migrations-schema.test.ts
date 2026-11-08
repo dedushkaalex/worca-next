@@ -1,21 +1,18 @@
-import { PgliteClient, PgliteMigrator } from "@effect/sql-pglite"
+import { RUN_STATUSES } from "@worca-next/contracts"
+import { PgliteClient } from "@effect/sql-pglite"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 import type { Row } from "effect/sql/SqlConnection"
-import { RUN_STATUSES } from "@worca-next/contracts"
 import { migrations } from "../migrations.ts"
-import { indexNamesOf, migrationIdsOf, rejectionOf } from "./sql-error-fixtures.ts"
-
-type MigrationRecord = Record<string, (typeof migrations)[string]>
-
-const subsetOf = (...ids: readonly string[]): MigrationRecord =>
-  Object.fromEntries(
-    Object.entries(migrations).filter(([id]) => ids.some((want) => id.startsWith(want))),
-  )
-
-const runMigrations = (record: MigrationRecord) =>
-  PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(record) })
+import {
+  indexNamesOf,
+  migrationById,
+  migrationIdsOf,
+  runMigrations,
+  subsetOf,
+} from "./migration-helpers.ts"
+import { rejectionOf } from "./sql-error-fixtures.ts"
 
 interface ColumnFact {
   readonly name: string
@@ -33,6 +30,23 @@ const columnsOf = (rows: readonly Row[]): readonly ColumnFact[] =>
 const indexDefinitionsOf = (rows: readonly Row[]): ReadonlyMap<string, string> =>
   new Map(rows.map((row) => [String(row["indexname"]), String(row["indexdef"])]))
 
+const compareText = (left: string, right: string): number =>
+  left < right ? -1 : left > right ? 1 : 0
+
+const readColumns = (sql: SqlClient.SqlClient) =>
+  sql`
+    SELECT column_name, data_type, is_nullable
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'runs'
+    ORDER BY ordinal_position
+  `.pipe(Effect.map(columnsOf), Effect.orDie)
+
+const readIndexes = (sql: SqlClient.SqlClient) =>
+  sql`
+    SELECT indexname, indexdef FROM pg_indexes
+    WHERE schemaname = 'public' AND tablename = 'runs'
+  `.pipe(Effect.orDie)
+
 const FRESH_COLUMNS: readonly ColumnFact[] = [
   { name: "id", type: "text", nullable: "NO" },
   { name: "prompt", type: "text", nullable: "NO" },
@@ -43,46 +57,32 @@ const FRESH_COLUMNS: readonly ColumnFact[] = [
   { name: "updated_at", type: "timestamp with time zone", nullable: "NO" },
 ]
 
-const assertFreshSchema = (sql: SqlClient.SqlClient) =>
+const FINAL_INDEX_NAMES = ["runs_created_at_idx", "runs_pkey", "runs_status_created_at_idx"]
+
+const TIMESTAMP_COLUMNS = ["created_at", "started_at", "finished_at", "updated_at"] as const
+
+/** All four timestamps are TIMESTAMPTZ and `updated_at` stays NOT NULL. */
+const assertTimestampTypes = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
-    const applied = yield* runMigrations(migrations)
-
-    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3])
-
-    const columns = columnsOf(
-      yield* sql`
-        SELECT column_name, data_type, is_nullable
-        FROM information_schema.columns
-        WHERE table_schema = 'public' AND table_name = 'runs'
-        ORDER BY ordinal_position
-      `,
+    const columns = yield* readColumns(sql)
+    const timestamps = columns.filter((column) =>
+      TIMESTAMP_COLUMNS.some((name) => name === column.name),
     )
 
-    assert.deepStrictEqual(columns, FRESH_COLUMNS)
-
-    const names = indexNamesOf(
-      yield* sql`
-        SELECT indexname FROM pg_indexes
-        WHERE schemaname = 'public' AND tablename = 'runs'
-      `,
+    assert.deepStrictEqual(
+      timestamps.map((column) => [column.name, column.type]),
+      TIMESTAMP_COLUMNS.map((name) => [name, "timestamp with time zone"]),
     )
-
-    assert.deepStrictEqual(names, [
-      "runs_created_at_idx",
-      "runs_pkey",
-      "runs_status_created_at_idx",
-    ])
-
-    const definitions = indexDefinitionsOf(
-      yield* sql`
-        SELECT indexname, indexdef FROM pg_indexes
-        WHERE schemaname = 'public' AND tablename = 'runs'
-      `,
+    assert.deepStrictEqual(
+      timestamps.filter((column) => column.name === "updated_at").map((column) => column.nullable),
+      ["NO"],
     )
+  }).pipe(Effect.orDie)
 
-    assert.match(definitions.get("runs_status_created_at_idx") ?? "", /\(status, created_at\)/u)
-    assert.match(definitions.get("runs_created_at_idx") ?? "", /\(created_at\)/u)
-
+/** The CHECK set equals the contract, retired/unknown statuses are rejected and
+ *  `updated_at` cannot be omitted. */
+const assertStatusRules = (sql: SqlClient.SqlClient) =>
+  Effect.gen(function* () {
     const checks = yield* sql`
       SELECT pg_get_constraintdef(oid) AS definition
       FROM pg_constraint
@@ -94,7 +94,10 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
       .map((match) => match[1])
       .filter((status): status is string => status !== undefined)
 
-    assert.deepStrictEqual(checkedStatuses.toSorted(), [...RUN_STATUSES].toSorted())
+    assert.deepStrictEqual(
+      checkedStatuses.toSorted(compareText),
+      [...RUN_STATUSES].toSorted(compareText),
+    )
 
     for (const rejectedStatus of ["queued", "running", "bogus"]) {
       const rejected = yield* Effect.flip(
@@ -120,6 +123,29 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
       constraint: undefined,
       column: "updated_at",
     })
+  }).pipe(Effect.orDie)
+
+/** The exact final index set and the columns each index serves. */
+const assertIndexSet = (sql: SqlClient.SqlClient) =>
+  Effect.gen(function* () {
+    const rows = yield* readIndexes(sql)
+    const definitions = indexDefinitionsOf(rows)
+
+    assert.deepStrictEqual(indexNamesOf(rows), FINAL_INDEX_NAMES)
+    assert.match(definitions.get("runs_status_created_at_idx") ?? "", /\(status, created_at\)/u)
+    assert.match(definitions.get("runs_created_at_idx") ?? "", /\(created_at\)/u)
+  }).pipe(Effect.orDie)
+
+const assertFreshSchema = (sql: SqlClient.SqlClient) =>
+  Effect.gen(function* () {
+    const applied = yield* runMigrations(migrations)
+
+    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3])
+    assert.deepStrictEqual(yield* readColumns(sql), FRESH_COLUMNS)
+
+    yield* assertTimestampTypes(sql)
+    yield* assertStatusRules(sql)
+    yield* assertIndexSet(sql)
 
     const accepted = yield* sql`
       INSERT INTO runs (id, prompt, status, created_at, updated_at)
@@ -129,7 +155,7 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
 
     assert.isNull(accepted[0]?.["started_at"])
     assert.isNull(accepted[0]?.["finished_at"])
-  })
+  }).pipe(Effect.orDie)
 
 const assertUpgradePath = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
@@ -153,15 +179,21 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
       [["r-upgraded", "working"]],
     )
 
-    const names = indexNamesOf(
-      yield* sql`
-        SELECT indexname FROM pg_indexes
-        WHERE schemaname = 'public' AND tablename = 'runs'
-      `,
-    )
+    // The upgraded DB still has the final constraints/indexes.
+    yield* assertTimestampTypes(sql)
+    yield* assertStatusRules(sql)
+    yield* assertIndexSet(sql)
 
-    assert.includeMembers([...names], ["runs_status_created_at_idx", "runs_created_at_idx"])
-  })
+    // Idempotency: re-applying 0003 directly is a no-op error-wise, and the
+    // migrator re-run reports nothing new.
+    yield* migrationById("0003_runs_indexes")
+    yield* migrationById("0003_runs_indexes")
+    yield* assertIndexSet(sql)
+
+    const third = yield* runMigrations(migrations)
+
+    assert.deepStrictEqual(migrationIdsOf(third), [])
+  }).pipe(Effect.orDie)
 
 const freshDatabaseLayer = PgliteClient.layer({})
 const upgradedDatabaseLayer = PgliteClient.layer({})
@@ -169,19 +201,15 @@ const upgradedDatabaseLayer = PgliteClient.layer({})
 layer(freshDatabaseLayer)("runs schema final: fresh install", (it) => {
   it.effect("applies 0001→0003 and the final column/constraint/index set", () =>
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-
-      yield* assertFreshSchema(sql)
+      yield* assertFreshSchema(yield* SqlClient.SqlClient)
     }),
   )
 })
 
 layer(upgradedDatabaseLayer)("runs schema final: 0002 upgrade", (it) => {
-  it.effect("keeps 0002 rows, applies 0003 indexes", () =>
+  it.effect("keeps 0002 rows, applies 0003, re-asserts the final rules and is idempotent", () =>
     Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient
-
-      yield* assertUpgradePath(sql)
+      yield* assertUpgradePath(yield* SqlClient.SqlClient)
     }),
   )
 })
