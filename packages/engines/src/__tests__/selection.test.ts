@@ -7,9 +7,9 @@ describe("engine selection (D5)", () => {
   })
 
   it("refuses a real engine until T5.2 instead of silently mocking or ignoring", () => {
-    const absent: boolean | undefined = new Map<string, boolean>().get("mock")
+    const withoutFlag: { readonly mock?: boolean } = {}
 
     expect(engineSelectionFor(false)).toBe("unsupported")
-    expect(engineSelectionFor(absent)).toBe("unsupported")
+    expect(engineSelectionFor(withoutFlag.mock)).toBe("unsupported")
   })
 })
