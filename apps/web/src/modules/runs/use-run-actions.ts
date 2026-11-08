@@ -62,7 +62,7 @@ export const useRunActions = (): {
     setIsRetrying(true)
 
     try {
-      return { kind: "created", run: toRun(await createRun({ prompt })) }
+      return { kind: "created", run: toRun(await createRun({ prompt, mock: true })) }
     } catch (cause) {
       return { kind: "error", message: failureMessage(cause) }
     } finally {

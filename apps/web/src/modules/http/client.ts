@@ -139,8 +139,11 @@ export const fetchRun = async (
   decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}`, { signal: options?.signal }))
 
 /** Creates a run; used by retry (a NEW run, never an in-place mutation). */
-export const createRun = async (input: CreateRunInput): Promise<RunDto> =>
-  decodeRun(await requestJson("/runs", { method: "POST", body: input }))
+export const createRun = async (
+  input: CreateRunInput,
+  options?: { readonly signal?: AbortSignal },
+): Promise<RunDto> =>
+  decodeRun(await requestJson("/runs", { method: "POST", body: input, signal: options?.signal }))
 
 /** Cancels a live run; the response body is the authoritative updated DTO. */
 export const cancelRun = async (id: string): Promise<RunDto> =>
