@@ -80,9 +80,10 @@ per-node idempotency unit), per-run gap-free `sequence`, `schemaVersion`, `type`
 
 The SQL store (`run_events`, migration `0006_execution_seam`) keeps the sequence
 contract in the database: `PRIMARY KEY (event_id)`,
-`FOREIGN KEY run_id → runs(id) ON DELETE CASCADE`,
-`UNIQUE (run_id, sequence)`, and `run_events_run_idx (run_id, sequence)` for
-replay. A memory implementation mirrors the same API for HTTP/CLI tests.
+`FOREIGN KEY run_id → runs(id) ON DELETE CASCADE` and
+`UNIQUE (run_id, sequence)` — the unique constraint's btree also serves the
+`(run_id, sequence)` replay scan, so there is no second index. A memory
+implementation mirrors the same API for HTTP/CLI tests.
 
 ## Database columns (migration 0006)
 

@@ -10,6 +10,7 @@ import {
   decodeRowEffect,
   isoTimestampProjection,
   mapSqlError,
+  UnexpectedSqlError,
   UniqueViolationError,
   type MappedSqlError,
 } from "./rows.ts"
@@ -29,8 +30,8 @@ const EventRowSchema = Schema.Struct({
 })
 
 const decodeEvent = (row: unknown): Effect.Effect<RunEventEnvelope, MappedSqlError> =>
-  Effect.map(decodeRowEffect(EventRowSchema, row, "run_events"), (value) =>
-    Schema.decodeSync(RunEventEnvelopeSchema)({
+  Effect.flatMap(decodeRowEffect(EventRowSchema, row, "run_events"), (value) =>
+    Schema.decodeEffect(RunEventEnvelopeSchema)({
       eventId: value.event_id,
       runId: value.run_id,
       ...(value.node_execution_id === null || value.node_execution_id === undefined
@@ -41,7 +42,14 @@ const decodeEvent = (row: unknown): Effect.Effect<RunEventEnvelope, MappedSqlErr
       type: value.type,
       payload: value.payload,
       occurredAt: value.occurred_at,
-    }),
+    }).pipe(
+      Effect.mapError(
+        (error) =>
+          new UnexpectedSqlError({
+            message: `run_events row did not decode: ${error.message}`,
+          }),
+      ),
+    ),
   )
 
 const decodeRows = (
