@@ -20,14 +20,33 @@ M1 exit criteria (all demonstrable on `main` in one demo script):
    CLI exits `0`, and `GET /api/runs/:id` reports `done`.
 2. `/runs` lists the run with the same id and status; `/runs/:id` shows status and the
    three bookends; `/runs/new` creates a run that appears in the list.
-3. Cancel works from the detail page and answers `409` on a settled run; a failed run can
-   be retried as a new run.
-4. `worca runs list/show` read the run; `worca graph validate` gates a workflow file in
-   CI; `--json` shapes and exit codes match `cli-journey.md`.
+3. Cancel from the detail page returns `200` + the authoritative `RunDto` (D2) and a
+   second cancel on a settled run answers `409`; a failed run can be retried as a new run.
+   The detail page polls at 3 s while visible (D3).
+4. `worca runs list/show` read the run (`--api-url`/`WORCA_API_URL`, no auto-start;
+   unknown id exits `1`, usage errors `2`); `worca graph validate` gates a workflow file in
+   CI; `--json` shapes and exit codes match `cli-journey.md`. `--mock` is honoured by the
+   mock executor or rejected with the typed `422` — never silently ignored (D5).
 5. `docs/product/definition-of-done.md` is satisfied per ticket (states, a11y, tests,
    docs, no invented fields).
 6. **Not required for M1:** real engines, guardrails, workflow editor, chat, settings,
    schedules, projects UI, live sockets.
+
+### Decisions frozen for M1 (Lead, 2026-11-08)
+
+Binding for every M1 ticket; changing one is a contract change. Full text and where each
+is encoded: `runs-experience.md` §8 and `cli-journey.md` §8.
+
+| id | decision |
+|---|---|
+| D1 | M1 stays on today's `RunDto` (prompt + status + bookends); title/project/engine/cost growth deferred (T3.2/T3.9 follow-ups) |
+| D2 | `POST /api/runs/:id/cancel` → `200` + `RunDto`; illegal transition → `409 CONFLICT` (`RunTransitionError`); never `204` |
+| D3 | M1 polls (3 s visible, backoff/pause hidden); WS/events deferred, not an M1 gate |
+| D4 | Event persistence is not M1; the detail shows the three bookends; T3.9 is the follow-up |
+| D5 | `CreateRunInput.mock` never silently ignored: T5.1 executor honours it; until then the API answers a typed `422` and creates nothing |
+| D-CLI-1 | unknown run id → exit `1`; usage/flag errors → `2` |
+| D-CLI-2 | no server auto-start in M1; `--api-url`/`WORCA_API_URL`, unreachable → exit `1` + actionable message |
+| D-CLI-3 | foreground-only `worca run`; `--detach` later |
 
 ## 2. Ordered backlog (waves)
 
@@ -48,8 +67,8 @@ same value-first logic after the milestone (they are not part of its exit criter
 
 | ID | What | Why now | Deps | Size |
 |---|---|---|---|---|
-| **T5.1** | engine adapter interface + deterministic mock | **the missing half of the walking skeleton**: without an executor every created run stays `waiting`, so R1/R2/R5 cannot be demonstrated at all | T1.9 | M |
-| **T3.2** | runs endpoints: create/get/list/cancel, 404/409, honour or remove `mock` (G10), same-status-cancel semantics | the only write surface the product has; unblocks UI list/detail, CLI, and the demo | T3.1, T2.1 | M |
+| **T5.1** | engine adapter interface + deterministic mock; **the mock executor honours `CreateRunInput.mock`** (D5) | **the missing half of the walking skeleton**: without an executor every created run stays `waiting`, so R1/R2/R5 cannot be demonstrated at all | T1.9 | M |
+| **T3.2** | runs endpoints: create/get/list/cancel (`200`+`RunDto` / `409`, D2), 404/409, **typed `422` for an unsupported `mock` until T5.1 lands (D5)**, same-status-cancel semantics | the only write surface the product has; unblocks UI list/detail, CLI, and the demo | T3.1, T2.1 | M |
 | **T4.1** | CLI skeleton (`effect/cli`): `--version`, `help`, exit `0/1/2`, stderr convention | cheap and independent; freezes the contract T4.2/T4.3 build on | T1.8 | S |
 
 Exit of Wave 1: `POST /api/runs` → mock execution → `GET /api/runs/:id` shows `done`;
@@ -122,7 +141,8 @@ seven M1 proposals).
 Format follows `docs/plan/TICKETS.md` (Scope / Acceptance criteria / Evidence / Deps /
 write scope). IDs are proposals for the Lead/architect to approve; they are **not** added
 to TICKETS.md yet because several open tickets currently edit that file (write-scope
-collision). `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
+collision). `T3.10` (pause/resume/answer) is named only as a post-M1 follow-up in Wave 5 —
+it is **not** one of the seven proposals below. `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
 replace them (or be linked as sub-rows) on approval.
 
 ### T3.8 — Runs list query contract (`status`, `limit`, `cursor`)
@@ -210,8 +230,10 @@ styles/tokens only, RTL tests.
 - [ ] `GET /api/runs` renders rows per `runs-experience.md` S1-1…S1-4 (status word + non
   colour mark, prompt first line, time, newest-first, no client re-sort).
 - [ ] Loading/empty/error/partial states per S1-5…S1-8, each asserted in a test.
-- [ ] Keyboard: list is one Tab stop with roving focus (↑/↓/J/K, Enter opens), `N` opens
-  `/runs/new`, focus-visible present (S1-10…S1-13).
+- [ ] Keyboard: list is one Tab stop with roving focus (↑/↓/J/K, Enter opens), `N` links
+  to `/runs/new` (the route is T6.3a's), focus-visible present (S1-10…S1-13).
+- [ ] Applicable a11y criteria from `runs-experience.md` §6.3 (A11Y-1…A11Y-9) are met for
+  this page; T6.8 only verifies them.
 - [ ] Polling while a visible run is live (documented interval, stops at terminal, never
   moves focus/scroll) is implemented and tested with fake timers (S1-9).
 - [ ] No field beyond `RunDto` is rendered; no guessed project/engine/title data (G1–G4).
@@ -224,8 +246,8 @@ typecheck/lint/build, review-change, Sych.
 
 ### T6.2b — Run detail page
 
-**Scope:** `apps/web/src/pages/run-detail/*` (or `pages/runs/[id]`), confirm dialog
-primitive, RTL tests.
+**Scope:** `apps/web/src/pages/runs/**` (the detail route lives under the runs page
+directory, e.g. `pages/runs/[id]`), confirm dialog primitive, RTL tests.
 
 **Acceptance criteria**
 
@@ -236,8 +258,11 @@ primitive, RTL tests.
   network error → retryable and never stuck disabled.
 - [ ] Retry per S2-9: creates a new run with the same prompt and navigates to it; the old
   run is unchanged. Disabled in-flight.
-- [ ] Not-found/loading/polling/terminal-transition states per S2-11…S2-15; polling
-  stops at terminal and never resets focus/scroll or an open dialog.
+- [ ] Not-found/loading/polling/terminal-transition states per S2-11…S2-15; polling at
+  3 s visible / backoff hidden (D3) stops at terminal and never resets focus/scroll or an
+  open dialog.
+- [ ] Applicable a11y criteria from `runs-experience.md` §6.3 (A11Y-1…A11Y-9) are met for
+  this page; T6.8 only verifies them.
 - [ ] No field beyond `RunDto` is rendered; tabs/logs/artifacts are absent, not stubbed.
 
 **Evidence:** RTL tests for actions + states; one happy-path API integration test;
@@ -262,8 +287,8 @@ screenshot; `pnpm verify`, review-change, Sych.
 **Evidence:** RTL tests for validation/success/400/network; API contract test asserting the
 POST body; screenshot; `pnpm verify`, review-change, Sych.
 
-**Deps / write scope:** Deps T6.2a, T3.2. Scope `apps/web/src/pages/runs/**`,
-`apps/web/src/modules/runs/**`.
+**Deps / write scope:** Deps T6.2b, T3.2 (success navigates to `/runs/:id`). Scope
+`apps/web/src/pages/runs/**`, `apps/web/src/modules/runs/**`.
 
 ### T6.8 — Runs surfaces accessibility & keyboard acceptance suite
 
@@ -278,11 +303,14 @@ POST body; screenshot; `pnpm verify`, review-change, Sych.
 - [ ] A keyboard-only Playwright flow: list → open run → cancel (confirm with keyboard) →
   back to list, with no pointer events.
 - [ ] The suite fails the web CI job; it is the machine gate behind the DoD a11y checklist.
+  A failure belongs to the owning UI ticket (T6.2a/T6.2b/T6.3a) — T6.8 does not change
+  product code, so it opens a bug/blocked note instead of editing the page.
 
 **Evidence:** Playwright run in CI, trace on failure, `docs/product/definition-of-done.md`
-updated with the gate, review-change, Sych.
+updated with the gate (in this ticket's write scope), review-change, Sych.
 
-**Deps / write scope:** Deps T6.2a/b, T6.3a. Scope `e2e/web/*`, `apps/web` test helpers.
+**Deps / write scope:** Deps T6.2a/b, T6.3a. Scope `e2e/web/*`, `apps/web` test helpers,
+`docs/product/definition-of-done.md`.
 
 ## 5. Risks
 
@@ -291,8 +319,8 @@ updated with the gate, review-change, Sych.
 | 1 | **No executor** (T5.1 not started) — every run stays `waiting` | M1 cannot be demonstrated; screens look broken; T3.2's `cancel` mostly untestable | start T5.1 in Wave 1, before UI; treat "run reaches done" as the walking-skeleton acceptance |
 | 2 | **`CreateRunInput.mock` is decoded but ignored** (G10) | the New run toggle lies; mock runs may never be selectable; contract drift | T3.2 acceptance must either honour or remove `mock`; T6.3a condition |
 | 3 | **Contract narrower than the legacy UX** (title/project/engine/cost/logs) | web/CLI feel emptier than the legacy product; risk of UI inventing data | explicit gap table in `runs-experience.md`; additive `RunDto` changes only; no fake fields in tickets |
-| 4 | **CLI loses local-first** (legacy read the store with no server) | adoption/script breakage; CI needs a running server | decision D-CLI-2; auto-start/server-management ticket in Wave 5; T4.6 parity corpus records the break |
-| 5 | **Exit-code drift** (`show` 404 = 1 vs legacy 2; parked = 3) | CI/scripts silently misclassify failures | D-CLI-1 confirmed before T4.5/T4.6; golden tests pin the table |
+| 4 | **CLI loses local-first** (legacy read the store with no server) | adoption/script breakage; CI needs a running server | D-CLI-2 frozen: `--api-url`/`WORCA_API_URL` + actionable failure; auto-start/server-management ticket in Wave 5; T4.6 parity corpus records the break |
+| 5 | **Exit-code drift** (`show` 404 = 1 vs legacy 2; parked = 3) | CI/scripts silently misclassify failures | D-CLI-1 is frozen; T4.5 golden tests pin the table before T4.6 parity |
 | 6 | **Polling** (no WS in M1) | stale UI or load; live updates feel wrong | bounded interval, stop at terminal, no focus/scroll reset; T3.5 next increment |
 | 7 | **Parallel tickets churn the same contracts** (T3.1/T6.1/T4.x) | merge conflicts, duplicated types, drift | contracts-first ordering; `RunDto` changes additive and reviewed; TICKETS write-scope discipline |
 | 8 | **A11y debt compounds** | expensive retrofit; DoD unenforceable | T6.8 machine gate + DoD checklist from the first UI PR |

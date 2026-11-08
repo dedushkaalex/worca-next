@@ -51,7 +51,8 @@ Rules derived from the domain (not new product rules):
 1. **Terminal immutability** — `done`/`failed`/`cancelled` accept no event; a UI that
    offers an action on a terminal run is wrong.
 2. **Liveness** — `starting`, `working`, `needs-you` are live (`LIVE_STATUSES`).
-   The list/detail poll while at least one visible run is live; polling stops when none is.
+   M1 uses polling while at least one visible run is live (3 s while the page is visible,
+   backing off while the tab is hidden — D3); polling stops when no visible run is live.
 3. **Derived presentation is allowed only as a mark** (a dot, a badge), never as a
    replacement word: the word is always the status.
 
@@ -62,7 +63,7 @@ actions; the rest are gaps, not hidden features to fake.
 
 | action | allowed from | endpoint | M1 |
 |---|---|---|---|
-| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` (T3.2, not yet implemented) | yes |
+| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` → `200` + `RunDto`; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — T3.2, not yet implemented (D2) | yes |
 | Retry (new run, same prompt) | `done`, `failed`, `cancelled` (offered for `failed`; others optional) | `POST /api/runs` (`CreateRunInput`) | yes |
 | Pause | `starting`, `working`, `needs-you` | not in API | gap G5 |
 | Resume | `paused`, `interrupted` | not in API | gap G5 |
@@ -92,16 +93,16 @@ Wire shape: `RunDtoSchema` (`packages/contracts/src/run.ts`). Optional bookends 
 
 | gap | needed for | M1 behaviour | owner |
 |---|---|---|---|
-| G1 `title` | real run title (legacy had one) | show first line of `prompt`; no `--title` | T3.2 decision; `RunDto` change |
-| G2 `project` / `workspace` | grouping, "Project" field | not shown; the list is global | T3.3 + `RunDto` change |
-| G3 `engine` / `mock` | "which engine ran this" | not shown; the New run form may still send `mock` (G10) | T3.2 `CreateRunInput` |
-| G4 `workflow` / `workflowName` | "what graph ran" | not shown; `worca run` accepts no `--workflow` | T3.4 + `RunDto` change |
+| G1 `title` | real run title (legacy had one) | show first line of `prompt`; no `--title` | deferred (D1) — contract growth follow-up on T3.2/T3.9, outside M1 |
+| G2 `project` / `workspace` | grouping, "Project" field | not shown; the list is global | deferred (D1) — contract growth follow-up on T3.2/T3.9; T3.3 API |
+| G3 `engine` / `mock` | "which engine ran this" | not shown; mock selection follows G10/D5 | deferred (D1) for display; mock behaviour per D5/T3.2/T5.1 |
+| G4 `workflow` / `workflowName` | "what graph ran" | not shown; `worca run` accepts no `--workflow` | deferred (D1) — contract growth follow-up on T3.2/T3.9; T3.4 API |
 | G5 control endpoints | Pause/Resume, "needs you" answering | actions absent | new ticket (T3.10 proposal) |
 | G6 ask/answer contract | question text, answer submit | `needs-you` is a word only; no question surface | T3.5/T5.x |
 | G7 run logs | "what is it doing" | not shown; no log endpoint is planned yet (CLI `worca logs` is post-M1 and needs one) | T4.2 + an API decision |
 | G8 lifecycle events / step progress | timeline, stage bar, "N executions" | detail shows only the three bookends; no stage/step view | T3.9 proposal; T5.x for steps |
 | G9 list query (`status`, `limit`, `cursor`) | filter/pagination without fetching everything | M1 renders the full list the API returns and filters client-side; a cap/pager arrives with T3.8 (G11) | T3.8 proposal |
-| G10 `CreateRunInput.mock` is decoded but ignored by the P2 handler | selecting the mock engine | form must not pretend; T3.2 must persist/honour `mock` or the field is removed | T3.2 acceptance |
+| G10 `CreateRunInput.mock` is decoded but ignored by the P2 handler | selecting the mock engine | **frozen (D5): no silent ignore.** T5.1's mock executor honours `mock`; until it lands the API rejects an unsupported `mock` with a typed `422` in the unified envelope (the `CONFLICT`-style code is added to `API_ERROR_CODES` by T3.2 as part of this decision) and creates nothing. The form hides the control until the round-trip is real (S3-5). | T5.1 + T3.2 acceptance |
 | G11 counts / pagination / total | "showing X of Y" | no count is shown | T3.8 |
 | G12 identity / instance | "which server am I talking to" (footer) | optional; `GET /api/identity` is T3.1 | T3.1 |
 
@@ -118,7 +119,7 @@ Error body is the one envelope `{ error, message?, code? }` with
 | create run | `POST /api/runs` → `RunDto` | exists (contract `CreateRunInput`) | `mock` not honoured (G10) |
 | list runs | `GET /api/runs` → `RunDto[]`, newest-first | exists | no filter/limit/cursor (G9) |
 | read one run | `GET /api/runs/:id` → `RunDto` / 404 envelope | exists | — |
-| cancel | `POST /api/runs/:id/cancel` | T3.2 (planned) | must return 404 unknown, 409 when already terminal |
+| cancel | `POST /api/runs/:id/cancel` | T3.2 (planned) | frozen (D2): `200` + authoritative `RunDto`; `404` unknown; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — never `204` |
 | live updates | WS event contract | T3.5 (planned) | M1 polls instead |
 | event timeline | `GET /api/runs/:id/events` | not planned | T3.9 proposal (needs a persisted event contract) |
 
@@ -167,9 +168,10 @@ primary action "New run", the list. No filters UI beyond status in M1 (G9); no b
 - [ ] **S1-8 Partial/refresh** A background refetch that fails while rows are already
   shown keeps the rows and shows a non-blocking "Could not refresh." notice; it must not
   replace content with the error state.
-- [ ] **S1-9 Polling** While at least one visible run is live, the list refetches at a
-  documented interval (proposal: 5 s) and stops when no visible run is live. A poll must
-  not move keyboard focus, scroll position, or selection.
+- [ ] **S1-9 Polling** While at least one visible run is live, the list refetches every
+  **3 s** when the page is visible (D3); while the tab is hidden the timer is paused or
+  backed off, and the page refetches once on return to visible. Polling stops when no
+  visible run is live. A poll must not move keyboard focus, scroll position, or selection.
 
 **Interaction & keyboard**
 
@@ -178,9 +180,10 @@ primary action "New run", the list. No filters UI beyond status in M1 (G9); no b
 - [ ] **S1-11** The list is a single Tab stop with roving focus: ↑/↓ (and J/K) move
   between rows, Enter opens the focused row, Home/End move to first/last. Arrow/letter
   movement must not fire while a text field or a dialog is focused.
-- [ ] **S1-12** `N` (or the visible "New run" action) opens `/runs/new`; the action is
+- [ ] **S1-12** `N` (or the visible "New run" action) links to `/runs/new`; the action is
   reachable by Tab in document order and is the first focusable element after the page
-  heading.
+  heading. The destination route and form are T6.3a's (chained after this ticket); this
+  ticket owns the list side of the navigation contract.
 - [ ] **S1-13** Focus-visible outline is present on rows and actions; removing the outline
   fails the ticket.
 - [ ] **S1-14** The page has one `main` landmark and an `h1` ("Runs"); status changes
@@ -224,11 +227,13 @@ Tabs/artifacts/logs are **not** M1 (G7, G8).
 - [ ] **S2-6 Cancel** Shown only when `status` ∈ {`waiting`, `starting`, `working`,
   `needs-you`, `paused`, `interrupted`}. It asks for confirmation (dialog with role
   `dialog`, Esc cancels, initial focus on the safe choice), then calls
-  `POST /api/runs/:id/cancel`. On success the page shows the returned/refreshed status
-  (`cancelled`). Depends: T3.2 endpoint.
-- [ ] **S2-7 Cancel conflicts** If the server answers `409 CONFLICT` (the run settled
-  meanwhile), the dialog closes, a notice "This run already finished." shows, and the page
-  refetches instead of repeating the action.
+  `POST /api/runs/:id/cancel`. On `200` the response body is the authoritative updated
+  `RunDto` (D2) and the page renders it directly (`cancelled`); a missing body would be a
+  contract violation, not a reason to refetch silently. Depends: T3.2 endpoint.
+- [ ] **S2-7 Cancel conflicts** If the server answers `409 CONFLICT` (an illegal
+  transition — the run settled meanwhile; `RunTransitionError`), the dialog closes, a
+  notice "This run already finished." shows, and the page refetches instead of repeating
+  the action.
 - [ ] **S2-8 Cancel errors** `404 NOT_FOUND` → show "Run not found." and the not-found
   state; network/500 → keep the dialog's outcome message and allow retry; the button is
   never left disabled.
@@ -246,8 +251,10 @@ Tabs/artifacts/logs are **not** M1 (G7, G8).
   keeps its frame; no error toast stack.
 - [ ] **S2-12 Loading** frame renders immediately; bookends are not filled with fake
   values; `aria-busy` on the content region.
-- [ ] **S2-13 Polling** While the status is live, refetch (proposal: 2–5 s, one timer per
-  page) and stop at terminal. A poll must not reset scroll, focus, or an open dialog.
+- [ ] **S2-13 Polling** While the status is live, refetch every **3 s** with the page
+  visible, backing off while the tab is hidden and refetching once on return (D3; one
+  timer per page); stop at terminal. A poll must not reset scroll, focus, or an open
+  dialog.
 - [ ] **S2-14 Terminal transition** When polling observes a terminal status, the live
   affordance stops, a polite announcement names the status, and focus is not stolen.
 - [ ] **S2-15 Stale/unknown id shape** Any unknown id (including a malformed one) goes
@@ -279,9 +286,11 @@ endpoints/contracts exist (G3, G4; T3.4/T5.3).
 - [ ] **S3-4 Errors** `400 BAD_REQUEST` → inline field/error message using the envelope's
   `message` when present; network/500 → error message and the typed text is preserved.
   No success navigation on failure.
-- [ ] **S3-5 Mock selector** A "Mock engine" checkbox (default on) is rendered only when
-  `CreateRunInput.mock` is honoured end-to-end (T3.2 acceptance G10). Until then it is
-  omitted and the form sends only `prompt`.
+- [ ] **S3-5 Mock selector (D5)** A "Mock engine" checkbox (default on) is rendered only
+  when `CreateRunInput.mock` is honoured end-to-end by T5.1's executor and T3.2's endpoint.
+  Until then it is omitted and the form sends only `prompt`; an explicit `mock: true` the
+  server cannot honour is answered with the typed `422`, never silently accepted (the form
+  must not offer a control that would produce it).
 - [ ] **S3-6 Cancel** A quiet "Cancel" returns to the previous screen (`/runs`), with a
   confirmation only when the prompt is non-empty.
 - [ ] **S3-7 Safety** The prompt is sent as JSON and rendered as text on the detail page;
@@ -359,21 +368,22 @@ rows in `docs/plan/TICKETS.md`.
 | S3-* | `CreateRunInput`, `ApiErrorEnvelope` | create | T6.3a, T6.8 |
 | A11Y-* | — | — | T6.2a/b, T6.8 |
 
-## 8. Out of scope (M1) and open decisions
+## 8. Out of scope (M1) and frozen decisions
 
 Out of scope: workflow editor/canvas, chat, settings, schedules, artifacts/diff viewer,
 logs pane, labels/groups, multi-user, hosted mode, dark/light theming beyond tokens,
 Playwright visual parity (T6.7 later), real engines (mock only).
 
-Open decisions (owner: Lead/architect; each is a contract choice, not a visual one):
+**Frozen decisions (Lead, 2026-11-08).** These are binding for M1 tickets; changing one is
+a contract change, not an implementation choice.
 
-1. **D1** Does `RunDto` gain `title`/`project`/`engine` in T3.2/T3.3, or does M1 stay
-   prompt-only? Current spec is M1-safe (prompt-only); adding fields later is additive.
-2. **D2** Cancel semantics: `POST /api/runs/:id/cancel` (proposed by T3.2) returning the
-   updated `RunDto` (preferred) vs `204 No Content`; 409 when already terminal.
-3. **D3** Is polling acceptable for M1, or is T3.5 WS a milestone gate? Proposal: polling
-   is acceptable; WS is the next increment.
-4. **D4** Does M1 persist lifecycle events (T3.9) so the detail can show a timeline, or is
-   a three-bookend summary enough? Proposal: bookends only in M1; T3.9 next.
-5. **D5** `CreateRunInput.mock`: honour it (server chooses the mock executor) or remove it
-   (mock becomes the only engine in M1). Either way the form must not lie (S3-5).
+| id | decision | where encoded |
+|---|---|---|
+| D1 | M1 stays on today's `RunDto` (prompt + status + bookends). Contract growth (title/project/engine/cost) is deferred — recorded as T3.2/T3.9 follow-ups, not expanded now. | G1–G4, S1-1, S2-1 |
+| D2 | `POST /api/runs/:id/cancel` → **`200` + `RunDto`** (authoritative state); illegal transition → `409 CONFLICT` (`RunTransitionError`). Never `204`. | §2 action table, §4, S2-6, S2-7 |
+| D3 | M1 uses polling: **3 s** while the page is visible, backoff/pause while hidden; WS/events deferred to T3.9/T3.5 and are not an M1 gate. | §2 liveness, S1-9, S2-13 |
+| D4 | Event persistence is **not** M1; the detail shows the three bookends only. T3.9 remains the follow-up. | G8, S2-2, §4 |
+| D5 | `CreateRunInput.mock` is never silently ignored: T5.1's mock executor honours it; until then the API rejects an unsupported `mock` with a typed `422` (envelope; code added by T3.2) and creates nothing. | G10, S3-5 |
+
+Remaining implementation choices (not product contracts): exact component structure,
+copy punctuation, and the polling constant's injection point for tests.

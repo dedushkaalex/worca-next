@@ -47,7 +47,7 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 
 | code | meaning | what a script may conclude |
 |---|---|---|
-| `0` | success: `run` reached `done`; `runs list/show` read succeeded (even if empty); `graph validate` found no errors; `--help`/`--version` | the requested result exists |
+| `0` | success: `run` reached `done`, **or** an interactive run parked and the person witnessed it (legacy parity — a pause you watched is not a failure); `runs list/show` read succeeded (even if empty); `graph validate` found no errors; `--help`/`--version` | the requested result exists, or a park was surfaced to the person who can resume it |
 | `1` | failure or rejection: run `failed` or `cancelled`; API/network/server error; `show` got `404`; `graph validate` found errors (the workflow is rejected); no server reachable | the operation failed, or the artefact was checked and refused |
 | `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
 | `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
@@ -60,11 +60,14 @@ change later. `worca run` with `--json` keeps the same exit codes.
 
 ### 2.3 Server discovery and environment
 
-- Base URL: `WORCA_API_URL` if set, else `http://127.0.0.1:4317` (the server's default
-  `PORT` and the legacy UI's default port).
+- Base URL resolution (D-CLI-2, frozen): `--api-url <url>` wins, then `WORCA_API_URL`,
+  then `http://127.0.0.1:4317` (the server's default `PORT` and the legacy UI's default
+  port). Every command that talks to the API accepts `--api-url`.
 - A missing/unreachable server is a hard error: stderr
-  `worca: no Worca server at <url> (start it first, or set WORCA_API_URL)` and exit `1`.
-  M1 does **not** auto-start a server (decision D-CLI-2).
+  `worca: no Worca server at <url> (start it first, or set WORCA_API_URL, or pass --api-url)`
+  and exit `1`. M1 does **not** auto-start a server.
+- A `--api-url` that is not an absolute `http(s)` URL is a usage error (exit `2`) before
+  any request is made.
 - No auth in M1 (`GET /api/identity` exists but no token is required); instance-token
   support is a later ticket, so the CLI must not send or print secrets.
 - `--json` mode must not depend on locale/TZ: timestamps are the API's ISO-8601 UTC
@@ -97,7 +100,7 @@ worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
 |---|---|---|
 | `--prompt <text>` | the task; required unless `--file` | yes |
 | `--file <path\|->` | read the task from a file (or stdin with `-`); exactly one of `--prompt`/`--file` | yes |
-| `--mock` | select the deterministic mock engine; accepted only once `CreateRunInput.mock` is honoured end-to-end (G10), otherwise exit `2` with a message naming that gap | yes (G10) |
+| `--mock` | select the deterministic mock engine by sending `mock: true`. Frozen D5: T5.1's executor honours it; until that round-trip is real the API answers the typed `422`, and the CLI prints the envelope's message and exits `1` (a server capability rejection, not a usage error) | yes (T5.1 + T3.2, D5) |
 | `--engine <id>` | engine id; only `mock` accepted in M1; anything else exits `2` with "engine <id> is not available in this milestone" | yes |
 | `--json` | final `RunDto` on stdout | yes |
 | `--yes`, `--non-interactive` | accepted for parity; M1 has no interactive questions, and a parked run under this flag exits `3` | yes |
@@ -113,7 +116,8 @@ worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
 ### 3.2 Behaviour
 
 1. Validate flags (one prompt source, no unknown flags) — exit `2` on failure.
-2. `POST /api/runs` with `{ prompt }` (plus `mock` when the toggle is honoured, G10).
+2. `POST /api/runs` with `{ prompt }` (plus `mock: true` when `--mock` was given; the
+   server's typed `422` for an unsupported mock is a hard error — exit `1`, no retry).
 3. Print the created run: human mode `Run <short> created` (short = first 8 chars of id);
    `--json` prints nothing yet.
 4. Poll `GET /api/runs/:id` at 1 s; human mode prints a line on every status change
@@ -181,6 +185,9 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
 - [ ] **AC-RUN-5** Given `--prompt ""`, `--prompt` plus `--file`, an unknown flag, or
   `--engine claude`, then exit `2` with one `worca: …` line and no HTTP request (asserted
   with a stub client).
+- [ ] **AC-RUN-9** Given `--mock` and an API that answers the typed `422` (mock not
+  available yet), then one create request is made with `mock: true`, the message names the
+  gap, exit is `1` (not `2`), and no run exists afterwards.
 - [ ] **AC-RUN-6** Given network failure on create, then the message says the outcome is
   unknown and no retry is attempted (request count stays 1), exit `1`.
 - [ ] **AC-RUN-7** Given Ctrl-C during a live run, then one cancel request is issued, the
@@ -309,7 +316,7 @@ worca graph validate <workflow.json|-> [--agents <dir>] [--scripts <dir>] [--jso
 | `--agents <dir>` | directory of agent cards/metadata used to resolve ports (V4/V14–V23) |
 | `--scripts <dir>` | directory of script metadata used to resolve ports |
 | `--json` | `ValidationResult` on stdout |
-| `--allow-unplaceable` | accepted as a documented opt-in (mirrors the domain option) |
+| `--allow-unplaceable` | passes the domain `allowUnplaceable` option (relaxes the V2/V3 placeability rules). It does **not** resolve ports: unresolved keyed-node ports still produce V4 errors (AC-VAL-4), so the command never reports `ok` for a graph it could not check |
 
 No server is contacted in M1: the command reads the file, decodes the template with the
 contract schema, resolves ports from the given metadata directories (agent/script
@@ -383,8 +390,10 @@ returns `"done"`; the web UI lists the same run at the same id.
 
 **J2 — CI gate.** A pipeline checks its workflow first, then starts a mock run:
 `worca graph validate .worca/workflows/ci.json --json` (exit `0` clean, `1` errors) then
-`worca run --prompt "$TASK" --mock --yes --json > run.json`; the job reads `run.json` and
-the exit code (`0` only for `done`; `1` failed/cancelled; `3` parked → retry policy).
+`worca run --prompt "$TASK" --mock --yes --json > run.json` (the `--mock` round-trip is
+real once T5.1/T3.2 land; until then the server's typed `422` makes the job fail loudly
+with exit `1` rather than pretend); the job reads `run.json` and the exit code (`0` only
+for `done`; `1` failed/cancelled/rejected; `3` parked → retry policy).
 
 **J3 — failure triage.** `worca runs list --status failed` shows the failing runs newest
 first; `worca runs show <id>` shows prompt, status and timestamps; the person re-runs the
@@ -408,12 +417,28 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
 
-Decisions to confirm (owner: Lead/architect):
+**Frozen decisions (Lead, 2026-11-08):**
 
-- **D-CLI-1** Unknown id in `show` exits `1` (data miss) rather than the legacy `2`
-  (usage). Proposed here; confirm before T4.6 freezes the parity corpus.
-- **D-CLI-2** M1 requires the server to be already running; auto-spawn is a later ticket.
-- **D-CLI-3** M1 `worca run` is foreground-only; `--no-wait`/detach comes with the event
-  stream (T3.5/T4.3).
+- **D-CLI-1** Unknown run id in `show` → **exit `1`** (data miss); usage/flag errors → `2`.
+  Both are documented above; the legacy `fail()`-based `2` is a recorded divergence for
+  T4.6.
+- **D-CLI-2** No server auto-start in M1. The CLI reads `--api-url` / `WORCA_API_URL` and
+  fails with exit `1` plus an actionable message when the server is unreachable.
+- **D-CLI-3** Foreground-only `worca run` in M1; `--detach`/`--no-wait` comes with the
+  event stream (T3.5/T4.3).
 - **D-CLI-4** The JSON shapes above are the M1 contract; any change updates this doc and
   T4.6's corpus in the same PR.
+
+## 9. Traceability
+
+| acceptance | contract / shape | endpoint / command | ticket |
+|---|---|---|---|
+| AC-RUN-1, AC-RUN-2 | `CreateRunInput`, `RunDto` | `POST /api/runs`, `GET /api/runs/:id` | T4.3, T3.2 |
+| AC-RUN-3, AC-RUN-9 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
+| AC-RUN-4, AC-RUN-5, AC-RUN-6, AC-RUN-7, AC-RUN-8 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
+| AC-LIST-1…AC-LIST-6 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
+| AC-SHOW-1…AC-SHOW-5 | `RunDto`, `404` envelope | `GET /api/runs/:id` | T4.2, T3.2 |
+| AC-VAL-1…AC-VAL-7 | `GraphTemplate`, `ValidationResult`, `Issue` | `validateGraph` (in-process; no endpoint) | T4.7 |
+
+Every AC in this file is therefore backed by a contract shape and an owning ticket, which
+is what `docs/product/definition-of-done.md` D1 asks for.
