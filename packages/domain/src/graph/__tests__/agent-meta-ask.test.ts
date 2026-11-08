@@ -346,6 +346,7 @@ describe("ask block contract", () => {
 
     expect(() => decode({ ...validForm, version: 0 })).toThrow()
     expect(() => decode({ ...validForm, version: 1.5 })).toThrow()
+    expect(decode({ ...validForm, version: 1e21 })).toMatchObject({ version: 1e21 })
     expect(() => decode({ ...validForm, title: "" })).toThrow()
     expect(() => decode({ ...validForm, surface: "cli" })).toThrow()
     expect(() => decode({ ...validForm, data: "no" })).toThrow()
