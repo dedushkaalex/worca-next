@@ -66,6 +66,13 @@ export const HealthSchema = Schema.Struct({
 export type Health = typeof HealthSchema.Type
 
 /** A run id that does not exist: mapped to 404 at the API edge. */
+export class RunNotFound extends Schema.TaggedError<
+  RunNotFound,
+  { readonly brand: unique symbol }
+>()("RunNotFound", {
+  id: RunIdSchema,
+}) {}
+
 /** The compare-and-set lost: another writer changed the run first (API 409). */
 export class RunStaleWrite extends Schema.TaggedError<
   RunStaleWrite,
@@ -80,10 +87,3 @@ export class RunEngineUnsupported extends Schema.TaggedError<
   RunEngineUnsupported,
   { readonly brand: unique symbol }
 >()("RunEngineUnsupported", {}) {}
-
-export class RunNotFound extends Schema.TaggedError<
-  RunNotFound,
-  { readonly brand: unique symbol }
->()("RunNotFound", {
-  id: RunIdSchema,
-}) {}

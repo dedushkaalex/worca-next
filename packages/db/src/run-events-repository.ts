@@ -87,7 +87,11 @@ export class RunEventsRepository extends Context.Service<
             Effect.asVoid,
             Effect.mapError(mapSqlError),
             Effect.retry({
-              while: (error: MappedSqlError) => error instanceof UniqueViolationError,
+              // Only a (run_id, sequence) race is retryable; a duplicate
+              // event_id can never succeed and fails immediately.
+              while: (error: MappedSqlError) =>
+                error instanceof UniqueViolationError &&
+                error.constraint === "run_events_run_sequence_key",
               times: 5,
             }),
           ),
@@ -113,10 +117,21 @@ export class RunEventsRepository extends Context.Service<
       const events = yield* Effect.sync(() => new Map<string, RunEventEnvelope[]>())
 
       const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
-        Effect.sync(() => {
+        Effect.gen(function* () {
           const current = events.get(event.runId) ?? []
+          const duplicate = current.some((existing) => existing.eventId === event.eventId)
+
+          if (duplicate) {
+            return yield* new UniqueViolationError({
+              sqlState: "23505",
+              constraint: "run_events_pkey",
+              message: `duplicate run event id ${event.eventId}`,
+            })
+          }
 
           events.set(event.runId, [...current, { ...event, sequence: current.length }])
+
+          return yield* Effect.void
         })
 
       const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
