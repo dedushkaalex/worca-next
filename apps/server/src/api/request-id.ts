@@ -1,3 +1,4 @@
+/* eslint-disable max-classes-per-file -- one module owns the request-scoped correlation services */
 import { OPAQUE_ID_PATTERN } from "@worca-next/contracts"
 import { Context, Schema } from "effect"
 
@@ -21,6 +22,12 @@ const requestIdOf = (value: string): RequestIdValue => Schema.decodeSync(Request
  *  the error middleware and the access log all see the same value. */
 export class RequestId extends Context.Service<RequestId, RequestIdValue>()(
   "worca-next/http/RequestId",
+) {}
+
+/** When the request entered the observability middleware (epoch millis), so
+ *  every log event can carry the same duration without re-plumbing it. */
+export class RequestStartedAt extends Context.Service<RequestStartedAt, number>()(
+  "worca-next/http/RequestStartedAt",
 ) {}
 
 /** Where a request id came from, for the 400 branch and for tests. */

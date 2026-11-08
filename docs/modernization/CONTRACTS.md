@@ -81,7 +81,7 @@ baseline — `ui/server.mjs` и `ui/routes/**`.
   минтится, валидный → эхо, битый → 400 `BAD_REQUEST` со свежим id в ответе.
   Заголовок есть на каждом ответе; значение доступно эффекту как `RequestId`.
 - **Логи** (Effect log, без `console`): `http.request` — `{requestId, method,
-  path, status, durationMs}`; `http.error` — то же + `errorCode` из конверта,
+  path, status, durationMs}`; `http.error` — то же (включая `durationMs`) + `errorCode` из конверта,
   без cause/payload/stack. Ошибки типизированных endpoint'ов логирует
   продюсер (`logApiFailure`), классифицированные — общий error middleware.
 - Реализация: `apps/server/src/{identity.ts,api/request-id.ts,api/observability.ts}`;

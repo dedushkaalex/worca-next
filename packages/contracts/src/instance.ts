@@ -2,10 +2,17 @@ import { Schema } from "effect"
 
 /** The shared opaque-id grammar: 8–128 chars from the URL-safe set (UUIDs,
  *  `host:pid`, container ids all fit). Instance ids and HTTP request ids both
- *  use it — the grammar is neutral, neither contract depends on the other. */
-export const OPAQUE_ID_PATTERN = /^[A-Za-z0-9._:-]{8,128}$/u
-/** Human-readable form of {@link OPAQUE_ID_PATTERN}, for error messages/docs. */
-export const OPAQUE_ID_RULE = "8-128 chars of [A-Za-z0-9._:-]"
+ *  use it — the grammar is neutral, neither contract depends on the other.
+ *  The numbers below are the ONE source for the regex and the human rule. */
+export const OPAQUE_ID_MIN_LENGTH = 8
+export const OPAQUE_ID_MAX_LENGTH = 128
+export const OPAQUE_ID_CHARSET = "A-Za-z0-9._:-"
+export const OPAQUE_ID_PATTERN = new RegExp(
+  `^[${OPAQUE_ID_CHARSET}]{${OPAQUE_ID_MIN_LENGTH},${OPAQUE_ID_MAX_LENGTH}}$`,
+  "u",
+)
+/** Human-readable form derived from the same constants, for errors/docs. */
+export const OPAQUE_ID_RULE = `${OPAQUE_ID_MIN_LENGTH}-${OPAQUE_ID_MAX_LENGTH} chars of [${OPAQUE_ID_CHARSET}]`
 
 /** Branded instance id: one supervisor instance, never confused with a run id
  *  or an arbitrary string. */

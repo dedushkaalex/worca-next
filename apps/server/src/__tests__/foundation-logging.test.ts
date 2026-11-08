@@ -96,6 +96,7 @@ describe("error middleware logging", () => {
       expect(errors).toHaveLength(1)
       expect(errors[0]?.annotations).toMatchObject({ status: 500, errorCode: "INTERNAL" })
       expect(Object.keys(errors[0]?.annotations ?? {}).toSorted()).toEqual([
+        "durationMs",
         "errorCode",
         "method",
         "path",

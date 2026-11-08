@@ -10,6 +10,7 @@ import {
 import {
   REQUEST_ID_HEADER,
   RequestId,
+  RequestStartedAt,
   type RequestIdValue,
   resolveRequestId,
 } from "./request-id.ts"
@@ -75,7 +76,7 @@ const observe = <E, R>(
     if (resolution.kind === "invalid") {
       const durationMs = (yield* Clock.currentTimeMillis) - started
 
-      return yield* Effect.provideService(
+      const withRequestId = Effect.provideService(
         invalidRequestId({
           requestId: resolution.id,
           method: request.method,
@@ -85,10 +86,16 @@ const observe = <E, R>(
         RequestId,
         resolution.id,
       )
+
+      return yield* Effect.provideService(withRequestId, RequestStartedAt, started)
     }
 
     const [duration, response] = yield* Effect.timed(
-      Effect.provideService(app, RequestId, resolution.id),
+      Effect.provideService(
+        Effect.provideService(app, RequestId, resolution.id),
+        RequestStartedAt,
+        started,
+      ),
     )
 
     yield* accessLog({

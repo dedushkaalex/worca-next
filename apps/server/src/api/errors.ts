@@ -10,10 +10,10 @@ import {
   type ApiErrorStatus,
   type RunNotFound,
 } from "@worca-next/contracts"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Cause, Clock, Effect, Option, Schema } from "effect"
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiError, HttpApiSchema } from "effect/http-api"
-import { RequestId } from "./request-id.ts"
+import { RequestId, RequestStartedAt } from "./request-id.ts"
 
 /** One status-annotated envelope schema per documented failure class. */
 export const BadRequestEnvelope = ApiErrorEnvelope.pipe(
@@ -63,13 +63,20 @@ export const logApiFailure = (failure: { readonly status: number; readonly body:
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
     const requestId = yield* Effect.serviceOption(RequestId)
+    const startedAt = yield* Effect.serviceOption(RequestStartedAt)
+
+    const durationMs = Option.isSome(startedAt)
+      ? (yield* Clock.currentTimeMillis) - startedAt.value
+      : 0
 
     yield* Effect.logWarning("http.error").pipe(
       Effect.annotateLogs({
         method: request.method,
         path: requestPathOf(request.url),
         status: failure.status,
-        errorCode: failure.body.code ?? API_ERROR_CODES.internal,
+        durationMs,
+        // The envelope code when it has one; a code-less body logs no code.
+        ...(failure.body.code === undefined ? {} : { errorCode: failure.body.code }),
         ...(Option.isSome(requestId) ? { requestId: requestId.value } : {}),
       }),
     )

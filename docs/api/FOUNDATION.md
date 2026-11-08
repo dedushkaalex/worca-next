@@ -16,9 +16,11 @@ Header: `x-request-id`.
 | malformed | answers `400` with the standard envelope and a **fresh** minted id in the response header (the bad id is never echoed) |
 
 Grammar: same as the instance id — 8–128 characters from `[A-Za-z0-9._:-]`
-(`OPAQUE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header,
-or one with surrounding whitespace, counts as malformed (no silent trim, so the
-logged value is exactly the client's). The 400 body:
+(`OPAQUE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header is
+malformed; the server never trims, so what it accepts and logs is the header
+value it received (note: HTTP stacks may strip optional whitespace around a
+field value before the server sees it — that is transport normalization, not a
+server-side trim). The 400 body:
 
 ```json
 { "error": "invalid request", "message": "x-request-id must be 8-128 chars of [A-Za-z0-9._:-]", "code": "BAD_REQUEST" }
@@ -44,7 +46,7 @@ composition lives in one place (`ApiFoundationLayer` in `server.ts`), shared by
 ```
 
 Schema: `InstanceIdentitySchema` (`packages/contracts/src/instance.ts`).
-`instanceId` is branded (`InstanceId`) and validated by `INSTANCE_ID_PATTERN`.
+`instanceId` is branded (`InstanceId`) and validated by the shared `OPAQUE_ID_PATTERN`.
 It is built once at startup: `WORCA_INSTANCE_ID` wins when set (invalid value
 fails startup), otherwise a UUID is minted; `version` is
 `npm_package_version` when launched via a package script, else `0.0.0`. The
@@ -61,8 +63,8 @@ Effect logging only (no `console`), two events:
   still gets this access line (`status: 400`), so log volume matches request
   volume.
 - `http.error` — one per failed request, with annotations
-  `{ requestId, method, path, status, errorCode }`, where `errorCode` is the
-  T1.8 envelope code (`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`,
+  `{ requestId, method, path, status, durationMs, errorCode }`, where
+  `errorCode` is the T1.8 envelope code (`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`,
   `INTERNAL`). It never carries the cause, the payload or a stack — internals
   stay out of the logs and out of the 500 body. Uncaught defects are answered by
   the error middleware as `{ error: "internal error", code: "INTERNAL" }`, so
@@ -79,7 +81,7 @@ Log sample (JSON logger annotation shape):
 
 ```json
 {"level":"INFO","message":"http.request","annotations":{"requestId":"client-trace-12345678","method":"GET","path":"/api/health","status":200,"durationMs":1}}
-{"level":"WARN","message":"http.error","annotations":{"requestId":"trace-error-12345678","method":"GET","path":"/api/runs/…","status":404,"errorCode":"NOT_FOUND"}}
+{"level":"WARN","message":"http.error","annotations":{"requestId":"trace-error-12345678","method":"GET","path":"/api/runs/…","status":404,"durationMs":2,"errorCode":"NOT_FOUND"}}
 ```
 
 ## Error envelope

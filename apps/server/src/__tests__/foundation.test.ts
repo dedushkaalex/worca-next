@@ -1,4 +1,4 @@
-import { InstanceIdentitySchema, RunIdSchema } from "@worca-next/contracts"
+import { InstanceIdentitySchema, OPAQUE_ID_RULE, RunIdSchema } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Logger, Schema } from "effect"
@@ -180,6 +180,7 @@ describe("request ids over the wire", () => {
       })
       // No internals: only the documented fields, and no cause/payload annotation.
       expect(Object.keys(errors[0]?.annotations ?? {}).toSorted()).toEqual([
+        "durationMs",
         "errorCode",
         "method",
         "path",
@@ -216,6 +217,7 @@ describe("request ids over the wire", () => {
 
 describe("request id validation", () => {
   it("accepts the documented grammar at the length bounds", () => {
+    expect(OPAQUE_ID_RULE).toBe("8-128 chars of [A-Za-z0-9._:-]")
     expect(isValidRequestId("req-1234")).toBe(true)
     expect(isValidRequestId("a".repeat(128))).toBe(true)
     expect(isValidRequestId("a".repeat(7))).toBe(false)
