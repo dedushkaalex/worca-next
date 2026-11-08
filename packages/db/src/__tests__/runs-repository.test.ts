@@ -3,7 +3,13 @@ import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import type { SqlError } from "effect/sql/SqlError"
+import type { MappedSqlError } from "../rows.ts"
+import {
+  CheckViolationError,
+  mapSqlError,
+  NotNullViolationError,
+  UniqueViolationError,
+} from "../rows.ts"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
@@ -84,11 +90,13 @@ const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
 interface ListableRepository {
-  readonly insert: (run: Run) => Effect.Effect<void, SqlError>
-  readonly list: Effect.Effect<ReadonlyArray<Run>, SqlError>
+  readonly insert: (run: Run) => Effect.Effect<void, MappedSqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
 }
 
-const assertOrderingContract = (repository: ListableRepository): Effect.Effect<void, SqlError> =>
+const assertOrderingContract = (
+  repository: ListableRepository,
+): Effect.Effect<void, MappedSqlError> =>
   Effect.gen(function* () {
     const oldest = newRun("order-oldest", { now: at("2030-01-01T00:00:00.000Z") })
     const middle = newRun("order-middle", { now: at("2030-01-01T00:01:00.000Z") })
@@ -171,6 +179,54 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
   it.effect("lists newest-first by created_at (SQL)", () =>
     Effect.gen(function* () {
       yield* assertOrderingContract(yield* RunsRepository)
+    }),
+  )
+
+  it.effect("maps a duplicate insert to UniqueViolationError (23505)", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const run = newRun("duplicate", { now: at("2031-02-01T00:00:00.000Z") })
+
+      yield* repository.insert(run)
+
+      const failure = yield* Effect.flip(repository.insert(run))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.sqlState, "23505")
+        assert.strictEqual(failure.constraint, "runs_pkey")
+      }
+    }),
+  )
+
+  it.effect("maps CHECK and NOT NULL violations from PGlite", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const checkInsert = sql`
+        INSERT INTO runs (id, prompt, status, created_at, updated_at)
+        VALUES ('r-check', 'x', 'bogus', now(), now())
+      `.pipe(Effect.mapError(mapSqlError))
+      const checkFailure = yield* Effect.flip(checkInsert)
+
+      assert.isTrue(checkFailure instanceof CheckViolationError)
+
+      if (checkFailure instanceof CheckViolationError) {
+        assert.strictEqual(checkFailure.sqlState, "23514")
+        assert.strictEqual(checkFailure.constraint, "runs_status_check")
+      }
+
+      const notNullInsert = sql`
+        INSERT INTO runs (id, prompt, status, created_at) VALUES ('r-null', 'x', 'waiting', now())
+      `.pipe(Effect.mapError(mapSqlError))
+      const notNullFailure = yield* Effect.flip(notNullInsert)
+
+      assert.isTrue(notNullFailure instanceof NotNullViolationError)
+
+      if (notNullFailure instanceof NotNullViolationError) {
+        assert.strictEqual(notNullFailure.sqlState, "23502")
+        assert.strictEqual(notNullFailure.column, "updated_at")
+      }
     }),
   )
 
