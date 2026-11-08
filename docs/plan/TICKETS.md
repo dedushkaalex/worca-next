@@ -318,7 +318,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 6 — UI
 
-**T6.2-mock — in review:** `mock-config-server` 4.0.3 (devDependency
+**T6.2-mock — in review:** PR #29; `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
 `GET /api/health`, `GET /api/identity`, `GET /api/runs`, `GET /api/runs/:id`,
 `POST /api/runs`: stateful create→list, 3-секундное polling-окно
