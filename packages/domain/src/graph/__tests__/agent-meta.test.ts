@@ -9,7 +9,7 @@ const meta = (patch: Record<string, unknown> = {}): Record<string, unknown> => (
   key: "planner",
   runnerType: "producer",
   inputs: [],
-  outputs: [{ id: "plan", type: "md" }],
+  outputs: [{ id: "plan", type: "md", filename: "{base}-plan.md" }],
   ...patch,
 })
 
@@ -27,23 +27,20 @@ const full = meta({
   progressStage: "plan",
   placeable: false,
   inputs: [
-    { id: "task", type: "md", required: true, as: "file" },
-    { id: "context", type: "json", required: false, as: "answers" },
+    { id: "task", type: "md", label: "  Task  ", description: " the job ", required: true },
     { id: "back", type: "md", loop: true, required: false },
-    { id: "fan", type: "json", expands: true },
   ],
   outputs: [
-    { id: "plan", type: "md", when: "blocking", store: "run" },
+    { id: "plan", type: "md", label: " Plan ", when: "blocking", store: "run" },
     { id: "state", type: "json", store: "project" },
   ],
 })
 
 describe("normalizeAgentMeta", () => {
   it("normalizes a full core v2 sidecar", () => {
-    const { meta: result, errors, warnings } = normalizeAgentMeta(full)
+    const { meta: result, errors } = normalizeAgentMeta(full)
 
     expect(errors).toEqual([])
-    expect(warnings).toEqual([])
     expect(result).toMatchObject({
       metaVersion: 2,
       key: "planner",
@@ -57,15 +54,14 @@ describe("normalizeAgentMeta", () => {
       sideEffect: "memory",
       progressStage: "plan",
       placeable: false,
+      portSummary: "Reads task, back; produces plan, state.",
     })
-    expect(result?.inputs).toEqual([
-      { id: "task", type: "md", required: true, as: "file" },
-      { id: "context", type: "json", required: false, as: "answers" },
-      { id: "back", type: "md", required: false, loop: true, as: "file" },
-      { id: "fan", type: "json", required: true, as: "file", expands: true },
+    expect(result?.inputs.map((port) => [port.label, port.description, port.as])).toEqual([
+      ["Task", "the job", "file"],
+      [undefined, undefined, "file"],
     ])
     expect(result?.outputs).toEqual([
-      { id: "plan", type: "md", when: "blocking", store: "run" },
+      { id: "plan", type: "md", label: "Plan", when: "blocking", store: "run" },
       { id: "state", type: "json", when: "always", store: "project" },
     ])
   })
@@ -82,34 +78,28 @@ describe("normalizeAgentMeta", () => {
       order: 999,
       runnerType: "producer",
     })
-    expect(result?.inputs).toEqual([])
-    expect(result?.outputs).toEqual([{ id: "plan", type: "md", when: "always", store: "run" }])
-  })
-
-  it("keeps the baseline silent defaults for a bad color/domain", () => {
-    const { meta: result, errors } = normalizeAgentMeta(meta({ color: "pink", domain: "Nope!" }))
-
-    expect(errors).toEqual([])
-    expect(result).toMatchObject({ color: "amber", domain: "general" })
+    expect(result?.outputs).toEqual([
+      { id: "plan", type: "md", when: "always", store: "run", filename: "{base}-plan.md" },
+    ])
+    expect(normalizeAgentMeta(meta({ color: "pink", domain: "Nope!" })).meta).toMatchObject({
+      color: "amber",
+      domain: "general",
+    })
   })
 
   it("rejects a non-object meta", () => {
     for (const raw of [null, undefined, "nope", []]) {
-      expect(normalizeAgentMeta(raw)).toEqual({
+      expect(normalizeAgentMeta(raw)).toMatchObject({
         meta: null,
         errors: ["meta must be an object"],
-        warnings: [],
       })
     }
   })
 
-  it("checks the key and metaVersion", () => {
+  it("checks identity, the runner type and its implied requirements", () => {
     expect(errorsOf({ key: "" })).toEqual(["key is required"])
     expect(errorsOf({ key: "1bad" })).toEqual(['key "1bad" is not a valid agent key'])
     expect(errorsOf({ metaVersion: 1 })).toEqual(["sidecar requires metaVersion 2"])
-  })
-
-  it("checks the runner type and its implied requirements", () => {
     expect(errorsOf({ runnerType: undefined })).toEqual([
       "runnerType must be one of producer, verifier, clarifier",
     ])
@@ -135,17 +125,16 @@ describe("normalizeAgentMeta", () => {
     expect(errorsOf({ order: "nope" })).toEqual(["order must be a number"])
     expect(normalizeAgentMeta(meta({ order: "5" })).meta?.order).toBe(5)
     expect(errorsOf({ verdict: "v.md" })).toEqual(["verdict must be an object with a filename"])
+    expect(errorsOf({ verdict: { filename: "../v.md" } })).toEqual([
+      'verdict filename "../v.md" must be a plain basename',
+    ])
     expect(errorsOf({ sideEffect: "disk" })).toEqual(["sideEffect must be one of code, memory"])
     expect(errorsOf({ progressStage: "ship" })).toEqual([
       "progressStage must be one of plan, build, review",
     ])
     expect(normalizeAgentMeta(meta({ progressStage: "review" })).meta?.progressStage).toBe("review")
-  })
-
-  it("only materializes placeable: false", () => {
     expect(normalizeAgentMeta(meta({ placeable: false })).meta?.placeable).toBe(false)
     expect(normalizeAgentMeta(meta({ placeable: true })).meta?.placeable).toBeUndefined()
-    expect(normalizeAgentMeta(meta({ placeable: undefined })).meta?.placeable).toBeUndefined()
   })
 })
 
@@ -164,6 +153,7 @@ describe("normalizeAgentMeta port rules", () => {
 
   it("rejects non-object and malformed ports", () => {
     expect(errorsOf({ inputs: [null] })).toEqual(["inputs: each port must be an object"])
+    expect(errorsOf({ outputs: [null] })).toEqual(["outputs: each port must be an object"])
     expect(errorsOf({ inputs: [{ id: "Bad", type: "md" }] })).toEqual(['inputs: bad port id "Bad"'])
     expect(errorsOf({ inputs: [{ id: "x", type: "any" }] })).toEqual([
       "inputs.x: type must be one of md, json, void",
@@ -176,6 +166,14 @@ describe("normalizeAgentMeta port rules", () => {
         ],
       }),
     ).toEqual(['inputs: duplicate port id "x"'])
+    expect(
+      errorsOf({
+        outputs: [
+          { id: "x", type: "md" },
+          { id: "x", type: "md" },
+        ],
+      }),
+    ).toEqual(['outputs: duplicate port id "x"'])
   })
 
   it("rejects the reserved await id on both sides", () => {
@@ -208,6 +206,12 @@ describe("normalizeAgentMeta port rules", () => {
     ])
     expect(errorsOf({ inputs: [{ id: "x", type: "md", expands: true }] })).toEqual([
       "inputs.x: expands is only legal on json inputs",
+    ])
+    expect(errorsOf({ inputs: [{ id: "x", type: "void", filename: "x.md" }] })).toEqual([
+      "inputs.x: void ports carry no filename or store",
+    ])
+    expect(normalizeAgentMeta(meta({ inputs: [{ id: "x", type: "void" }] })).meta?.inputs).toEqual([
+      { id: "x", type: "void", required: true },
     ])
     expect(errorsOf({ inputs: [{ id: "x", type: "md", as: "nope" }] })).toEqual([
       "inputs.x: as must be one of file, answers, fix-review, worktree",
@@ -292,33 +296,23 @@ describe("normalizeAgentMeta unknown keys and the contract", () => {
     expect(result).toMatchObject({ futureKey: { nested: true }, anotherUnknown: 7 })
   })
 
-  it("does not warn about known but deferred baseline keys", () => {
-    const { warnings } = normalizeAgentMeta(
-      meta({
-        ask: { forms: {} },
-        asksQuestions: true,
-        questionsLocked: false,
-        workspaceStrategy: "explore",
-        mockRole: "writer",
-        humanEffort: { hours: 1 },
-      }),
-    )
+  it("preserves known but deferred baseline keys verbatim without warning", () => {
+    const deferred = {
+      ask: { forms: {} },
+      mockRole: "writer",
+      humanEffort: { hours: 1 },
+      agentFile: "planner.md",
+      scope: "workspace-only",
+      workspaceVariantOf: "base",
+    }
+    const { meta: result, warnings } = normalizeAgentMeta(meta(deferred))
 
     expect(warnings).toEqual([])
-  })
-
-  it("round-trips a normalized meta through the contract schema", () => {
-    const { meta: result } = normalizeAgentMeta(full)
-    const again = Schema.decodeUnknownSync(AgentMetaSchema)(result)
-
-    expect(again).toEqual(result)
-  })
-
-  it("keeps preserved unknown keys through schema encode", () => {
-    const { meta: result } = normalizeAgentMeta(meta({ futureKey: true }))
+    expect(result).toMatchObject(deferred)
     const encoded = Schema.encodeUnknownSync(AgentMetaSchema)(result)
 
-    expect(encoded).toMatchObject({ futureKey: true })
+    expect(encoded).toMatchObject(deferred)
+    expect(Schema.decodeSync(AgentMetaSchema)(encoded)).toEqual(result)
   })
 
   it("rejects a normalized meta that violates the contract", () => {
@@ -327,5 +321,10 @@ describe("normalizeAgentMeta unknown keys and the contract", () => {
 
     expect(() => decode({ ...base, inputs: [{ id: "x", type: "any" }] })).toThrow()
     expect(() => decode({ ...base, inputs: [{ id: "await", type: "md" }] })).toThrow()
+    expect(() => decode({ ...base, inputs: [{ id: "x", type: "md", as: "answers" }] })).toThrow()
+    expect(() => decode({ ...base, inputs: [{ id: "x", type: "void", as: "file" }] })).toThrow()
+    expect(() =>
+      decode({ ...base, outputs: [{ id: "done", type: "void", store: "run" }] }),
+    ).toThrow()
   })
 })

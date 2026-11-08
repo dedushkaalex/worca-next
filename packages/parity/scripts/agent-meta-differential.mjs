@@ -1,0 +1,195 @@
+// Differential oracle: baseline agent-meta.mjs vs our normalizeAgentMeta port.
+// Run from the repository root: node packages/parity/scripts/agent-meta-differential.mjs
+import { resolve } from "node:path"
+import { pathToFileURL } from "node:url"
+
+const here = import.meta.dirname
+const repoRoot = resolve(here, "../../..")
+const legacyRoot = resolve(repoRoot, "..")
+const baseline = await import(pathToFileURL(resolve(legacyRoot, "src/shared/graph/agent-meta.mjs")))
+const ours = await import(
+  pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/agent-meta.ts"))
+)
+
+const out = (patch = {}) => ({ id: "plan", type: "md", filename: "{base}-plan.md", ...patch })
+const meta = (patch = {}) => ({
+  metaVersion: 2,
+  key: "planner",
+  runnerType: "producer",
+  inputs: [],
+  outputs: [out()],
+  ...patch,
+})
+
+/** The core meta surface both sides materialize (deferred baseline keys are
+ *  preserved verbatim by our normalizer, not normalized, so they are not
+ *  compared here). */
+const project = (value) => ({
+  displayName: value.displayName,
+  description: value.description,
+  color: value.color,
+  domain: value.domain,
+  order: value.order,
+  runnerType: value.runnerType,
+  portSummary: value.portSummary,
+  verdict: value.verdict,
+  sideEffect: value.sideEffect,
+  progressStage: value.progressStage,
+  placeable: value.placeable,
+  inputs: value.inputs.map((p) => ({
+    id: p.id,
+    type: p.type,
+    label: p.label,
+    description: p.description,
+    required: p.required,
+    loop: p.loop,
+    expands: p.expands,
+    as: p.as,
+  })),
+  outputs: value.outputs.map((p) => ({
+    id: p.id,
+    type: p.type,
+    label: p.label,
+    description: p.description,
+    when: p.when,
+    store: p.store,
+    filename: p.filename,
+  })),
+})
+
+const ninePorts = Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, type: "md" }))
+
+const cases = [
+  ["minimal", meta()],
+  [
+    "defaults",
+    meta({ displayName: "", description: 5, color: "pink", domain: "Nope", order: "7" }),
+  ],
+  [
+    "port label/description trimming",
+    meta({
+      inputs: [{ id: "task", type: "md", label: "  Task  ", description: " the job " }],
+      outputs: [out({ label: " Plan ", description: " written " })],
+    }),
+  ],
+  ["bad key", meta({ key: "1bad" })],
+  ["missing key", meta({ key: "" })],
+  ["bad version", meta({ metaVersion: 1 })],
+  ["bad runner", meta({ runnerType: "boss" })],
+  ["verifier no verdict", meta({ runnerType: "verifier" })],
+  ["verifier verdict", meta({ runnerType: "verifier", verdict: { filename: "v.md" } })],
+  ["verdict bad basename", meta({ verdict: { filename: "../v.md" } })],
+  ["clarifier no json", meta({ runnerType: "clarifier" })],
+  ["clarifier json", meta({ runnerType: "clarifier", outputs: [out({ id: "s", type: "json" })] })],
+  ["bad order", meta({ order: "nope" })],
+  ["bad sideEffect", meta({ sideEffect: "disk" })],
+  ["bad progressStage", meta({ progressStage: "ship" })],
+  ["bad verdict", meta({ verdict: "v.md" })],
+  ["inputs not array", meta({ inputs: "nope" })],
+  ["outputs not array", meta({ outputs: "nope" })],
+  ["empty outputs", meta({ outputs: [] })],
+  ["nine inputs", meta({ inputs: ninePorts })],
+  ["nine outputs", meta({ outputs: ninePorts.map((port) => out(port)) })],
+  ["input port not object", meta({ inputs: [null] })],
+  ["output port not object", meta({ outputs: [null] })],
+  ["bad port id", meta({ inputs: [{ id: "Bad", type: "md" }] })],
+  ["any type", meta({ inputs: [{ id: "x", type: "any" }] })],
+  ["reserved await input", meta({ inputs: [{ id: "await", type: "md" }] })],
+  ["reserved await output", meta({ outputs: [out({ id: "await" })] })],
+  [
+    "duplicate input ids",
+    meta({
+      inputs: [
+        { id: "x", type: "md" },
+        { id: "x", type: "md" },
+      ],
+    }),
+  ],
+  ["duplicate output ids", meta({ outputs: [out({ id: "x" }), out({ id: "x" })] })],
+  ["void input with filename", meta({ inputs: [{ id: "x", type: "void", filename: "x.md" }] })],
+  ["void output with store", meta({ outputs: [{ id: "done", type: "void", store: "run" }] })],
+  ["loop coercion", meta({ inputs: [{ id: "back", type: "md", loop: true }] })],
+  ["expands non-json", meta({ inputs: [{ id: "x", type: "md", expands: true }] })],
+  ["bad as", meta({ inputs: [{ id: "x", type: "md", as: "nope" }] })],
+  ["as mismatch", meta({ inputs: [{ id: "x", type: "md", as: "answers" }] })],
+  ["worktree on md", meta({ inputs: [{ id: "x", type: "md", as: "worktree" }] })],
+  ["file on void", meta({ inputs: [{ id: "x", type: "void", as: "file" }] })],
+  ["void input no as", meta({ inputs: [{ id: "x", type: "void" }] })],
+  ["bad when", meta({ outputs: [out({ when: "sometimes" })] })],
+  ["blocking no verdict", meta({ outputs: [out({ when: "blocking" })] })],
+  ["bad store", meta({ outputs: [out({ store: "disk" })] })],
+  [
+    "void output",
+    meta({ outputs: [{ id: "done", type: "void" }], inputs: [{ id: "task", type: "md" }] }),
+  ],
+  ["placeable false", meta({ placeable: false })],
+  [
+    "deferred keys",
+    meta({
+      fanOut: true,
+      workspaceStrategy: "explore",
+      mockRole: "writer",
+      needsRepo: true,
+      asksQuestions: true,
+      questionsLocked: false,
+      humanEffort: { hours: 1 },
+    }),
+  ],
+]
+
+let failures = 0
+
+for (const [name, raw] of cases) {
+  const baselineResult = baseline.normalizeAgentMeta(structuredClone(raw), { warn: () => {} })
+  const oursResult = ours.normalizeAgentMeta(structuredClone(raw))
+  const errorsOk = JSON.stringify(baselineResult.errors) === JSON.stringify(oursResult.errors)
+  const metaOk =
+    baselineResult.meta === null || oursResult.meta === null
+      ? baselineResult.meta === oursResult.meta
+      : JSON.stringify(project(baselineResult.meta)) === JSON.stringify(project(oursResult.meta))
+
+  if (errorsOk && metaOk) {
+    console.log("PASS", name)
+    continue
+  }
+
+  failures += 1
+  console.log("FAIL", name)
+
+  if (!errorsOk) {
+    console.log("  errors baseline:", JSON.stringify(baselineResult.errors))
+    console.log("  errors ours:    ", JSON.stringify(oursResult.errors))
+  }
+
+  if (!metaOk) {
+    const baselineMeta = baselineResult.meta === null ? null : project(baselineResult.meta)
+    const oursMeta = oursResult.meta === null ? null : project(oursResult.meta)
+
+    console.log("  meta baseline:", JSON.stringify(baselineMeta))
+    console.log("  meta ours:    ", JSON.stringify(oursMeta))
+  }
+}
+
+const loopWarnings = []
+baseline.normalizeAgentMeta(meta({ inputs: [{ id: "back", type: "md", loop: true }] }), {
+  warn: (message) => loopWarnings.push(message),
+})
+const oursWarnings = ours.normalizeAgentMeta(
+  meta({ inputs: [{ id: "back", type: "md", loop: true }] }),
+).warnings
+
+if (JSON.stringify(loopWarnings) === JSON.stringify(oursWarnings)) {
+  console.log("PASS loop warning")
+} else {
+  failures += 1
+  console.log("FAIL loop warning")
+  console.log("  baseline:", loopWarnings)
+  console.log("  ours:    ", oursWarnings)
+}
+
+console.log(
+  failures === 0
+    ? `agent-meta differential: ${cases.length + 1}/${cases.length + 1} fixtures match the baseline`
+    : `agent-meta differential: ${failures} mismatch(es)`,
+)
+process.exit(failures === 0 ? 0 : 1)
