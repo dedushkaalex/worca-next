@@ -68,8 +68,9 @@ Accessibility contract
 - `loading` is the only busy signal: no page spinner, no toast for progress.
 - `destructive` may be a solid `bg-destructive text-destructive-foreground` button — that pair is
   AA at every size (5.75:1 light, 7.67:1 dark) — or a quiet tinted style
-  (`bg-status-danger-bg text-status-danger-ink`). The 3.18:1 restriction is about
-  `status-danger-solid`, which is a dot fill and never a text background ([tokens.md](./tokens.md)).
+  (`bg-status-danger-bg text-status-danger-ink`). The 3.18:1 figure is white on `status-danger-solid`,
+  which is a decorative bar/large-mark fill — never a dot, glyph or text background
+  ([tokens.md](./tokens.md)).
 - A button that cannot do anything right now is not rendered (dead/disabled buttons are forbidden,
   e.g. no `Cancel` for a run — G4).
 
@@ -101,7 +102,7 @@ Accessibility contract
 |---|---|---|---|
 | `variant` | 5-tone union | `neutral` | fill/ink map 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink` |
 | `outline` | boolean | `false` | transparent fill, `text-status-<tone>-ink`, `border border-status-<tone>-line` — the only badge with a border |
-| `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-solid`; the **word stays** |
+| `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-ink` (same ink fill as StatusDot); the **word stays** |
 | `count` | boolean | `false` | tabular numerals, `caption` token (11px/400) |
 | `asChild` | boolean | `false` | only for a Badge acting as a link (rare) |
 
