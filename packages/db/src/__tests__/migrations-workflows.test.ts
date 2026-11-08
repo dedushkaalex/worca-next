@@ -161,7 +161,7 @@ layer(fresh)("workflows schema: fresh install", (it) => {
       const sql = yield* SqlClient.SqlClient
       const applied = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5])
+      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6])
 
       yield* assertWorkflowSchema(sql)
       yield* assertWorkflowConstraints(sql)
@@ -181,7 +181,7 @@ layer(upgraded)("workflows schema: 0004 upgrade", (it) => {
 
       const second = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(second), [5])
+      assert.deepStrictEqual(migrationIdsOf(second), [5, 6])
 
       const projects = yield* sql`SELECT id FROM projects`
 

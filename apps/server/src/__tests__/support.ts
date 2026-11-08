@@ -1,8 +1,10 @@
-import { RunsRepository } from "@worca-next/db"
+import { RunEventsRepository, RunsRepository } from "@worca-next/db"
+import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
+import { ExecutionIds, InProcessExecutionBackendLive, RunStatusWriter } from "@worca-next/execution"
 import { Effect, Layer, Logger, References } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
-import { ApiFoundationLayer } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
+import { ApiFoundationLayer } from "../server.ts"
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -24,6 +26,22 @@ export const getJson = (
   headers: Record<string, string> = {},
 ): Effect.Effect<Response> =>
   Effect.promise(() => handler(new Request(`http://localhost${path}`, { headers })))
+
+/** POST a JSON body (raw, so an undecodable payload can be asserted). */
+export const postJson = (
+  handler: (request: Request) => Promise<Response>,
+  path: string,
+  body: unknown,
+): Effect.Effect<Response> =>
+  Effect.promise(() =>
+    handler(
+      new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    ),
+  )
 
 export interface CapturedLog {
   readonly message: unknown
@@ -53,45 +71,43 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** The production API pipeline with the in-memory repository — the one app
- *  every runs route test drives, so HTTP behaviour is asserted end to end. */
-export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory) =>
-  makeWebApp(
-    ApiFoundationLayer.pipe(
-      Layer.provide(repository),
-      Layer.provide(InstanceIdentityLive),
-      Layer.provide(HttpServer.layerServices),
-    ),
+/** Execution services over the caller-provided repository layer: the writer,
+ *  the in-process backend and the in-memory event store + mock engine. */
+const executionBase = (engine: Layer.Layer<EngineAdapter>) =>
+  Layer.mergeAll(RunEventsRepository.layerMemory, engine, ExecutionIds.layer)
+
+export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) => {
+  const base = executionBase(engine)
+  const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
+
+  return InProcessExecutionBackendLive.pipe(Layer.provideMerge(writer))
+}
+
+const appLayerWith = (
+  repository: Layer.Layer<RunsRepository>,
+  engine?: Layer.Layer<EngineAdapter>,
+) =>
+  ApiFoundationLayer.pipe(
+    Layer.provide(engine === undefined ? executionTestLayer() : executionTestLayer(engine)),
+    Layer.provide(repository),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
   )
+
+/** The runs app on the given repository (memory by default). */
+export const runsTestApp = (
+  repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+  engine?: Layer.Layer<EngineAdapter>,
+) => makeWebApp(appLayerWith(repository, engine))
 
 /** The same runs app with a capture logger, for asserting `http.error` events. */
 export const runsLoggingTestApp = (
   entries: CapturedLog[],
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+  engine?: Layer.Layer<EngineAdapter>,
 ) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
-  const appLayer = ApiFoundationLayer.pipe(
-    Layer.provide(repository),
-    Layer.provide(InstanceIdentityLive),
-    Layer.provide(HttpServer.layerServices),
-    Layer.provideMerge(loggerLayer),
-  )
+  const appLayer = appLayerWith(repository, engine).pipe(Layer.provideMerge(loggerLayer))
 
   return makeWebApp(appLayer, { logs: true })
 }
-
-/** POST a JSON body (raw, so an undecodable payload can be asserted). */
-export const postJson = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-  body: unknown,
-): Effect.Effect<Response> =>
-  Effect.promise(() =>
-    handler(
-      new Request(`http://localhost${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: typeof body === "string" ? body : JSON.stringify(body),
-      }),
-    ),
-  )

@@ -1,5 +1,6 @@
 import type { ApiErrorBodyWithCode, RunDto } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
+import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import type { Run } from "@worca-next/domain"
 import { Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
@@ -54,27 +55,35 @@ export const RunsHandlers = HttpApiBuilder.group(
   "runs",
   Effect.fn(function* (handlers) {
     const repository = yield* RunsRepository
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
 
-    const withRepository = <A, E>(effect: Effect.Effect<A, E, RunsRepository>) =>
-      Effect.provideService(effect, RunsRepository, repository)
+    const withServices = <A, E>(
+      effect: Effect.Effect<A, E, RunsRepository | RunStatusWriter | ExecutionBackend>,
+    ) =>
+      effect.pipe(
+        Effect.provideService(RunsRepository, repository),
+        Effect.provideService(RunStatusWriter, writer),
+        Effect.provideService(ExecutionBackend, backend),
+      )
 
     return handlers.handleAll({
       create: ({ payload }) =>
-        withRepository(createRun(payload)).pipe(
-          Effect.catchTag("RunMockUnsupported", () =>
-            reject(unprocessable("mock runs are not supported yet")),
+        withServices(createRun(payload)).pipe(
+          Effect.catchTag("RunEngineUnsupported", () =>
+            reject(unprocessable("real engines are not available until T5.2")),
           ),
           Effect.map(toRunDto),
         ),
       getById: ({ params }) =>
-        withRepository(getRun(params.id)).pipe(
+        withServices(getRun(params.id)).pipe(
           Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
           Effect.map(toRunDto),
         ),
       list: () =>
-        withRepository(listRuns).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
+        withServices(listRuns).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
       cancel: ({ params }) =>
-        withRepository(cancelRun(params.id)).pipe(
+        withServices(cancelRun(params.id)).pipe(
           Effect.catchTags({
             RunNotFound: (error) => reject(toApiError(error)),
             RunStaleWrite: (error) => reject(staleRunWrite(error.id)),

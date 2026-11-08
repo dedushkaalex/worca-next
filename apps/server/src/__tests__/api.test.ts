@@ -21,11 +21,19 @@ import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import { apiPipeline } from "../server.ts"
-import { getJson, makeWebApp, postJson, releaseApp, runsTestApp } from "./support.ts"
+import {
+  executionTestLayer,
+  getJson,
+  makeWebApp,
+  postJson,
+  releaseApp,
+  runsTestApp,
+} from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+  Layer.provide(executionTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
@@ -99,12 +107,12 @@ layer(TestLayer)("worca-next API", (test) => {
 
     return Effect.gen(function* () {
       const client = yield* ApiClient
-      const created = yield* client.runs.create({ payload: { prompt: "Add /search" } })
+      const created = yield* client.runs.create({ payload: { prompt: "Add /search", mock: true } })
       assert.strictEqual(created.status, "waiting")
 
       const fetched = yield* client.runs.getById({ params: { id: created.id } })
       assert.strictEqual(fetched.prompt, "Add /search")
-      assert.strictEqual(fetched.status, created.status)
+      assert.strictEqual(fetched.id, created.id)
 
       const missing = yield* Effect.flip(client.runs.getById({ params: { id: missingId } }))
       assert.isTrue("code" in missing && missing.code === "NOT_FOUND")
@@ -112,7 +120,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
       const all = yield* client.runs.list()
       assert.strictEqual(all.length, 1)
-      assert.strictEqual(all[0]?.status, created.status)
+      assert.strictEqual(all[0]?.prompt, "Add /search")
     })
   })
 

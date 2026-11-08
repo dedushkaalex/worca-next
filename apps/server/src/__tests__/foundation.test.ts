@@ -17,6 +17,7 @@ import { InstanceIdentityLive, makeIdentity } from "../identity.ts"
 import { ApiFoundationLayer } from "../server.ts"
 import {
   captureLogger,
+  executionTestLayer,
   errorLogs,
   getJson,
   makeWebApp,
@@ -29,19 +30,26 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
+    Layer.provide(executionTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),
   )
 
-const loggingWebApp = (entries: CapturedLog[]) =>
-  makeWebApp(foundationLayer(captureLogger(entries)), { logs: true })
+const loggingWebApp = (entries: CapturedLog[]) => {
+  const logger = captureLogger(entries)
+
+  return makeWebApp(foundationLayer(logger), { logs: true })
+}
 
 const decodeIdentity = Schema.decodeUnknownSync(InstanceIdentitySchema)
 
+const Execution = executionTestLayer()
+
 layer(
   Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+    Layer.provide(Execution),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
   ),

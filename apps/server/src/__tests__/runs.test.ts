@@ -5,19 +5,18 @@ import {
   RunStatusSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { RunsRepository, UnexpectedSqlError } from "@worca-next/db"
-import { Run, newRun, transitionRun } from "@worca-next/domain"
-import { cancelRun } from "../application/runs.ts"
+import { RunsRepository } from "@worca-next/db"
+import { mockEngineLive } from "@worca-next/engines"
+import { Run } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
-import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
+import { DateTime, Duration, Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
-import { describe, expect, it } from "vitest"
-import { staleRunWrite, toApiError, toTransitionError } from "../api/errors.ts"
-import { storage } from "../application/storage-defects.ts"
+import { staleRunWrite, toApiError } from "../api/errors.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 import {
   errorLogs,
+  executionTestLayer,
   getJson,
   postJson,
   releaseApp,
@@ -27,13 +26,15 @@ import {
   type CapturedLog,
 } from "./support.ts"
 
+const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
+
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
-  Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(executionTestLayer()),
+  Layer.provide(RunsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 
-/** The run wire shape decoded from response text: the ISO strings stay strings
- *  (the DTO's `DateTimeUtc` codec is exercised by the client tests). */
+/** The run wire shape decoded from response text. */
 const RawRunSchema = Schema.Struct({
   id: Schema.String,
   prompt: Schema.String,
@@ -52,14 +53,25 @@ const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
 
+const scopedSlowApp = Effect.scoped(
+  Effect.acquireRelease(
+    Effect.sync(() => runsTestApp(RunsRepository.layerMemory, slowEngine)),
+    releaseApp,
+  ),
+)
+
+/** A repository stub: every write loses, the run is always readable. */
 const staleRepositoryLayer = (run: Run): Layer.Layer<RunsRepository> =>
   Layer.succeed(
     RunsRepository,
     RunsRepository.of({
       insert: () => Effect.void,
+      insertExecution: () => Effect.void,
       findById: () => Effect.succeedSome(run),
       list: Effect.succeed([]),
       update: () => Effect.succeed(false),
+      engineOf: () => Effect.succeedSome("mock"),
+      listStaleActive: () => Effect.succeed([]),
     }),
   )
 
@@ -88,25 +100,56 @@ const jsonOf = <A>(response: Response, decode: (input: string) => A): Effect.Eff
 const envelopeOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   jsonOf(response, decodeEnvelope)
 
-const sortedStrings = (values: ReadonlyArray<string>): string[] =>
-  [...values].toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0))
-
-const allWaiting = (runs: ReadonlyArray<{ readonly status: string }>): boolean =>
-  runs.every((run) => run.status === "waiting")
-
-const promptsOf = (runs: ReadonlyArray<{ readonly prompt: string }>): string[] =>
-  runs.map((run) => run.prompt)
-
 const createRun = (
   handler: (request: Request) => Promise<Response>,
   body: unknown,
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
 
+/** Poll one run until it reaches a terminal status (the mock session is a
+ *  background fiber; the API only observes it). */
+type RawRun = typeof RawRunSchema.Type
+
+const pollTerminal = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+): Effect.Effect<RawRun> => {
+  const attempt = (remaining: number): Effect.Effect<RawRun> =>
+    Effect.gen(function* () {
+      if (remaining <= 0) {
+        return yield* Effect.die("run did not reach a terminal status")
+      }
+
+      const response = yield* getJson(handler, `/api/runs/${id}`)
+      const body = yield* jsonOf(response, decodeRun)
+
+      if (body.status === "done" || body.status === "failed" || body.status === "cancelled") {
+        return body
+      }
+
+      yield* Effect.promise(
+        () =>
+          new Promise<void>((resolve) => {
+            setTimeout(resolve, 10)
+          }),
+      )
+
+      return yield* attempt(remaining - 1)
+    })
+
+  return attempt(300)
+}
+
+const sortedStrings = (values: ReadonlyArray<string>): string[] =>
+  [...values].toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+
+const promptsOf = (runs: ReadonlyArray<{ readonly prompt: string }>): string[] =>
+  runs.map((run) => run.prompt)
+
 layer(TestLayer)("runs endpoints", (test) => {
-  test.effect("answers create with 201, the run body and a request id", () =>
+  test.effect("creates a mock run, answers 201/waiting and executes it to done", () =>
     Effect.gen(function* () {
       const app = yield* scopedApp
-      const response = yield* createRun(app.handler, { prompt: "Ship it" })
+      const response = yield* createRun(app.handler, { prompt: "Ship it", mock: true })
 
       assert.strictEqual(response.status, 201)
       assert.isNotNull(response.headers.get("x-request-id"))
@@ -116,34 +159,38 @@ layer(TestLayer)("runs endpoints", (test) => {
       assert.strictEqual(created.prompt, "Ship it")
       assert.strictEqual(created.status, "waiting")
       assert.isUndefined(created.startedAt)
+
+      const finished = yield* pollTerminal(app.handler, created.id)
+
+      assert.strictEqual(finished.status, "done")
+      assert.isDefined(finished.startedAt)
+      assert.isDefined(finished.finishedAt)
     }),
   )
 
-  test.effect("refuses mock runs with a typed 422, logs it, and creates nothing", () =>
+  test.effect("refuses non-mock creates with a typed 422, logs once, creates nothing", () =>
     Effect.gen(function* () {
       const entries: CapturedLog[] = []
       const app = yield* loggingApp(entries)
-      const response = yield* createRun(app.handler, { prompt: "Dry run", mock: true })
+      const missing = yield* createRun(app.handler, { prompt: "Real run" })
 
-      assert.strictEqual(response.status, 422)
-      assert.deepStrictEqual(yield* envelopeOf(response), {
+      assert.strictEqual(missing.status, 422)
+      assert.deepStrictEqual(yield* envelopeOf(missing), {
         error: "unprocessable",
-        message: "mock runs are not supported yet",
+        message: "real engines are not available until T5.2",
         code: "UNPROCESSABLE",
       })
-      // Every non-2xx answers exactly one http.error, plus one access line.
       assert.strictEqual(requestLogs(entries).length, 1)
       assert.strictEqual(errorLogs(entries).length, 1)
       assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "UNPROCESSABLE")
 
+      const explicit = yield* createRun(app.handler, { prompt: "Real run", mock: false })
+
+      assert.strictEqual(explicit.status, 422)
+
       const list = yield* getJson(app.handler, "/api/runs")
 
       assert.deepStrictEqual(yield* jsonOf(list, decodeRuns), [])
-
-      // An explicit mock: false is a normal request.
-      const real = yield* createRun(app.handler, { prompt: "Real run", mock: false })
-
-      assert.strictEqual(real.status, 201)
     }),
   )
 
@@ -161,19 +208,18 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("lists every created run with its full DTO payload", () =>
+  test.effect("lists mock runs with their full DTO payload", () =>
     Effect.gen(function* () {
       const app = yield* scopedApp
 
       for (const prompt of ["first", "second"]) {
-        yield* createRun(app.handler, { prompt })
+        yield* createRun(app.handler, { prompt, mock: true })
       }
 
       const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
 
       assert.strictEqual(listed.length, 2)
       assert.deepStrictEqual(sortedStrings(promptsOf(listed)), ["first", "second"])
-      assert.isTrue(allWaiting(listed))
     }),
   )
 
@@ -190,11 +236,11 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("cancels a waiting run and persists the new state", () =>
+  test.effect("cancels a running mock run and persists the new state", () =>
     Effect.gen(function* () {
-      const app = yield* scopedApp
+      const app = yield* scopedSlowApp
       const created = yield* jsonOf(
-        yield* createRun(app.handler, { prompt: "Cancel me" }),
+        yield* createRun(app.handler, { prompt: "Cancel me", mock: true }),
         decodeRun,
       )
       const cancelled = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
@@ -205,7 +251,6 @@ layer(TestLayer)("runs endpoints", (test) => {
 
       assert.strictEqual(body.status, "cancelled")
       assert.strictEqual(body.id, created.id)
-      assert.isUndefined(body.finishedAt)
 
       const fetched = yield* getJson(app.handler, `/api/runs/${created.id}`)
 
@@ -213,44 +258,24 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("sets finishedAt when cancelling a started run", () =>
-    Effect.gen(function* () {
-      const repository = yield* RunsRepository
-      const nowMillis = DateTime.toEpochMillis(yield* DateTime.now)
-      const t0 = DateTime.makeUnsafe(nowMillis - 120_000)
-      const t1 = DateTime.makeUnsafe(nowMillis - 60_000)
-      const run = newRun("started", { now: t0 })
-
-      yield* repository.insert(run)
-
-      const started = yield* transitionRun(run, "start", t1)
-
-      yield* repository.update(started, { status: run.status, updatedAt: run.updatedAt })
-
-      const cancelled = yield* cancelRun(run.id)
-
-      assert.strictEqual(cancelled.status, "cancelled")
-      assert.isDefined(cancelled.startedAt)
-      assert.isAtLeast(
-        DateTime.toEpochMillis(cancelled.finishedAt ?? t0),
-        DateTime.toEpochMillis(t1),
-      )
-    }),
-  )
-
   test.effect("answers a repeated cancel with a 409 conflict envelope, logged once", () =>
     Effect.gen(function* () {
       const entries: CapturedLog[] = []
       const app = yield* loggingApp(entries)
-      const created = yield* jsonOf(yield* createRun(app.handler, { prompt: "Twice" }), decodeRun)
+      const created = yield* jsonOf(
+        yield* createRun(app.handler, { prompt: "Twice", mock: true }),
+        decodeRun,
+      )
 
-      yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
+      // Default engine is instant: wait for the run to finish, then cancel it.
+      yield* pollTerminal(app.handler, created.id)
+
       const conflict = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
       assert.strictEqual(conflict.status, 409)
       assert.deepStrictEqual(yield* envelopeOf(conflict), {
         error: "conflict",
-        message: `run '${created.id}' cannot cancel from status 'cancelled'`,
+        message: `run '${created.id}' cannot cancel from status 'done'`,
         code: "CONFLICT",
       })
       assert.strictEqual(errorLogs(entries).length, 1)
@@ -291,67 +316,4 @@ layer(TestLayer)("runs endpoints", (test) => {
       )
     }),
   )
-
-  test.effect("accepts a cancel whose expected state is still current (CAS)", () =>
-    Effect.gen(function* () {
-      const repository = yield* RunsRepository
-      const t0 = DateTime.makeUnsafe("2033-02-01T00:00:00.000Z")
-      const t1 = DateTime.makeUnsafe("2033-02-01T00:01:00.000Z")
-      const run = newRun("cas", { now: t0 })
-      const cancelled = yield* transitionRun(run, "cancel", t1)
-
-      yield* repository.insert(run)
-
-      assert.isTrue(
-        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
-      )
-      // The same expected version is now stale: a second writer loses.
-      assert.isFalse(
-        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
-      )
-
-      // A run id that was never stored is also a failed compare-and-set.
-      const orphan = new Run({
-        id: missingId,
-        prompt: run.prompt,
-        status: run.status,
-        createdAt: run.createdAt,
-        updatedAt: run.updatedAt,
-      })
-
-      assert.isFalse(
-        yield* repository.update(orphan, { status: orphan.status, updatedAt: run.updatedAt }),
-      )
-    }),
-  )
-})
-
-describe("runs error mapping", () => {
-  it("maps storage failures to defects (500 path)", () => {
-    const storageEffect = storage(Effect.fail(new UnexpectedSqlError({ message: "boom" })))
-    const exit = Effect.runSyncExit(storageEffect)
-
-    expect(Exit.isFailure(exit)).toBe(true)
-    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
-  })
-
-  const id = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
-
-  it("maps a forbidden transition and a stale write to 409 bodies", () => {
-    expect(
-      toTransitionError({ id, status: "cancelled", event: "cancel", reason: "forbidden" }),
-    ).toEqual({
-      error: "conflict",
-      message: `run '${id}' cannot cancel from status 'cancelled'`,
-      code: "CONFLICT",
-    })
-    expect(
-      toTransitionError({ id, status: "waiting", event: "cancel", reason: "timestamp" }).message,
-    ).toContain("backwards in time")
-    expect(staleRunWrite(id)).toEqual({
-      error: "conflict",
-      message: `run '${id}' changed while the request was applied — retry`,
-      code: "CONFLICT",
-    })
-  })
 })

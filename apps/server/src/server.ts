@@ -1,5 +1,7 @@
 import { NodeHttpServer } from "@effect/platform-node"
-import { DbLive, RunsRepository } from "@worca-next/db"
+import { DbLive, RunEventsRepository, RunsRepository } from "@worca-next/db"
+import { MockEngineLive } from "@worca-next/engines"
+import { ExecutionIds, InProcessExecutionBackendLive, RunStatusWriter } from "@worca-next/execution"
 import { Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
@@ -24,9 +26,19 @@ export const apiPipeline = <A, E, R>(routes: Layer.Layer<A, E, R>) =>
 
 export const ApiFoundationLayer = apiPipeline(ApiRoutes)
 
+/** Execution composition: one writer + one in-process backend over the shared
+ *  repositories, with the mock engine as the M1 adapter. */
+export const ExecutionLive = (() => {
+  const base = Layer.mergeAll(RunEventsRepository.layer, MockEngineLive, ExecutionIds.layer)
+  const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
+
+  return InProcessExecutionBackendLive.pipe(Layer.provideMerge(writer))
+})()
+
 export const ServerLive = (options: { readonly port: number; readonly pgliteDataDir?: string }) =>
   HttpRouter.serve(Layer.mergeAll(ApiFoundationLayer, DocsRoute)).pipe(
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
+    Layer.provide(ExecutionLive),
     Layer.provide(RunsRepository.layer),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(

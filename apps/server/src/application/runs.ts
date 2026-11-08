@@ -1,27 +1,46 @@
 import { RunNotFound, type CreateRunInput, type RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { ExecutionBackend, RunStatusWriter, type RunStaleWrite } from "@worca-next/execution"
+import { engineSelectionFor } from "@worca-next/engines"
 import { DateTime, Effect, Option } from "effect"
-import { RunMockUnsupported } from "./run-mock-unsupported.ts"
-import { RunStaleWrite } from "./run-stale-write.ts"
+import { RunEngineUnsupported } from "./run-engine-unsupported.ts"
 import { storage } from "./storage-defects.ts"
 
-/** Create a `waiting` run; refuses a mock request instead of ignoring it. The
- *  creation instant comes from the Effect clock, so it is injectable/testable. */
+/** Create a `waiting` run and start it. Frozen D5: `mock: true` executes on the
+ *  mock engine; any other create is refused with a typed 422 (never parked).
+ *  The returned snapshot is the pre-engine run (status `waiting`), so the wire
+ *  response is deterministic while the session proceeds in the background. */
 export const createRun = (
   input: CreateRunInput,
-): Effect.Effect<Run, RunMockUnsupported, RunsRepository> =>
-  input.mock === true
-    ? Effect.fail(new RunMockUnsupported())
-    : Effect.gen(function* () {
-        const repository = yield* RunsRepository
-        const at = yield* DateTime.now
-        const run = newRun(input.prompt, { now: at })
+): Effect.Effect<Run, RunEngineUnsupported, RunsRepository | RunStatusWriter | ExecutionBackend> =>
+  Effect.gen(function* () {
+    if (engineSelectionFor(input.mock) !== "mock") {
+      return yield* new RunEngineUnsupported()
+    }
 
-        yield* storage(repository.insert(run))
+    const repository = yield* RunsRepository
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const at = yield* DateTime.now
+    const run = newRun(input.prompt, { now: at })
 
-        return run
+    yield* storage(
+      repository.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined }),
+    )
+
+    yield* writer
+      .record({
+        runId: run.id,
+        type: "created",
+        payload: { prompt: run.prompt, status: run.status },
       })
+      .pipe(Effect.orDie)
+
+    yield* backend.start(run.id).pipe(Effect.orDie)
+
+    return run
+  })
 
 /** Load one run or fail with the typed not-found the API maps to 404. */
 export const getRun = (id: RunId): Effect.Effect<Run, RunNotFound, RunsRepository> =>
@@ -45,26 +64,23 @@ export const listRuns: Effect.Effect<ReadonlyArray<Run>, never, RunsRepository> 
   },
 )
 
-/** Cancel one run: load → lifecycle event → compare-and-set persist. The
- *  clock is the Effect clock (injectable), and a lost compare-and-set is its
- *  own typed failure so the API answers 409 instead of claiming a state it did
- *  not persist. */
+/** Cancel one run through the single writer (CAS + projection event) and stop
+ *  the engine session. A lost compare-and-set or a forbidden transition is the
+ *  typed 409 the API maps; a missing run is the typed 404. */
 export const cancelRun = (
   id: RunId,
-): Effect.Effect<Run, RunNotFound | RunStaleWrite | RunTransitionError, RunsRepository> =>
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunsRepository | RunStatusWriter | ExecutionBackend
+> =>
   Effect.gen(function* () {
-    const repository = yield* RunsRepository
     const run = yield* getRun(id)
-    const at = yield* DateTime.now
-    const cancelled = yield* transitionRun(run, "cancel", at)
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const cancelled = yield* writer.transition({ runId: run.id, event: "cancel" })
 
-    const stored = yield* storage(
-      repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
-    )
-
-    if (!stored) {
-      return yield* new RunStaleWrite({ id })
-    }
+    yield* backend.cancel(run.id).pipe(Effect.orDie)
 
     return cancelled
   })
