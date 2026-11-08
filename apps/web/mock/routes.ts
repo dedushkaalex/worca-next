@@ -1,4 +1,4 @@
-import { CreateRunInputSchema } from "@worca-next/contracts"
+import { CreateRunInputSchema, RUN_STATUSES } from "@worca-next/contracts"
 import type { CreateRunInput } from "@worca-next/contracts"
 import { Schema } from "effect"
 import type { RestRequestConfig } from "mock-config-server"
@@ -15,7 +15,7 @@ import {
   wireRuns,
 } from "./fixtures"
 import { parseTogglesInput } from "./toggles"
-import { createRun, getToggles, listRuns, pollRun, resetStore, setToggles } from "./store"
+import { createRun, getToggles, listRuns, pollRun, resetStore, seedRuns, setToggles } from "./store"
 
 const decodeCreateRunInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
 
@@ -153,6 +153,44 @@ const RESET: RestRequestConfig = {
   ],
 }
 
+const SeedRunSchema = Schema.Struct({
+  prompt: Schema.NonEmptyString,
+  status: Schema.Literals(RUN_STATUSES),
+  createdAt: Schema.optional(Schema.String),
+  startedAt: Schema.optional(Schema.String),
+  finishedAt: Schema.optional(Schema.String),
+})
+
+const SeedBodySchema = Schema.Struct({ runs: Schema.Array(SeedRunSchema) })
+const decodeSeedBody = Schema.decodeUnknownSync(Schema.toCodecJson(SeedBodySchema))
+
+const SEED_RUNS: RestRequestConfig = {
+  method: "post",
+  path: "/__mock/runs",
+  routes: [
+    {
+      data: (request) => {
+        try {
+          return wireRuns(seedRuns(decodeSeedBody(request.body).runs))
+        } catch {
+          return null
+        }
+      },
+      interceptors: {
+        response: (data, { setStatusCode }) => {
+          if (data !== null) {
+            return data
+          }
+
+          setStatusCode(400)
+
+          return wireError(badRequestBody("seed payload did not decode"))
+        },
+      },
+    },
+  ],
+}
+
 const TOGGLES: RestRequestConfig = {
   method: "post",
   path: "/__mock/toggles",
@@ -194,6 +232,7 @@ export const MOCK_REST_CONFIGS: ReadonlyArray<RestRequestConfig> = [
   LIST_RUNS,
   RUN_BY_ID,
   CREATE_RUN,
+  SEED_RUNS,
   RESET,
   TOGGLES,
 ]

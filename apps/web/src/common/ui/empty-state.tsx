@@ -5,29 +5,35 @@ export type EmptyStateProps = {
   readonly title: string
   readonly description?: string
   readonly action?: ReactNode
+  readonly secondaryAction?: ReactNode
+  readonly headingLevel?: 2 | 3
   readonly className?: string
-  /** `h1` when the empty state replaces page content; `h2` inside an existing page. */
-  readonly headingLevel?: "h1" | "h2"
 }
 
-/** Neutral "nothing here yet" panel. The caller owns copy and any action. */
+/** Empty surface: one sentence of what is missing, one of what will happen,
+ *  at most one primary action and one quiet secondary action. */
 export const EmptyState = ({
   title,
   description,
   action,
+  secondaryAction,
+  headingLevel = 2,
   className,
-  headingLevel = "h2",
 }: EmptyStateProps) => (
-  <div
-    className={cn(
-      "flex flex-col items-center gap-2 rounded-lg border border-dashed border-border px-6 py-10 text-center",
-      className,
+  <div className={cn("flex flex-col items-center gap-2 py-16 text-center", className)}>
+    {createElement(
+      headingLevel === 3 ? "h3" : "h2",
+      { className: "text-hero text-foreground" },
+      title,
     )}
-  >
-    {createElement(headingLevel, { className: "text-base font-semibold text-foreground" }, title)}
     {description === undefined ? null : (
-      <p className="text-sm text-muted-foreground">{description}</p>
+      <p className="max-w-md text-body text-muted-foreground">{description}</p>
     )}
-    {action}
+    {action === undefined && secondaryAction === undefined ? null : (
+      <div className="mt-2 flex items-center gap-2">
+        {action}
+        {secondaryAction}
+      </div>
+    )}
   </div>
 )

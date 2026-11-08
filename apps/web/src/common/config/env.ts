@@ -6,6 +6,8 @@ const WebEnvSchema = Schema.Struct({
   apiBaseUrl: Schema.NonEmptyString,
   /** `vite build` output, used to decide logging verbosity later. */
   isProduction: Schema.Boolean,
+  /** Optional list poll interval override for e2e/dev (ms). */
+  runsPollIntervalMs: Schema.optional(Schema.Finite),
 })
 
 export type WebEnv = typeof WebEnvSchema.Type
@@ -25,6 +27,9 @@ export const getWebEnv = (): WebEnv => {
   cached ??= decodeEnv({
     apiBaseUrl: import.meta.env.VITE_API_BASE_URL ?? "/api",
     isProduction: import.meta.env.PROD,
+    ...(import.meta.env.VITE_RUNS_POLL_INTERVAL_MS === undefined
+      ? {}
+      : { runsPollIntervalMs: Number(import.meta.env.VITE_RUNS_POLL_INTERVAL_MS) }),
   })
 
   return cached

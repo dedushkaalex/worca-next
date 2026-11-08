@@ -1,7 +1,13 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test"
 import type { RunDto } from "@worca-next/contracts"
 import type { MockToggles } from "../mock/toggles"
-import { E2E_API_BASE_URL, IS_REAL_API, MOCK_CONTROL_RESET, MOCK_CONTROL_TOGGLES } from "../network"
+import {
+  E2E_API_BASE_URL,
+  IS_REAL_API,
+  MOCK_CONTROL_RESET,
+  MOCK_CONTROL_SEED,
+  MOCK_CONTROL_TOGGLES,
+} from "../network"
 
 /** Wire shape of the run endpoints: the contract keys, with the date-time
  *  fields in their JSON (ISO string) representation. Deriving the keys from
@@ -123,4 +129,29 @@ export const getRuns = async (request: APIRequestContext): Promise<ReadonlyArray
   }
 
   return payload
+}
+
+export type SeedRunInput = {
+  readonly prompt: string
+  readonly status: RunDto["status"]
+  readonly createdAt?: string
+  readonly startedAt?: string
+  readonly finishedAt?: string
+}
+
+/** Seeds runs through the mock-only control endpoint (statuses + timestamps
+ *  for sections, sorting and the cap). */
+export const seedRuns = async (
+  request: APIRequestContext,
+  runs: ReadonlyArray<SeedRunInput>,
+): Promise<void> => {
+  if (IS_REAL_API) {
+    return
+  }
+
+  const response = await request.post(MOCK_CONTROL_SEED, { data: { runs } })
+
+  if (!response.ok()) {
+    throw new Error(`seed runs failed: ${response.status()}`)
+  }
 }
