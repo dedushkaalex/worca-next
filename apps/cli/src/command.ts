@@ -4,6 +4,9 @@ import { resolveApiUrl } from "./api-url.ts"
 import { CliEnvironment } from "./environment.ts"
 import { UsageError } from "./errors.ts"
 import { ApiUrlFlag, JsonFlag } from "./flags.ts"
+import { runCommand } from "./commands/run.ts"
+import { runsCommand } from "./commands/runs.ts"
+import { graphCommand } from "./commands/graph.ts"
 import { DEFAULT_REQUEST_TIMEOUT_MILLIS, fetchHealth, fetchIdentity } from "./http.ts"
 import { printHealth, printIdentity, printVersion } from "./output.ts"
 
@@ -61,21 +64,25 @@ const stubCommand = (name: string, ticket: string) =>
 const rootHandler = () =>
   Effect.fail(new UsageError({ message: "no command given (see: worca help)" }))
 
-/** The `worca` command tree for M1: version, health, identity (the server
- *  identity endpoint is free and placeholder-free), help, and ticket-named stubs. */
+/** The `worca` command tree for M1: version, help, health, identity, the frozen
+ *  journey surface (`run`, `runs list/show/cancel`, `graph validate`), and
+ *  ticket-named stubs for everything the journey defers. */
 export const rootCommand = Command.make("worca", {}, rootHandler).pipe(
-  Command.withDescription("Worca supervisor CLI (M1 skeleton: version/help/health/identity)."),
+  Command.withDescription(
+    "Worca supervisor CLI (M1: run, runs list/show/cancel, graph validate, health, identity)",
+  ),
   Command.withSubcommands([
     versionCommand,
     healthCommand,
     identityCommand,
     helpCommand,
-    stubCommand("run", "T4.3"),
-    stubCommand("runs", "T4.2"),
-    stubCommand("logs", "T4.2"),
-    stubCommand("stop", "T4.2"),
-    stubCommand("pause", "T4.2"),
-    stubCommand("resume", "T4.2"),
+    runCommand,
+    runsCommand,
+    graphCommand,
+    stubCommand("logs", "T4.3"),
+    stubCommand("stop", "a later T4.2 round"),
+    stubCommand("pause", "a later T4.2 round"),
+    stubCommand("resume", "a later T4.2 round"),
     stubCommand("schedule", "T4.4"),
     stubCommand("plugin", "a later epic"),
     stubCommand("marketplace", "a later epic"),

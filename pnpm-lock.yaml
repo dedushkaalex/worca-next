@@ -87,6 +87,9 @@ importers:
       '@worca-next/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@worca-next/domain':
+        specifier: workspace:*
+        version: link:../../packages/domain
       effect:
         specifier: 'catalog:'
         version: 4.1.2

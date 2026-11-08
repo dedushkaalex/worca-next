@@ -414,10 +414,34 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`; 1 LOW IMPROVEMENT +
 2 LOW NIT + 2 INFO NIT — кандидаты follow-up polish, не блокируют).
 
+**T4.2 — done (PR #41, final head см. PR):** CLI-команды поверх HTTP API (без
+сети в тестах): `runs`/`runs list` (full id, `--status` case-insensitive
+клиентский фильтр, `--limit`, `--json` = `RunDto[]`), `runs show` (404 → exit 1),
+`runs cancel` (200/404/409; терминальный run не выдаётся за cancelled),
+`run` (`--prompt|--file`, `--mock`/`--engine mock`; create → печать полного id →
+опрос 1 s с bounded wait; done→0, failed/cancelled→1, parked→3 (TTY→0);
+`--json` — только финальный `RunDto`; Ctrl-C — cancel-handshake через
+`Effect.onInterrupt` + teardown), `graph validate` (локальный V1–V31,
+`--agents/--scripts` `*.meta.json`, stdin `-`, V4 для нерезолвнутых keyed-узлов;
+0/1/2). T4.1-заглушки `run`/`runs` заменены реальными; остальные заглушки
+называют тикет. Тесты: mocked `HttpClient` (list/show/cancel, create→poll→done
+с проверкой последовательности запросов, JSON-only DTO, failed run 1+DTO, mock
+422, usage 2 без запроса, parked 3/0, bounded timeout), фикстуры
+`apps/cli/fixtures/graph/*` (valid/V5/V12/malformed), unit-тесты watch/cancel.
+`pnpm verify` зелёный на review-fix head: **571 тест / 70 файлов** (+ CLI 65,
+web 134). Реальный
+Sych фиксировал MEDIUM (invalid id мог утечь дефектом) и LOW (harness читал
+отсутствующие фикстуры как пустые) — исправлено: id на проводе opaque (без
+decode), harness валит отсутствующий файл; финальный head подтверждается CI.
+Deferred после review-fix раунда (зафиксировано, не реализовано): legacy-alias
+`worca runs <id>` (`cli-journey.md` §1/§5.1) и флаги `--project`/`--tag`,
+которые по §4.1 должны парситься и отклоняться с exit 2 и именем gap
+(G-CLI-6/G-CLI-10) — сейчас это unknown flag (exit 2 без имени gap).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T4.1 | CLI skeleton: `effect/cli`, version/help/health/identity, `--json`, коды выхода 0/1/2 (+143; 3 зарезервирован за T4.3); док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done (PR #28)** |
-| T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
+| T4.2 | CLI-команды: `runs list/show/cancel`, `run` (mock, foreground), `graph validate` + `--json`; док — `docs/cli/GETTING_STARTED.md` | T4.1, T3.2, T3.4 | M · **done (PR #41)** |
 | T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
 | T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |
 | T4.5 | CLI golden-тесты: stdout JSON, exit codes, side effects | T4.4 | M |

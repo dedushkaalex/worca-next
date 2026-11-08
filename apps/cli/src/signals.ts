@@ -1,4 +1,5 @@
-import { EXIT_CODES } from "./exit-codes.ts"
+import { Runtime } from "effect"
+import { EXIT_CODES, type CliExitCode } from "./exit-codes.ts"
 
 /** A minimal process surface, so the signal wiring is unit-testable without
  *  spawning a child process. */
@@ -16,4 +17,25 @@ export const installSigtermHandler = (proc: SignalProcess, exit: (code: number) 
   proc.on("SIGTERM", () => {
     exit(SIGTERM_EXIT_CODE)
   })
+}
+
+/** The exit code the `worca run` Ctrl-C handshake settled on (set once, read by
+ *  the teardown). `undefined` means the default runtime mapping applies. */
+let interruptCode: CliExitCode | undefined
+
+export const setInterruptExitCode = (code: CliExitCode): void => {
+  interruptCode = code
+}
+
+/** Runtime teardown: a Ctrl-C that ran the cancel handshake exits with the
+ *  frozen code the handshake established (§3.4); otherwise the default mapping
+ *  (interrupt → 130) applies. Commands still never call `process.exit`. */
+export const cliTeardown: Runtime.Teardown = (exit, onExit) => {
+  if (interruptCode !== undefined) {
+    onExit(interruptCode)
+
+    return
+  }
+
+  Runtime.defaultTeardown(exit, onExit)
 }

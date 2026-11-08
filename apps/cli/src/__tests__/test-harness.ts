@@ -1,12 +1,18 @@
 import {
   Array as EffectArray,
   Console,
+  Deferred,
   Effect,
+  Fiber,
   FileSystem,
   Layer,
+  Option,
   Path,
+  PlatformError,
   Ref,
+  Sink,
   Stdio,
+  Stream,
   Terminal,
 } from "effect"
 import { CliConfig, CliOutput, GlobalFlag } from "effect/cli"
@@ -17,6 +23,7 @@ import { TestConsole } from "effect/testing"
 import type { CliEnvironmentValue } from "../api-url.ts"
 import { rootCommand } from "../command.ts"
 import { CliEnvironment } from "../environment.ts"
+import { EXIT_CODES } from "../exit-codes.ts"
 import { CliPresenter } from "../presenter.ts"
 import { runCli } from "../run.ts"
 
@@ -57,7 +64,11 @@ export interface Route {
   readonly body: unknown
 }
 
-export type Routes = Readonly<Record<string, Route>>
+/** One route, or a sequence consumed in order (the last entry repeats) — the
+ *  polling tests need an API that changes between `GET /api/runs/:id` calls. */
+export type RouteValue = Route | ReadonlyArray<Route>
+
+export type Routes = Readonly<Record<string, RouteValue>>
 
 export interface CaseOptions {
   readonly env?: CliEnvironmentValue
@@ -65,6 +76,15 @@ export interface CaseOptions {
   readonly hangRoutes?: ReadonlyArray<string>
   /** Leave `requestTimeoutMillis` unset so commands use the production default. */
   readonly defaultTimeout?: boolean
+  /** In-memory files for `graph validate`/`run --file` (path → contents). */
+  readonly files?: Readonly<Record<string, string>>
+  /** Stdin text (`--file -`). */
+  readonly stdin?: string
+  /** Whether the command sees a TTY (parked-run branch). */
+  readonly stdoutIsTerminal?: boolean
+  /** Interrupt the command (Ctrl-C simulation) once this path is requested; the
+   *  request stays unanswered so the interrupt lands in the intended window. */
+  readonly interruptAfterRequest?: string
 }
 
 export const emptyRoutes: Routes = {}
@@ -92,6 +112,42 @@ export const responseFor = (
   )
 
 export const TEST_TIMEOUT_MILLIS = 20
+
+const bumpHits = (path: string, seen: number) => (current: Readonly<Record<string, number>>) => ({
+  ...current,
+  [path]: seen + 1,
+})
+
+const routeNext = (route: ReadonlyArray<Route>, seen: number): Route =>
+  route.at(Math.min(seen, route.length - 1)) ?? { status: 500, body: {} }
+
+const missingFile = (path: string) =>
+  new PlatformError.PlatformError(
+    new PlatformError.BadArgument({
+      module: "FileSystem",
+      method: "readFileString",
+      description: `no fixture at ${path}`,
+    }),
+  )
+
+const filesService = (files: Readonly<Record<string, string>> | undefined) =>
+  FileSystem.makeNoop({
+    readFileString: (path: string) => {
+      const text = files?.[path]
+
+      return text === undefined ? Effect.fail(missingFile(path)) : Effect.succeed(text)
+    },
+  })
+
+const stdioService = (input: { readonly stdin?: string; readonly stdoutIsTerminal?: boolean }) =>
+  Stdio.make({
+    args: Effect.succeed([]),
+    stdin:
+      input.stdin === undefined ? Stream.empty : Stream.make(new TextEncoder().encode(input.stdin)),
+    stdout: () => Sink.drain,
+    stderr: () => Sink.drain,
+    stdoutIsTerminal: Effect.succeed(input.stdoutIsTerminal ?? false),
+  })
 /** Run the real command tree against a mocked `HttpClient` (never the network). */
 export const runCase = (
   args: ReadonlyArray<string>,
@@ -100,10 +156,17 @@ export const runCase = (
 ) =>
   Effect.gen(function* () {
     const requests = yield* Ref.make<ReadonlyArray<string>>([])
+    const hits = yield* Ref.make<Readonly<Record<string, number>>>({})
     const hangs = new Set(options.hangRoutes ?? [])
+    const interrupt =
+      options.interruptAfterRequest === undefined ? undefined : yield* Deferred.make<void>()
     const client = HttpClient.make((request, url) =>
       Effect.gen(function* () {
         yield* Ref.update(requests, EffectArray.append(url.toString()))
+
+        if (interrupt !== undefined && options.interruptAfterRequest === url.pathname) {
+          Deferred.doneUnsafe(interrupt, Effect.void)
+        }
 
         if (hangs.has(url.pathname)) {
           return yield* Effect.never
@@ -111,19 +174,45 @@ export const runCase = (
 
         const route = routes[url.pathname]
 
-        return route === undefined ? yield* unreachable(request) : responseFor(request, route)
+        if (route === undefined) {
+          return yield* unreachable(request)
+        }
+
+        if ("status" in route) {
+          return responseFor(request, route)
+        }
+
+        const seen = (yield* Ref.get(hits))[url.pathname] ?? 0
+        const next = routeNext(route, seen)
+
+        yield* Ref.update(hits, bumpHits(url.pathname, seen))
+
+        return responseFor(request, next)
       }),
     )
     const testConsole = yield* TestConsole.make
 
-    const code = yield* runCli(rootCommand, args).pipe(
+    const cli = runCli(rootCommand, args).pipe(
       Effect.provideService(HttpClient.HttpClient, client),
       Effect.provideService(Console.Console, testConsole),
       Effect.provideService(CliEnvironment, {
         ...(options.defaultTimeout === true ? {} : { requestTimeoutMillis: TEST_TIMEOUT_MILLIS }),
         ...options.env,
       }),
+      Effect.provideService(FileSystem.FileSystem, filesService(options.files)),
+      Effect.provideService(Stdio.Stdio, stdioService(options)),
     )
+    const completed =
+      interrupt === undefined
+        ? Option.some(yield* cli)
+        : yield* Effect.gen(function* () {
+            const fiber = yield* Effect.forkChild(cli)
+
+            yield* Deferred.await(interrupt)
+            yield* Fiber.interrupt(fiber)
+
+            return Option.none<number>()
+          })
     const stdout = (yield* testConsole.logLines).filter(
       (line): line is string => typeof line === "string",
     )
@@ -132,7 +221,8 @@ export const runCase = (
     )
 
     return {
-      code,
+      code: Option.getOrElse(completed, () => EXIT_CODES.sigint),
+      interrupted: Option.isNone(completed),
       stdout: stdout.join("\n"),
       stderr: stderr.join("\n"),
       requests: yield* Ref.get(requests),

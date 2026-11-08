@@ -1,5 +1,6 @@
 import { CliError } from "effect/cli"
 import { Predicate } from "effect"
+import { ExitCodeError } from "./errors.ts"
 
 /** The frozen product table (`docs/product/cli-journey.md` §2.2). This skeleton
  *  IMPLEMENTS 0/1/2 and DECLARES the rest so scripts do not change later:
@@ -22,19 +23,21 @@ export const EXIT_CODES = Object.freeze({
 /** The declared table (what the contract promises). */
 export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES]
 
-/** The codes `runCli` can actually return today (0/1/2). */
-export type CliExitCode =
-  | typeof EXIT_CODES.success
-  | typeof EXIT_CODES.failure
-  | typeof EXIT_CODES.usage
+/** The codes `runCli` can return: commands return 0/1/2/3; 130/143 are the
+ *  signal exits (Ctrl-C/E-SIGTERM stop the `worca run` watch and return the
+ *  frozen signal code when the outcome cannot be reported). */
+export type CliExitCode = ExitCode
 
-/** The codes `runCli` itself can return. 143 is produced by the SIGTERM handler
- *  (outside runCli), 130 by the runtime's SIGINT interrupt, and 3 remains
- *  declared-only until `worca run` lands (T4.3). */
+/** Every code the CLI process can produce: the four handler codes (0–3) plus
+ *  the signal exits — 130 from the runtime's interrupt mapping and 143 from the
+ *  entry-point SIGTERM handler. No command handler returns 130/143 itself. */
 export const PRODUCED_EXIT_CODES: ReadonlyArray<CliExitCode> = Object.freeze([
   EXIT_CODES.success,
   EXIT_CODES.failure,
   EXIT_CODES.usage,
+  EXIT_CODES.parked,
+  EXIT_CODES.sigint,
+  EXIT_CODES.sigterm,
 ])
 
 export const tagOf = (error: unknown): string | undefined => {
@@ -50,20 +53,39 @@ export const tagOf = (error: unknown): string | undefined => {
 /** The exit-code classification for every typed failure this skeleton can see.
  *  `effect/cli` parse/validation errors are usage (2); its built-in help/version
  *  `ShowHelp` is success (0) when it carries no errors. */
-export const exitCodeOf = (error: unknown): CliExitCode => {
-  if (CliError.isCliError(error)) {
-    if (tagOf(error) !== "ShowHelp") {
-      return EXIT_CODES.usage
-    }
+const DECLARED: ReadonlySet<number> = new Set(PRODUCED_EXIT_CODES)
 
-    const errors = Predicate.isObject(error) ? error["errors"] : undefined
+const toCliExitCode = (code: number): CliExitCode | undefined => {
+  const declared = PRODUCED_EXIT_CODES.find((candidate) => candidate === code)
 
-    return Array.isArray(errors) && errors.length > 0 ? EXIT_CODES.usage : EXIT_CODES.success
+  return declared
+}
+
+/** A command that has already done its printing signals its frozen exit code by
+ *  failing with `ExitCodeError` (the handler's return value is discarded by
+ *  `effect/cli`, so a code cannot travel as a value). */
+const exitCodeOfCli = (error: CliError.CliError): CliExitCode => {
+  if (tagOf(error) !== "ShowHelp") {
+    return EXIT_CODES.usage
   }
 
+  const errors = Predicate.isObject(error) ? error["errors"] : undefined
+
+  return Array.isArray(errors) && errors.length > 0 ? EXIT_CODES.usage : EXIT_CODES.success
+}
+
+const exitCodeOfTag = (error: unknown): CliExitCode => {
   const tag = tagOf(error)
 
   return tag === "InvalidApiUrlError" || tag === "UsageError"
     ? EXIT_CODES.usage
     : EXIT_CODES.failure
+}
+
+export const exitCodeOf = (error: unknown): CliExitCode => {
+  if (error instanceof ExitCodeError && DECLARED.has(error.code)) {
+    return toCliExitCode(error.code) ?? EXIT_CODES.failure
+  }
+
+  return CliError.isCliError(error) ? exitCodeOfCli(error) : exitCodeOfTag(error)
 }
