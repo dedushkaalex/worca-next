@@ -27,6 +27,14 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.4c — done:** PR #9 (squash `cf2373f`); V25–V30 (сессии) + V17
+session-settings + V31 provider-`secondOpinion` branch портированы, parity
+**65/65** per sink на V1–V31; реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope` (TEST-INTEGRITY SUPPORTED),
+1 INFO NIT (module header) — не блокирует; CI sych-джоб зелёный; **185 тестов /
+19 файлов**. Session/role-review фикстуры вынесены в отдельные модули; ветка
+слита с main (T1.8/T1.4b), `index.ts` сохраняет оба экспорта.
+
 **T1.4b — done:** PR #5 (squash `f14556b`); V22 (script config:
 params/mock/timeout/paramsPort) портирован, parity **46/46** на V1–V24/V31;
 реальный Sych `deepseek_flash`: `NoBlockingFindingsInScope` / `CompleteForScope`
@@ -63,7 +71,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.3 | Домен: V14–V18 (expands, reachability, awaitAll, unknown config, double-fire) + фикстуры | T1.2 | M · **done (PR #3)** |
 | T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M · **done (PR #4)** |
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
-| T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L |
+| T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
