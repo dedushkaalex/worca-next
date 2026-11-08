@@ -95,8 +95,10 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     `
 
     // The list contract is newest-first with an id tie-break
-    // (`ORDER BY created_at DESC, id DESC`); the composite index serves that
-    // order exactly, and the PK/unique indexes serve point lookups. The table is
+    // (`ORDER BY created_at DESC, id::text COLLATE "C" DESC`): the composite
+    // index serves the created_at DESC prefix, the id tie-break is a small sort
+    // within equal timestamps (the plain id btree key cannot serve the text
+    // expression), and the PK/unique indexes serve point lookups. The table is
     // new and small (migrations run at startup), so a plain CREATE INDEX is
     // enough — no CONCURRENTLY (see the note on 0003).
     yield* sql`CREATE INDEX IF NOT EXISTS projects_created_at_id_idx ON projects (created_at, id)`

@@ -66,7 +66,7 @@ property for `projects_created_at_id_idx`.
 |---|---|---|
 | `projects_pkey` | `(id)` | `findById`, `delete` |
 | `projects_workspace_path_key` | `(workspace_path)` | the UNIQUE constraint; a by-path lookup if T3.3 adds one |
-| `projects_created_at_id_idx` | `(created_at, id)` | `ProjectsRepository.list`: `ORDER BY created_at DESC, id DESC`; a btree scans backwards for the DESC order |
+| `projects_created_at_id_idx` | `(created_at, id)` | the `created_at DESC` prefix of `ProjectsRepository.list`; a btree scans backwards for that order, and the `id::text COLLATE "C"` tie-break is a small sort within equal timestamps (the plain `id` btree key cannot serve that expression) |
 
 The list SQL spells the tie-break as `id::text COLLATE "C" DESC` (the memory
 layer compares code units) — canonical lowercase UUID text order is identical to
