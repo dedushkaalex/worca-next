@@ -128,7 +128,7 @@ layer(TestLayer)("projects API", (test) => {
       assert.strictEqual(response.status, 201)
       assert.strictEqual(body.name, "Demo project")
       assert.strictEqual(body.workspacePath, "/work/demo")
-      assert.match(body.id, /^[0-9a-f-]{36}$/u)
+      assert.match(body.id, OPAQUE_ID_PATTERN)
       assert.match(body.createdAt, /^\d{4}-\d{2}-\d{2}T/u)
       expectValidRequestId(response)
     }),

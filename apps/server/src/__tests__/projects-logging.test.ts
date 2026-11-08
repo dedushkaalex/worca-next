@@ -55,6 +55,7 @@ it.effect("a 409 conflict logs exactly one http.error with CONFLICT", () =>
     })
 
     assert.strictEqual(duplicate.status, 409)
+    assert.strictEqual(requestLogs(entries).length, 2)
     assert.strictEqual(errorLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "CONFLICT")
   }),
@@ -67,6 +68,7 @@ it.effect("a 404 lookup logs exactly one http.error with NOT_FOUND", () =>
     const response = yield* getJson(app.handler, `/api/projects/${missingId}`)
 
     assert.strictEqual(response.status, 404)
+    assert.strictEqual(requestLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "NOT_FOUND")
   }),
@@ -96,6 +98,7 @@ it.effect("a storage defect answers 500 and logs exactly one INTERNAL http.error
     })
 
     assert.strictEqual(response.status, 500)
+    assert.strictEqual(requestLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries).length, 1)
     assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "INTERNAL")
     assert.notInclude(JSON.stringify(errorLogs(entries)), "storage boom")
