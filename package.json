@@ -21,7 +21,8 @@
     "review:sych": "sh scripts/review-sych.sh",
     "check:single-source": "node scripts/check-single-source.mjs",
     "parity:graph": "node packages/parity/scripts/graph-differential.mjs",
-    "parity:script-meta": "node packages/parity/scripts/script-meta-differential.mjs"
+    "parity:script-meta": "node packages/parity/scripts/script-meta-differential.mjs",
+    "parity:agent-meta": "node packages/parity/scripts/agent-meta-differential.mjs"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",
