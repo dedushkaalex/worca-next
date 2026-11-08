@@ -36,10 +36,10 @@ baseline-verbatim reason strings/order) интегрирован в `normalizeAg
 с ask-фикстурами — **67/67**; реальный CI Sych `deepseek_flash`:
 `NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
 `pnpm verify` зелёный, **343 теста / 36 файлов**; merge-гейт — ветка включала
-main `6799d77`. **Follow-up (не в PR #20):** accepted BE-advisor note —
-`PositiveIntSchema` должен принимать любой integer как baseline (например `1e21`),
-локальный неотправленный коммит `7348f67` на ветке (probe станет 68/68);
-нужен отдельный follow-up PR.
+main `6799d77`. **Follow-up:** accepted BE-advisor note — `PositiveIntSchema`
+теперь принимает любой integer как baseline (например `1e21`), исправлено в
+follow-up PR #24 (squash `583cf20`; parity probe **69/69**, unit + contract-decode
+тесты, итог main — **344 теста / 36 файлов**).
 
 **T1.13 — done:** PR #18 (squash `39e2f84`); parity harness contract (issue #7):
 строка дифференциала может нести `expected { errors?, warnings? }` — замороженный
