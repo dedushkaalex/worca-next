@@ -25,6 +25,8 @@ const meta = (patch = {}) => ({
  *  preserved verbatim by our normalizer, not normalized, so they are not
  *  compared here). */
 const project = (value) => ({
+  key: value.key,
+  metaVersion: value.metaVersion,
   displayName: value.displayName,
   description: value.description,
   color: value.color,
@@ -73,6 +75,7 @@ const cases = [
     }),
   ],
   ["bad key", meta({ key: "1bad" })],
+  ["padded key", meta({ key: "  planner  " })],
   ["missing key", meta({ key: "" })],
   ["bad version", meta({ metaVersion: 1 })],
   ["bad runner", meta({ runnerType: "boss" })],
