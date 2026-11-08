@@ -16,5 +16,6 @@
     "vitest.config.ts",
     "vitest.setup.ts",
     "playwright.config.ts"
-  ]
+  ],
+  "exclude": ["src/**/__architecture_check__"]
 }

@@ -20,7 +20,7 @@ export default defineConfig({
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: {
-    command: `pnpm exec vite --port ${PORT} --strictPort`,
+    command: "pnpm exec vite",
     url: BASE_URL,
     reuseExistingServer: !IS_CI,
     timeout: 60_000,
