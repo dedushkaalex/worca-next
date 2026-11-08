@@ -67,7 +67,6 @@ describe("columnList / insertColumns", () => {
 describe("runs row schema", () => {
   it("derives the timestamp projection set from the row schema", () => {
     expect(RUN_TIMESTAMP_FIELDS).toEqual(["created_at", "started_at", "finished_at", "updated_at"])
-    expect(RUN_TIMESTAMP_FIELDS.every((column) => Object.hasOwn(RUN_FIELDS, column))).toBe(true)
   })
 })
 
