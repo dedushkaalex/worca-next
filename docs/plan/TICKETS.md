@@ -185,15 +185,20 @@ V17 session-settings перенесён в T1.4 (sessions).
 ## Epic 2 — Данные (PGlite + Postgres)
 
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
-`RowNotFoundError`), `columnList` для SELECT и `sql.insert`-путь для INSERT из одного источника
-(`RUN_FIELDS`, timestamp-проекции — из `RUN_TIMESTAMP_COLUMNS`), `sqlStateOf`/`mapSqlError` для
-`23505`/`23502`/`23514`/`23503` + `UnexpectedSqlError` (код/сообщение сохранены;
-code-less `ConstraintError` намеренно не выдаётся за CHECK); `runs-repository`
-переведён без изменения SQL/порядка, ошибки теперь `MappedSqlError`; тесты unit +
-PGlite (duplicate/CHECK/NOT NULL); док — `docs/db/persistence-helpers.md`.
-Реальный Sych `deepseek_flash`: findings закрыты, финальный —
-`NoBlockingFindingsInScope`/`CompleteForScope`; `pnpm verify` зелёный,
-**313 тестов / 35 файлов**.
+`RowNotFoundError`), `columnList` для SELECT и `sql.insert(record)` для INSERT
+(columns+values из одного источника `RUN_FIELDS`, exhaustive `valueOf`;
+timestamp-проекции — из `RUN_TIMESTAMP_COLUMNS`; by-name alignment test читает
+raw row по именам из `RUN_FIELDS`), `sqlStateOf`/`mapSqlError` для
+`23505`/`23502`/`23514`/`23503` + `ConnectionFailureError` (SQLSTATE class 08) и
+`UnexpectedSqlError` (код/сообщение сохранены, driver message — через
+`cause.message`; code-less `ConstraintError` намеренно не выдаётся за CHECK);
+`runs-repository` переведён без изменения SQL/порядка, ошибки теперь
+`MappedSqlError`; тесты unit + PGlite (duplicate/CHECK/NOT NULL + real 22012);
+спекулятивные экспорты убраны; док — `docs/db/persistence-helpers.md`.
+Review-MUSTs и LOW NIT (derive `ROW_COLUMNS`/alignment-теста из `RUN_FIELDS`)
+закрыты на финальном head `3b8e817`; реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
+`pnpm verify` зелёный, **315 тестов / 35 файлов**.
 
 **T2.1 — done:** PR #16; схема `runs` финализирована: миграция
 `0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
