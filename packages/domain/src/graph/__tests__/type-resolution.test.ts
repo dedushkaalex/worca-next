@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 import type { GraphNode, GraphWire, Port, PortType } from "@worca-next/contracts"
-import { sourceTypeOf, wireSourceType, type SourceTypeContext } from "../type-resolution.ts"
+import {
+  sourceTypeContext,
+  sourceTypeOf,
+  wireSourceType,
+  type SourceTypeContext,
+} from "../type-resolution.ts"
 import type { PortsResolution } from "../types.ts"
 
 const out = (id: string, type: PortType): Port => ({ id, type })
@@ -32,11 +37,12 @@ const context = (input: {
   readonly nodes: readonly GraphNode[]
   readonly wires: readonly GraphWire[]
   readonly table: Readonly<Record<string, PortsResolution>>
-}): SourceTypeContext => ({
-  nodesById: new Map(input.nodes.map((entry) => [entry.id, entry] as const)),
-  portsOf: (id) => input.table[id],
-  wires: input.wires,
-})
+}): SourceTypeContext =>
+  sourceTypeContext({
+    nodes: input.nodes,
+    wires: input.wires,
+    portsOf: (id) => input.table[id],
+  })
 
 const orPorts = (): PortsResolution => spec([], [out("out", "any")])
 
