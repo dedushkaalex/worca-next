@@ -141,6 +141,10 @@ describe("normalizeAskBlock per-form gate", () => {
       [{ ...validForm, answer: [] }, 'answer: "answer" is an object schema'],
       [{ ...validForm, layout: [] }, 'layout: "layout" is a non-empty list'],
       [{ ...validForm, example: "no" }, 'example: a form ships an "example" of its data'],
+      [
+        Object.fromEntries(Object.entries(validForm).filter(([key]) => key !== "example")),
+        'example: a form ships an "example" of its data',
+      ],
     ]
 
     for (const [form, reason] of cases) {
@@ -250,6 +254,16 @@ describe("normalizeAgentMeta ask integration", () => {
     expect(warnings).toEqual([
       '[agent-registry] BAD_ASK_FORM: planner/*: "ask" is { forms: { <id>: <form> } }',
     ])
+  })
+
+  it("keeps ask warnings alongside core meta errors", () => {
+    const result = normalizeAgentMeta(meta({ key: "BAD KEY", ask: { forms: { bad: 42 } } }))
+
+    expect(result.errors).toContain('key "BAD KEY" is not a valid agent key')
+    expect(result.warnings).toEqual([
+      "[agent-registry] BAD_ASK_FORM: BAD KEY/bad: a form is an object",
+    ])
+    expect(result.droppedForms).toEqual([{ id: "bad", reason: "a form is an object" }])
   })
 
   it("warns with the <unkeyed> prefix for an unkeyed agent", () => {

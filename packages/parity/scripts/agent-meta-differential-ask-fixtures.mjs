@@ -27,8 +27,14 @@ export const ASK_CASES = (meta) => {
     Array.from({ length: 9 }, (_, index) => [`f${index}`, VALID_FORM]),
   )
 
+  const withoutExample = Object.fromEntries(
+    Object.entries(VALID_FORM).filter(([key]) => key !== "example"),
+  )
+
   return [
     ["ask valid form", meta({ ask: { forms: { pick: VALID_FORM } } })],
+    ["ask form without example", meta({ ask: { forms: { pick: withoutExample } } })],
+    ["ask with core meta error", meta({ key: "BAD KEY", ask: { forms: { bad: 42 } } })],
     ["ask dropped form", meta({ ask: { forms: { bad: 42 } } })],
     ["ask mixed forms", meta({ ask: { forms: { bad: 42, pick: VALID_FORM } } })],
     ["ask non-object block", meta({ ask: "nope" })],
