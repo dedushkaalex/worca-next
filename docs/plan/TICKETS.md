@@ -298,9 +298,24 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 4 — CLI
 
+**T4.1 — done:** `apps/cli` (`@worca-next/cli`, bin `worca`) на `effect/cli` +
+`@effect/platform-node`; `--version`/`version` (версия из `package.json`),
+`--help`/`help` (generated), `health` (`GET /api/health`) и `identity`
+(`GET /api/identity`) через маленький HTTP-модуль; `--json` — глобальный флаг,
+один JSON-документ с DTO-ключами без обёрток; `--api-url` > `WORCA_API_URL` >
+`http://127.0.0.1:4317`, невалидный URL — usage error ДО запроса, недоступный
+сервер — exit 1 с actionable-строкой (D-CLI-2: без автостарта). Таблица exit
+codes 0/1/2/3/130/143 зафиксирована и проверена; реализованы 0/1/2 и 143 (SIGTERM через собственный обработчик), 130 (SIGINT)
+— runtime-сигнал, 3 (parked) объявлен для T4.3 и командами скелетона не
+производится; `process.exit` в командах нет (код едет через
+`Runtime.errorExitCode`). Тесты — реальное дерево команд через
+`Command.runWith` с mocked `HttpClient` (без сети): версия/help, JSON-формы,
+default/flag/env URL и precedence, unreachable/usage/non-2xx/contract, таблица
+кодов. Док — `docs/cli/GETTING_STARTED.md`.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T4.1 | CLI skeleton: `effect/cli`, version/help, коды выхода 0/1/2/3 | T1.8 | S |
+| T4.1 | CLI skeleton: `effect/cli`, version/help/health/identity, `--json`, коды выхода 0/1/2 (+143; 3 зарезервирован за T4.3); док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done** |
 | T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
 | T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
 | T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |

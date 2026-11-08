@@ -1,0 +1,112 @@
+# CLI — getting started (`worca`)
+
+The `worca` binary is a **client of the HTTP API**: every read/control path goes
+through the same endpoints the web client uses. The frozen product contract is
+`docs/product/cli-journey.md` (§2 global CLI contract, §2.2 exit codes, §2.3
+server discovery, §2.4 `--json`); this ticket (T4.1) implements the M1 skeleton
+`version` / `help` / `health` / `identity`.
+
+The CLI lives in `apps/cli` (`@worca-next/cli`). It ships as TypeScript sources
+executed with Node's type stripping (no bundle artifact yet, like `apps/server`):
+
+```sh
+pnpm cli --version         # run from the checkout (dev path; no install needed)
+pnpm cli health --json
+# after `pnpm install` the workspace bin is linked, and the installed entry point
+# (bin/worca.mjs → node --experimental-strip-types src/main.ts) also works:
+pnpm exec worca health
+```
+
+`pnpm build:cli` runs the package build target, which is the repository typecheck
+(`effect-tsgo tsc -p tsconfig.json`): the skeleton has no separate bundle yet, and
+root `pnpm build` includes the CLI through its `build` script. Importing the
+package's library entry (`src/index.ts`) never starts the runtime; only
+`bin/worca.mjs` / `src/main.ts` do.
+
+## Commands (M1 skeleton)
+
+| command | behaviour | exit |
+|---|---|---|
+| `worca --version` / `worca version` | prints `worca <version>` (same renderer for both; version read lazily from `apps/cli/package.json`); `--json` prints `{"name":"worca","version":"…"}` | 0 |
+| `worca --help` / `worca help` / `worca <cmd> --help` | generated help on stdout | 0 |
+| `worca health` | `GET /api/health`; human line `ok <service> at <url>`; `--json` prints the `Health` DTO unchanged | 0 / 1 / 2 |
+| `worca identity` | `GET /api/identity`; human line `<service> <version> (instance <id>)`; DTO unchanged in `--json` | 0 / 1 / 2 |
+| `worca run` / `runs` / `logs` / `stop` / `pause` / `resume` / `schedule` / `plugin` / `marketplace` / `models` / `workflow` / `script` | **not implemented yet** — exit 2 with a message NAMING the missing ticket (T4.2/T4.3/T4.4 or a later epic), never a silent no-op | 2 |
+| anything else | usage error (missing command, unknown flag/command) | 2 |
+
+## Server discovery (`--api-url`, D-CLI-2 frozen)
+
+Resolution order: `--api-url <url>` → `WORCA_API_URL` → `http://127.0.0.1:4317`
+(the server's default `PORT`). M1 never auto-starts a server. Both `--api-url URL`
+and `--api-url=URL` are accepted; trailing slashes are normalized.
+
+- An invalid explicit URL — `--api-url` **or a non-empty `WORCA_API_URL`** — is a
+  **usage error (exit 2) before any request**. The base must be an absolute
+  `http(s)` URL **without credentials, query or fragment** (all three are rejected, and credentials, query and fragment are all
+  redacted before any value is echoed in an error message):
+  the message names the offending source, e.g.
+  `worca: --api-url must be an absolute http(s) URL without credentials, query or fragment, got "…"`
+  (or the same line with `WORCA_API_URL` when the env value is at fault).
+- A missing/unreachable/timed-out server is a hard error (exit 1) with the frozen
+  message: `worca: no Worca server at <url> (start it first, or set WORCA_API_URL, or pass --api-url)`.
+  Requests are bounded (5 s), so a hung server cannot hang the CLI.
+
+## Streams and errors
+
+- **stdout** carries data only: help text, the human result line, or the one JSON
+  document in `--json` mode.
+- **stderr** carries diagnostics: `worca: <message>` (`Unrecognized flag: …`,
+  unreachable/timed-out server, invalid URL, missing command, stub command),
+  followed by `see: worca help` for usage errors. Parse errors do **not** print
+  the full help document to stdout.
+- `--json` never prints errors to stdout; exit codes are unchanged by `--json`.
+
+## `--json` mode
+
+`--json` is a global flag (accepted before or after the subcommand). It prints
+**exactly one JSON document** on stdout (one trailing newline) and nothing else.
+Keys are the contract DTO keys — no renaming, no `meta`/`ok` wrapper added to DTO
+payloads (frozen rule §2.4):
+
+| command | JSON shape |
+|---|---|
+| `worca version --json` / `worca --version --json` | `{"name":"worca","version":"<version>"}` (documented exception: there is no version DTO) |
+| `worca health --json` | the `Health` DTO unchanged: `{"ok":true,"service":"worca-next"}` |
+| `worca identity --json` | the `InstanceIdentity` DTO unchanged: `{"instanceId":"…","service":"worca-next","version":"0.0.0"}` |
+
+## Exit codes (frozen table §2.2)
+
+| code | meaning | this skeleton |
+|---|---|---|
+| 0 | success (`version`, `help`, a successful read) | implemented |
+| 1 | runtime failure / unreachable or timed-out server / non-2xx / contract mismatch | implemented |
+| 2 | usage error (unknown flag, invalid `--api-url` **or `WORCA_API_URL`**, no command, unimplemented command) | implemented |
+| 3 | parked run — reserved for `worca run` (T4.3) | declared only; no skeleton command can produce it |
+| 130 | SIGINT (Ctrl-C) | the Node runtime maps SIGINT to an interrupt → 130 |
+| 143 | SIGTERM (supervisor stop) | the CLI installs its own SIGTERM handler that exits 143 (the runtime would otherwise map it to 130, contradicting the frozen table); the `bin/worca.mjs` launcher forwards SIGTERM/SIGINT to the TypeScript child, so this also holds for the installed bin (covered by a child-process test) |
+
+`effect/cli` owns parse-time reporting: the CLI installs a presenter that sends
+help documents to stdout and concise parse/validation errors to stderr, mapped to
+2; built-in `--help` is 0. `--wizard`/`--completions`/`--log-level` are disabled
+(not part of the CLI contract yet). No command calls `process.exit` — the
+classified code travels through `Runtime.errorExitCode` into the runtime teardown
+(the SIGTERM handler in `src/signals.ts` is the only signal-triggered
+`process.exit`, and it lives at the entry point).
+
+## Tests
+
+```sh
+pnpm test:cli        # the CLI suite (also part of root `pnpm test` and `pnpm verify`)
+```
+
+`apps/cli/src/__tests__/cli.test.ts` drives the **real command tree** through
+`Command.runWith` with a **mocked `HttpClient`** (no network, no server): version
+text/JSON consistency, help (root and per-command), JSON shapes and
+single-document output, default/flag/env URL resolution and precedence,
+trailing-slash normalization, empty `WORCA_API_URL`, malformed `WORCA_API_URL` → exit 2 before any request, `--flag=value`,
+unreachable / timeout / invalid-URL-before-request / credential redaction /
+unknown-flag / no-command / stub-command / non-2xx / contract failures, stdout
+emptiness on JSON usage errors, and the frozen exit-code table.
+`apps/cli/src/__tests__/signals.test.ts` pins the SIGTERM → 143 wiring;
+`apps/cli/src/__tests__/bin-signal.test.ts` spawns the real bin against a silent
+local TCP server and asserts the wrapper forwards SIGTERM so the process exits 143.
