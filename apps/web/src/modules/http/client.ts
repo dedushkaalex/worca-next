@@ -48,7 +48,11 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
     throw new HttpError(response.status, `Request to ${path} failed with HTTP ${response.status}`)
   }
 
-  return response.json()
+  try {
+    return await response.json()
+  } catch (cause) {
+    throw new HttpError(response.status, `Response from ${path} is not valid JSON`, { cause })
+  }
 }
 
 /** Lists runs. The payload is decoded with the shared contract schema at this

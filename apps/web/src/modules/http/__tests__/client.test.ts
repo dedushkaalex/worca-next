@@ -77,6 +77,15 @@ describe("fetchRuns", () => {
     await expect(failure).rejects.toMatchObject({ status: 500 })
   })
 
+  it("maps an unparsable body to HttpError with the response status", async () => {
+    mockFetch().mockResolvedValue(new Response("{not json", { status: 200 }))
+
+    const failure = fetchRuns()
+
+    await expect(failure).rejects.toBeInstanceOf(HttpError)
+    await expect(failure).rejects.toMatchObject({ status: 200 })
+  })
+
   it("maps a network failure to HttpError with status 0", async () => {
     mockFetch().mockRejectedValue(new TypeError("Failed to fetch"))
 
