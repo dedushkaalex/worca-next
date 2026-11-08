@@ -197,7 +197,13 @@ describe("normalizeAskBlock per-form gate", () => {
     expect(normalizeAskBlock(formsOf({ pick: layoutBroken })).forms).toEqual({ pick: layoutBroken })
   })
 
-  it("defends against a lite/schema disagreement (unreachable for JSON input)", () => {
+  it("keeps a huge integer version the way the baseline raw gate does", () => {
+    const hugeVersion = { ...validForm, version: 1e21 }
+
+    expect(normalizeAskBlock(formsOf({ pick: hugeVersion })).forms).toEqual({ pick: hugeVersion })
+  })
+
+  it("defends against a lite/schema disagreement (defensive path)", () => {
     const validLayout = [{ widget: "text", field: "name", label: "Name" }]
     // A getter that is valid for the first N reads and broken after: some N
     // makes the lite gate pass and the schema guard reject, which must drop the
