@@ -416,7 +416,7 @@
             "patterns": [
               {
                 "group": ["@/common/**", "@/modules/**", "@/pages/**", "@/app/**", "@/global/**"],
-                "message": "common/config is a leaf layer: config imports nothing from the app."
+                "message": "common/config is a leaf layer: import sibling config files relatively and nothing from other layers."
               },
               {
                 "group": [
@@ -597,7 +597,7 @@
     },
     {
       "files": ["apps/web/src/common/ui/button.tsx"],
-      "plugins": ["react"],
+      "plugins": ["react", "jsx-a11y"],
       "rules": {
         "react/button-has-type": "off"
       }

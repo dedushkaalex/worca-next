@@ -80,7 +80,10 @@ describe("fetchRuns", () => {
   it("maps a network failure to HttpError with status 0", async () => {
     mockFetch().mockRejectedValue(new TypeError("Failed to fetch"))
 
-    await expect(fetchRuns()).rejects.toMatchObject({ status: 0 })
+    const failure = fetchRuns()
+
+    await expect(failure).rejects.toBeInstanceOf(HttpError)
+    await expect(failure).rejects.toMatchObject({ status: 0 })
   })
 
   it("lets an abort rejection through unchanged", async () => {

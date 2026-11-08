@@ -2,6 +2,7 @@ import { RUN_STATUSES as SERVER_RUN_STATUSES, RunIdSchema } from "@worca-next/co
 import type { RunDto } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { describe, expect, it } from "vitest"
+import { RUN_STATUSES as CLIENT_RUN_STATUSES } from "../run"
 import { toRun, toRunStatus } from "../to-run"
 
 const dto: RunDto = {
@@ -26,8 +27,9 @@ describe("toRun", () => {
   })
 
   it("maps every server status onto the client model", () => {
-    for (const status of SERVER_RUN_STATUSES) {
-      expect(toRunStatus(status)).toBe(status)
-    }
+    const mapped = SERVER_RUN_STATUSES.map((status) => toRunStatus(status))
+
+    expect(mapped).toStrictEqual([...SERVER_RUN_STATUSES])
+    expect(new Set(mapped)).toStrictEqual(new Set(CLIENT_RUN_STATUSES))
   })
 })
