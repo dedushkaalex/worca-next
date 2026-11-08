@@ -331,7 +331,7 @@ updated with the gate (in this ticket's write scope), review-change, Sych.
 | # | risk | impact | mitigation |
 |---|---|---|---|
 | 1 | **No executor** (T5.1 not started) — every run stays `waiting` | M1 cannot be demonstrated; screens look broken; T3.2's `cancel` mostly untestable | start T5.1 in Wave 1, before UI; treat "run reaches done" as the walking-skeleton acceptance |
-| 2 | **`CreateRunInput.mock` is decoded but ignored** (G10) | the New run toggle lies; mock runs may never be selectable; contract drift | T3.2 acceptance must either honour or remove `mock`; T6.3a condition |
+| 2 | **`CreateRunInput.mock` is decoded but ignored** (G10) | the New run toggle lies; mock runs may never be selectable; contract drift | frozen D5: T5.1's executor honours `mock`; until then T3.2 answers the typed `422` and creates nothing. Removing the field is a **contract change** (needs its own decision), not a T3.2 acceptance option; T6.3a renders the control only once the round-trip is real |
 | 3 | **Contract narrower than the legacy UX** (title/project/engine/cost/logs) | web/CLI feel emptier than the legacy product; risk of UI inventing data | explicit gap table in `runs-experience.md`; additive `RunDto` changes only; no fake fields in tickets |
 | 4 | **CLI loses local-first** (legacy read the store with no server) | adoption/script breakage; CI needs a running server | D-CLI-2 frozen: `--api-url`/`WORCA_API_URL` + actionable failure; auto-start/server-management ticket in Wave 5; T4.6 parity corpus records the break |
 | 5 | **Exit-code drift** (`show` 404 = 1 vs legacy 2; parked = 3) | CI/scripts silently misclassify failures | D-CLI-1 is frozen; T4.5 golden tests pin the table before T4.6 parity |

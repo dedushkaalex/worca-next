@@ -184,6 +184,11 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   `worca: cancel could not be delivered — the run may still be live` and exit `130`
   (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
   web cancel action).
+- If the cancel was delivered but the run is **still not terminal after the 10 s wait**
+  (a slow engine ignoring pause), print
+  `worca: cancel delivered, but the run is still <status> after 10 s — check: worca runs show <id>`
+  and exit `1` (the command cannot report a terminal outcome; the exit does not claim the
+  run is cancelled).
 - **Interrupt before the run id is known** (Ctrl-C/SIGTERM while `POST /api/runs` is in
   flight, or before the first poll): no run id exists to cancel, so print
   `worca: interrupted before the run was created; the outcome is unknown — check: worca runs list`
@@ -215,7 +220,9 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   unknown and no retry is attempted (request count stays 1), exit `1`.
 - [ ] **AC-RUN-7** Given Ctrl-C during a live run, then one cancel request is issued, the
   final status is reported, and exit is `1`; a second Ctrl-C, or a cancel request that
-  cannot be delivered, exits `130` with the "outcome unknown" message.
+  cannot be delivered, exits `130` with the "outcome unknown" message; a delivered cancel
+  whose run is still non-terminal after 10 s prints the "still <status> after 10 s" line and
+  exits `1` without claiming cancellation.
 - [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
   status.
 - [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight, then the
