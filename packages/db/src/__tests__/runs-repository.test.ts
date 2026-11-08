@@ -1,4 +1,4 @@
-import { RUN_STATUSES, type RunEvent, type RunStatus } from "@worca-next/contracts"
+import { RunIdSchema, RUN_STATUSES, type RunEvent, type RunStatus } from "@worca-next/contracts"
 import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
@@ -76,10 +76,10 @@ const orderedPrompts = (runs: readonly Run[]): readonly string[] =>
     runs.filter((run) => run.prompt.startsWith("order-") && !run.prompt.startsWith("order-tie-")),
   )
 
-const descendingIds = (left: string, right: string): number => right.localeCompare(left)
-
 const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
   runs.filter((run) => run.prompt.startsWith("order-tie-")).map((run) => run.id)
+
+const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
 
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
@@ -99,8 +99,8 @@ const assertOrderingContract = (repository: ListableRepository): Effect.Effect<v
     }
 
     const tieWhen = at("2030-01-01T00:03:00.000Z")
-    const tieA = newRun("order-tie-a", { now: tieWhen })
-    const tieB = newRun("order-tie-b", { now: tieWhen })
+    const tieA = newRun("order-tie-a", { id: fixedTieId("order-tie-1"), now: tieWhen })
+    const tieB = newRun("order-tie-b", { id: fixedTieId("order-tie-2"), now: tieWhen })
 
     for (const run of [tieA, tieB]) {
       yield* repository.insert(run)
@@ -112,8 +112,9 @@ const assertOrderingContract = (repository: ListableRepository): Effect.Effect<v
 
     assert.deepStrictEqual(millis, [...millis].toSorted(newestFirst))
     assert.deepStrictEqual(orderedPrompts(listed), ["order-newest", "order-middle", "order-oldest"])
-    // Same created_at: `id DESC` breaks the tie on both implementations.
-    assert.deepStrictEqual(tiedIds, [...tiedIds].toSorted(descendingIds))
+    // Same created_at, chosen ids: `id DESC` must put "…-2" before "…-1" on both
+    // implementations (fixed expectation, not the observed order).
+    assert.deepStrictEqual(tiedIds, ["order-tie-2", "order-tie-1"])
   })
 
 const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()
