@@ -1,4 +1,4 @@
-import { RunNotFound, RUN_LIST_LIMIT_MAX, type RunDto } from "@worca-next/contracts"
+import { RunNotFound, type RunDto } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { newRun, transitionRun, type Run } from "@worca-next/domain"
 import { DateTime, Effect } from "effect"
@@ -91,7 +91,11 @@ export const RunsHandlers = HttpApiBuilder.group(
             const filtered =
               query.status === undefined ? runs : runs.filter((run) => run.status === query.status)
 
-            return filtered.slice(0, query.limit ?? RUN_LIST_LIMIT_MAX).map((run) => toRunDto(run))
+            // No explicit limit means the full list (M1 renders it and filters
+            // client-side, G9); an explicit limit is capped by the contract.
+            const page = query.limit === undefined ? filtered : filtered.slice(0, query.limit)
+
+            return page.map((run) => toRunDto(run))
           }),
         ),
       cancel: ({ params }) =>

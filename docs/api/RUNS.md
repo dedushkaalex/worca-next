@@ -46,12 +46,14 @@ Query (`RunListQuerySchema`):
 | query | semantics |
 |---|---|
 | `status` | optional; one of the nine `RUN_STATUSES` (`waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted`, `done`, `failed`, `cancelled`). An unknown value is a `400`. |
-| `limit` | optional integer, `1..100` (`RUN_LIST_LIMIT_MAX`). Absent means 100. Out-of-range/non-integer values are a `400`. |
-| `cursor` | **not part of M1.** No cursor contract exists yet (it lands with its own ticket, T3.8). Clients page by narrowing `status`/`limit`; the absence is deliberate, not an omission. |
+| `limit` | optional integer, `1..100` (`RUN_LIST_LIMIT_MAX`). Absent returns the **full** list (M1 renders it and filters client-side — runs-experience G9); an explicit limit caps the page. Out-of-range/non-integer values are a `400`. |
+| `cursor` | **not part of M1.** No cursor contract exists yet (T3.8 owns pagination); the absence is deliberate, not an omission. |
 
 Response: **200**, JSON array of `RunDto`, **newest-first** (`created_at DESC`,
 `id COLLATE "C" DESC` tie-break — the repository's ordering contract). The
-status filter and the limit are applied by the handler over that ordered list.
+optional `status`/`limit` narrowing is applied by the handler over that ordered
+list; without them the response is the full list (M1's client-side filtering
+path, product G9).
 
 Errors: `400 BAD_REQUEST` when `status`/`limit` do not decode.
 
