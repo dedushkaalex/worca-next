@@ -8,7 +8,6 @@ import {
   type Health,
   type InstanceIdentity,
   type RunDto,
-  type RunId,
 } from "@worca-next/contracts"
 import { Duration, Effect, Schema } from "effect"
 import { HttpClient, HttpBody, HttpIncomingMessage } from "effect/http"
@@ -172,7 +171,7 @@ export const fetchRunsList = (
 export const fetchRun = (
   apiUrl: string,
   timeoutMillis: number,
-  id: RunId,
+  id: string,
 ): Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient> =>
   requestJson({
     method: "GET",
@@ -201,7 +200,7 @@ export const createRunApi = (
 export const cancelRunApi = (
   apiUrl: string,
   timeoutMillis: number,
-  id: RunId,
+  id: string,
 ): Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient> =>
   requestJson({
     method: "POST",

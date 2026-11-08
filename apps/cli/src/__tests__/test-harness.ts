@@ -5,6 +5,7 @@ import {
   FileSystem,
   Layer,
   Path,
+  PlatformError,
   Ref,
   Sink,
   Stdio,
@@ -113,9 +114,22 @@ const bumpHits = (path: string, seen: number) => (current: Readonly<Record<strin
 const routeNext = (route: ReadonlyArray<Route>, seen: number): Route =>
   route.at(Math.min(seen, route.length - 1)) ?? { status: 500, body: {} }
 
+const missingFile = (path: string) =>
+  new PlatformError.PlatformError(
+    new PlatformError.BadArgument({
+      module: "FileSystem",
+      method: "readFileString",
+      description: `no fixture at ${path}`,
+    }),
+  )
+
 const filesService = (files: Readonly<Record<string, string>> | undefined) =>
   FileSystem.makeNoop({
-    readFileString: (path: string) => Effect.succeed(files?.[path] ?? ""),
+    readFileString: (path: string) => {
+      const text = files?.[path]
+
+      return text === undefined ? Effect.fail(missingFile(path)) : Effect.succeed(text)
+    },
   })
 
 const stdioService = (input: { readonly stdin?: string; readonly stdoutIsTerminal?: boolean }) =>

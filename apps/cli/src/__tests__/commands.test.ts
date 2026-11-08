@@ -129,6 +129,19 @@ layer(TestEnv)("worca runs show / cancel", (suite) => {
     }),
   )
 
+  suite.effect("a non-UUID id is opaque on the wire: 404 is a data miss (exit 1)", () =>
+    Effect.gen(function* () {
+      const missing = { status: 404, body: { error: "not found" } }
+      const shown = yield* runCase(["runs", "show", "not-a-uuid"], {
+        "/api/runs/not-a-uuid": missing,
+      })
+
+      assert.strictEqual(shown.code, EXIT_CODES.failure)
+      assert.include(shown.stderr, "not-a-uuid")
+      assert.deepStrictEqual(shown.requests, ["http://127.0.0.1:4317/api/runs/not-a-uuid"])
+    }),
+  )
+
   suite.effect("cancel 200 prints the cancelled DTO; 409 is exit 1", () =>
     Effect.gen(function* () {
       const cancelled = { ...DONE, status: "cancelled" }

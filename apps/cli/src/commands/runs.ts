@@ -1,6 +1,6 @@
-import { RUN_STATUSES, RunIdSchema, type RunDto, type RunStatus } from "@worca-next/contracts"
+import { RUN_STATUSES, type RunDto, type RunStatus } from "@worca-next/contracts"
 import { Command } from "effect/cli"
-import { Console, DateTime, Effect, Option, Schema } from "effect"
+import { Console, DateTime, Effect, Option } from "effect"
 import { ExitCodeError, ServerResponseError, UsageError } from "../errors.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
 import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
@@ -50,8 +50,6 @@ const selectRuns = (input: {
   return input.limit === undefined ? filtered : filtered.slice(0, input.limit)
 }
 
-const runIdOf = (id: string): RunDto["id"] => Schema.decodeSync(RunIdSchema)(id)
-
 const printJson = (value: unknown): Effect.Effect<void> => Console.log(JSON.stringify(value))
 
 const noRun = (id: string): Effect.Effect<never, ExitCodeError> =>
@@ -89,10 +87,7 @@ const showHandler = (id: string) =>
   Effect.gen(function* () {
     const json = yield* JsonFlag
     const options = yield* requestOptions
-
-    const found = yield* fetchRun(options.apiUrl, options.timeoutMillis, runIdOf(id)).pipe(
-      Effect.result,
-    )
+    const found = yield* fetchRun(options.apiUrl, options.timeoutMillis, id).pipe(Effect.result)
 
     if (found["_tag"] === "Failure") {
       if (found.failure instanceof ServerResponseError && found.failure.status === 404) {
@@ -116,7 +111,7 @@ const cancelHandler = (id: string) =>
     const json = yield* JsonFlag
     const options = yield* requestOptions
 
-    const cancelled = yield* cancelRunApi(options.apiUrl, options.timeoutMillis, runIdOf(id)).pipe(
+    const cancelled = yield* cancelRunApi(options.apiUrl, options.timeoutMillis, id).pipe(
       Effect.result,
     )
 

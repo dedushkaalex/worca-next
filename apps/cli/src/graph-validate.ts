@@ -84,6 +84,8 @@ const flowPorts = (node: GraphNode): PortsResolution => {
     }
   }
 
+  // The domain validator's default gate arity (V12 minArity) when a card has no
+  // explicit `config.arity`; the graph contract does not publish the default.
   const arity = typeof node.config?.arity === "number" ? node.config.arity : 2
 
   const inputs = Array.from({ length: arity }, (_, index) => ({
@@ -238,8 +240,12 @@ export const portsFromMetadata = (
         return null
       }
 
-      if (!keyed.has(node.kind) || typeof node.key !== "string") {
+      if (!keyed.has(node.kind)) {
         return flowPorts(node)
+      }
+
+      if (typeof node.key !== "string") {
+        return { known: false, ported: false, inputs: [], outputs: [] }
       }
 
       return node.kind === "agent"

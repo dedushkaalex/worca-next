@@ -33,7 +33,7 @@ package's library entry (`src/index.ts`) never starts the runtime; only
 | `worca identity` | `GET /api/identity`; human line `<service> <version> (instance <id>)`; DTO unchanged in `--json` | 0 / 1 / 2 |
 | `worca runs` / `worca runs list [--status <s>] [--limit <n>] [--json]` | `GET /api/runs`; human newest-first table (full id, status, created, prompt) or the **full id** list; `--status` is a case-insensitive client-side exact filter, `--limit` a client-side cap (M1 server list is unpaginated); empty → `No runs.`; invalid `--status`/`--limit` → 2 | 0 / 1 / 2 |
 | `worca runs show <id> [--json]` | `GET /api/runs/:id`; human detail (prompt, id, status, present timestamps, duration); 404 → `worca: no run with id "<id>"` | 0 / 1 / 2 |
-| `worca runs cancel <id> [--json]` | `POST /api/runs/:id/cancel`; prints the cancelled `RunDto`; 404 → exit 1, 409 → exit 1 with the envelope message (idempotent UX: a terminal run is not silently reported as cancelled) | 0 / 1 / 2 |
+| `worca runs cancel <id> [--json]` | `POST /api/runs/:id/cancel`; prints the cancelled `RunDto`; 404 → exit 1, 409 → exit 1 with the envelope message (a terminal run is never reported as cancelled) | 0 / 1 / 2 |
 | `worca run (--prompt <text> \| --file <path\|->) [--mock] [--engine mock] [--json] [--yes\|--non-interactive]` | `POST /api/runs` (`mock: true` for `--mock`/`--engine mock`; anything else in `--engine` is 2), prints `Run <id> created`, polls `GET /api/runs/:id` at 1 s with a bounded wait, prints status transitions + the final outcome; Ctrl-C performs the cancel handshake (`POST /cancel`, 10 s settle window) | 0 / 1 / 2 / 3 / 130 / 143 |
 | `worca graph validate <workflow.json\|-> [--agents <dir>] [--scripts <dir>] [--allow-unplaceable] [--json]` | local `validateGraph` (V1–V31): decode the v2 template, resolve ports from the optional `*.meta.json` directories, print `file: ok` or `file: N errors, M warnings` with one line per issue; no server contacted | 0 (clean) / 1 (validator errors) / 2 (unreadable/invalid JSON/not a v2 template) |
 | `worca logs` / `stop` / `pause` / `resume` / `schedule` / `plugin` / `marketplace` / `models` / `workflow` / `script` | **not implemented yet** — exit 2 with a message NAMING the missing ticket (T4.3/T4.4 or a later epic), never a silent no-op | 2 |
@@ -85,13 +85,13 @@ payloads (frozen rule §2.4):
 
 ## Exit codes (frozen table §2.2)
 
-| code | meaning | this skeleton |
+| code | meaning | M1 status |
 |---|---|---|
 | 0 | success (`version`, `help`, a successful read, `run` reached `done`, `graph validate` found no errors) | implemented |
 | 1 | runtime failure / unreachable or timed-out server / non-2xx / contract mismatch / `run` failed or cancelled / validator errors | implemented |
 | 2 | usage error (unknown flag, invalid `--api-url` **or `WORCA_API_URL`**, no command, invalid `--status`/`--limit`, unreadable/invalid workflow file, unimplemented command) | implemented |
 | 3 | parked run in non-interactive mode (`--yes`/`--non-interactive` or no TTY) | implemented by `worca run`; a park watched on a TTY exits 0 |
-| 130 | SIGINT (Ctrl-C) | the Node runtime maps SIGINT to an interrupt → 130; the `worca run` interrupt handshake may settle on 1 when the cancel lands (see the journey §3.4) |
+| 130 | SIGINT (Ctrl-C) | the Node runtime maps SIGINT to an interrupt → 130; the `worca run` interrupt handshake may settle on 1 when the cancel lands (see `docs/product/cli-journey.md` §3.4) |
 | 143 | SIGTERM (supervisor stop) | the CLI installs its own SIGTERM handler that exits 143 (the runtime would otherwise map it to 130, contradicting the frozen table); the `bin/worca.mjs` launcher forwards SIGTERM/SIGINT to the TypeScript child, so this also holds for the installed bin (covered by a child-process test) |
 
 ### Examples

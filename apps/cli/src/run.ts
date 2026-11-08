@@ -56,9 +56,7 @@ export const runCli = <Name extends string, Input, ContextInput, E, R>(
   }
 
   return Command.runWith(command, { version: "" })(args).pipe(
-    Effect.map((result): CliExitCode =>
-      typeof result === "number" ? (result as CliExitCode) : EXIT_CODES.success,
-    ),
+    Effect.as<CliExitCode>(EXIT_CODES.success),
     Effect.catch(fail),
   )
 }
