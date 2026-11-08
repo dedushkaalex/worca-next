@@ -40,6 +40,11 @@ const eventTypes = (list: ReadonlyArray<{ readonly type: string }>): string[] =>
 const eventSequences = (list: ReadonlyArray<{ readonly sequence: number }>): number[] =>
   list.map((event) => event.sequence)
 
+const countType = (types: ReadonlyArray<string>, wanted: string): number =>
+  types.filter((type) => type === wanted).length
+
+const rangeOf = (length: number): number[] => Array.from({ length }, (_, index) => index)
+
 const finishRun = (run: Run, at: DateTime.Utc): Effect.Effect<Run, RunTransitionError> =>
   Effect.gen(function* () {
     const started = yield* transitionRun(run, "start", at)
@@ -225,6 +230,34 @@ layer(slowLayer)("ExecutionBackend cancellation", (it) => {
       yield* backend.cancel(run.id)
 
       assert.isTrue(yield* awaitStatus(runs, run.id, "cancelled"))
+    }),
+  )
+
+  it.effect("cancel keeps the claim until the session settles (no second session)", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const backend = yield* ExecutionBackend
+      const events = yield* RunEventsRepository
+      const at = yield* DateTime.now
+      const run = newRun("cancel-race", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined })
+      yield* backend.start(run.id)
+      assert.isTrue(yield* awaitStatus(runs, run.id, "starting"))
+      yield* sleepReal(50)
+
+      yield* backend.cancel(run.id)
+      // Immediately try to restart: the session still owns the claim, so this is
+      // a no-op. If cancel released the claim early, this would fork a second
+      // session for the same run.
+      yield* backend.start(run.id)
+
+      assert.isTrue(yield* awaitStatus(runs, run.id, "cancelled"))
+      yield* sleepReal(50)
+
+      const list = yield* events.listByRun(run.id)
+      assert.strictEqual(countType(eventTypes(list), "started"), 1)
+      assert.deepStrictEqual(eventSequences(list), rangeOf(list.length))
     }),
   )
 })

@@ -159,11 +159,10 @@ export const InProcessExecutionBackendLive = Layer.effect(
         Option.isNone(found) ? Effect.void : launch(found.value),
       )
 
-    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> =>
-      Effect.gen(function* () {
-        yield* engine.abort(runId)
-        yield* forget(runId)
-      })
+    /** Abort only: the session's own finalizer releases the active claim once
+     *  the stream settles. Releasing here would let a concurrent `start` fork a
+     *  second session while the aborted one may still append events. */
+    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> => engine.abort(runId)
 
     const signal = (runId: RunId, value: ExecutionSignal): Effect.Effect<void, ExecutionError> =>
       value === "cancel"
