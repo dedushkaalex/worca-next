@@ -37,6 +37,10 @@ const INVALID_PATHS: readonly (readonly [string, InvalidProjectPathReason])[] = 
   ["/a/../b", "traversal"],
   ["/a/./b", "traversal"],
   ["/a/..", "traversal"],
+  ["\\\\..\\..\\x", "traversal"],
+  ["//../..", "traversal"],
+  ["//server/../x", "traversal"],
+  ["//./share", "traversal"],
   ["/a/\u0007b", "control-char"],
   [`/${"x".repeat(4096)}`, "too-long"],
 ]

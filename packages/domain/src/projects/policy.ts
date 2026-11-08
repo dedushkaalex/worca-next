@@ -122,14 +122,18 @@ export const normalizeWorkspacePath = (raw: string): Effect.Effect<string, Inval
     return Effect.fail(pathError(raw, preParse))
   }
 
+  // Check EVERY raw component first: the UNC host/share lives in `head` after
+  // parsing, so a tail-only check would let `\\..\\..\\x` through.
+  const components = toSegments(path)
+
+  if (hasTraversal(components)) {
+    return Effect.fail(pathError(raw, "traversal"))
+  }
+
   const parsed = parseAbsolute(path)
 
   if (parsed === undefined) {
     return Effect.fail(pathError(raw, "not-absolute"))
-  }
-
-  if (hasTraversal(parsed.segments)) {
-    return Effect.fail(pathError(raw, "traversal"))
   }
 
   const normalized = normalizeParsed(parsed)
