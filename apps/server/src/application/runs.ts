@@ -54,13 +54,7 @@ export const cancelRun = (
 ): Effect.Effect<Run, RunNotFound | RunStaleWrite | RunTransitionError, RunsRepository> =>
   Effect.gen(function* () {
     const repository = yield* RunsRepository
-    const found = yield* storage(repository.findById(id))
-
-    if (Option.isNone(found)) {
-      return yield* new RunNotFound({ id })
-    }
-
-    const run = found.value
+    const run = yield* getRun(id)
     const at = yield* DateTime.now
     const cancelled = yield* transitionRun(run, "cancel", at)
 
