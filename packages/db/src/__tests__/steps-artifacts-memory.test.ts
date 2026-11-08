@@ -24,8 +24,10 @@ layer(MemoryLayer)("steps/artifacts memory layers", (it) => {
       const run = runId("mem-run")
       const now = at("2026-01-01T00:00:00.000Z")
 
+      const later = at("2026-02-01T00:00:00.000Z")
+
       yield* repository.insert(stepDraft({ runId: run, nodeExecutionId: "b", createdAt: now }))
-      yield* repository.insert(stepDraft({ runId: run, nodeExecutionId: "a", createdAt: now }))
+      yield* repository.insert(stepDraft({ runId: run, nodeExecutionId: "a", createdAt: later }))
       yield* repository.insert(
         stepDraft({
           runId: run,
@@ -36,8 +38,8 @@ layer(MemoryLayer)("steps/artifacts memory layers", (it) => {
 
       assert.deepStrictEqual(executionIdsOf(yield* repository.listByRun(run)), [
         "earlier",
-        "a",
         "b",
+        "a",
       ])
 
       const duplicate = stepDraft({ runId: run, nodeExecutionId: "a" })
