@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T02:12:18.038Z",
+  "generatedAt": "2026-11-08T05:49:49.814Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 69,
+    "fixtures": 73,
     "failed": 0,
-    "passed": 69
+    "passed": 73
   },
   "rows": [
     {
@@ -730,6 +730,46 @@
     },
     {
       "fixture": "clean V8 chained or any out into md",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V4 script config ports missing",
+      "baseline": ["V4"],
+      "expectedImplemented": ["V4"],
+      "ours": ["V4"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "V4 script config ports invalid",
+      "baseline": ["V4"],
+      "expectedImplemented": ["V4"],
+      "ours": ["V4"],
+      "baselineWarnings": ["V15"],
+      "expectedWarnings": ["V15"],
+      "oursWarnings": ["V15"],
+      "ok": true
+    },
+    {
+      "fixture": "V4 python runtime missing",
+      "baseline": ["V4"],
+      "expectedImplemented": ["V4"],
+      "ours": ["V4"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V4 script ports",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],

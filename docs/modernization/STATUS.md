@@ -111,17 +111,21 @@ walking skeleton, затем пилот PROVEN.
   in its own module.
 - Tests: contracts tests moved to `src/__tests__`; 17 files / 146 tests green (T1.8).
 - Parity: `packages/parity/scripts/graph-differential.mjs` — baseline vs port,
-  **69** fixtures with error/warning sinks compared on the implemented set
+  **73** fixtures with error/warning sinks compared on the implemented set
   **V1–V31** (V22 included); baseline oracle: 43/43 tests. The corpus is split
   per area (`graph-differential-fixtures.mjs` for base rows,
   `graph-differential-session-fixtures.mjs` for V25–V30,
   `graph-differential-role-review-fixtures.mjs` for the V31 provider rows,
   `graph-differential-type-fixtures.mjs` for the V3 empty-key and V8 or-output
-  rows) because of the 300-line scripts cap; the runner concatenates all four
-  lists.
+  rows, `graph-differential-script-fixtures.mjs` for the V4 script sidecar rows)
+  because of the 300-line scripts cap; the runner concatenates all five lists.
+  Script sidecars have their own probe: `script-meta-differential.mjs` compares
+  baseline `script-meta.mjs` errors/warnings/normalized meta over a 61-sidecar
+  corpus (best-effort meta compared on error cases too).
   The clean side is a consolidated clean graph plus targeted clean rows
   (V17 task/agent/session config, V18 two task inputs, V19 blocking→End,
-  V23/V31 agent config, V28 loop inside the closure, sessions).
+  V23/V31 agent config, V28 loop inside the closure, sessions, V4 clean script
+  ports).
 
 Remaining from the standard: 403/409 envelope producers (T3.1/T3.2),
 turbo/build outputs (P3), `apps/cli` skeleton, module split under

@@ -27,6 +27,21 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.7 — done:** PR #15; полный контракт script meta v2 в `contracts`
+(`ScriptMetaSchema` — normalized-контракт по образцу `AgentMetaSchema`, словари
+переиспользованы из `agent-meta`/`graph`, `PlatformValue` — partial map, вложенные
+строки сохраняют unknown keys), `normalizeScriptMeta` (baseline-exact: defaults,
+best-effort meta и на ошибочных sidecar, baseline-verbatim sentences, warnings),
+V4-ветки `configPortsMissing`/`configPortsInvalid`/python `runtimeMissing`
+(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **61/61**
+корпусных sidecar (errors + warnings + meta, включая error-кейсы; `await` — port-only reserved),
+graph differential **73/73** (4 V4 script-строки), `pnpm verify` зелёный,
+**294 теста / 33 файла**; schema-тесты — в `packages/contracts/src/__tests__`; probes —
+`pnpm parity:script-meta` / `pnpm parity:graph` (локальные гейты). Реальный Sych
+`deepseek_flash`: `NoBlockingFindingsInScope`; два раунда ревью-фиксов
+(extraFiles-void, partial platform map, array-port message, best-effort meta,
+vocabulary reuse, barrel export, nested schemas, probe wiring) — см. PR.
+
 **T1.10 — done:** PR #14 (squash `ebe9414`); project/workspace контракты
 (`ProjectDtoSchema`, bounded input schema, `*Error`-суффиксы, code-point длины
 в shared schema/политике) + доменные политики/сущность `Project` и `newProject`
@@ -135,7 +150,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
 | T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **done (PR #13)** |
 | T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M |
-| T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
+| T1.7 | Контракт script meta v2 (ports/params/runtime), `normalizeScriptMeta` + V4 sidecar-ветки | T1.1 | S · **done (PR #15)** |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S · **done (PR #12)** |
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M · **done (PR #14)** |

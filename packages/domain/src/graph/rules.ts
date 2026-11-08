@@ -9,6 +9,7 @@ import { runLoopChecks } from "./loop-checks.ts"
 import { classifyLoops } from "./loops.ts"
 import { runSemanticChecks } from "./semantic-checks.ts"
 import { sourceTypeContext, sourceTypeOf } from "./type-resolution.ts"
+import { checkResolved } from "./v4-rules.ts"
 import {
   findPort,
   isObject,
@@ -122,45 +123,6 @@ const checkKinds = (nodes: GraphNode[], add: AddIssue): void => {
       add("V3", `${node.kind} node '${node.id}' must declare a key`, { nodeId: node.id })
     } else if (!KEYED.has(node.kind) && node.key !== undefined) {
       add("V3", `node '${node.id}' of kind '${node.kind}' must not declare a key`, {
-        nodeId: node.id,
-      })
-    }
-  }
-}
-
-const checkResolved = (
-  input: {
-    nodes: GraphNode[]
-    portsOf: (nodeId: string) => PortsResolution | undefined
-    allowUnplaceable: boolean
-  },
-  add: AddIssue,
-): void => {
-  const { nodes, portsOf, allowUnplaceable } = input
-
-  for (const node of nodes) {
-    if (!KEYED.has(node.kind) || !hasKey(node)) {
-      continue
-    }
-
-    const ports = portsOf(node.id)
-
-    if (ports === undefined) {
-      continue
-    }
-
-    if (!ports.known) {
-      add("V4", `unknown ${node.kind} "${node.key}" — no such key in the registry`, {
-        nodeId: node.id,
-      })
-    } else if (!ports.ported) {
-      // Baseline hardcodes "agent" here even for a script node: the sidecar
-      // migration sentence is the same for both keyed kinds.
-      add("V4", `agent "${String(node.key)}" has no v2 ports — port its sidecar to metaVersion 2`, {
-        nodeId: node.id,
-      })
-    } else if (ports.meta?.placeable === false && !allowUnplaceable) {
-      add("V4", `${node.kind} "${node.key}" declares placeable: false and cannot be a graph node`, {
         nodeId: node.id,
       })
     }
