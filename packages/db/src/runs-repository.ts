@@ -64,6 +64,16 @@ const valueOf = (column: RunColumn, run: Run): unknown => {
 const insertRecord = (run: Run): Record<string, unknown> =>
   insertRecordOf(RUN_FIELDS, (column) => (isRunColumn(column) ? valueOf(column, run) : undefined))
 
+const rowEngine = (row: { readonly engine?: unknown } | undefined): Option.Option<string> => {
+  const engine = row?.engine
+
+  return typeof engine === "string" ? Option.some(engine) : Option.none()
+}
+
+const decodeRows = (
+  rows: ReadonlyArray<unknown>,
+): Effect.Effect<ReadonlyArray<Run>, MappedSqlError> => Effect.forEach(rows, decodeRow)
+
 /** Non-throwing decode: a shape-violating row is a mapped error, not a defect. */
 const decodeRow = (row: unknown): Effect.Effect<Run, MappedSqlError> =>
   Effect.flatMap(decodeRowEffect(RunRow, row, "runs"), (decoded) =>
@@ -102,6 +112,20 @@ export class RunsRepository extends Context.Service<
       run: Run,
       expected: { readonly status: RunStatus; readonly updatedAt: DateTime.Utc },
     ) => Effect.Effect<boolean, MappedSqlError>
+    /** Insert a run with its execution bookkeeping (engine pin, frozen graph
+     *  hash) — the outbox transaction uses this on the run side. */
+    readonly insertExecution: (input: {
+      readonly run: Run
+      readonly engine: string | undefined
+      readonly graphSnapshotHash: string | undefined
+    }) => Effect.Effect<void, MappedSqlError>
+    /** The engine pinned at create time (`mock` in T5.1b-1), if any. */
+    readonly engineOf: (id: RunId) => Effect.Effect<Option.Option<string>, MappedSqlError>
+    /** Active runs whose heartbeat is older than `before` (recovery scan). */
+    readonly listStaleActive: (
+      statuses: ReadonlyArray<RunStatus>,
+      before: DateTime.Utc,
+    ) => Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
   }
 >()("worca-next/db/RunsRepository") {
   static readonly layer = Layer.effect(
@@ -137,7 +161,8 @@ export class RunsRepository extends Context.Service<
 
       const update = Effect.fn("RunsRepository.update")(
         (run: Run, expected: { readonly status: RunStatus; readonly updatedAt: DateTime.Utc }) =>
-          sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])}
+          sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])},
+                  heartbeat_at = ${DateTime.formatIso(run.updatedAt)}
               WHERE id = ${run.id}
                 AND status = ${expected.status}
                 AND updated_at = ${DateTime.formatIso(expected.updatedAt)}
@@ -147,7 +172,46 @@ export class RunsRepository extends Context.Service<
           ),
       )
 
-      return RunsRepository.of({ insert, findById, list, update })
+      const insertExecution = Effect.fn("RunsRepository.insertExecution")(
+        (input: {
+          readonly run: Run
+          readonly engine: string | undefined
+          readonly graphSnapshotHash: string | undefined
+        }) =>
+          sql`INSERT INTO runs ${sql.insert({
+            ...insertRecord(input.run),
+            engine: input.engine ?? null,
+            graph_snapshot_hash: input.graphSnapshotHash ?? null,
+            heartbeat_at: DateTime.formatIso(input.run.updatedAt),
+          })}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError)),
+      )
+
+      const engineOf = Effect.fn("RunsRepository.engineOf")((id: RunId) =>
+        sql`SELECT engine FROM runs WHERE id = ${id}`.pipe(
+          Effect.mapError(mapSqlError),
+          Effect.map((rows) => rowEngine(rows[0])),
+        ),
+      )
+
+      const listStaleActive = Effect.fn("RunsRepository.listStaleActive")(
+        (statuses: ReadonlyArray<RunStatus>, before: DateTime.Utc) =>
+          sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM runs
+            WHERE status = ANY(${statuses})
+              AND COALESCE(heartbeat_at, updated_at) < ${DateTime.formatIso(before)}`.pipe(
+            Effect.mapError(mapSqlError),
+            Effect.flatMap(decodeRows),
+          ),
+      )
+
+      return RunsRepository.of({
+        insert,
+        findById,
+        list,
+        update,
+        insertExecution,
+        engineOf,
+        listStaleActive,
+      })
     }),
   )
 
@@ -156,8 +220,29 @@ export class RunsRepository extends Context.Service<
     RunsRepository,
     Effect.gen(function* () {
       const store = yield* Effect.sync(() => new Map<string, Run>())
+      const engines = yield* Effect.sync(() => new Map<string, string>())
+      const heartbeats = yield* Effect.sync(() => new Map<string, number>())
 
       return RunsRepository.of({
+        insertExecution: (input) =>
+          Effect.sync(() => {
+            store.set(input.run.id, input.run)
+            heartbeats.set(input.run.id, DateTime.toEpochMillis(input.run.updatedAt))
+
+            if (input.engine !== undefined) {
+              engines.set(input.run.id, input.engine)
+            }
+          }),
+        engineOf: (id) => Effect.sync(() => Option.fromUndefinedOr(engines.get(id))),
+        listStaleActive: (statuses, before) =>
+          Effect.sync(() =>
+            [...store.values()].filter((run) => {
+              const active = statuses.includes(run.status)
+              const heartbeat = heartbeats.get(run.id) ?? DateTime.toEpochMillis(run.updatedAt)
+
+              return active && heartbeat < DateTime.toEpochMillis(before)
+            }),
+          ),
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
         list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
@@ -175,6 +260,7 @@ export class RunsRepository extends Context.Service<
             }
 
             store.set(run.id, run)
+            heartbeats.set(run.id, DateTime.toEpochMillis(run.updatedAt))
 
             return true
           }),

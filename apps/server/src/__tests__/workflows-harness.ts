@@ -9,7 +9,13 @@ import { Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { postJson, projectsTestApp, scopedAppOf, workflowsMemoryRuntime } from "./support.ts"
+import {
+  executionTestLayer,
+  postJson,
+  projectsTestApp,
+  scopedAppOf,
+  workflowsMemoryRuntime,
+} from "./support.ts"
 
 const RawWorkflowSchema = Schema.Struct({
   id: Schema.String,
@@ -70,6 +76,7 @@ export const TestLayer = Layer.mergeAll(
   WorkflowsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(executionTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provideMerge(workflowsMemoryRuntime),

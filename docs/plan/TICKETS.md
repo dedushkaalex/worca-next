@@ -411,6 +411,19 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
+**T5.1b-1 — in review (PR #35):** execution seam: `ExecutionBackend` port
+(`start`/`signal`/`cancel`, idempotent, backend-neutral), in-process backend that
+claims `waiting→starting` through the single `RunStatusWriter` and folds the mock
+engine stream into `run_events`; single-writer CAS + projection events
+(`created/started/status/done`); migration `0006_execution_seam` adds
+`runs.engine` (pinned, DB-internal), `runs.graph_snapshot_hash` (DB-internal),
+`runs.heartbeat_at` + `run_events` (unique `run_id,sequence`, FK cascade); API
+create accepts `mock:true` and executes it, non-mock creates get typed 422
+("real engines are not available until T5.2"); cancel goes through
+writer+`backend.cancel`; docs `docs/domain/execution-seam.md` + ADR 0002
+Enforcement; outbox/dispatcher/recovery stay T5.1b-2 (documented non-durable
+window).
+
 **T5.1 — done:** PR #31; `EngineAdapter`-порт, детерминированный `MockEngineLive`
 (Clock-driven, без spawn/сети) и маппер `EngineEvent → Run` через
 `transitionRun` (+ failure-маппинг и идемпотентность для уже осевшего run);
@@ -429,7 +442,7 @@ web **32**.
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
-| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M |
+| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **in review (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |

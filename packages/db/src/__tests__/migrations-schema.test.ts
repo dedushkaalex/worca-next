@@ -55,6 +55,9 @@ const FRESH_COLUMNS: readonly ColumnFact[] = [
   { name: "started_at", type: "timestamp with time zone", nullable: "YES" },
   { name: "finished_at", type: "timestamp with time zone", nullable: "YES" },
   { name: "updated_at", type: "timestamp with time zone", nullable: "NO" },
+  { name: "engine", type: "text", nullable: "YES" },
+  { name: "graph_snapshot_hash", type: "text", nullable: "YES" },
+  { name: "heartbeat_at", type: "timestamp with time zone", nullable: "YES" },
 ]
 
 const FINAL_INDEX_NAMES = ["runs_created_at_idx", "runs_pkey", "runs_status_created_at_idx"]
@@ -228,7 +231,7 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const applied = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5])
+    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6])
     assert.deepStrictEqual(yield* readColumns(sql, "runs"), FRESH_COLUMNS)
 
     yield* assertTimestampTypes(sql)
@@ -259,7 +262,7 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
 
     const second = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(second), [4, 5])
+    assert.deepStrictEqual(migrationIdsOf(second), [4, 5, 6])
 
     const rows = yield* sql`SELECT id, status FROM runs WHERE id = 'r-upgraded'`
 

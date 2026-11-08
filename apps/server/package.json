@@ -12,6 +12,8 @@
     "@effect/platform-node": "catalog:",
     "@worca-next/db": "workspace:*",
     "@worca-next/domain": "workspace:*",
+    "@worca-next/engines": "workspace:*",
+    "@worca-next/execution": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

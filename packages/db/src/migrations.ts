@@ -103,6 +103,40 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     // enough — no CONCURRENTLY (see the note on 0003).
     yield* sql`CREATE INDEX IF NOT EXISTS projects_created_at_id_idx ON projects (created_at, id)`
   }),
+  "0006_execution_seam": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Execution columns on `runs` (T5.1b):
+    //  - `engine` pins the backend/engine selection at creation ("mock" in
+    //    T5.1b-1) — a running run must not change engines;
+    //  - `graph_snapshot_hash` is the frozen-template hash (nullable until the
+    //    create path carries a template; impossible to backfill later);
+    //  - `heartbeat_at` is the liveness signal for the recovery scan.
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS engine TEXT`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS graph_snapshot_hash TEXT`
+
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS heartbeat_at TIMESTAMPTZ`
+    yield* sql`UPDATE runs SET heartbeat_at = updated_at WHERE heartbeat_at IS NULL`
+
+    // Projection event log (T5.1b envelope; API/WS exposure is T3.9). Sequence
+    // is per run and unique, so a duplicated event id or a gap-free replay
+    // violation fails loudly; the unique constraint's index serves the
+    // (run_id, sequence) replay scan, so no second index.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS run_events (
+        event_id TEXT PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        node_execution_id TEXT,
+        sequence INTEGER NOT NULL,
+        schema_version INTEGER NOT NULL,
+        type TEXT NOT NULL,
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        occurred_at TIMESTAMPTZ NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT run_events_run_sequence_key UNIQUE (run_id, sequence)
+      )
+    `
+  }),
   "0005_create_workflows": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 

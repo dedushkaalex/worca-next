@@ -1,6 +1,6 @@
 # ADR 0002 — Durable execution for runs (Temporal as a future adapter)
 
-- Status: **proposed / deferred** (do not implement before M1 vertical slice)
+- Status: **accepted** — M1 execution seam implemented (T5.1b-1); durable backend selection is deferred to the T5.1b-2 outbox/recovery evidence (see Enforcement)
 - Date: 2026-11-08
 - Related: `docs/domain/run-lifecycle.md`, `docs/domain/engine-adapter.md`,
   `docs/product/priorities.md`, tickets T3.2/T3.9/T5.1/T5.2
@@ -188,3 +188,19 @@ corrections/decisions:
 crash-recovery durability run a short spike (DBOS vs Temporal Cloud) and then
 record the final ADR. Self-hosted Temporal remains an option for
 locality/offline needs, with separate databases, never shared tables.
+
+## Enforcement (T5.1b-1)
+
+- **One port**: API/CLI/UI only call `ExecutionBackend.start/signal/cancel`; they
+  never touch a Fiber, Stream, engine or backend-specific type
+  (`packages/execution/src/execution-backend.ts`).
+- **One status writer**: `RunStatusWriter` is the only writer of `runs.status`;
+  every transition uses `transitionRun` + CAS `(status, updated_at)` and appends
+  a `run_events` row. Handlers were migrated to it in T5.1b-1.
+- **Fixed envelope**: `RunEventEnvelope` schema + `run_events` unique
+  `(run_id, sequence)` are the projection contract now; API/WS exposure is T3.9.
+- **Pinned engine**: `runs.engine` is chosen once at create (mock until T5.2) and
+  is DB-internal; D5 requires a typed 422 for non-mock creates, never park.
+- **Durability boundary deferred**: transactional outbox, dispatcher and recovery
+  scan are T5.1b-2; until then `docs/domain/execution-seam.md` lists what is not
+  durable (single process, no leases, crash window on create).

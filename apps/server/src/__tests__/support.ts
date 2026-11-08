@@ -1,14 +1,16 @@
 import {
   ProjectWorkspacePathConflict,
   ProjectsRepository,
+  RunEventsRepository,
   RunsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
+import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
 import type { Project } from "@worca-next/domain"
 import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
-import { ApiFoundationLayer } from "../server.ts"
+import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 
 /** The workflow services as one provider: CAS builds on the repository, so the
@@ -72,41 +74,55 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** The production API pipeline with the in-memory repository — the one app
+/** Execution services over the shared repositories: the same graph as
+ *  `ExecutionLive`, with the in-memory event store and a test engine. */
+export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
+  executionLive({ events: RunEventsRepository.layerMemory, engine })
+
+/** The production API pipeline with the in-memory repositories — the one app
  *  every runs route test drives, so HTTP behaviour is asserted end to end. */
-export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory) =>
-  makeWebApp(
-    ApiFoundationLayer.pipe(
-      Layer.provide(repository),
-      Layer.provide(ProjectsRepository.layerMemory),
-      Layer.provide(workflowsMemoryRuntime),
-      Layer.provide(InstanceIdentityLive),
-      Layer.provide(HttpServer.layerServices),
-    ),
+export const runsTestApp = (
+  repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+  engine: Layer.Layer<EngineAdapter> = MockEngineLive,
+) => {
+  const app = ApiFoundationLayer.pipe(
+    Layer.provide(executionTestLayer(engine)),
+    Layer.provide(repository),
+    Layer.provide(ProjectsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
   )
+
+  return makeWebApp(app)
+}
 
 /** The same in-process app with the projects repository under test (runs stay
  *  in-memory; the projects routes are what these tests drive). */
 export const projectsTestApp = (
   repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
-) =>
-  makeWebApp(
-    ApiFoundationLayer.pipe(
-      Layer.provide(repository),
-      Layer.provide(RunsRepository.layerMemory),
-      Layer.provide(workflowsMemoryRuntime),
-      Layer.provide(InstanceIdentityLive),
-      Layer.provide(HttpServer.layerServices),
-    ),
+) => {
+  const app = ApiFoundationLayer.pipe(
+    Layer.provide(executionTestLayer()),
+    Layer.provide(repository),
+    Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
   )
+
+  return makeWebApp(app)
+}
 
 /** The same runs app with a capture logger, for asserting `http.error` events. */
 export const runsLoggingTestApp = (
   entries: CapturedLog[],
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+  engine: Layer.Layer<EngineAdapter> = MockEngineLive,
 ) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(executionTestLayer(engine)),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
@@ -158,6 +174,7 @@ export const projectsLoggingTestApp = (
 ) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(executionTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),

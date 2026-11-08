@@ -1,3 +1,4 @@
+/* eslint-disable max-classes-per-file -- the run contracts (entity, not-found, stale-write, engine refusal) are one unit */
 import { Schema } from "effect"
 
 /** Branded run id: a UUID string that cannot be confused with other strings. */
@@ -71,3 +72,18 @@ export class RunNotFound extends Schema.TaggedError<
 >()("RunNotFound", {
   id: RunIdSchema,
 }) {}
+
+/** The compare-and-set lost: another writer changed the run first (API 409). */
+export class RunStaleWrite extends Schema.TaggedError<
+  RunStaleWrite,
+  { readonly brand: unique symbol }
+>()("RunStaleWrite", {
+  id: RunIdSchema,
+}) {}
+
+/** A non-mock create before T5.2: understood, but no real engine exists yet
+ *  (frozen D5 — never accept-and-park; API 422). */
+export class RunEngineUnsupported extends Schema.TaggedError<
+  RunEngineUnsupported,
+  { readonly brand: unique symbol }
+>()("RunEngineUnsupported", {}) {}
