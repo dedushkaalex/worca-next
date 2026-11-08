@@ -3,8 +3,9 @@ import { RunsRepository } from "@worca-next/db"
 import { newRun, type Run } from "@worca-next/domain"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
-import { toApiError } from "./api/errors.ts"
+import { logApiFailure, statusOfErrorCode, toApiError } from "./api/errors.ts"
 import { Api } from "./api/index.ts"
+import { identity } from "./identity.ts"
 
 /** The DTO the API publishes: the domain entity minus anything storage-only. */
 const toRunDto = (run: Run): RunDto => ({
@@ -23,10 +24,17 @@ const asDefect = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A> =>
     Effect.orDie,
   )
 
-export const SystemHandlers = HttpApiBuilder.group(Api, "system", (handlers) =>
-  Effect.succeed(
-    handlers.handle("health", () => Effect.succeed({ ok: true as const, service: "worca-next" })),
-  ),
+export const SystemHandlers = HttpApiBuilder.group(
+  Api,
+  "system",
+  Effect.fn(function* (handlers) {
+    const instance = yield* identity
+
+    return handlers.handleAll({
+      health: () => Effect.succeed({ ok: true as const, service: instance.service }),
+      identity: () => Effect.succeed(instance),
+    })
+  }),
 )
 
 export const RunsHandlers = HttpApiBuilder.group(
@@ -48,6 +56,10 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.flatMap((found) =>
             Effect.fromOption(found, () => toApiError(new RunNotFound({ id: params.id }))),
           ),
+          // The 404 envelope is produced by HttpApi from the typed endpoint
+          // error, so the producer logs it here (the middleware sees only the
+          // failures it classifies itself).
+          Effect.tapError((body) => logApiFailure({ status: statusOfErrorCode(body.code), body })),
           Effect.map(toRunDto),
         ),
       list: () =>
