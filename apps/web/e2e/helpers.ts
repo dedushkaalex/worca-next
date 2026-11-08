@@ -1,6 +1,7 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test"
 import type { RunDto } from "@worca-next/contracts"
-import { MOCK_API_BASE_URL, MOCK_CONTROL_RESET, MOCK_CONTROL_TOGGLES } from "../network"
+import type { MockToggles } from "../mock/toggles"
+import { E2E_API_BASE_URL, IS_REAL_API, MOCK_CONTROL_RESET, MOCK_CONTROL_TOGGLES } from "../network"
 
 /** Wire shape of the run endpoints: the contract keys, with the date-time
  *  fields in their JSON (ISO string) representation. Deriving the keys from
@@ -14,7 +15,7 @@ export type WireRun = {
   readonly updatedAt: string
 }
 
-export const IS_REAL_API = process.env["E2E_TARGET"] === "real"
+export { IS_REAL_API }
 
 type RunIdentity = Pick<WireRun, "id" | "prompt" | "status">
 
@@ -70,8 +71,12 @@ export const resetMock = async (request: APIRequestContext): Promise<void> => {
 
 export const setMockToggles = async (
   request: APIRequestContext,
-  toggles: { readonly runsDelayMs?: number; readonly runsErrorStatus?: number | null },
+  toggles: Partial<MockToggles>,
 ): Promise<void> => {
+  if (IS_REAL_API) {
+    return
+  }
+
   const response = await request.post(MOCK_CONTROL_TOGGLES, { data: toggles })
 
   if (!response.ok()) {
@@ -80,7 +85,7 @@ export const setMockToggles = async (
 }
 
 export const createRun = async (request: APIRequestContext, prompt: string): Promise<WireRun> => {
-  const response = await request.post(`${MOCK_API_BASE_URL}/runs`, { data: { prompt } })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt } })
 
   if (!response.ok()) {
     throw new Error(`create run failed: ${response.status()}`)
@@ -90,7 +95,7 @@ export const createRun = async (request: APIRequestContext, prompt: string): Pro
 }
 
 export const getRun = async (request: APIRequestContext, id: string): Promise<WireRun> => {
-  const response = await request.get(`${MOCK_API_BASE_URL}/runs/${id}`)
+  const response = await request.get(`${E2E_API_BASE_URL}/runs/${id}`)
 
   if (!response.ok()) {
     throw new Error(`get run failed: ${response.status()}`)
@@ -101,7 +106,7 @@ export const getRun = async (request: APIRequestContext, id: string): Promise<Wi
 
 /** Lists runs through the same endpoint the UI uses. */
 export const getRuns = async (request: APIRequestContext): Promise<ReadonlyArray<WireRun>> => {
-  const response = await request.get(`${MOCK_API_BASE_URL}/runs`)
+  const response = await request.get(`${E2E_API_BASE_URL}/runs`)
 
   if (!response.ok()) {
     throw new Error(`get runs failed: ${response.status()}`)

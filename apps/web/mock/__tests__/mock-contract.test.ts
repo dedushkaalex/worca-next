@@ -1,5 +1,6 @@
 import {
   API_ERROR_CODES,
+  API_ERROR_STATUS_BY_CODE,
   ApiErrorEnvelope,
   HealthSchema,
   InstanceIdentitySchema,
@@ -17,6 +18,8 @@ import {
   conflictBody,
   internalBody,
   notFoundBody,
+  toggleErrorBody,
+  toggleErrorStatus,
   wireError,
   wireHealth,
   wireIdentity,
@@ -92,6 +95,15 @@ describe("mock API payloads satisfy @worca-next/contracts", () => {
       API_ERROR_CODES.badRequest,
       API_ERROR_CODES.internal,
     ])
+  })
+
+  it("pairs every toggle error code with the contract status", () => {
+    for (const code of Object.values(API_ERROR_CODES)) {
+      const decoded = decodeError(wireError(toggleErrorBody(code)))
+
+      expect(decoded.code).toBe(code)
+      expect(toggleErrorStatus(code)).toBe(API_ERROR_STATUS_BY_CODE[code])
+    }
   })
 
   it("keeps every contract run status expressible in the fixture", () => {

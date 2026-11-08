@@ -1,5 +1,5 @@
 import type { FlatMockServerConfig } from "mock-config-server"
-import { MOCK_PORT, WEB_DEV_ORIGIN } from "./network"
+import { API_PATH_PREFIX, MOCK_PORT, WEB_DEV_ORIGIN } from "./network"
 import { MOCK_REST_CONFIGS } from "./mock/routes"
 
 /** Dev/e2e mock API. Serves only contract-backed responses; the two
@@ -17,7 +17,7 @@ const mockServerConfig: FlatMockServerConfig = [
   },
   {
     name: "api",
-    baseUrl: "/api",
+    baseUrl: API_PATH_PREFIX,
     configs: [...MOCK_REST_CONFIGS],
   },
 ]

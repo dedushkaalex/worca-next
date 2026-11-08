@@ -41,13 +41,13 @@ test("shows the error state and recovers after retry", async ({ page, request })
   test.skip(IS_REAL_API, "needs the mock error toggle")
 
   await createRun(request, "Fix the flaky test")
-  await setMockToggles(request, { runsErrorStatus: 500 })
+  await setMockToggles(request, { runsErrorCode: "INTERNAL" })
 
   await page.goto("/runs")
 
   await expect(page.getByRole("alert")).toContainText("Could not load runs")
 
-  await setMockToggles(request, { runsErrorStatus: null })
+  await setMockToggles(request, { runsErrorCode: null })
   await page.getByRole("button", { name: "Try again" }).click()
 
   await expect(page.getByText("Fix the flaky test")).toBeVisible()

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import {
-  MOCK_API_BASE_URL,
+  E2E_API_BASE_URL,
   MOCK_CONTROL_RESET,
   MOCK_INSTANCE_ID,
   MOCK_SERVICE,
@@ -16,11 +16,11 @@ test.beforeEach(async ({ request }) => {
 })
 
 test("health and identity probes answer with the contract shape", async ({ request }) => {
-  const health = await request.get(`${MOCK_API_BASE_URL}/health`)
+  const health = await request.get(`${E2E_API_BASE_URL}/health`)
   expect(health.status()).toBe(200)
   expect(await health.json()).toMatchObject({ ok: true })
 
-  const identity = await request.get(`${MOCK_API_BASE_URL}/identity`)
+  const identity = await request.get(`${E2E_API_BASE_URL}/identity`)
   expect(identity.status()).toBe(200)
 
   const body: unknown = await identity.json()
@@ -44,7 +44,7 @@ test("health and identity probes answer with the contract shape", async ({ reque
 
 test("unknown run answers 404 with the error envelope", async ({ request }) => {
   const response = await request.get(
-    `${MOCK_API_BASE_URL}/runs/00000000-0000-4000-8000-000000000000`,
+    `${E2E_API_BASE_URL}/runs/00000000-0000-4000-8000-000000000000`,
   )
 
   expect(response.status()).toBe(404)
@@ -54,7 +54,7 @@ test("unknown run answers 404 with the error envelope", async ({ request }) => {
 test("creating a conflicting run answers 409 with the error envelope", async ({ request }) => {
   test.skip(IS_REAL_API, "conflict is a mock-only scenario")
 
-  const response = await request.post(`${MOCK_API_BASE_URL}/runs`, { data: { prompt: "conflict" } })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt: "conflict" } })
 
   expect(response.status()).toBe(409)
   expect(await response.json()).toMatchObject({ error: "conflict", code: "CONFLICT" })
@@ -63,7 +63,7 @@ test("creating a conflicting run answers 409 with the error envelope", async ({ 
 test("creating a run without a prompt answers 400", async ({ request }) => {
   test.skip(IS_REAL_API, "the real backend owns its decode-failure body")
 
-  const response = await request.post(`${MOCK_API_BASE_URL}/runs`, { data: {} })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: {} })
 
   expect(response.status()).toBe(400)
   expect(await response.json()).toMatchObject({ error: "invalid request", code: "BAD_REQUEST" })
@@ -72,21 +72,21 @@ test("creating a run without a prompt answers 400", async ({ request }) => {
 test("the error toggle drives the error state and reset restores it", async ({ request }) => {
   test.skip(IS_REAL_API, "control surface is mock-only")
 
-  await setMockToggles(request, { runsErrorStatus: 500 })
+  await setMockToggles(request, { runsErrorCode: "INTERNAL" })
 
-  const failing = await request.get(`${MOCK_API_BASE_URL}/runs`)
+  const failing = await request.get(`${E2E_API_BASE_URL}/runs`)
   expect(failing.status()).toBe(500)
   expect(await failing.json()).toMatchObject({ error: "internal error", code: "INTERNAL" })
 
   await request.post(MOCK_CONTROL_RESET)
-  const clean = await request.get(`${MOCK_API_BASE_URL}/runs`)
+  const clean = await request.get(`${E2E_API_BASE_URL}/runs`)
   expect(clean.status()).toBe(200)
   expect(await clean.json()).toStrictEqual([])
 })
 
 test("cancel/events endpoints are explicit gaps (not implemented yet)", async ({ request }) => {
   const response = await request.post(
-    `${MOCK_API_BASE_URL}/runs/00000000-0000-4000-8000-000000000000/cancel`,
+    `${E2E_API_BASE_URL}/runs/00000000-0000-4000-8000-000000000000/cancel`,
   )
 
   expect(response.status()).toBe(404)

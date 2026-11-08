@@ -1,8 +1,9 @@
 import { DateTime } from "effect"
 import type { RunDto, RunStatus } from "@worca-next/contracts"
 import { MOCK_POLL_WINDOW_MS } from "../network"
-import { INITIAL_TOGGLES, buildRunDto } from "./fixtures"
-import type { MockToggles } from "./fixtures"
+import { buildRunDto } from "./fixtures"
+import { INITIAL_TOGGLES } from "./toggles"
+import type { MockToggles } from "./toggles"
 
 type StoredRun = RunDto
 

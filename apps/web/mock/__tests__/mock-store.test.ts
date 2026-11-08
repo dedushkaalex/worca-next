@@ -29,11 +29,11 @@ describe("mock store", () => {
 
   it("resets runs and toggles", () => {
     createRun("First run")
-    setToggles({ runsErrorStatus: 500 })
+    setToggles({ runsErrorCode: "INTERNAL" })
     resetStore()
 
     expect(listRuns()).toStrictEqual([])
-    expect(getToggles()).toStrictEqual({ runsDelayMs: 0, runsErrorStatus: null })
+    expect(getToggles()).toStrictEqual({ runsDelayMs: 0, runsErrorCode: null })
   })
 
   it("advances a waiting run to working on the first poll", () => {
@@ -73,8 +73,8 @@ describe("mock store", () => {
 
   it("merges toggles and keeps the untouched value", () => {
     setToggles({ runsDelayMs: 250 })
-    const merged = setToggles({ runsErrorStatus: 500 })
+    const merged = setToggles({ runsErrorCode: "INTERNAL" })
 
-    expect(merged).toStrictEqual({ runsDelayMs: 250, runsErrorStatus: 500 })
+    expect(merged).toStrictEqual({ runsDelayMs: 250, runsErrorCode: "INTERNAL" })
   })
 })

@@ -5,15 +5,16 @@ import type { RestRequestConfig } from "mock-config-server"
 import {
   badRequestBody,
   conflictBody,
-  internalBody,
   notFoundBody,
-  parseTogglesInput,
+  toggleErrorBody,
+  toggleErrorStatus,
   wireError,
   wireHealth,
   wireIdentity,
   wireRun,
   wireRuns,
 } from "./fixtures"
+import { parseTogglesInput } from "./toggles"
 import { createRun, getToggles, listRuns, pollRun, resetStore, setToggles } from "./store"
 
 const decodeCreateRunInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
@@ -60,15 +61,15 @@ const LIST_RUNS: RestRequestConfig = {
           }
         },
         response: (data, { setStatusCode }) => {
-          const errorStatus = getToggles().runsErrorStatus
+          const errorCode = getToggles().runsErrorCode
 
-          if (errorStatus === null) {
+          if (errorCode === null) {
             return data
           }
 
-          setStatusCode(errorStatus)
+          setStatusCode(toggleErrorStatus(errorCode))
 
-          return wireError(internalBody())
+          return wireError(toggleErrorBody(errorCode))
         },
       },
       data: () => wireRuns(listRuns()),

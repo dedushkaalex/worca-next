@@ -63,14 +63,21 @@ devDependency) на `http://127.0.0.1:5176`; Vite получает
   specs при этом не меняются.
 - Mock-only control surface (не входит в продуктовый контракт):
   `POST /api/__mock/reset` — очистить состояние и toggles;
-  `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorStatus? }` для
-  loading/error состояний. Сбрасывается в `test.beforeEach`.
+  `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorCode? }` для
+  loading/error состояний. `runsErrorCode` — стабильный `ApiErrorCode` из
+  контракта; HTTP-статус выводится через `API_ERROR_STATUS_BY_CODE`, тело — тот
+  же `ApiErrorEnvelope` (пара code↔status проверяется contract guard'ом).
+  Сбрасывается в `test.beforeEach`.
 - Ошибки контракта воспроизводятся явно: `404` (неизвестный run), `409`
   (`prompt: "conflict"`), `400` (нет `prompt`/невалидное тело), `500` через
   toggle; тела — `ApiErrorEnvelope`.
 - Mock-код живёт вне `src` (`apps/web/mock/`, `apps/web/mock-server.config.ts`)
   и **не попадает в прод-бандл**: `src` не импортирует mock (lint
   `no-restricted-imports`), mock-сервер стартует только dev/e2e-скриптом.
+- Mock API — **один процесс с общим state/toggle-набором**, поэтому Playwright
+  всегда идёт `workers: 1`; Vite `webServer` не переиспользуется
+  (`reuseExistingServer: false`), иначе `VITE_API_BASE_URL` не применится к
+  чужому dev-серверу.
 - Новый endpoint: сначала контракт в `packages/contracts`, затем builder +
   route + запись в `mock-contract.test.ts`, затем e2e.
 
@@ -96,7 +103,10 @@ pnpm e2e:web
 1. Dev: `VITE_API_BASE_URL=http://127.0.0.1:3000/api pnpm dev:web` (мок-сервер
    не нужен).
 2. E2E: `E2E_TARGET=real E2E_API_BASE_URL=http://127.0.0.1:3000/api pnpm e2e:web`.
-   Playwright в этом режиме не стартует mock-сервер; mock-only сценарии
+   Одна база `E2E_API_BASE_URL` (fallback — mock API) уходит и в
+   `VITE_API_BASE_URL`, и в контрактные запросы e2e-хелперов; control-запросы
+   `/api/__mock/*` остаются на mock-origin. Playwright в этом режиме не
+   стартует mock-сервер; mock-only сценарии
    (loading/error toggles, `409`, lifecycle до `done`) помечены `test.skip` с
    причиной. Проводка switch-over реализована, но полная приёмка real-режима
    ждёт T3.2 (GET runs на main) и T5 (engine-driven progress): контрактные

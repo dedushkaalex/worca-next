@@ -1,5 +1,6 @@
 import {
   API_ERROR_CODES,
+  API_ERROR_STATUS_BY_CODE,
   ApiErrorEnvelope,
   HealthSchema,
   InstanceIdSchema,
@@ -75,6 +76,20 @@ export const badRequestBody = (message: string): ApiErrorBody =>
 export const internalBody = (): ApiErrorBody =>
   errorBody(API_ERROR_CODES.internal, "internal error")
 
+/** One envelope body per stable error code (status comes from the contract map). */
+const ERROR_BODY_BY_CODE: Readonly<Record<ApiErrorCode, () => ApiErrorBody>> = {
+  [API_ERROR_CODES.badRequest]: () => badRequestBody("mock toggle"),
+  [API_ERROR_CODES.forbidden]: () => errorBody(API_ERROR_CODES.forbidden, "forbidden"),
+  [API_ERROR_CODES.notFound]: () => errorBody(API_ERROR_CODES.notFound, "not found"),
+  [API_ERROR_CODES.conflict]: () => conflictBody(),
+  [API_ERROR_CODES.internal]: () => internalBody(),
+}
+
+export const toggleErrorBody = (code: ApiErrorCode): ApiErrorBody => ERROR_BODY_BY_CODE[code]()
+
+/** The contract's code→status pairing, for the mock toggle response. */
+export const toggleErrorStatus = (code: ApiErrorCode): number => API_ERROR_STATUS_BY_CODE[code]
+
 /** Wire payloads: every route below returns one of these encoders, so the
  *  contract test can decode exactly what the server sends. */
 export const wireRun = (run: RunDto) => encodeRun(run)
@@ -82,30 +97,3 @@ export const wireRuns = (runs: ReadonlyArray<RunDto>) => encodeRuns(runs)
 export const wireHealth = () => encodeHealth(MOCK_HEALTH)
 export const wireIdentity = () => encodeIdentity(MOCK_IDENTITY)
 export const wireError = (body: ApiErrorBody) => encodeError(body)
-
-/** The mock-only control surface, kept outside the API contract on purpose. */
-export type MockToggles = {
-  /** Artificial delay in ms applied to `GET /api/runs` (loading state). */
-  readonly runsDelayMs: number
-  /** When set, `GET /api/runs` answers with this HTTP status (error state). */
-  readonly runsErrorStatus: number | null
-}
-
-export const INITIAL_TOGGLES: MockToggles = { runsDelayMs: 0, runsErrorStatus: null }
-
-/** Wire schema of the mock-only control body (`POST /api/__mock/toggles`). */
-const MockTogglesInputSchema = Schema.Struct({
-  runsDelayMs: Schema.optional(Schema.Finite),
-  runsErrorStatus: Schema.optional(Schema.Union([Schema.Finite, Schema.Null])),
-})
-
-const decodeTogglesInput = Schema.decodeUnknownSync(Schema.toCodecJson(MockTogglesInputSchema))
-
-export const parseTogglesInput = (body: unknown): Partial<MockToggles> => {
-  const parsed = decodeTogglesInput(body)
-
-  return {
-    ...(parsed.runsDelayMs === undefined ? {} : { runsDelayMs: parsed.runsDelayMs }),
-    ...(parsed.runsErrorStatus === undefined ? {} : { runsErrorStatus: parsed.runsErrorStatus }),
-  }
-}
