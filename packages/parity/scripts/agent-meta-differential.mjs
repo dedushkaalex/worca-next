@@ -78,6 +78,8 @@ const cases = [
   ["bad runner", meta({ runnerType: "boss" })],
   ["verifier no verdict", meta({ runnerType: "verifier" })],
   ["verifier verdict", meta({ runnerType: "verifier", verdict: { filename: "v.md" } })],
+  ["verifier bad verdict", meta({ runnerType: "verifier", verdict: "v.md" })],
+  ["verifier bad basename", meta({ runnerType: "verifier", verdict: { filename: "../v.md" } })],
   ["verdict bad basename", meta({ verdict: { filename: "../v.md" } })],
   ["clarifier no json", meta({ runnerType: "clarifier" })],
   ["clarifier json", meta({ runnerType: "clarifier", outputs: [out({ id: "s", type: "json" })] })],
