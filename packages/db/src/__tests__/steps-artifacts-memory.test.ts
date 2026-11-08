@@ -3,19 +3,18 @@ import { Effect, Layer } from "effect"
 import { ArtifactsRepository } from "../artifacts-repository.ts"
 import { UniqueViolationError } from "../rows.ts"
 import { StepsRepository } from "../steps-repository.ts"
-import { artifactDraft, at, runId, stepDraft } from "./steps-artifacts-fixtures.ts"
+import {
+  artifactDraft,
+  at,
+  executionIdsOf,
+  runId,
+  stepDraft,
+  storageRefsOf,
+} from "./steps-artifacts-fixtures.ts"
 
 /** The in-memory layers mirror the SQL ordering/uniqueness contracts without a
  *  database (HTTP/CLI tests and T5.2 use them). */
 const MemoryLayer = Layer.mergeAll(StepsRepository.layerMemory, ArtifactsRepository.layerMemory)
-
-const executionIdsOf = (
-  steps: ReadonlyArray<{ readonly nodeExecutionId: string }>,
-): ReadonlyArray<string> => steps.map((step) => step.nodeExecutionId)
-
-const storageRefsOf = (
-  artifacts: ReadonlyArray<{ readonly storageRef: string }>,
-): ReadonlyArray<string> => artifacts.map((artifact) => artifact.storageRef)
 
 layer(MemoryLayer)("steps/artifacts memory layers", (it) => {
   it.effect("steps: oldest-first ordering and (run, node execution) uniqueness", () =>

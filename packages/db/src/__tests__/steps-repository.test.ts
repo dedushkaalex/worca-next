@@ -5,6 +5,7 @@ import { ForeignKeyViolationError, UniqueViolationError } from "../rows.ts"
 import { StepsRepository } from "../steps-repository.ts"
 import {
   at,
+  executionIdsOf,
   getOrThrow,
   insertRun,
   randomStepId,
@@ -13,10 +14,6 @@ import {
   stepDraft,
   stepsArtifactsDbTestLayer,
 } from "./steps-artifacts-fixtures.ts"
-
-const executionIdsOf = (
-  steps: ReadonlyArray<{ readonly nodeExecutionId: string }>,
-): ReadonlyArray<string> => steps.map((step) => step.nodeExecutionId)
 
 const assertStepShape = (
   actual: {

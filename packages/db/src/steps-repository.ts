@@ -100,11 +100,11 @@ export class StepsRepository extends Context.Service<
     StepsRepository,
     Effect.gen(function* () {
       const store = yield* Effect.sync(() => new Map<string, PipelineStep>())
-      const executions = yield* Effect.sync(() => new Map<string, string>())
+      const executions = yield* Effect.sync(() => new Map<string, Set<string>>())
 
       const insert = (draft: StepDraft) =>
         Effect.gen(function* () {
-          const executionKey = `${draft.runId}/${draft.nodeExecutionId}`
+          const executionsOfRun = executions.get(draft.runId) ?? new Set<string>()
 
           if (store.has(draft.id)) {
             return yield* duplicateError(
@@ -113,14 +113,15 @@ export class StepsRepository extends Context.Service<
             )
           }
 
-          if (executions.has(executionKey)) {
+          if (executionsOfRun.has(draft.nodeExecutionId)) {
             return yield* duplicateError(
               "pipeline_steps_run_node_execution_key",
               `duplicate node execution ${draft.nodeExecutionId} for run ${draft.runId}`,
             )
           }
 
-          executions.set(executionKey, draft.id)
+          executionsOfRun.add(draft.nodeExecutionId)
+          executions.set(draft.runId, executionsOfRun)
 
           store.set(draft.id, {
             id: draft.id,

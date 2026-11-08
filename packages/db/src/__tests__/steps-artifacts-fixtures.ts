@@ -19,6 +19,14 @@ export const at = (iso: string): DateTime.Utc =>
 
 export const runId = (label: string): RunId => Schema.decodeSync(RunIdSchema)(label)
 
+export const executionIdsOf = (
+  steps: ReadonlyArray<{ readonly nodeExecutionId: string }>,
+): ReadonlyArray<string> => steps.map((step) => step.nodeExecutionId)
+
+export const storageRefsOf = (
+  artifacts: ReadonlyArray<{ readonly storageRef: string }>,
+): ReadonlyArray<string> => artifacts.map((artifact) => artifact.storageRef)
+
 export const getOrThrow = <A>(option: Option.Option<A>): A => {
   if (Option.isNone(option)) {
     throw new Error("expected Some")
