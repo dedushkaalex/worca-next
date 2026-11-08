@@ -2,13 +2,7 @@ import { RunIdSchema, type RunId } from "@worca-next/contracts"
 import { Run } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import {
-  columnList,
-  insertColumns,
-  mapSqlError,
-  quoteIdentifier,
-  type MappedSqlError,
-} from "./rows.ts"
+import { columnList, mapSqlError, quoteIdentifier, type MappedSqlError } from "./rows.ts"
 import { RUN_FIELDS, RUN_TIMESTAMP_FIELDS, RunRow } from "./runs-row.ts"
 
 /** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
@@ -22,8 +16,6 @@ const renderColumn = (column: string): string =>
 
 /** Both lists derive from `RUN_FIELDS`, so they cannot drift from the row schema. */
 const SELECT_COLUMNS = columnList(RUN_FIELDS, renderColumn)
-
-const INSERT_COLUMNS = insertColumns(RUN_FIELDS)
 
 /** Newest-first with `id DESC` as the stable tie-break. The id comparison is
  *  code-unit (`<`), matching the SQL `id COLLATE "C" DESC` so both
@@ -40,6 +32,49 @@ const newestFirst = (left: Run, right: Run): number => {
 
 const isoOrNull = (value: DateTime.Utc | undefined): string | null =>
   value === undefined ? null : DateTime.formatIso(value)
+
+type RunColumn = keyof typeof RUN_FIELDS
+
+const isRunColumn = (value: string): value is RunColumn => value in RUN_FIELDS
+
+/** One bound value per row-schema column; the exhaustive switch means a new
+ *  `RUN_FIELDS` entry fails typecheck until its value mapping exists, and
+ *  `sql.insert` derives INSERT columns + placeholders from the same record. */
+const valueOf = (column: RunColumn, run: Run): unknown => {
+  switch (column) {
+    case "id":
+      return run.id
+    case "prompt":
+      return run.prompt
+    case "status":
+      return run.status
+    case "created_at":
+      return DateTime.formatIso(run.createdAt)
+    case "started_at":
+      return isoOrNull(run.startedAt)
+    case "finished_at":
+      return isoOrNull(run.finishedAt)
+    case "updated_at":
+      return DateTime.formatIso(run.updatedAt)
+    default: {
+      const exhausted: never = column
+
+      return exhausted
+    }
+  }
+}
+
+const insertRecord = (run: Run): Record<string, unknown> => {
+  const record: Record<string, unknown> = {}
+
+  for (const column of Object.keys(RUN_FIELDS)) {
+    if (isRunColumn(column)) {
+      record[column] = valueOf(column, run)
+    }
+  }
+
+  return record
+}
 
 const decodeRow = (row: unknown): Run => {
   const decoded = Schema.decodeUnknownSync(RunRow)(row)
@@ -73,14 +108,10 @@ export class RunsRepository extends Context.Service<
       const sql = yield* SqlClient.SqlClient
 
       const insert = Effect.fn("RunsRepository.insert")((run: Run) =>
-        sql`
-          INSERT INTO runs (${sql.unsafe(INSERT_COLUMNS)})
-          VALUES (
-            ${run.id}, ${run.prompt}, ${run.status},
-            ${DateTime.formatIso(run.createdAt)}, ${isoOrNull(run.startedAt)},
-            ${isoOrNull(run.finishedAt)}, ${DateTime.formatIso(run.updatedAt)}
-          )
-        `.pipe(Effect.asVoid, Effect.mapError(mapSqlError)),
+        sql`INSERT INTO runs ${sql.insert(insertRecord(run))}`.pipe(
+          Effect.asVoid,
+          Effect.mapError(mapSqlError),
+        ),
       )
 
       const findById = Effect.fn("RunsRepository.findById")((id: RunId) =>

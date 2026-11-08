@@ -31,7 +31,11 @@ order is the schema's order, so a SELECT and its INSERT cannot drift:
   the timestamp set itself derives from `RUN_TIMESTAMP_FIELDS`, which is computed
   from `RUN_FIELDS` (`_at` convention), so a new timestamp column cannot be
   projected as raw driver text by accident.
-- `insertColumns(RUN_FIELDS)` is the INSERT column list from the same source.
+- `insertColumns(RUN_FIELDS)` is the explicit INSERT column list from the same
+  source. The runs repository does not need it: it builds one value per
+  `RUN_FIELDS` key through an exhaustive `valueOf` (a new column fails typecheck
+  until mapped) and lets `sql.insert(record)` derive the INSERT columns,
+  placeholders and bound values together — so columns and VALUES cannot drift.
 
 ## SQLSTATE mapping: `sqlStateOf` / `mapSqlError`
 
