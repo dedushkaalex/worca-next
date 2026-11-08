@@ -40,9 +40,9 @@ Resolution order: `--api-url <url>` → `WORCA_API_URL` → `http://127.0.0.1:43
 (the server's default `PORT`). M1 never auto-starts a server. Both `--api-url URL`
 and `--api-url=URL` are accepted; trailing slashes are normalized.
 
-- An invalid explicit URL is a **usage error (exit 2) before any request**. The
-  base must be an absolute `http(s)` URL **without credentials, query or
-  fragment** (all three are rejected, and credentials, query and fragment are all
+- An invalid explicit URL — `--api-url` **or a non-empty `WORCA_API_URL`** — is a
+  **usage error (exit 2) before any request**. The base must be an absolute
+  `http(s)` URL **without credentials, query or fragment** (all three are rejected, and credentials, query and fragment are all
   redacted before any value is echoed in an error message):
   `worca: --api-url must be an absolute http(s) URL without credentials, query or fragment, got "…"`.
 - A missing/unreachable/timed-out server is a hard error (exit 1) with the frozen
@@ -78,7 +78,7 @@ payloads (frozen rule §2.4):
 |---|---|---|
 | 0 | success (`version`, `help`, a successful read) | implemented |
 | 1 | runtime failure / unreachable or timed-out server / non-2xx / contract mismatch | implemented |
-| 2 | usage error (unknown flag, invalid `--api-url`, no command, unimplemented command) | implemented |
+| 2 | usage error (unknown flag, invalid `--api-url` **or `WORCA_API_URL`**, no command, unimplemented command) | implemented |
 | 3 | parked run — reserved for `worca run` (T4.3) | declared only; no skeleton command can produce it |
 | 130 | SIGINT (Ctrl-C) | the Node runtime maps SIGINT to an interrupt → 130 |
 | 143 | SIGTERM (supervisor stop) | the CLI installs its own SIGTERM handler that exits 143 (the runtime would otherwise map it to 130, contradicting the frozen table); the `bin/worca.mjs` launcher forwards SIGTERM/SIGINT to the TypeScript child, so this also holds for the installed bin (covered by a child-process test) |
@@ -97,7 +97,7 @@ entry point).
 `Command.runWith` with a **mocked `HttpClient`** (no network, no server): version
 text/JSON consistency, help (root and per-command), JSON shapes and
 single-document output, default/flag/env URL resolution and precedence,
-trailing-slash normalization, empty `WORCA_API_URL`, `--flag=value`,
+trailing-slash normalization, empty `WORCA_API_URL`, malformed `WORCA_API_URL` → exit 2 before any request, `--flag=value`,
 unreachable / timeout / invalid-URL-before-request / credential redaction /
 unknown-flag / no-command / stub-command / non-2xx / contract failures, stdout
 emptiness on JSON usage errors, and the frozen exit-code table.

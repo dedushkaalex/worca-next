@@ -50,33 +50,36 @@ const getJson = <S extends Schema.Constraint>({
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
 
-    const response = yield* Effect.timeoutOrElse(
-      client.get(endpointUrl(apiUrl, path)).pipe(Effect.mapError(() => unreachable(apiUrl))),
-      {
-        duration: Duration.millis(timeoutMillis),
-        orElse: () => Effect.fail(unreachable(apiUrl)),
-      },
-    )
+    const attempt = Effect.gen(function* () {
+      const response = yield* client
+        .get(endpointUrl(apiUrl, path))
+        .pipe(Effect.mapError(() => unreachable(apiUrl)))
 
-    if (!isOk(response.status)) {
-      return yield* new ServerResponseError({
-        apiUrl,
-        path,
-        status: response.status,
-        message: `server at ${apiUrl} returned HTTP ${response.status} for ${path}`,
-      })
-    }
+      if (!isOk(response.status)) {
+        return yield* new ServerResponseError({
+          apiUrl,
+          path,
+          status: response.status,
+          message: `server at ${apiUrl} returned HTTP ${response.status} for ${path}`,
+        })
+      }
 
-    return yield* HttpIncomingMessage.schemaBodyJson(schema)(response).pipe(
-      Effect.mapError(
-        (error) =>
-          new ContractViolationError({
-            apiUrl,
-            path,
-            message: `unexpected response body from ${endpointUrl(apiUrl, path)}: ${error.message}`,
-          }),
-      ),
-    )
+      return yield* HttpIncomingMessage.schemaBodyJson(schema)(response).pipe(
+        Effect.mapError(
+          (error) =>
+            new ContractViolationError({
+              apiUrl,
+              path,
+              message: `unexpected response body from ${endpointUrl(apiUrl, path)}: ${error.message}`,
+            }),
+        ),
+      )
+    })
+
+    return yield* Effect.timeoutOrElse(attempt, {
+      duration: Duration.millis(timeoutMillis),
+      orElse: () => Effect.fail(unreachable(apiUrl)),
+    })
   })
 
 /** `GET /api/health` — the DTO is `HealthSchema`; `--json` prints it unchanged. */

@@ -15,6 +15,7 @@ interface SilentServer {
   readonly port: number
   /** Resolves once the CLI child has connected, i.e. it is past startup. */
   readonly connected: Deferred.Deferred<void>
+  readonly close: () => void
 }
 
 /** A TCP server that accepts the connection and never answers: the CLI waits on
@@ -43,10 +44,17 @@ const openSilentServer: Effect.Effect<SilentServer, never, Scope.Scope> = Effect
       return yield* Effect.die("no ephemeral port")
     }
 
-    return { port: address.port, connected }
+    return {
+      port: address.port,
+      connected,
+      close: () => {
+        server.close()
+      },
+    }
   }),
   (server) =>
     Effect.sync(() => {
+      server.close()
       Deferred.doneUnsafe(server.connected, Effect.void)
     }),
 )
