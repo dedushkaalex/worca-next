@@ -69,12 +69,6 @@ const probeApp = () =>
     ),
   )
 
-const postRaw = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-  body: string,
-): Effect.Effect<Response> => postJson(handler, path, body)
-
 const bodyOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   Effect.map(
     Effect.promise(() => response.text()),
@@ -125,7 +119,7 @@ layer(TestLayer)("worca-next API", (test) => {
   test.effect("answers an undecodable body with a 400 envelope", () =>
     Effect.gen(function* () {
       const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
-      const response = yield* postRaw(app.handler, "/api/runs", "{not json")
+      const response = yield* postJson(app.handler, "/api/runs", "{not json")
 
       yield* expectEnvelope(response, 400, {
         error: "invalid request",

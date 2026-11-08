@@ -63,7 +63,7 @@ Live-обновления: WebSocket-канал с событиями run/progre
 каталог событий — открытый пункт (нужен запуск старого сервера).
 
 Ошибки: единая форма `{ error, message?, code? }` с HTTP-кодами 400/403/404/
-409/500. `error` — короткая человеческая фраза, `message` — необязательная
+409/422/500. `error` — короткая человеческая фраза, `message` — необязательная
 деталь, `code` — стабильный машинный код из `API_ERROR_CODES` (`BAD_REQUEST`,
 `FORBIDDEN`, `NOT_FOUND`, `CONFLICT`, `UNPROCESSABLE`, `INTERNAL`); непойманный дефект → 500
 `{ "error": "internal error", "code": "INTERNAL" }` без внутреннего текста.

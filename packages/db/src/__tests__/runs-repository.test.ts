@@ -231,6 +231,14 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       assert.isTrue(yield* repository.update(cancelled, expected))
       // The stored state changed, so the same expected state is stale.
       assert.isFalse(yield* repository.update(cancelled, expected))
+      // Status matches here but updated_at does not, so the time predicate is
+      // exercised on its own.
+      assert.isFalse(
+        yield* repository.update(cancelled, {
+          status: created.status,
+          updatedAt: at("2032-01-01T00:02:00.000Z"),
+        }),
+      )
 
       const found = Option.getOrThrow(yield* repository.findById(created.id))
 
