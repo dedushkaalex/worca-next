@@ -230,6 +230,12 @@ describe("request id validation", () => {
     expect(isValidRequestId("has space")).toBe(false)
     expect(isValidRequestId("has/slash")).toBe(false)
     expect(isValidRequestId("line\nbreak")).toBe(false)
+    // Character-class edges: only [A-Za-z0-9._:-] is accepted, so a charset edit
+    // that widened/escaped the class would fail here (not just in docs).
+    for (const rejected of ["abc]def12", "abc[def12", "abc^def12", "abc*def12", "abc\\def12"]) {
+      expect(isValidRequestId(rejected)).toBe(false)
+    }
+    expect(isValidRequestId("abc-def_12.3:4")).toBe(true)
   })
 
   it("rejects padded ids instead of silently trimming them", () => {
