@@ -3,8 +3,7 @@
 Four endpoints over the run lifecycle (`docs/domain/run-lifecycle.md`), all under
 the T3.1 foundation (request id, structured logging, one error envelope) and the
 T1.8 error contract in `@worca-next/contracts`. Wire shapes live in
-`packages/contracts/src/run.ts` (`RunDtoSchema`, `CreateRunInputSchema`,
-`RunListQuerySchema`); the domain `Run` is mapped to the DTO at the server edge,
+`packages/contracts/src/run.ts` (`RunDtoSchema`, `CreateRunInputSchema`); the domain `Run` is mapped to the DTO at the server edge,
 never published directly.
 
 ## `POST /api/runs` — create
@@ -66,8 +65,12 @@ It returns the **updated run**, not an empty acknowledgement:
 - **200** `RunDto` with `status: "cancelled"`; `finishedAt` is set only for a run
   that had already started (a never-started `waiting` run gets no bookend), and
   `updatedAt` advances to the cancel instant.
-- **409 CONFLICT** when the transition is illegal — terminal runs cannot be
-  cancelled again: `{ "error": "conflict", "message": "run '<id>' cannot cancel from status '<status>'", "code": "CONFLICT" }`.
+- **409 CONFLICT** for two distinct cases, same code, readable from `message`:
+  - illegal transition — terminal runs cannot be cancelled again:
+    `{ "error": "conflict", "message": "run '<id>' cannot cancel from status '<status>'", "code": "CONFLICT" }`;
+  - lost compare-and-set (another writer changed the run first):
+    `{ "error": "conflict", "message": "run '<id>' changed while the request was applied — retry", "code": "CONFLICT" }` —
+    re-read the run and decide from its fresh state.
 - **404 NOT_FOUND** when the id does not exist.
 
 The cancel instant comes from the server clock; the client sends no body.

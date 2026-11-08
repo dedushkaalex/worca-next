@@ -1,4 +1,4 @@
-import { RunIdSchema, type RunId } from "@worca-next/contracts"
+import { RunIdSchema, type RunId, type RunStatus } from "@worca-next/contracts"
 import { Run } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
@@ -93,12 +93,14 @@ export class RunsRepository extends Context.Service<
     readonly findById: (id: RunId) => Effect.Effect<Option.Option<Run>, MappedSqlError>
     readonly list: Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
     /** Compare-and-set persist of a transitioned run: the row must still carry
-     *  `expectedUpdatedAt`, otherwise nothing is written and `false` is returned
-     *  (a concurrent writer won). The id is the WHERE key, so it is excluded
-     *  from the SET list. */
+     *  the observed status AND `updatedAt`, otherwise nothing is written and
+     *  `false` is returned (a concurrent writer won). `updatedAt` alone is not a
+     *  version — the lifecycle allows two transitions in the same millisecond,
+     *  which would leave `updated_at` unchanged. The id is the WHERE key, so it
+     *  is excluded from the SET list. */
     readonly update: (
       run: Run,
-      expectedUpdatedAt: DateTime.Utc,
+      expected: { readonly status: RunStatus; readonly updatedAt: DateTime.Utc },
     ) => Effect.Effect<boolean, MappedSqlError>
   }
 >()("worca-next/db/RunsRepository") {
@@ -134,9 +136,11 @@ export class RunsRepository extends Context.Service<
         )
 
       const update = Effect.fn("RunsRepository.update")(
-        (run: Run, expectedUpdatedAt: DateTime.Utc) =>
+        (run: Run, expected: { readonly status: RunStatus; readonly updatedAt: DateTime.Utc }) =>
           sql`UPDATE runs SET ${sql.update(insertRecord(run), ["id"])}
-              WHERE id = ${run.id} AND updated_at = ${DateTime.formatIso(expectedUpdatedAt)}
+              WHERE id = ${run.id}
+                AND status = ${expected.status}
+                AND updated_at = ${DateTime.formatIso(expected.updatedAt)}
               RETURNING id`.pipe(
             Effect.mapError(mapSqlError),
             Effect.map((rows) => rows.length === 1),
@@ -157,14 +161,15 @@ export class RunsRepository extends Context.Service<
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
         list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
-        update: (run, expectedUpdatedAt) =>
+        update: (run, expected) =>
           Effect.sync(() => {
             const current = store.get(run.id)
 
             if (
               current === undefined ||
+              current.status !== expected.status ||
               DateTime.toEpochMillis(current.updatedAt) !==
-                DateTime.toEpochMillis(expectedUpdatedAt)
+                DateTime.toEpochMillis(expected.updatedAt)
             ) {
               return false
             }

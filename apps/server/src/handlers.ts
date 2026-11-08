@@ -1,5 +1,5 @@
 import type { ApiErrorBodyWithCode, RunDto } from "@worca-next/contracts"
-import { RunsRepository, type MappedSqlError } from "@worca-next/db"
+import { RunsRepository } from "@worca-next/db"
 import type { Run } from "@worca-next/domain"
 import { Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
@@ -26,19 +26,6 @@ const toRunDto = (run: Run): RunDto => ({
   ...(run.startedAt === undefined ? {} : { startedAt: run.startedAt }),
   ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
 })
-
-const sqlDefect = (error: MappedSqlError): Effect.Effect<never> =>
-  Effect.logError(error).pipe(Effect.flatMap(() => Effect.die(error)))
-
-/** Every storage failure is a defect (500), never a client-shaped envelope. */
-const sqlDefectTags = {
-  CheckViolationError: sqlDefect,
-  ConnectionFailureError: sqlDefect,
-  ForeignKeyViolationError: sqlDefect,
-  NotNullViolationError: sqlDefect,
-  UnexpectedSqlError: sqlDefect,
-  UniqueViolationError: sqlDefect,
-} as const
 
 /** The one failure response helper: logs exactly one `http.error`, then fails
  *  with the status-annotated envelope body. */
@@ -77,20 +64,15 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.catchTag("RunMockUnsupported", () =>
             reject(unprocessable("mock runs are not supported yet")),
           ),
-          Effect.catchTags(sqlDefectTags),
           Effect.map(toRunDto),
         ),
       getById: ({ params }) =>
         withRepository(getRun(params.id)).pipe(
           Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
-          Effect.catchTags(sqlDefectTags),
           Effect.map(toRunDto),
         ),
       list: () =>
-        withRepository(listRuns).pipe(
-          Effect.catchTags(sqlDefectTags),
-          Effect.map((runs) => runs.map((run) => toRunDto(run))),
-        ),
+        withRepository(listRuns).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
       cancel: ({ params }) =>
         withRepository(cancelRun(params.id)).pipe(
           Effect.catchTags({
@@ -106,7 +88,6 @@ export const RunsHandlers = HttpApiBuilder.group(
                 }),
               ),
           }),
-          Effect.catchTags(sqlDefectTags),
           Effect.map(toRunDto),
         ),
     })

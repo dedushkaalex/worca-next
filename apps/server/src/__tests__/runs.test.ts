@@ -5,15 +5,16 @@ import {
   RunStatusSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { RunsRepository, UnexpectedSqlError } from "@worca-next/db"
 import { Run, newRun, transitionRun } from "@worca-next/domain"
 import { cancelRun } from "../application/runs.ts"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Schema } from "effect"
+import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
 import { staleRunWrite, toApiError, toTransitionError } from "../api/errors.ts"
+import { storage } from "../application/storage-defects.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -229,7 +230,7 @@ layer(TestLayer)("runs endpoints", (test) => {
 
       const started = yield* transitionRun(run, "start", t1)
 
-      yield* repository.update(started, run.updatedAt)
+      yield* repository.update(started, { status: run.status, updatedAt: run.updatedAt })
 
       const cancelled = yield* cancelRun(run.id)
 
@@ -282,9 +283,13 @@ layer(TestLayer)("runs endpoints", (test) => {
 
       yield* repository.insert(run)
 
-      assert.isTrue(yield* repository.update(cancelled, run.updatedAt))
+      assert.isTrue(
+        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
+      )
       // The same expected version is now stale: a second writer loses.
-      assert.isFalse(yield* repository.update(cancelled, run.updatedAt))
+      assert.isFalse(
+        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
+      )
 
       // A run id that was never stored is also a failed compare-and-set.
       const orphan = new Run({
@@ -295,12 +300,22 @@ layer(TestLayer)("runs endpoints", (test) => {
         updatedAt: run.updatedAt,
       })
 
-      assert.isFalse(yield* repository.update(orphan, run.updatedAt))
+      assert.isFalse(
+        yield* repository.update(orphan, { status: orphan.status, updatedAt: run.updatedAt }),
+      )
     }),
   )
 })
 
 describe("runs error mapping", () => {
+  it("maps storage failures to defects (500 path)", () => {
+    const storageEffect = storage(Effect.fail(new UnexpectedSqlError({ message: "boom" })))
+    const exit = Effect.runSyncExit(storageEffect)
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
+  })
+
   const id = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
 
   it("maps a forbidden transition and a stale write to 409 bodies", () => {
