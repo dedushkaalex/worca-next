@@ -1,9 +1,7 @@
 // Canonical issue comparator for the graph differential (T1.13, issue #7).
 //
-// The harness compares two sinks per fixture row: baseline errors/warnings vs
-// our port's. A row carries either the legacy implicit expectation (the code set
-// the baseline reports for the implemented codes) or an OPTIONAL `expected`
-// block that freezes the exact issues:
+// A fixture row freezes either the legacy implicit expectation (the code set the
+// baseline reports for the implemented codes) or an OPTIONAL `expected` block:
 //
 //   row      = [name, template, portOverrides?, expected?]
 //   expected = { errors?: ExpectedIssue[], warnings?: ExpectedIssue[] }
@@ -11,11 +9,17 @@
 //                     incomplete?, sessionId? }
 //
 // An omitted sink means "no issues in that sink". Message mode compares the
-// documented fields only — order-insensitively (canonical sort) and ignoring
-// transport-only fields such as our internal `level` — and requires BOTH the
-// baseline (restricted to IMPLEMENTED codes) and our port to match the frozen
-// block, so a drift of the old oracle itself is reported too. Without an
-// `expected` block the legacy deduplicated code-set comparison is unchanged.
+// documented fields only — order-insensitively, `wireIds` as a SET (it is an
+// identity list, duplicate occurrences collapse), our internal `level` ignored —
+// and requires BOTH the baseline (restricted to IMPLEMENTED codes) and our port
+// to match the frozen block, so a drift of the old oracle itself is reported.
+// `incomplete` is boolean: absent and `false` normalize the same (the payload
+// means "work to do", not an identity). Without an `expected` block the legacy
+// deduplicated code-set comparison is unchanged.
+//
+// The comparator's own contract self-test lives in
+// graph-differential-compare.selftest.mjs (run with `pnpm parity:graph
+// --self-test`); see PARITY_HARNESS.md §7.1.
 
 /** The issue fields the message contract compares; everything else is ignored. */
 const COMPARED_FIELDS = [
@@ -28,6 +32,8 @@ const COMPARED_FIELDS = [
   "incomplete",
   "sessionId",
 ]
+/** How many issues one failure line shows before "+N more". */
+const SHOWN_PER_FAILURE = 3
 
 /** @typedef {{ code: string, message: string, nodeId?: unknown, wireId?: unknown, portId?: unknown, wireIds?: unknown, incomplete?: unknown, sessionId?: unknown, level?: unknown }} RawIssue */
 /** One issue reduced to the compared fields; absent payloads normalize to null.
@@ -62,7 +68,8 @@ export const normalizeIssues = (issues) =>
       return left < right ? -1 : left > right ? 1 : 0
     })
 
-const codeSet = (issues) =>
+/** Deduplicated, sorted issue codes. @param {readonly RawIssue[] | undefined} issues */
+export const codeSet = (issues) =>
   [...new Set((Array.isArray(issues) ? issues : []).map((issue) => issue?.code))]
     .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     .map((code) => `${code}`)
@@ -73,227 +80,113 @@ const codeSet = (issues) =>
 const implementedIssues = (issues, implemented) =>
   (Array.isArray(issues) ? issues : []).filter((issue) => implemented.has(issue?.code))
 
+/** One issue as a compact line: nulls and `incomplete: false` are omitted. */
+const describeIssue = (issue) =>
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(issue).filter(([, value]) => {
+        if (value === null || value === false) {
+          return false
+        }
+
+        return !(Array.isArray(value) && value.length === 0)
+      }),
+    ),
+  )
+
+const multiset = (issues) => {
+  const counts = new Map()
+
+  for (const issue of normalizeIssues(issues)) {
+    const key = JSON.stringify(issue)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+
+  return counts
+}
+
+/** Issues in `left` whose multiplicity exceeds `right`, in canonical order. */
+const surplus = (left, right) => {
+  const keys = []
+
+  for (const [key, count] of left) {
+    const remaining = count - (right.get(key) ?? 0)
+
+    for (let at = 0; at < remaining; at += 1) {
+      keys.push(key)
+    }
+  }
+
+  return keys.toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
+}
+
+const summarise = (keys) =>
+  `${keys
+    .slice(0, SHOWN_PER_FAILURE)
+    .map((key) => describeIssue(JSON.parse(key)))
+    .join(
+      ", ",
+    )}${keys.length > SHOWN_PER_FAILURE ? ` (+${keys.length - SHOWN_PER_FAILURE} more)` : ""}`
+
+/** Concise per-issue diff: what the actual list is missing or has extra. */
+const diffIssues = (expected, actual) => {
+  const want = multiset(expected)
+  const got = multiset(actual)
+  const failures = []
+
+  const missing = surplus(want, got)
+  const extra = surplus(got, want)
+
+  if (missing.length > 0) {
+    failures.push(`missing ${summarise(missing)}`)
+  }
+
+  if (extra.length > 0) {
+    failures.push(`extra ${summarise(extra)}`)
+  }
+
+  return failures
+}
+
 const compareSink = (input) => {
   const { sink, expected, baseline, ours, implemented } = input
 
   if (expected === undefined) {
-    // Legacy contract: the implemented-code set the baseline reports, compared
-    // with every code our port reports (unimplemented baseline codes stay out).
-    const baselineCodes = codeSet(implementedIssues(baseline[sink], implemented))
-    const oursCodes = codeSet(ours[sink])
+    const want = codeSet(implementedIssues(baseline[sink], implemented))
+    const got = codeSet(ours[sink])
 
-    return {
-      ok: JSON.stringify(baselineCodes) === JSON.stringify(oursCodes),
-      failures: [],
-      baselineCodes,
-      oursCodes,
-    }
+    return JSON.stringify(want) === JSON.stringify(got)
+      ? { ok: true, failures: [] }
+      : {
+          ok: false,
+          failures: [`codes: baseline ${JSON.stringify(want)} ours ${JSON.stringify(got)}`],
+        }
   }
 
   const frozen = normalizeIssues(expected[sink] ?? [])
-  const actualBaseline = normalizeIssues(implementedIssues(baseline[sink], implemented))
-  const actualOurs = normalizeIssues(ours[sink])
-  const failures = []
+  const drift = diffIssues(frozen, implementedIssues(baseline[sink], implemented)).map(
+    (failure) => `baseline ${sink}: ${failure}`,
+  )
+  const mismatch = diffIssues(frozen, ours[sink]).map((failure) => `ours ${sink}: ${failure}`)
+  const failures = [...drift, ...mismatch]
 
-  if (JSON.stringify(frozen) !== JSON.stringify(actualBaseline)) {
-    failures.push(
-      `${sink}: baseline drifted from the frozen expected — expected ${JSON.stringify(frozen)} baseline ${JSON.stringify(actualBaseline)}`,
-    )
-  }
-
-  if (JSON.stringify(frozen) !== JSON.stringify(actualOurs)) {
-    failures.push(
-      `${sink}: ours mismatches the frozen expected — expected ${JSON.stringify(frozen)} ours ${JSON.stringify(actualOurs)}`,
-    )
-  }
-
-  return {
-    ok: failures.length === 0,
-    failures,
-    baselineCodes: codeSet(baseline[sink]),
-    oursCodes: codeSet(ours[sink]),
-  }
+  return { ok: failures.length === 0, failures }
 }
 
 /**
  * Compare one row's two sinks. `expected === undefined` keeps the legacy
  * code-set contract; a present block compares codes + exact messages + payloads.
+ * @param {{ expected: unknown, baseline: { errors: readonly RawIssue[], warnings: readonly RawIssue[] }, ours: { errors: readonly RawIssue[], warnings: readonly RawIssue[] }, implemented: ReadonlySet<string> }} input
+ * @returns {{ mode: "codes" | "messages", ok: boolean, failures: string[] }}
  */
 export const compareRow = (input) => {
   const { expected, baseline, ours, implemented } = input
-
-  if (expected === undefined) {
-    const errors = compareSink({ sink: "errors", expected, baseline, ours, implemented })
-    const warnings = compareSink({ sink: "warnings", expected, baseline, ours, implemented })
-
-    return {
-      mode: "codes",
-      ok: errors.ok && warnings.ok,
-      failures: [],
-      baselineCodes: { errors: errors.baselineCodes, warnings: warnings.baselineCodes },
-      oursCodes: { errors: errors.oursCodes, warnings: warnings.oursCodes },
-    }
-  }
-
   const errors = compareSink({ sink: "errors", expected, baseline, ours, implemented })
   const warnings = compareSink({ sink: "warnings", expected, baseline, ours, implemented })
 
   return {
-    mode: "messages",
+    mode: expected === undefined ? "codes" : "messages",
     ok: errors.ok && warnings.ok,
     failures: [...errors.failures, ...warnings.failures],
-    baselineCodes: { errors: errors.baselineCodes, warnings: warnings.baselineCodes },
-    oursCodes: { errors: errors.oursCodes, warnings: warnings.oursCodes },
-  }
-}
-
-// ── Self-test: the comparator is a gate, so its own contract is testable. ──
-const caseOf = (name, ok) => ({ name, ok })
-/** Runs one row through the comparator; returns the pass boolean itself. */
-const row = (expected, baselineIssues, oursIssues) =>
-  compareRow({
-    expected,
-    baseline: { errors: baselineIssues, warnings: [] },
-    ours: { errors: oursIssues, warnings: [] },
-    implemented: new Set(["V3", "V8"]),
-  }).ok
-const issue = (extra = {}) => ({
-  code: "V3",
-  message: "agent node 'n_agent' must declare a key",
-  nodeId: "n_agent",
-  ...extra,
-})
-const wire = { code: "V8", message: "wire 'w1' type mismatch: json -> md", wireId: "w1" }
-/** Runs the comparator over explicit two-sink inputs. */
-const sinkRow = (expected, baseline, ours) =>
-  compareRow({ expected, baseline, ours, implemented: new Set(["V3", "V8"]) }).ok
-
-/** The comparator contract cases (module-level so the runner stays small). */
-const SELF_TEST_CASES = [
-  caseOf(
-    "absent expected keeps the code-set contract",
-    row(undefined, [issue()], [{ ...issue(), message: "renamed" }]),
-  ),
-  caseOf("absent expected still fails on a code difference", !row(undefined, [issue()], [])),
-  caseOf(
-    "absent expected ignores unimplemented baseline codes",
-    row(undefined, [issue({ code: "V99" })], []),
-  ),
-  caseOf(
-    "absent expected fails on an extra ours code",
-    !row(undefined, [], [issue({ code: "V99" })]),
-  ),
-  caseOf("identical expected passes", row({ errors: [issue()] }, [issue()], [issue()])),
-  caseOf(
-    "order-insensitive issue lists pass",
-    row({ errors: [issue(), wire] }, [wire, issue()], [issue(), wire]),
-  ),
-  caseOf(
-    "a changed message fails",
-    !row({ errors: [issue()] }, [issue()], [{ ...issue(), message: "renamed" }]),
-  ),
-  caseOf(
-    "a missing nodeId fails",
-    !row({ errors: [issue()] }, [issue()], [{ ...issue(), nodeId: undefined }]),
-  ),
-  caseOf("a missing issue fails", !row({ errors: [issue()] }, [issue()], [])),
-  caseOf(
-    "an extra issue fails",
-    !row({ errors: [issue()] }, [issue()], [issue(), issue({ nodeId: "n_other" })]),
-  ),
-  caseOf(
-    "incomplete payload is compared",
-    !row(
-      { errors: [issue({ incomplete: true })] },
-      [issue({ incomplete: true })],
-      [issue({ incomplete: false })],
-    ),
-  ),
-  caseOf(
-    "wireIds compare as a set",
-    row(
-      { errors: [issue({ wireIds: ["w2", "w1"] })] },
-      [issue({ wireIds: ["w1", "w2"] })],
-      [issue({ wireIds: ["w1", "w2"] })],
-    ),
-  ),
-  caseOf(
-    "different wireIds fail",
-    !row(
-      { errors: [issue({ wireIds: ["w1"] })] },
-      [issue({ wireIds: ["w2"] })],
-      [issue({ wireIds: ["w2"] })],
-    ),
-  ),
-  caseOf(
-    "an issue in the wrong sink fails",
-    !row({ errors: [issue()], warnings: [] }, [issue()], []),
-  ),
-  caseOf(
-    "baseline drift from the frozen expected fails",
-    !row({ errors: [issue()] }, [{ ...issue(), message: "old" }], [issue()]),
-  ),
-  caseOf(
-    "transport-only fields are ignored",
-    row({ errors: [issue()] }, [issue({ level: "E" })], [issue({ level: "E" })]),
-  ),
-  caseOf(
-    "sessionId payload is compared",
-    !row(
-      { errors: [issue({ sessionId: "s_aaaaaaa1" })] },
-      [issue({ sessionId: "s_aaaaaaa1" })],
-      [issue({ sessionId: null })],
-    ),
-  ),
-  caseOf(
-    "duplicate issues are significant on both sides",
-    row({ errors: [issue(), issue()] }, [issue(), issue()], [issue(), issue()]),
-  ),
-  caseOf(
-    "a duplicate-only frequency difference fails",
-    !row({ errors: [issue()] }, [issue(), issue()], [issue(), issue()]),
-  ),
-  caseOf(
-    "wireIds duplicate occurrences collapse to a set",
-    row(
-      { errors: [issue({ wireIds: ["w1", "w1", "w2"] })] },
-      [issue({ wireIds: ["w1", "w2"] })],
-      [issue({ wireIds: ["w1", "w2"] })],
-    ),
-  ),
-  caseOf(
-    "a warnings message mismatch fails",
-    !sinkRow(
-      { warnings: [issue()] },
-      { errors: [], warnings: [issue()] },
-      { errors: [], warnings: [{ ...issue(), message: "renamed" }] },
-    ),
-  ),
-  caseOf(
-    "warnings drift from the frozen expected fails",
-    !sinkRow(
-      { warnings: [issue()] },
-      { errors: [], warnings: [{ ...issue(), message: "old" }] },
-      { errors: [], warnings: [issue()] },
-    ),
-  ),
-  caseOf(
-    "warnings in the right sink pass",
-    sinkRow(
-      { warnings: [issue()] },
-      { errors: [], warnings: [issue()] },
-      { errors: [], warnings: [issue()] },
-    ),
-  ),
-]
-
-/** Runs the comparator contract cases; returns { total, passed, failures }. */
-export const runSelfTest = () => {
-  const failures = SELF_TEST_CASES.filter((entry) => entry.ok !== true)
-
-  return {
-    total: SELF_TEST_CASES.length,
-    passed: SELF_TEST_CASES.length - failures.length,
-    failures,
   }
 }

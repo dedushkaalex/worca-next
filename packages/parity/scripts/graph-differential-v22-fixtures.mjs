@@ -2,7 +2,7 @@
 // 300-line scripts cap) and converted to the T1.13 optional `expected` block:
 // every row freezes the exact V22 issues (code+message+nodeId) so message drift
 // in `script-config-rules.ts` fails the differential. Row contract:
-// [name, template, portOverrides?, expected?] — see PARITY_HARNESS.md §7.
+// [name, template, portOverrides?, expected?] — see PARITY_HARNESS.md §7.1.
 import { fx, out, port, ports, scriptNode, valid, wire } from "./graph-differential-fixtures.mjs"
 
 const V22_OUTPUTS = [out("report", "json"), out("done", "void")]

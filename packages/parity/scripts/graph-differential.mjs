@@ -10,7 +10,7 @@
 // A row is [name, template, portOverrides?, expected?]. Without `expected` the
 // runner keeps the legacy deduplicated code-set comparison; with it, the row
 // freezes exact issues per sink (code+message+payloads) — see
-// graph-differential-compare.mjs and PARITY_HARNESS.md §7.
+// graph-differential-compare.mjs and PARITY_HARNESS.md §7.1.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -20,7 +20,8 @@ import {
   IMPLEMENTED,
   fixtures as baseFixtures,
 } from "./graph-differential-fixtures.mjs"
-import { compareRow, runSelfTest } from "./graph-differential-compare.mjs"
+import { codeSet, compareRow } from "./graph-differential-compare.mjs"
+import { runSelfTest } from "./graph-differential-compare.selftest.mjs"
 import { roleReviewProviderFixtures } from "./graph-differential-role-review-fixtures.mjs"
 import { scriptFixtures } from "./graph-differential-script-fixtures.mjs"
 import { sessionFixtures } from "./graph-differential-session-fixtures.mjs"
@@ -66,8 +67,6 @@ const baselinePortsFor = (overrides) =>
     Object.entries({ ...BASE_PORTS, ...overrides }).map(([id, s]) => [id, baselineSpec(s)]),
   )
 
-const codeSet = (issues) =>
-  [...new Set(issues.map((i) => i.code))].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 const onlyImplemented = (codes) => codes.filter((code) => IMPLEMENTED.has(code))
 
 /** V14–V24/V31 mix errors and warnings, so the two sinks are compared

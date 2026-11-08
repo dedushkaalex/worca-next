@@ -150,7 +150,10 @@ graph пишет отчёт в `docs/modernization/graph-differential.json`, scr
   incomplete?, sessionId? }`. Сравниваются код, точный `message`, payload-поля
   (`nodeId`/`wireId`/`portId`/`wireIds`/`sessionId`) и `incomplete`; порядок
   issues не важен (каноническая сортировка), `wireIds` сравнивается как
-  множество, транспортные поля (наш внутренний `level`) игнорируются.
+  множество (это identity-список: повторные вхождения схлопываются),
+  транспортные поля (наш внутренний `level`) игнорируются. `incomplete` —
+  boolean: отсутствие и `false` нормализуются одинаково (payload значит «работа
+  ещё не сделана», а не identity), значимо только `true`.
   Отсутствующий sink означает «в этом sink ничего не ожидается».
   Строка проходит, только если **и baseline** (ограниченный `IMPLEMENTED`),
   **и** наш порт совпадают с замороженным блоком — дрейф самого оракула тоже
@@ -161,14 +164,22 @@ graph пишет отчёт в `docs/modernization/graph-differential.json`, scr
   сообщения проверяются только на строках, где он задан (перевод строк —
   постепенный).
 
-Компаратор живёт в `graph-differential-compare.mjs`; его self-test запускается
-флагом `--self-test` (не требует legacy-чекаута) и покрывает порядок, message,
-`nodeId`, `incomplete`, `wireIds`, лишний/пропавший issue, неверный sink, дрейф
-baseline, игнор транспортных полей и legacy-режим:
+Компаратор живёт в `graph-differential-compare.mjs`, его contract-self-test — в
+соседнем `graph-differential-compare.selftest.mjs` (29 кейсов: оба sink, порядок,
+точный message, `nodeId`/`portId`/отсутствующий `wireId`, `incomplete`,
+`wireIds`-множество, мультимножество дубликатов, лишний/пропавший issue, неверный
+sink, дрейф baseline, message-mode `IMPLEMENTED`-фильтр, wording failure-строк,
+игнор транспортных полей и legacy-режим). Failure-строки печатают компактный
+per-issue diff (`missing`/`extra`, до 3 issues на строку), а не полный JSON
+ожиданий. Запуск:
 
 ```sh
 pnpm parity:graph --self-test
 ```
+
+Self-test не требует legacy-чекаута, но сам graph differential требует, поэтому
+он остаётся **локальным гейтом**: `pnpm verify`/CI его не запускают (его можно
+подключить к `verify` отдельной задачей).
 
 Как proof контракта переведены: все 8 V22-строк, V15/V19 warning-строки,
 V3/V8-строки T1.11 (включая honest-mismatch с payload) и 4 V4 script-строки —

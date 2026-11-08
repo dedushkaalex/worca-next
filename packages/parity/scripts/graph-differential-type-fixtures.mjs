@@ -4,7 +4,7 @@
 // stays inside its 300-line scripts cap — the same split convention as the
 // session and role-review corpora. These rows carry the optional T1.13
 // `expected` block (exact V3/V8 issues, including the honest-mismatch message
-// payload); see PARITY_HARNESS.md §7.
+// payload); see PARITY_HARNESS.md §7.1.
 import {
   BASE_PORTS,
   agent,

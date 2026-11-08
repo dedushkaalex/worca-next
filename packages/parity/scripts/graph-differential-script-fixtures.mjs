@@ -2,7 +2,7 @@
 // the python `runtimeMissing` gate. Kept out of the base corpus (at the
 // 300-line scripts cap); imports the shared builders. These rows carry the
 // optional T1.13 `expected` block (exact V4 messages + the `incomplete`
-// payload); see PARITY_HARNESS.md §7.
+// payload); see PARITY_HARNESS.md §7.1.
 import { BASE_PORTS, fx, out, scriptNode, valid } from "./graph-differential-fixtures.mjs"
 
 const withScript = () => ({ ...valid, nodes: [...valid.nodes, scriptNode] })

@@ -2,7 +2,7 @@
 // that name a provider instead of declaring roles. Kept out of the session
 // corpus so each fixture module stays inside the 300-line scripts cap.
 // Rows may carry the optional T1.13 `expected` block; absent keeps the legacy
-// code-set comparison — see PARITY_HARNESS.md §7.
+// code-set comparison — see PARITY_HARNESS.md §7.1.
 import { fx, withAgent } from "./graph-differential-fixtures.mjs"
 
 const roleReviewProviderFixtures = [

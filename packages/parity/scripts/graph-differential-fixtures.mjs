@@ -1,7 +1,7 @@
 // Differential fixtures: templates and port resolutions shared by the baseline
 // validator and our port. Every row is [name, template, port overrides?,
 // expected?]; the optional `expected` block freezes the exact issues per sink
-// (see graph-differential-compare.mjs and PARITY_HARNESS.md §7) and its absence
+// (see graph-differential-compare.mjs and PARITY_HARNESS.md §7.1) and its absence
 // keeps the legacy code-set comparison. The builders exported here feed every
 // per-area corpus module.
 // Single base fixture home: append non-session rows to `fixtures`; `IMPLEMENTED`
@@ -162,7 +162,8 @@ const cleanPorts = {
   n_script: BASE_PORTS.n_script,
 }
 
-/** A fixture row: [name, template, port overrides]. */
+/** A fixture row: [name, template, port overrides?, expected?] — the optional
+ *  `expected` block freezes exact issues per sink (PARITY_HARNESS.md §7.1). */
 const fx = (name, template, portOverrides, expected) => [name, template, portOverrides, expected]
 
 /** @type {Array<[string, Record<string, unknown>, Record<string, unknown>?]>} */

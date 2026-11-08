@@ -3,7 +3,7 @@
 // the builders are imported from there, so every row is still declared once.
 // The V31 provider rows live in graph-differential-role-review-fixtures.mjs.
 // Rows may carry the optional T1.13 `expected` block (exact issues per sink);
-// absent keeps the legacy code-set comparison — see PARITY_HARNESS.md §7.
+// absent keeps the legacy code-set comparison — see PARITY_HARNESS.md §7.1.
 import {
   BLOCKING_OUT,
   BLOCKING_VERDICT,
