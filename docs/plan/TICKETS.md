@@ -547,6 +547,37 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
+**T6.3a — in review:** `/runs/new` по `docs/product/runs-experience.md` §S3 +
+`docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
+обязательным полем `What should the run do?` (`Textarea`, visible label,
+`(required)`, `spellCheck=false`, счётчик символов — лимит не выдуман, контракт
+его не задаёт), селектором движка (Mock engine выбран по умолчанию; Real engine
+disabled с объяснением «Real engines arrive with T5.2») и одной primary
+`Start run`; `Cancel` возвращает на `/runs`, а при непустом prompt сначала
+показывает inline-подтверждение `Discard this prompt?` (Keep editing/Discard).
+Submit: `POST /api/runs { prompt, mock: true }` через `modules/http.createRun`
+(ACL → client `Run`), disabled/`aria-busy` во время запроса, double-submit
+заблокирован, Cancel работает и во время запроса (поздний успех не уводит со
+страницы); успех → `navigate(replace)` на `/runs/:id`, detail-поллинг показывает
+прогресс. Ошибки остаются в форме, prompt сохраняется: `400` → inline field
+error (envelope `message`) + фокус на поле; `422` → actionable engine-ошибка;
+`500`/network → `ErrorState` `Could not start the run.` + `Nothing changed.` +
+`Try again` (повторный submit) + Details. A11y: `Field` wires `htmlFor`/
+`aria-describedby`/`aria-invalid`, один `h1`, фокус на поле, документ-title
+`New run · Runs · Worca`; `New run` CTA списка/пустого состояния/detail теперь
+ведут на реальную форму (404-заглушка удалена). Mock: `POST /api/runs`
+поддерживает `mock: true` (создаёт waiting), `mock: false` → `422
+UNPROCESSABLE` (как реальный сервер после T5.1b-1), новый mock-контрол
+`createErrorCode` для e2e-ошибки. Тесты: 131 unit/component (15 файлов) +
+**27 Playwright** (list→new→create(mock)→detail Working→Done, пустой submit,
+API error + retry). Расхождения/дрейф: design/flow A рисует форму как dialog, а
+маршрут T6.3a — страница `/runs/new` (выбран page, как в задаче и product S3);
+product S3-5 разрешает mock-селектор только при end-to-end поддержке — после
+T5.1b-1 она есть, поэтому селектор показан; components.md советует
+`spellcheck=true` для prompt, product S3-7 требует off — выбран S3-7 (safety).
+Deferred: real-engine selection (T5.2), workflow/engine/guardrails controls
+(T3.4/T5.3), attachments/advanced options, toast (T6.3).
+
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
@@ -592,7 +623,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
+| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **minimal T6.3a in review; rest deferred** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |

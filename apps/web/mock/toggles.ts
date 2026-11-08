@@ -11,12 +11,15 @@ export type MockToggles = {
   readonly runsErrorCode: ApiErrorCode | null
   /** How long a polled run stays `working` (defaults to the mock window). */
   readonly pollWindowMs: number
+  /** When set, `POST /api/runs` fails with the envelope + status of this code. */
+  readonly createErrorCode: ApiErrorCode | null
 }
 
 export const INITIAL_TOGGLES: MockToggles = {
   runsDelayMs: 0,
   runsErrorCode: null,
   pollWindowMs: MOCK_POLL_WINDOW_MS,
+  createErrorCode: null,
 }
 
 const ApiErrorCodeSchema = Schema.Literals([
@@ -31,6 +34,7 @@ const MockTogglesInputSchema = Schema.Struct({
   runsDelayMs: Schema.optional(Schema.Finite),
   runsErrorCode: Schema.optional(Schema.Union([ApiErrorCodeSchema, Schema.Null])),
   pollWindowMs: Schema.optional(Schema.Finite),
+  createErrorCode: Schema.optional(Schema.Union([ApiErrorCodeSchema, Schema.Null])),
 })
 
 const decodeTogglesInput = Schema.decodeUnknownSync(Schema.toCodecJson(MockTogglesInputSchema))
@@ -43,5 +47,6 @@ export const parseTogglesInput = (body: unknown): Partial<MockToggles> => {
     ...(parsed.runsDelayMs === undefined ? {} : { runsDelayMs: parsed.runsDelayMs }),
     ...(parsed.runsErrorCode === undefined ? {} : { runsErrorCode: parsed.runsErrorCode }),
     ...(parsed.pollWindowMs === undefined ? {} : { pollWindowMs: parsed.pollWindowMs }),
+    ...(parsed.createErrorCode === undefined ? {} : { createErrorCode: parsed.createErrorCode }),
   }
 }

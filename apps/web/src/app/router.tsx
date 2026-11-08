@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
 import { NotFoundPage } from "@/pages/not-found/NotFoundPage"
+import { NewRunPage } from "@/pages/runs/NewRunPage"
 import { RunDetailPage } from "@/pages/runs/RunDetailPage"
 import { RunsPage } from "@/pages/runs/RunsPage"
 import { AppErrorPage } from "./AppErrorPage"
@@ -21,7 +22,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to={ROUTES.runs} replace /> },
           { path: ROUTES.runs, element: <RunsPage /> },
-          { path: ROUTES.newRun, element: <NotFoundPage /> },
+          { path: ROUTES.newRun, element: <NewRunPage /> },
           { path: ROUTES.runDetail, element: <RunDetailPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
