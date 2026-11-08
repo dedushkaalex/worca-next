@@ -4,9 +4,11 @@ import {
   MAX_PORTS_PER_SIDE,
   OUTPUT_WHEN,
   PORT_ID_RE,
+  SCRIPT_OUTPUT_STORES,
   SCRIPT_PORT_TYPES,
   type ScriptInputPort,
   type ScriptOutputPort,
+  type ScriptOutputStore,
   type ScriptPortType,
 } from "@worca-next/contracts"
 import { readExtraFiles } from "./script-meta-facts.ts"
@@ -18,9 +20,8 @@ import { isObject } from "./types.ts"
  *  `expands`. The readers collect errors; they never throw. */
 
 type OutputWhen = (typeof OUTPUT_WHEN)[number]
-type OutputStore = "run" | "project"
 
-const STORE_VALUES: readonly string[] = Object.freeze(["run", "project"])
+const STORE_VALUES: readonly string[] = SCRIPT_OUTPUT_STORES
 const WHEN_VALUES: readonly string[] = OUTPUT_WHEN
 const FILENAME_TOKEN_SET: ReadonlySet<string> = new Set(FILENAME_TOKENS)
 
@@ -32,7 +33,7 @@ const isScriptPortType = (value: unknown): value is ScriptPortType =>
 const isOutputWhen = (value: unknown): value is OutputWhen =>
   typeof value === "string" && WHEN_VALUES.includes(value)
 
-const isOutputStore = (value: unknown): value is OutputStore =>
+const isOutputStore = (value: unknown): value is ScriptOutputStore =>
   typeof value === "string" && STORE_VALUES.includes(value)
 
 interface PortHead {
@@ -267,7 +268,7 @@ const outputArtifactFields = (
   input: ArtifactInput,
 ): {
   readonly filename?: string
-  readonly store?: OutputStore
+  readonly store?: ScriptOutputStore
   readonly artifactKind: string
 } => {
   const { entry, head, err } = input

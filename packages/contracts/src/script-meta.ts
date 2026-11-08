@@ -71,6 +71,10 @@ export const MIN_TIMEOUT_MS = 1000
  *  fires after ONE millisecond, so the cap stays far below that. */
 export const MAX_TIMEOUT_MS = 86400000
 
+/** The stores a script output may write (same vocabulary as agent outputs). */
+export const SCRIPT_OUTPUT_STORES = AGENT_OUTPUT_STORES
+export type ScriptOutputStore = (typeof SCRIPT_OUTPUT_STORES)[number]
+
 /** Sort key a sidecar that omits `order` gets (shared agent default). */
 export const DEFAULT_ORDER = AGENT_DEFAULT_ORDER
 /** Attribution stamps (`'ui' | 'cli' | 'ask:<threadId>'`) max length (W19). */
@@ -210,6 +214,12 @@ export type ScriptOutputPort = Schema.Schema.Type<typeof ScriptOutputPortSchema>
 
 const ExitCodeSchema = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 255 })))
 
+/** The normalizer clamps to [MIN_TIMEOUT_MS, MAX_TIMEOUT_MS]; the store contract
+ *  carries the same bounds (a timer delay above 2^31-1 ms fires after ~1 ms). */
+const TimeoutMsSchema = Schema.Int.pipe(
+  Schema.check(Schema.isBetween({ minimum: MIN_TIMEOUT_MS, maximum: MAX_TIMEOUT_MS })),
+)
+
 const ScriptVerdictFields = Schema.Struct({ filename: Schema.String })
 
 const ScriptExitCodesFields = Schema.Struct({
@@ -290,7 +300,7 @@ const ScriptMetaFields = Schema.Struct({
   runtime: Schema.NullOr(Schema.Literals(SCRIPT_RUNTIMES)),
   file: Schema.NullOr(PlatformValueSchema),
   command: Schema.NullOr(PlatformValueSchema),
-  timeoutMs: Schema.Int,
+  timeoutMs: TimeoutMsSchema,
   params: ScriptParamsSchema,
   portSummary: Schema.String,
   exitCodes: Schema.optional(ScriptExitCodesSchema),
