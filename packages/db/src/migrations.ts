@@ -72,4 +72,35 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     yield* sql`CREATE INDEX IF NOT EXISTS runs_status_created_at_idx ON runs (status, created_at)`
     yield* sql`CREATE INDEX IF NOT EXISTS runs_created_at_idx ON runs (created_at)`
   }),
+  "0004_create_projects": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // The persisted project entity from docs/domain/project-policy.md. The id is
+    // a UUID (the contract's ProjectId is UUID-shaped) and the canonical
+    // `workspace_path` is the identity anchor: one folder is one project, so it
+    // gets the UNIQUE constraint (the legacy registry keyed rows by the path).
+    // `name` is a display label, not an identity: name uniqueness (the legacy
+    // API's case-insensitive guard) is a product decision for T3.3, not a DB
+    // constraint. No CHECKs for name/path length or shape: the domain policy
+    // (`newProject`) is the authority, the same boundary split as `runs.prompt`.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS projects (
+        id UUID PRIMARY KEY,
+        name TEXT NOT NULL,
+        workspace_path TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT projects_workspace_path_key UNIQUE (workspace_path)
+      )
+    `
+
+    // The list contract is newest-first with an id tie-break
+    // (`ORDER BY created_at DESC, id::text COLLATE "C" DESC`): the composite
+    // index serves the created_at DESC prefix, the id tie-break is a small sort
+    // within equal timestamps (the plain id btree key cannot serve the text
+    // expression), and the PK/unique indexes serve point lookups. The table is
+    // new and small (migrations run at startup), so a plain CREATE INDEX is
+    // enough — no CONCURRENTLY (see the note on 0003).
+    yield* sql`CREATE INDEX IF NOT EXISTS projects_created_at_id_idx ON projects (created_at, id)`
+  }),
 }
