@@ -51,7 +51,7 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 | `1` | failure or rejection: run `failed` or `cancelled`; API/network/server error; `show` got `404`; `graph validate` found errors (the workflow is rejected); no server reachable | the operation failed, or the artefact was checked and refused |
 | `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
 | `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
-| `130` | SIGINT escalated (second Ctrl-C while cancelling, or cancel could not be delivered) | interrupted by the person |
+| `130` | SIGINT escalated: a second Ctrl-C while cancelling, **or** the cancel request could not be delivered (the run may still be live) | interrupted by the person; run state unknown — check `worca runs show` |
 | `143` | SIGTERM (supervisor stop); a cancel was attempted before exiting | stopped by a supervisor |
 
 M1 mapping detail: because M1 has no pause/resume/answer endpoints, `3` is reachable only
@@ -170,6 +170,10 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   terminal status; then exit `1` (the run is `cancelled`).
 - If a second Ctrl-C arrives while cancelling: exit `130` immediately; the cancel request
   may still land server-side (report it as "cancel requested, outcome unknown").
+- If the cancel request itself fails (network/server error): print
+  `worca: cancel could not be delivered — the run may still be live` and exit `130`
+  (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
+  web cancel action).
 - SIGTERM: same cancel attempt, exit `143`.
 - **Divergence from legacy** (`1st Ctrl-C = pause, 2nd = stop`): M1 has no pause endpoint.
   Recorded for the parity corpus (T4.6) and revisited with G5/G-CLI-9.
@@ -196,7 +200,8 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
 - [ ] **AC-RUN-6** Given network failure on create, then the message says the outcome is
   unknown and no retry is attempted (request count stays 1), exit `1`.
 - [ ] **AC-RUN-7** Given Ctrl-C during a live run, then one cancel request is issued, the
-  final status is reported, and exit is `1` (or `130` on a second Ctrl-C).
+  final status is reported, and exit is `1`; a second Ctrl-C, or a cancel request that
+  cannot be delivered, exits `130` with the "outcome unknown" message.
 - [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
   status.
 
@@ -235,9 +240,14 @@ colour is applied after padding so alignment is stable without colour.
 
 ### 4.3 `--json` output
 
-The array from `GET /api/runs`, passed through unchanged as one JSON document:
-`[{"id","prompt","status","createdAt","updatedAt",...}, ...]`, newest-first, optional
-bookends omitted. Empty → `[]`, exit `0`.
+Without `--status`: the array from `GET /api/runs`, passed through unchanged as one JSON
+document — `[{"id","prompt","status","createdAt","updatedAt",...}, ...]`, newest-first,
+optional bookends omitted. Empty → `[]`, exit `0`.
+
+With `--status <s>`: the same array **filtered client-side** by exact status, preserving
+the API's order and element shape (a subset, never a re-sort or a re-shape). The
+deep-equality guarantee of AC-LIST-2 applies to the unfiltered case; the filtered case is
+covered by AC-LIST-3 and AC-LIST-8.
 
 ### 4.4 Acceptance criteria
 
@@ -249,12 +259,15 @@ bookends omitted. Empty → `[]`, exit `0`.
   status matching is case-insensitive; exit `0` even when the result is empty.
 - [ ] **AC-LIST-4** Given an invalid `--status`, exit `2` and a message listing the nine
   valid statuses; no request is made.
-- [ ] **AC-LIST-5** Given `--project`, exit `2` and a message naming the missing ticket
-  (no silent ignore).
+- [ ] **AC-LIST-5** Given `--project` **or** `--tag`, exit `2` and a message naming the
+  missing ticket (no silent ignore).
 - [ ] **AC-LIST-6** Given a server error, stdout is empty (in `--json`), stderr has one
   line, exit `1`.
 - [ ] **AC-LIST-7** The human `ID` column is the full id: passing the printed value to
   `worca runs show` returns the same run (the triage journey in §7 must work as written).
+- [ ] **AC-LIST-8** Given `--status <s> --json`, stdout is exactly the API array filtered
+  to that status, in the API's order, with elements unchanged; empty result → `[]`, exit
+  `0`; the same run set as the human-mode filter.
 
 ## 5. `worca runs show <id>` — inspect one run
 
@@ -281,7 +294,8 @@ not implemented.
   prompt   <full prompt, wrapped, indented>
 ```
 
-Only fields present in the `RunDto` are printed; absent bookends are omitted. No
+All lines come from `RunDto` (`createdAt`, `startedAt?`, `finishedAt?`, `updatedAt`); only
+fields present are printed and absent bookends are omitted. No
 `project`, `engine`, `cost`, `branch`, `result`, `title` lines in M1 (they are not in the
 contract): printing `—` for them would imply data the product does not have.
 
@@ -427,6 +441,9 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
 | G-CLI-13 | no CLI cancel (`worca stop`) in M1 | M1 cancel is the web action (`/runs/:id`); `worca stop` lands with the rest of T4.2 after M1 | T4.2 |
 
+G-CLI-1 and G-CLI-2 (server lifecycle) currently have **no dedicated Wave 5 ticket**: they
+are candidates for the same follow-up docs PR that inserts the seven proposed tickets.
+
 **Frozen decisions (Lead, 2026-11-08):**
 
 - **D-CLI-1** Unknown run id in `show` → **exit `1`** (data miss); usage/flag errors → `2`.
@@ -446,7 +463,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | AC-RUN-1, AC-RUN-2 | `CreateRunInput`, `RunDto` | `POST /api/runs`, `GET /api/runs/:id` | T4.3, T3.2 |
 | AC-RUN-3, AC-RUN-9 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
 | AC-RUN-4, AC-RUN-5, AC-RUN-6, AC-RUN-7, AC-RUN-8 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
-| AC-LIST-1…AC-LIST-6 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
+| AC-LIST-1…AC-LIST-8 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
 | AC-SHOW-1…AC-SHOW-5 | `RunDto`, `404` envelope | `GET /api/runs/:id` | T4.2, T3.2 |
 | AC-VAL-1…AC-VAL-7 | `GraphTemplate`, `ValidationResult`, `Issue` | `validateGraph` (in-process; no endpoint) | T4.7 |
 

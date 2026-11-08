@@ -149,8 +149,9 @@ seven M1 proposals).
 Format follows `docs/plan/TICKETS.md` (Scope / Acceptance criteria / Evidence / Deps /
 write scope). IDs are proposals for the Lead/architect to approve; they are **not** added
 to TICKETS.md yet because several open tickets currently edit that file (write-scope
-collision). `T3.10` (pause/resume/answer) is named only as a post-M1 follow-up in Wave 5 —
-it is **not** one of the seven proposals below. `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
+collision). **The seven proposals are exactly:** T3.8, T3.9, T4.7, T6.2a, T6.2b, T6.3a,
+T6.8. `T3.10` (pause/resume/answer) is named only as a post-M1 follow-up in Wave 5 — it is
+**not** one of the seven. `T6.2a/b` and `T6.3a` are splits of the existing T6.2/T6.3 rows and should
 replace them (or be linked as sub-rows) on approval.
 
 ### T3.8 — Runs list query contract (`status`, `limit`, `cursor`)
