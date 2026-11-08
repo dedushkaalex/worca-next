@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
-import { createRun, getRun, IS_REAL_API, resetMock, setMockToggles } from "./helpers"
+import { MOCK_POLL_WINDOW_MS } from "../network"
+import { createRun, getRun, getRuns, IS_REAL_API, resetMock, setMockToggles } from "./helpers"
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request)
@@ -74,10 +75,10 @@ test("create → in-progress → done is visible through the runs list", async (
   await page.reload()
   await expect(page.getByText("Working")).toBeVisible()
 
-  await page.waitForTimeout(3200)
+  await page.waitForTimeout(MOCK_POLL_WINDOW_MS + 200)
 
-  const done = await getRun(request, run.id)
-  expect(done.status).toBe("done")
+  const done = await getRuns(request)
+  expect(done[0]?.status).toBe("done")
 
   await page.reload()
   await expect(page.getByText("Done")).toBeVisible()

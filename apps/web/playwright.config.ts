@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
-import { MOCK_API_BASE_URL, MOCK_API_ORIGIN, MOCK_WEB_ORIGIN } from "./mock/constants"
+import { MOCK_API_BASE_URL, MOCK_API_ORIGIN, WEB_DEV_ORIGIN } from "./network"
 
 const IS_CI = process.env["CI"] === "true"
 
@@ -14,7 +14,7 @@ const REAL_API_BASE_URL = process.env["E2E_API_BASE_URL"] ?? "http://127.0.0.1:3
  *  `VITE_API_BASE_URL`. No mock code is imported by the app source. */
 const viteServer = {
   command: "pnpm exec vite",
-  url: MOCK_WEB_ORIGIN,
+  url: WEB_DEV_ORIGIN,
   reuseExistingServer: !IS_CI,
   timeout: 120_000,
   env: { VITE_API_BASE_URL: IS_REAL_API ? REAL_API_BASE_URL : MOCK_API_BASE_URL },
@@ -34,7 +34,7 @@ export default defineConfig({
   reporter: IS_CI ? "github" : "list",
   ...(IS_CI ? { retries: 2, workers: 1 } : {}),
   use: {
-    baseURL: MOCK_WEB_ORIGIN,
+    baseURL: WEB_DEV_ORIGIN,
     trace: "on-first-retry",
     headless: true,
   },

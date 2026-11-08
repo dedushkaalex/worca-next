@@ -1,5 +1,5 @@
 import type { FlatMockServerConfig } from "mock-config-server"
-import { MOCK_PORT, MOCK_WEB_ORIGIN } from "./mock/constants"
+import { MOCK_PORT, WEB_DEV_ORIGIN } from "./network"
 import { MOCK_REST_CONFIGS } from "./mock/routes"
 
 /** Dev/e2e mock API. Serves only contract-backed responses; the two
@@ -11,7 +11,7 @@ const mockServerConfig: FlatMockServerConfig = [
     port: MOCK_PORT,
     baseUrl: "/",
     cors: {
-      origin: [MOCK_WEB_ORIGIN, "http://localhost:5175"],
+      origin: [WEB_DEV_ORIGIN],
       methods: ["GET", "POST", "OPTIONS"],
     },
   },

@@ -2,11 +2,10 @@ import { expect, test } from "@playwright/test"
 import {
   MOCK_API_BASE_URL,
   MOCK_CONTROL_RESET,
-  MOCK_CONTROL_TOGGLES,
   MOCK_INSTANCE_ID,
   MOCK_SERVICE,
   MOCK_VERSION,
-} from "../mock/constants"
+} from "../network"
 import { IS_REAL_API, resetMock, setMockToggles } from "./helpers"
 
 /** The HTTP surface of the mock server (also the contract the real backend
@@ -70,7 +69,7 @@ test("creating a run without a prompt answers 400", async ({ request }) => {
   expect(await response.json()).toMatchObject({ error: "invalid request", code: "BAD_REQUEST" })
 })
 
-test("delay and error toggles drive the loading and error states", async ({ request }) => {
+test("the error toggle drives the error state and reset restores it", async ({ request }) => {
   test.skip(IS_REAL_API, "control surface is mock-only")
 
   await setMockToggles(request, { runsErrorStatus: 500 })
@@ -83,7 +82,6 @@ test("delay and error toggles drive the loading and error states", async ({ requ
   const clean = await request.get(`${MOCK_API_BASE_URL}/runs`)
   expect(clean.status()).toBe(200)
   expect(await clean.json()).toStrictEqual([])
-  expect(MOCK_CONTROL_TOGGLES).toContain("/api/__mock/toggles")
 })
 
 test("cancel/events endpoints are explicit gaps (not implemented yet)", async ({ request }) => {

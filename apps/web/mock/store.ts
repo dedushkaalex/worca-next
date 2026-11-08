@@ -1,6 +1,6 @@
 import { DateTime } from "effect"
 import type { RunDto, RunStatus } from "@worca-next/contracts"
-import { MOCK_POLL_WINDOW_MS } from "./constants"
+import { MOCK_POLL_WINDOW_MS } from "../network"
 import { INITIAL_TOGGLES, buildRunDto } from "./fixtures"
 import type { MockToggles } from "./fixtures"
 
@@ -30,12 +30,21 @@ export const setToggles = (next: Partial<MockToggles>): MockToggles => {
   return state.toggles
 }
 
-/** The mock API keeps `createdAt` ascending so the newest run is first. */
-export const listRuns = (): ReadonlyArray<StoredRun> =>
-  [...state.runs.values()].toSorted(
+/** The mock API keeps `createdAt` ascending so the newest run is first.
+ *  A list read also advances started runs through the polling window, so a
+ *  list-only poller observes `working → done` just like the detail route. */
+export const listRuns = (): ReadonlyArray<StoredRun> => {
+  for (const run of state.runs.values()) {
+    if (run.status === "working") {
+      pollRun(run.id)
+    }
+  }
+
+  return [...state.runs.values()].toSorted(
     (first, second) =>
       DateTime.toEpochMillis(second.createdAt) - DateTime.toEpochMillis(first.createdAt),
   )
+}
 
 export const runById = (id: string): StoredRun | undefined => state.runs.get(id)
 

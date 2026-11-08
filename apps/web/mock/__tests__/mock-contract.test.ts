@@ -3,6 +3,7 @@ import {
   ApiErrorEnvelope,
   HealthSchema,
   InstanceIdentitySchema,
+  RUN_STATUSES,
   RunDtoSchema,
 } from "@worca-next/contracts"
 import type { RunDto } from "@worca-next/contracts"
@@ -93,8 +94,8 @@ describe("mock API payloads satisfy @worca-next/contracts", () => {
     ])
   })
 
-  it("keeps the run statuses aligned with the contract union", () => {
-    for (const status of ["waiting", "starting", "working", "needs-you", "done"] as const) {
+  it("keeps every contract run status expressible in the fixture", () => {
+    for (const status of RUN_STATUSES) {
       const decoded = decodeRun(wireRun(runFixture(status)))
 
       expect(decoded.status).toBe(status)

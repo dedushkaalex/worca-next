@@ -17,7 +17,7 @@ import type {
   RunStatus,
 } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
-import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "./constants"
+import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "../network"
 
 const decodeRunId = Schema.decodeSync(RunIdSchema)
 const decodeInstanceId = Schema.decodeSync(InstanceIdSchema)

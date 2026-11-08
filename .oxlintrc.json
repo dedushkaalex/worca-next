@@ -658,7 +658,8 @@
         "typescript/no-unsafe-assignment": "off",
         "typescript/no-unsafe-return": "off",
         "typescript/no-unsafe-argument": "off",
-        "no-restricted-imports": "off"
+        "no-restricted-imports": "off",
+        "import/no-relative-parent-imports": "off"
       }
     }
   ]

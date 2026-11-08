@@ -48,13 +48,19 @@ devDependency) на `http://127.0.0.1:5176`; Vite получает
   `InstanceIdentity`, `ApiErrorEnvelope`); никаких «удобных» лишних полей.
 - Payload'ы строятся типизированными builder'ами из `@worca-next/contracts`
   (`apps/web/mock/fixtures.ts`) и кодируются каноническим JSON-codec'ом.
-- `apps/web/mock/__tests__/mock-contract.test.ts` декодирует каждый
-  отправляемый payload теми же схемами, что и клиент; изменение контракта
-  ломает тест раньше, чем e2e-фикстуру.
-- Состояние stateful: `POST /api/runs` → `GET /api/runs` → `GET /api/runs/:id`;
-  первый poll переводит `waiting → working`, poll после 3 s — `working → done`
-  (окно `MOCK_POLL_WINDOW_MS` в `apps/web/mock/constants.ts`), список отражает
-  переходы.
+- `apps/web/mock/__tests__/mock-contract.test.ts` декодирует payload'ы
+  контрактных endpoint'ов (`RunDto`, список, `Health`, `InstanceIdentity`,
+  `ApiErrorEnvelope`) теми же схемами, что и клиент; изменение контракта ломает
+  тест раньше, чем e2e-фикстуру. Mock-only control-body (`/api/__mock/*`) —
+  инструментальные, не контрактные; клиент `ApiErrorEnvelope` пока не декодирует
+  (structured failures — follow-up, см. FRONTEND_STANDARD §17), тела ошибок
+  проверяются contract-тестом и e2e.
+- Состояние stateful: `POST /api/runs` → `GET /api/runs` → `GET /api/runs/:id`.
+  Первый poll детали переводит `waiting → working` (аналог запуска движком),
+  poll детали или списка после 3 s — `working → done` (окно
+  `MOCK_POLL_WINDOW_MS` в `apps/web/network.ts`). UI сам пока не поллит: список
+  видит переходы через запросы; клиентский polling появится с run page (T6.2),
+  specs при этом не меняются.
 - Mock-only control surface (не входит в продуктовый контракт):
   `POST /api/__mock/reset` — очистить состояние и toggles;
   `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorStatus? }` для
@@ -92,8 +98,10 @@ pnpm e2e:web
 2. E2E: `E2E_TARGET=real E2E_API_BASE_URL=http://127.0.0.1:3000/api pnpm e2e:web`.
    Playwright в этом режиме не стартует mock-сервер; mock-only сценарии
    (loading/error toggles, `409`, lifecycle до `done`) помечены `test.skip` с
-   причиной — они снимаются, когда появится engine-driven progress (T5) и
-   сервер начнёт отдавать реальные переходы.
+   причиной. Проводка switch-over реализована, но полная приёмка real-режима
+   ждёт T3.2 (GET runs на main) и T5 (engine-driven progress): контрактные
+   сценарии (redirect/data, not-found, health/identity, 404) менять селекторы не
+   должны; lifecycle снимается со skip после engine.
 3. Контрактные проверки остаются те же: `mock-contract.test.ts` +
    серверные тесты `apps/server/src/__tests__` + Sych/CI.
 4. После переключения e2e против реального backend запускать только на

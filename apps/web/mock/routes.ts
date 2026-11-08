@@ -1,4 +1,5 @@
 import { CreateRunInputSchema } from "@worca-next/contracts"
+import type { CreateRunInput } from "@worca-next/contracts"
 import { Schema } from "effect"
 import type { RestRequestConfig } from "mock-config-server"
 import {
@@ -16,6 +17,18 @@ import {
 import { createRun, getToggles, listRuns, pollRun, resetStore, setToggles } from "./store"
 
 const decodeCreateRunInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
+
+const INVALID_CREATE_MESSAGE = "payload did not decode"
+const invalidCreatePayload = () => wireError(badRequestBody(INVALID_CREATE_MESSAGE))
+
+/** Requests are the only untrusted input on this route; the store itself is total. */
+const decodeCreateInput = (body: unknown): CreateRunInput | null => {
+  try {
+    return decodeCreateRunInput(body)
+  } catch {
+    return null
+  }
+}
 
 const runIdOf = (params: Record<string, string | undefined>): string => params["id"] ?? ""
 
@@ -102,17 +115,13 @@ const CREATE_RUN: RestRequestConfig = {
     {
       entities: { body: { prompt: { checkMode: "notExists" } } },
       settings: { status: 400 },
-      data: () => wireError(badRequestBody("payload did not decode")),
+      data: () => invalidCreatePayload(),
     },
     {
       data: (request) => {
-        try {
-          const input = decodeCreateRunInput(request.body)
+        const input = decodeCreateInput(request.body)
 
-          return wireRun(createRun(input.prompt))
-        } catch {
-          return null
-        }
+        return input === null ? null : wireRun(createRun(input.prompt))
       },
       interceptors: {
         response: (data, { setStatusCode }) => {
@@ -122,7 +131,7 @@ const CREATE_RUN: RestRequestConfig = {
 
           setStatusCode(400)
 
-          return wireError(badRequestBody("payload did not decode"))
+          return invalidCreatePayload()
         },
       },
     },

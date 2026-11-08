@@ -326,9 +326,11 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 `ApiErrorEnvelope`. Contract guard: builder'ы типизированы `@worca-next/contracts`,
 `apps/web/mock/__tests__/mock-contract.test.ts` декодирует каждый payload.
 Playwright поднимает Vite + mock API (`webServer` массив), e2e ходит через
-`VITE_API_BASE_URL` (mock-код не в бандле), 13 smoke-сценариев включают
-list states и create→in-progress→done; `E2E_TARGET=real` переключает на реальный
-backend без правок селекторов. Политика и switch-over —
+`VITE_API_BASE_URL` (mock-код не в бандле, lint-запрет + arch-фикстура),
+**13 smoke-сценариев** включают list states и create→in-progress→done (list-poll
+завершает started-run); `E2E_TARGET=real` переключает на реальный backend без
+правок селекторов (полная real-приёмка — после T3.2/T5). Unit: **30
+тестов/6 файлов** (включая store state machine). Политика и switch-over —
 `docs/standards/TESTING.md`. Явные пробелы: cancel/events/paging (нет контракта —
 нет UI). Остаток T6.2 (run page/overview/diff) — отдельная работа.
 

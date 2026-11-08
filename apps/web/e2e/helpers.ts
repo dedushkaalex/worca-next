@@ -1,11 +1,15 @@
 import type { APIRequestContext, APIResponse } from "@playwright/test"
-import { MOCK_API_BASE_URL, MOCK_CONTROL_RESET, MOCK_CONTROL_TOGGLES } from "../mock/constants"
+import type { RunDto } from "@worca-next/contracts"
+import { MOCK_API_BASE_URL, MOCK_CONTROL_RESET, MOCK_CONTROL_TOGGLES } from "../network"
 
-/** Wire shape of the run endpoints (ISO strings, as the browser receives it). */
+/** Wire shape of the run endpoints: the contract keys, with the date-time
+ *  fields in their JSON (ISO string) representation. Deriving the keys from
+ *  `RunDto` makes a contract rename a type error here. */
 export type WireRun = {
-  readonly id: string
-  readonly prompt: string
-  readonly status: string
+  readonly [
+    K in Exclude<keyof RunDto, "createdAt" | "updatedAt" | "startedAt" | "finishedAt">
+  ]: RunDto[K]
+} & {
   readonly createdAt: string
   readonly updatedAt: string
 }
@@ -93,4 +97,21 @@ export const getRun = async (request: APIRequestContext, id: string): Promise<Wi
   }
 
   return readWireRun(response)
+}
+
+/** Lists runs through the same endpoint the UI uses. */
+export const getRuns = async (request: APIRequestContext): Promise<ReadonlyArray<WireRun>> => {
+  const response = await request.get(`${MOCK_API_BASE_URL}/runs`)
+
+  if (!response.ok()) {
+    throw new Error(`get runs failed: ${response.status()}`)
+  }
+
+  const payload: unknown = await response.json()
+
+  if (!Array.isArray(payload) || !payload.every((item) => isWireRun(item))) {
+    throw new Error("response is not a runs payload")
+  }
+
+  return payload
 }

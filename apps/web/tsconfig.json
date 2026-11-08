@@ -17,7 +17,8 @@
     "vitest.setup.ts",
     "playwright.config.ts",
     "mock",
-    "mock-server.config.ts"
+    "mock-server.config.ts",
+    "network.ts"
   ],
   "exclude": ["src/**/__architecture_check__"]
 }
