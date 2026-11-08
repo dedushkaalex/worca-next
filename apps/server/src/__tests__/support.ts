@@ -1,6 +1,8 @@
-import { Effect, Logger, References } from "effect"
-import type { Layer } from "effect"
-import { HttpRouter } from "effect/http"
+import { RunsRepository } from "@worca-next/db"
+import { Effect, Layer, Logger, References } from "effect"
+import { HttpRouter, HttpServer } from "effect/http"
+import { ApiFoundationLayer } from "../server.ts"
+import { InstanceIdentityLive } from "../identity.ts"
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -50,3 +52,46 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
+
+/** The production API pipeline with the in-memory repository — the one app
+ *  every runs route test drives, so HTTP behaviour is asserted end to end. */
+export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory) =>
+  makeWebApp(
+    ApiFoundationLayer.pipe(
+      Layer.provide(repository),
+      Layer.provide(InstanceIdentityLive),
+      Layer.provide(HttpServer.layerServices),
+    ),
+  )
+
+/** The same runs app with a capture logger, for asserting `http.error` events. */
+export const runsLoggingTestApp = (
+  entries: CapturedLog[],
+  repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
+) => {
+  const loggerLayer = Logger.layer([captureLogger(entries)])
+  const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(repository),
+    Layer.provide(InstanceIdentityLive),
+    Layer.provide(HttpServer.layerServices),
+    Layer.provideMerge(loggerLayer),
+  )
+
+  return makeWebApp(appLayer, { logs: true })
+}
+
+/** POST a JSON body (raw, so an undecodable payload can be asserted). */
+export const postJson = (
+  handler: (request: Request) => Promise<Response>,
+  path: string,
+  body: unknown,
+): Effect.Effect<Response> =>
+  Effect.promise(() =>
+    handler(
+      new Request(`http://localhost${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    ),
+  )

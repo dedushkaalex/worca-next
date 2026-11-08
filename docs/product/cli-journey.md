@@ -192,6 +192,13 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   terminal status; then exit `1` (the run is `cancelled`).
 - If a second Ctrl-C arrives while cancelling: exit `130` immediately; the cancel request
   may still land server-side (report it as "cancel requested, outcome unknown").
+- The two `409 CONFLICT` bodies are distinguished by their pinned messages: the
+  illegal-transition one is `run '<id>' cannot cancel from status '<status>'`
+  (terminal — report it), while the retryable lost compare-and-set one is
+  exactly `run '<id>' changed while the request was applied — retry`
+  (re-read with `worca runs show <id>` and use its settle/status rule). Both
+  are documented in `docs/api/RUNS.md`; the exact stale wording is asserted by
+  the server test, so the CLI can match on it safely.
 - If the cancel request itself fails (network/server error): print
   `worca: cancel could not be delivered — the run may still be live` and exit `130`
   (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
