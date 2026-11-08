@@ -139,12 +139,24 @@ const failureOf = (request: EngineRequest, options: MockEngineOptions): EngineEr
 const removeRun = (
   runs: ReadonlyMap<RunId, MockRun>,
   runId: RunId,
+  run: MockRun,
 ): ReadonlyMap<RunId, MockRun> => {
+  if (runs.get(runId) !== run) {
+    return runs
+  }
+
   const next = new Map(runs)
   next.delete(runId)
 
   return next
 }
+
+const sessionInUse = (runId: RunId): EngineError =>
+  new EngineError({
+    runId,
+    reason: "protocol",
+    message: `a mock session for run '${runId}' is already running`,
+  })
 
 const startOf =
   (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
@@ -154,6 +166,12 @@ const startOf =
         const queue = yield* Queue.unbounded<EngineEvent, EngineError | Cause.Done>()
         const cancelled = yield* Deferred.make<void>()
         const run: MockRun = { queue, cancelled }
+
+        const active = yield* Ref.get(runs)
+
+        if (active.has(request.runId)) {
+          return yield* sessionInUse(request.runId)
+        }
 
         yield* Ref.update(runs, (current) => new Map(current).set(request.runId, run))
 
@@ -167,7 +185,7 @@ const startOf =
         )
 
         return Stream.fromQueue(queue).pipe(
-          Stream.ensuring(Ref.update(runs, (current) => removeRun(current, request.runId))),
+          Stream.ensuring(Ref.update(runs, (current) => removeRun(current, request.runId, run))),
         )
       }),
     )

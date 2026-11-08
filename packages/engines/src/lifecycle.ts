@@ -1,4 +1,4 @@
-import type { EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
+import type { EngineError, EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
 import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { Effect, type DateTime } from "effect"
 
@@ -32,16 +32,40 @@ export const runEventOf = (event: EngineEvent): RunEvent | undefined => {
 
 /** Apply one adapter event to a run at `at`. Telemetry events return the run
  *  unchanged; a pair outside the lifecycle table (or a stale timestamp) fails
- *  with `RunTransitionError`, so an engine cannot move a run illegally. */
+ *  with `RunTransitionError`, so an engine cannot move a run illegally.
+ *
+ *  A session that ends with the run's current terminal status is idempotent:
+ *  the runs API may already have settled the run (e.g. a person cancelled it)
+ *  and the engine's own `done`/`cancelled` must not turn that into a
+ *  transition error. A *divergent* engine outcome is still refused. */
 export const applyEngineEvent = (
   run: Run,
   event: EngineEvent,
   at: DateTime.Utc,
 ): Effect.Effect<Run, RunTransitionError> => {
+  if ("outcome" in event && event.outcome === run.status) {
+    return Effect.succeed(run)
+  }
+
   const runEvent = runEventOf(event)
 
   return runEvent === undefined ? Effect.succeed(run) : transitionRun(run, runEvent, at)
 }
+
+/** Apply an engine failure (spawn/protocol/non-zero-exit) to a run: a run that
+ *  never left `waiting` is first started (`start`) so the failure has a legal
+ *  `fail` row; every live run fails directly. A terminal run stays terminal
+ *  (`RunTransitionError`), exactly like any other post-settlement event. */
+export const applyEngineFailure = (
+  run: Run,
+  error: EngineError,
+  at: DateTime.Utc,
+): Effect.Effect<Run, RunTransitionError> =>
+  Effect.gen(function* () {
+    const started = run.status === "waiting" ? yield* transitionRun(run, "start", at) : run
+
+    return yield* transitionRun(started, "fail", at)
+  })
 
 export interface EngineEventAt {
   readonly event: EngineEvent

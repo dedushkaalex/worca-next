@@ -127,6 +127,25 @@ layer(FAILING_LAYER, { buildPerTest: true })("MockEngine scripted error", (it) =
   )
 })
 
+layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine sessions", (it) => {
+  it.effect("refuses a second live session for the same run", () =>
+    Effect.gen(function* () {
+      const adapter = yield* EngineAdapter
+      const running = yield* Effect.forkChild(Stream.runCollect(adapter.start(REQUEST)))
+
+      yield* Effect.yieldNow
+
+      const second = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
+
+      yield* adapter.abort(REQUEST.runId)
+      yield* Fiber.join(running)
+
+      assert.isTrue(isFailure(second) && second.failure instanceof EngineError)
+      assert.isTrue(isFailure(second) && second.failure.reason === "protocol")
+    }),
+  )
+})
+
 layer(RESUMABLE_LAYER, { buildPerTest: true })("MockEngine capabilities", (it) => {
   it.effect("accepts capability overrides", () =>
     Effect.gen(function* () {

@@ -54,9 +54,26 @@ cannot move a run illegally:
 
 Refusals are typed, not thrown: an out-of-table pair fails `RunTransitionError`
 (`reason: "forbidden"`), a stale timestamp fails with `reason: "timestamp"`.
+`applyEngineFailure(run, error, at)` maps a session failure
+(`spawn-failed`/`non-zero-exit`/`protocol`) onto the same table: a run that never
+left `waiting` is first started (`start`) and then failed, so the failure has a
+legal row and the bookends are set; a settled run stays settled (the refusal is
+typed like any other post-settlement event).
 Terminal immutability and the monotonic `updatedAt`/`startedAt`/`finishedAt`
 bookends come from `transitionRun` (see [run-lifecycle.md](./run-lifecycle.md)).
 the `OUTCOME_EVENTS` table in the same module states the terminal row.
+
+## Transition ownership
+
+- The **engine session** owns `waiting → starting` (its first `status` event) and
+  its own terminal `done` while it runs.
+- The **runs API** owns the person's actions (`cancel`, `pause`, `resume`,
+  `answer`) and may settle a run while a session is still winding down.
+- The fold is therefore **idempotent for the same settled outcome**: an engine
+  `done/cancelled` that meets a run already `cancelled` is a no-op, not a
+  transition error. A *divergent* engine outcome (e.g. `done/done` after the run
+  was `cancelled`) is still refused, so the two owners can never disagree about
+  the final status.
 
 ## Capabilities
 
@@ -89,7 +106,10 @@ done`. There is no spawn, no network and no `Date.now`: every wait is
 never wait in wall time: each step waits on the injected `Clock`
 (`Effect.sleep` raced with the abort signal by `Effect.timeoutOrElse`).
 `abort(runId)` ends a running session with
-`done`/`cancelled`; aborting an unknown or finished run is a no-op. A scripted
+`done`/`cancelled`; aborting an unknown or finished run is a no-op. One run has
+at most one live session: a second `start` for a `runId` that is still running
+fails with `EngineError`/`protocol` instead of silently replacing the session,
+and a finished session removes only its own registry entry. A scripted
 `error` models the no-start path: the stream fails with a typed `EngineError`
 instead of emitting events. State lives
 in a `Ref` owned by one layer build, so a layer is one engine instance.

@@ -1,10 +1,15 @@
-import { RunIdSchema, type EngineEvent, type RunEvent } from "@worca-next/contracts"
+import { EngineError, RunIdSchema, type EngineEvent, type RunEvent } from "@worca-next/contracts"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import type { DateTime } from "effect"
 import { isFailure, isSuccess, type Result } from "effect/Result"
-import { applyEngineEvent, applyEngineEvents, runEventOf } from "../lifecycle.ts"
+import {
+  applyEngineEvent,
+  applyEngineEvents,
+  applyEngineFailure,
+  runEventOf,
+} from "../lifecycle.ts"
 
 const RUN_ID = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-0000000000b2")
 const at = (iso: string): DateTime.Utc => Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
@@ -14,6 +19,9 @@ const T2 = at("2026-11-08T00:02:00.000Z")
 const T3 = at("2026-11-08T00:03:00.000Z")
 
 const waiting = (): Run => newRun("Do the work", { id: RUN_ID, now: T0 })
+const spawnFailure = (): EngineError =>
+  new EngineError({ runId: RUN_ID, reason: "spawn-failed", message: "cli not found" })
+
 const reasonOf = (result: Result<Run, RunTransitionError>): string | undefined =>
   isFailure(result) ? result.failure.reason : undefined
 
@@ -154,6 +162,76 @@ describe("applyEngineEvent", () => {
       )
 
       assert.isTrue(isSuccess(result))
+    }),
+  )
+})
+
+describe("applyEngineFailure", () => {
+  it.effect("starts a waiting run before failing it, so the failure has a legal row", () =>
+    Effect.gen(function* () {
+      const failed = yield* applyEngineFailure(waiting(), spawnFailure(), T1)
+
+      assert.strictEqual(failed.status, "failed")
+      assert.deepStrictEqual(failed.startedAt, T1)
+      assert.deepStrictEqual(failed.finishedAt, T1)
+    }),
+  )
+
+  it.effect("fails a live run directly", () =>
+    Effect.gen(function* () {
+      const live = yield* applyEngineEvents(waiting(), [
+        { event: { _tag: "status", status: "starting" }, at: T1 },
+        { event: { _tag: "status", status: "working" }, at: T2 },
+      ])
+      const failed = yield* applyEngineFailure(live, spawnFailure(), T3)
+
+      assert.strictEqual(failed.status, "failed")
+      assert.deepStrictEqual(failed.startedAt, T1)
+      assert.deepStrictEqual(failed.finishedAt, T3)
+    }),
+  )
+
+  it.effect("refuses to fail a settled run", () =>
+    Effect.gen(function* () {
+      const cancelled = yield* applyEngineEvent(
+        waiting(),
+        { _tag: "done", outcome: "cancelled" },
+        T1,
+      )
+      const result = yield* Effect.result(applyEngineFailure(cancelled, spawnFailure(), T2))
+
+      assert.strictEqual(reasonOf(result), "forbidden")
+    }),
+  )
+})
+
+describe("settled outcomes", () => {
+  it.effect("treats the engine outcome that matches the settled run as a no-op", () =>
+    Effect.gen(function* () {
+      const cancelled = yield* applyEngineEvent(
+        waiting(),
+        { _tag: "done", outcome: "cancelled" },
+        T1,
+      )
+      const again = yield* applyEngineEvent(cancelled, { _tag: "done", outcome: "cancelled" }, T2)
+
+      assert.strictEqual(again.status, "cancelled")
+      assert.deepStrictEqual(again.updatedAt, T1)
+    }),
+  )
+
+  it.effect("still refuses a divergent engine outcome after settlement", () =>
+    Effect.gen(function* () {
+      const cancelled = yield* applyEngineEvent(
+        waiting(),
+        { _tag: "done", outcome: "cancelled" },
+        T1,
+      )
+      const result = yield* Effect.result(
+        applyEngineEvent(cancelled, { _tag: "done", outcome: "done" }, T2),
+      )
+
+      assert.strictEqual(reasonOf(result), "forbidden")
     }),
   )
 })
