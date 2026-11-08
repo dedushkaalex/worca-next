@@ -17,12 +17,17 @@
     "prepare": "lefthook install",
     "lint:effect": "effect-tsgo diagnostics --project tsconfig.json --strict",
     "lint:raw": "effect-tsgo oxlint .",
-    "verify": "pnpm typecheck && pnpm lint && pnpm lint:effect && pnpm test && pnpm check:single-source",
+    "verify": "pnpm typecheck && pnpm typecheck:web && pnpm lint && pnpm lint:effect && pnpm test && pnpm test:web && pnpm check:single-source",
     "review:sych": "sh scripts/review-sych.sh",
     "check:single-source": "node scripts/check-single-source.mjs",
     "parity:graph": "node packages/parity/scripts/graph-differential.mjs",
     "parity:script-meta": "node packages/parity/scripts/script-meta-differential.mjs",
-    "parity:agent-meta": "node packages/parity/scripts/agent-meta-differential.mjs"
+    "parity:agent-meta": "node packages/parity/scripts/agent-meta-differential.mjs",
+    "dev:web": "pnpm --filter @worca-next/web dev",
+    "build:web": "pnpm --filter @worca-next/web build",
+    "typecheck:web": "pnpm --filter @worca-next/web typecheck",
+    "test:web": "pnpm --filter @worca-next/web test && pnpm --filter @worca-next/web test:architecture",
+    "e2e:web": "pnpm --filter @worca-next/web e2e"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",

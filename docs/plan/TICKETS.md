@@ -16,6 +16,21 @@
 Размеры: **S** ≤ полдня, **M** ≤ 2 дня, **L** дробить дальше. Зависимости — ID
 тикетов; `—` значит можно брать сразу.
 
+## Продуктовые документы (M1 — первый пользовательский срез)
+
+- [runs-experience.md](../product/runs-experience.md) — jobs-to-be-done, экраны Runs
+  list/detail/new, acceptance criteria, карта полей контрактов и явные gaps.
+- [cli-journey.md](../product/cli-journey.md) — `worca run`, `worca runs list|show`,
+  `worca graph validate`: флаги, вывод, коды выхода, `--json`.
+- [priorities.md](../product/priorities.md) — порядок Epic 3–6 до M1, риски, non-goals,
+  предложенные атомарные тикеты (T3.8, T3.9, T4.7, T6.2a/b, T6.3a, T6.8).
+- [definition-of-done.md](../product/definition-of-done.md) — product-DoD тикета
+  (acceptance, a11y, состояния, docs, parity).
+
+Тикет с пользовательской поверхностью закрывается по `definition-of-done.md`; его
+acceptance criteria включают применимые пункты из `runs-experience.md` /
+`cli-journey.md`.
+
 ## Epic 0 — Foundations (готово)
 
 | ID | Тикет | S | Статус |
@@ -296,15 +311,50 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 
 ## Epic 6 — UI
 
+**T6.1 — done:** PR #26 (squash `f443cf2`, final head `93a4045`); FEOD-профиль `apps/web/feod.profile.md` (слои
+`global → common → modules → pages → app`, alias `@/`, public API модулей,
+`common/{ui,config,libs}` — user-mandated override FEOD); React 19 + Vite 8 +
+TS 7 + Tailwind 4 + shadcn-примитивы; маршруты `/runs` (loading/empty/error/
+data) и 404; единственный `modules/http` с Effect-Schema-декодированием
+`@worca-next/contracts` и anti-corruption `RunDto → Run`; стандарт
+`docs/standards/FRONTEND_STANDARD.md` (arrow-only компоненты, hooks, state/ACL,
+токены, a11y, тесты); enforcement в `.oxlintrc.json` (react/jsx-a11y + FEOD
+`no-restricted-imports`, `import/no-relative-parent-imports`, запрет `fetch` вне
+`modules/http`) с fixture-доказательством `test:architecture`; root-скрипты
+`dev:web/build:web/typecheck:web/test:web/e2e:web`, CI-шаги; **17
+unit/component-тестов (4 файла) + 5 Playwright smoke, CI-джоба `web-e2e`** (44s
+на финальном head). Two-axis review + FE-advisor pass (3/3, 8 notes: 4 fixed,
+4 follow-ups); CI Sych `deepseek_flash`: `NoBlockingFindingsInScope` (coverage
+PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-гейт —
+ветка включала main `635eeb0`; main CI зелёный. Follow-up:
+`@o-feod/oxlint-structure-plugin`, type-aware rules, `@worca-next/contracts/types`,
+6 advisory LOW/INFO из финального Sych-ревью.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M |
+| T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
+
+**Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
+[`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,
+состояния, a11y; [`docs/design/tokens.json`](../design/tokens.json) +
+[`tokens.md`](../design/tokens.md) — токены (Tailwind v4 + shadcn, light/dark, WCAG AA);
+[`flows.md`](../design/flows.md) — три сценария (первый прогон, идёт, упал+retry);
+[`components.md`](../design/components.md) — контракты `common/ui`. Доки не изобретают API:
+пробелы помечены (list-пагинация, retry/cancel, причина падения, push).
+
+**Продукт-референс M1 (product spec, обязателен для T6.2–T6.5, T4.x, T3.2):**
+[`docs/product/runs-experience.md`](../product/runs-experience.md) — Runs-опыт M1
+(экраны, состояния, AC-RUN); [`docs/product/cli-journey.md`](../product/cli-journey.md) —
+CLI-джорнеи `worca run/runs/graph validate` (exit-коды, `--json`);
+[`docs/product/priorities.md`](../product/priorities.md) — приоритеты Epic 3–6 и
+7 предложенных M1-тикетов; [`docs/product/definition-of-done.md`](../product/definition-of-done.md) —
+DoD продуктовых тикетов. M1-решения заморожены, пробелы помечены владельцами.
 
 ## Epic 7 — Cutover
 
