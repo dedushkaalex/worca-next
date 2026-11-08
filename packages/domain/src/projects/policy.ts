@@ -57,7 +57,8 @@ const toSegments = (value: string): readonly string[] =>
 
 /** Parse an absolute path into its canonical pieces, or undefined for a relative one. */
 const parseAbsolute = (path: string): AbsolutePath | undefined => {
-  const unc = /^[\\/]{2}/u.test(path)
+  const leading = /^[\\/]+/u.exec(path)?.[0] ?? ""
+  const unc = leading.length === 2
   const drive = /^[A-Za-z]:/u.exec(path)
 
   if (unc) {

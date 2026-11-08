@@ -13,6 +13,8 @@ const VALID_PATHS: readonly (readonly [string, string])[] = [
   ["/work/project", "/work/project"],
   ["/work/project/", "/work/project"],
   ["/a//b///c/", "/a/b/c"],
+  ["///x", "/x"],
+  ["////a//b", "/a/b"],
   ["/", "/"],
   ["  /trimmed/path  ", "/trimmed/path"],
   ["/дом/проект", "/дом/проект"],

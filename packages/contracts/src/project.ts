@@ -55,7 +55,7 @@ export type Project = typeof ProjectSchema.Type
 export const CreateProjectInputSchema = Schema.Struct({
   name: Schema.NonEmptyString,
   workspacePath: Schema.NonEmptyString,
-  description: Schema.optional(Schema.NonEmptyString),
+  description: Schema.optional(DescriptionSchema),
 })
 export type CreateProjectInput = typeof CreateProjectInputSchema.Type
 

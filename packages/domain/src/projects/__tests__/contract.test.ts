@@ -4,6 +4,7 @@ import {
   INVALID_PROJECT_PATH_REASONS,
   InvalidProjectName,
   InvalidProjectPath,
+  PROJECT_DESCRIPTION_MAX,
   PROJECT_NAME_MAX,
   PROJECT_PATH_MAX,
   ProjectIdSchema,
@@ -71,9 +72,16 @@ describe("CreateProjectInputSchema", () => {
     )
   })
 
-  it("rejects empty strings", () => {
+  it("rejects empty strings and an oversized description", () => {
     assert.isFalse(Schema.is(CreateProjectInputSchema)({ name: "", workspacePath: "/p" }))
     assert.isFalse(Schema.is(CreateProjectInputSchema)({ name: "n", workspacePath: "" }))
+    assert.isFalse(
+      Schema.is(CreateProjectInputSchema)({
+        name: "n",
+        workspacePath: "/p",
+        description: "d".repeat(PROJECT_DESCRIPTION_MAX + 1),
+      }),
+    )
   })
 })
 
