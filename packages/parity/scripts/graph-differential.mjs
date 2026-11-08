@@ -2,8 +2,8 @@
 // Run from the repository root: node packages/parity/scripts/graph-differential.mjs
 // Base fixtures live in graph-differential-fixtures.mjs, session fixtures
 // (V25–V30) in graph-differential-session-fixtures.mjs, the V31 provider rows
-// in graph-differential-role-review-fixtures.mjs and the V3/V4/V7/V8 type
-// parity rows in graph-differential-type-fixtures.mjs.
+// in graph-differential-role-review-fixtures.mjs and the V3/V8 type parity rows
+// in graph-differential-type-fixtures.mjs.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
