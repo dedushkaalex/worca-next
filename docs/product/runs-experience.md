@@ -63,7 +63,7 @@ actions; the rest are gaps, not hidden features to fake.
 
 | action | allowed from | endpoint | M1 |
 |---|---|---|---|
-| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` → `200` + `RunDto`; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — T3.2 (D2) | yes |
+| Cancel run | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel` → `200` + `RunDto`; `409 CONFLICT` on an illegal transition (`RunTransitionError`) — and the same 409 with a "retry" message when the compare-and-set loses to another writer (re-read the run; T3.2, D2) | yes |
 | Retry (new run, same prompt) | `done`, `failed`, `cancelled` (offered for `failed`; others optional) | `POST /api/runs` (`CreateRunInput`) | yes |
 | Pause | `starting`, `working`, `needs-you` | not in API | gap G5 |
 | Resume | `paused`, `interrupted` | not in API | gap G5 |
@@ -382,7 +382,7 @@ a contract change, not an implementation choice.
 | id | decision | where encoded |
 |---|---|---|
 | D1 | M1 stays on today's `RunDto` (prompt + status + bookends). Contract growth (title/project/engine/cost) is deferred — recorded as T3.2/T3.9 follow-ups, not expanded now. | G1–G4, S1-1, S2-1 |
-| D2 | `POST /api/runs/:id/cancel` → **`200` + `RunDto`** (authoritative state); illegal transition → `409 CONFLICT` (`RunTransitionError`). Never `204`. | §2 action table, §4, S2-6, S2-7 |
+| D2 | `POST /api/runs/:id/cancel` → **`200` + `RunDto`** (authoritative state); illegal transition → `409 CONFLICT` (`RunTransitionError`); a lost compare-and-set → the same `409 CONFLICT` with the retry message (client re-reads). Never `204`. | §2 action table, §4, S2-6, S2-7 |
 | D3 | M1 uses polling: **3 s** while the page is visible, backoff/pause while hidden; WS/events deferred to T3.9/T3.5 and are not an M1 gate. | §2 liveness, S1-9, S2-13 |
 | D4 | Event persistence is **not** M1; the detail shows the three bookends only. T3.9 remains the follow-up. | G8, S2-2, §4 |
 | D5 | `CreateRunInput.mock` is never silently ignored: T5.1's mock executor honours it; until then the API rejects an unsupported `mock` with a typed `422` (envelope; code added by T3.2) and creates nothing. | G10, S3-5 |

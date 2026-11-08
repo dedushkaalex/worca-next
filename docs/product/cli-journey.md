@@ -192,6 +192,9 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   terminal status; then exit `1` (the run is `cancelled`).
 - If a second Ctrl-C arrives while cancelling: exit `130` immediately; the cancel request
   may still land server-side (report it as "cancel requested, outcome unknown").
+- A `409` whose message says the run changed (lost compare-and-set) is a
+  retryable read race: re-read the run (`worca runs show <id>`) and use its
+  settle/status rule; it is not the terminal "illegal transition" case.
 - If the cancel request itself fails (network/server error): print
   `worca: cancel could not be delivered — the run may still be live` and exit `130`
   (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
