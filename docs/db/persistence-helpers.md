@@ -25,7 +25,10 @@ order is the schema's order, so a SELECT and its INSERT cannot drift:
 - `columnList(RUN_FIELDS)` → `"id", "prompt", "status", "created_at", …`
   (quoted identifiers; `quoteIdentifier` doubles embedded `"`).
 - the optional `render(column)` turns a column into a projection — the runs
-  repository uses it for `to_char(created_at AT TIME ZONE 'UTC', …) AS created_at`.
+  repository uses it for `to_char(created_at AT TIME ZONE 'UTC', …) AS created_at`;
+  the timestamp set itself derives from `RUN_TIMESTAMP_FIELDS`, which is computed
+  from `RUN_FIELDS` (`_at` convention), so a new timestamp column cannot be
+  projected as raw driver text by accident.
 - `insertColumns(RUN_FIELDS)` is the INSERT column list from the same source.
 
 ## SQLSTATE mapping: `sqlStateOf` / `mapSqlError`

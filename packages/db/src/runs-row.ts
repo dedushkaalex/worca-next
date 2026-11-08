@@ -13,6 +13,13 @@ export const RUN_FIELDS = {
   updated_at: Schema.DateTimeUtcFromString,
 } as const
 
+/** The timestamp columns of the row schema (the `_at` convention): the ISO
+ *  projection list derives from this, so adding a timestamp to `RUN_FIELDS`
+ *  without listing it separately is impossible. */
+export const RUN_TIMESTAMP_FIELDS: readonly string[] = Object.keys(RUN_FIELDS).filter((column) =>
+  column.endsWith("_at"),
+)
+
 /** One `runs` row as it leaves SQL: timestamps arrive as ISO strings. */
 export class RunRow extends Schema.Class<RunRow, { readonly brand: unique symbol }>("RunRow")(
   RUN_FIELDS,

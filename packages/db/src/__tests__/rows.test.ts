@@ -16,7 +16,7 @@ import {
   UnexpectedSqlError,
   UniqueViolationError,
 } from "../rows.ts"
-import { RUN_FIELDS } from "../runs-row.ts"
+import { RUN_FIELDS, RUN_TIMESTAMP_FIELDS } from "../runs-row.ts"
 
 const fakeSqlError = (cause: unknown, message = "boom"): SqlError =>
   new SqlError({ reason: new UnknownError({ cause, message }) })
@@ -61,6 +61,13 @@ describe("columnList / insertColumns", () => {
 
     expect(columnList(fields, renderer)).toBe('"id", to_char(created_at) AS created_at')
     expect(quoteIdentifier('odd "name"')).toBe('"odd ""name"""')
+  })
+})
+
+describe("runs row schema", () => {
+  it("derives the timestamp projection set from the row schema", () => {
+    expect(RUN_TIMESTAMP_FIELDS).toEqual(["created_at", "started_at", "finished_at", "updated_at"])
+    expect(RUN_TIMESTAMP_FIELDS.every((column) => Object.hasOwn(RUN_FIELDS, column))).toBe(true)
   })
 })
 

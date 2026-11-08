@@ -9,18 +9,13 @@ import {
   quoteIdentifier,
   type MappedSqlError,
 } from "./rows.ts"
-import { RUN_FIELDS, RunRow } from "./runs-row.ts"
+import { RUN_FIELDS, RUN_TIMESTAMP_FIELDS, RunRow } from "./runs-row.ts"
 
 /** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
 const isoProjection = (column: string): string =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
 
-const TIMESTAMP_COLUMNS: ReadonlySet<string> = new Set([
-  "created_at",
-  "started_at",
-  "finished_at",
-  "updated_at",
-])
+const TIMESTAMP_COLUMNS: ReadonlySet<string> = new Set(RUN_TIMESTAMP_FIELDS)
 
 const renderColumn = (column: string): string =>
   TIMESTAMP_COLUMNS.has(column) ? isoProjection(column) : quoteIdentifier(column)
