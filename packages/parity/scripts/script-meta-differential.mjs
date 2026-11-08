@@ -215,10 +215,8 @@ const normalize = (raw) => {
   return { errors: baselineResult.errors, warnings, meta: baselineResult.meta }
 }
 
-/** Structural equality: object keys compare as a SET (order-insensitive, and an
- *  own key holding `undefined` is distinct from an absent key, so a silently
- *  dropped optional field fails); arrays compare in order — error lists must
- *  match the baseline order. */
+/** Ordered list comparison: arrays keep their order on both sides (baseline
+ *  error/message order is significant). */
 const sameList = (left, right) => {
   if (left.length !== right.length) {
     return false
