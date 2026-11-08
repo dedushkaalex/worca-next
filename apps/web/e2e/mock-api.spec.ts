@@ -54,7 +54,9 @@ test("unknown run answers 404 with the error envelope", async ({ request }) => {
 test("creating a conflicting run answers 409 with the error envelope", async ({ request }) => {
   test.skip(IS_REAL_API, "conflict is a mock-only scenario")
 
-  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt: "conflict" } })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, {
+    data: { prompt: "conflict", mock: true },
+  })
 
   expect(response.status()).toBe(409)
   expect(await response.json()).toMatchObject({ error: "conflict", code: "CONFLICT" })
@@ -63,7 +65,7 @@ test("creating a conflicting run answers 409 with the error envelope", async ({ 
 test("creating a run without a prompt answers 400", async ({ request }) => {
   test.skip(IS_REAL_API, "the real backend owns its decode-failure body")
 
-  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: {} })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { mock: true } })
 
   expect(response.status()).toBe(400)
   expect(await response.json()).toMatchObject({ error: "invalid request", code: "BAD_REQUEST" })

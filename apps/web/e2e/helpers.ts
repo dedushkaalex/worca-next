@@ -95,7 +95,7 @@ export const setMockToggles = async (
 }
 
 export const createRun = async (request: APIRequestContext, prompt: string): Promise<WireRun> => {
-  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt } })
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt, mock: true } })
 
   if (!response.ok()) {
     throw new Error(`create run failed: ${response.status()}`)

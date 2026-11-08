@@ -48,6 +48,7 @@ describe("mock store", () => {
       runsDelayMs: 0,
       runsErrorCode: null,
       pollWindowMs: MOCK_POLL_WINDOW_MS,
+      createErrorCode: null,
     })
   })
 
@@ -94,6 +95,7 @@ describe("mock store", () => {
       runsDelayMs: 250,
       runsErrorCode: "INTERNAL",
       pollWindowMs: MOCK_POLL_WINDOW_MS,
+      createErrorCode: null,
     })
   })
 })

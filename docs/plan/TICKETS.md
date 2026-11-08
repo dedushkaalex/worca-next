@@ -207,6 +207,20 @@ web-e2e 1m1s; Sych `deepseek_flash` — `NoBlockingFindingsInScope` /
 bound, комментарий `UpdateWorkflowInputSchema` про «at least one field» не
 соответствует схеме — non-blocking polish). Тесты: **497 / 58** (root).
 
+**T2.4 — done (PR #38, squash `24951f2`, final head `f5c0d69`):** миграция `0007_pipeline_steps_artifacts` —
+`pipeline_steps` (run FK cascade, node_execution_id, state, attempt,
+available_at, lease_owner/until для T5.1b-2, unique (run_id,node_execution_id),
+ready-scan + run-order индексы) и `artifacts` (метаданные файлов: kind/media/
+byte_size/sha256/storage_ref — внешний указатель, не блоб; index (run_id,
+created_at)); репозитории на T2.5-хелперах (SQL+memory ordering, FK/unique
+маппинг), fresh 0001→0007 + upgrade 0006→0007, docs `docs/db/steps-artifacts.md`.
+`pnpm verify` зелёный (root + CLI + web). ARM review: PR #38. Merge-гейт — ветка включала main `665c7fd`.
+MEDIUM DEFECT из Sych (memory `StepsRepository` дубликаты: `return yield* duplicateError(...)` вместо
+`Effect.fail`) исправлен и подтверждён; финальный Sych — `NoBlockingFindingsInScope` /
+`CompleteForScope` (1 INFO NIT: runless-fixture name говорит про null node, а не missing run —
+follow-up polish). CI на финальном head: checks 1m56s, web-e2e 1m4s. Тесты: root **532 / 66**.
+NIT `stepDraft`/`artifactDraft` из предыдущей итерации закрыты в fix-коммите.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -317,7 +331,7 @@ Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветк
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **done (PR #30)** |
-| T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
+| T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M · **done (PR #38)** |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
 | T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
@@ -558,6 +572,41 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
+**T6.3a — done (PR #40, squash `6b2743c`, final head `500f669`):** `/runs/new` по `docs/product/runs-experience.md` §S3 +
+`docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
+обязательным полем `What should the run do?` (`Textarea`, visible label,
+`(required)`, `spellCheck=false`, счётчик символов — лимит не выдуман, контракт
+его не задаёт), селектором движка (Mock engine выбран по умолчанию; Real engine
+disabled с объяснением «Real engines arrive with T5.2») и одной primary
+`Start run`; `Cancel` возвращает на `/runs`, а при непустом prompt сначала
+показывает inline-подтверждение `Discard this prompt?` (Keep editing/Discard).
+Submit: `POST /api/runs { prompt, mock: true }` через `modules/http.createRun`
+(ACL → client `Run`), disabled/`aria-busy` во время запроса, double-submit
+заблокирован, Cancel работает и во время запроса (поздний успех не уводит со
+страницы); успех → `navigate(replace)` на `/runs/:id`, detail-поллинг показывает
+прогресс. Ошибки остаются в форме, prompt сохраняется: `400` → inline field
+error (envelope `message`) + фокус на поле; `422` → actionable engine-ошибка;
+`500`/network → `ErrorState` `Could not start the run.` + `Nothing changed.` +
+`Try again` (повторный submit) + Details. A11y: `Field` wires `htmlFor`/
+`aria-describedby`/`aria-invalid`, один `h1`, фокус на поле, документ-title
+`New run · Runs · Worca`; `New run` CTA списка/пустого состояния/detail теперь
+ведут на реальную форму (404-заглушка удалена). Mock: `POST /api/runs`
+поддерживает `mock: true` (создаёт waiting), `mock: false` → `422
+UNPROCESSABLE` (как реальный сервер после T5.1b-1), новый mock-контрол
+`createErrorCode` для e2e-ошибки. Тесты: 134 unit/component (16 файлов) +
+**29 Playwright** (list→new→create(mock)→detail Working→Done, пустой submit,
+API error + retry). Расхождения/дрейф: design/flow A рисует форму как dialog, а
+маршрут T6.3a — страница `/runs/new` (выбран page, как в задаче и product S3);
+product S3-5 разрешает mock-селектор только при end-to-end поддержке — после
+T5.1b-1 она есть, поэтому селектор показан; components.md советует
+`spellcheck=true` для prompt, product S3-7 требует off — выбран S3-7 (safety).
+Deferred: real-engine selection (T5.2), workflow/engine/guardrails controls
+(T3.4/T5.3), attachments/advanced options, toast (T6.3).
+Merge-гейт — ветка включала main `3a53db3`; CI на финальном head: checks 2m9s, web-e2e 58s;
+Sych `deepseek_flash` — `NoBlockingFindingsInScope` / `CompleteForScope` (Findings: 1 LOW NIT:
+omitted-flag 422 case asserts only status, not error code — follow-up polish; gaps none).
+Тесты: web **134 / 16**, **29 Playwright**.
+
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
@@ -603,7 +652,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
+| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
