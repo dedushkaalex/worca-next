@@ -106,6 +106,7 @@ const corpus = [
       ],
     }),
   ],
+  ["void output with filename", base({ outputs: [{ id: "v", type: "void", filename: "v.md" }] })],
   [
     "void output with extraFiles",
     base({
@@ -214,8 +215,10 @@ const normalize = (raw) => {
   return { errors: baselineResult.errors, warnings, meta: baselineResult.meta }
 }
 
-/** Order-insensitive structural equality: an own key holding `undefined` is
- *  distinct from an absent key, so a silently dropped optional field fails. */
+/** Structural equality: object keys compare as a SET (order-insensitive, and an
+ *  own key holding `undefined` is distinct from an absent key, so a silently
+ *  dropped optional field fails); arrays compare in order — error lists must
+ *  match the baseline order. */
 const sameList = (left, right) => {
   if (left.length !== right.length) {
     return false
@@ -246,8 +249,10 @@ const sameObject = (left, right) => {
   return true
 }
 
-/** Order-insensitive structural equality: an own key holding `undefined` is
- *  distinct from an absent key, so a silently dropped optional field fails. */
+/** Structural equality: object keys compare as a SET (order-insensitive, and an
+ *  own key holding `undefined` is distinct from an absent key, so a silently
+ *  dropped optional field fails); arrays compare in order — error lists must
+ *  match the baseline order. */
 const same = (left, right) => {
   if (left === right) {
     return true
