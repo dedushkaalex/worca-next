@@ -67,14 +67,24 @@ in `src/app/styles/main.css` under `@theme`. Use semantic utilities
 (`bg-background`, `text-muted-foreground`), never raw colours. No UI kits and no
 CSS-in-JS (`no-restricted-imports`). Run `pnpm check:file <path>` after edits.
 
+## Mock API (dev/e2e)
+
+E2E and local dev talk to `mock-config-server` (`apps/web/mock-server.config.ts`,
+port 5176) through `VITE_API_BASE_URL`; the app has no mock code and no
+`page.route` substitution in e2e. Payloads are contract-typed builders guarded by
+`apps/web/mock/__tests__/mock-contract.test.ts`. Mock-only control routes live
+under `/api/__mock/*`. Never import `mock/**` or `mock-config-server` from
+`src/**`; full policy — [docs/standards/TESTING.md](../../docs/standards/TESTING.md).
+
 ## Commands
 
 ```sh
 pnpm dev:web          # vite dev server, port 5175 (from repo root)
+pnpm mock:web         # mock API server, port 5176 (root script)
 pnpm typecheck:web
-pnpm test:web         # vitest + RTL + architecture check
+pnpm test:web         # vitest + RTL + architecture check + mock contract guard
 pnpm build:web
-pnpm e2e:web          # playwright, API mocked with page.route (CI job web-e2e)
+pnpm e2e:web          # playwright against the mock API (CI job web-e2e)
 pnpm check:file apps/web/src/... # format + lint the file you touched
 ```
 

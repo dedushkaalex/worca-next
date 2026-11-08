@@ -1,0 +1,105 @@
+import {
+  API_ERROR_CODES,
+  API_ERROR_STATUS_BY_CODE,
+  ApiErrorEnvelope,
+  HealthSchema,
+  InstanceIdSchema,
+  InstanceIdentitySchema,
+  RunDtoSchema,
+  RunIdSchema,
+  apiError,
+} from "@worca-next/contracts"
+import type {
+  ApiErrorBody,
+  ApiErrorCode,
+  Health,
+  InstanceIdentity,
+  RunDto,
+  RunStatus,
+} from "@worca-next/contracts"
+import { DateTime, Schema } from "effect"
+import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "../network"
+
+const decodeRunId = Schema.decodeSync(RunIdSchema)
+const decodeInstanceId = Schema.decodeSync(InstanceIdSchema)
+
+const encodeRun = Schema.encodeSync(Schema.toCodecJson(RunDtoSchema))
+const encodeRuns = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
+const encodeHealth = Schema.encodeSync(Schema.toCodecJson(HealthSchema))
+const encodeIdentity = Schema.encodeSync(Schema.toCodecJson(InstanceIdentitySchema))
+const encodeError = Schema.encodeSync(Schema.toCodecJson(ApiErrorEnvelope))
+
+/** Contract-backed in-memory value of the health probe. */
+export const MOCK_HEALTH: Health = { ok: true, service: MOCK_SERVICE }
+
+/** Contract-backed in-memory value of the identity probe. */
+export const MOCK_IDENTITY: InstanceIdentity = {
+  instanceId: decodeInstanceId(MOCK_INSTANCE_ID),
+  service: MOCK_SERVICE,
+  version: MOCK_VERSION,
+}
+
+export type BuildRunInput = {
+  readonly prompt: string
+  readonly status?: RunStatus
+  readonly createdAt?: DateTime.Utc
+  readonly updatedAt?: DateTime.Utc
+  readonly startedAt?: DateTime.Utc
+  readonly finishedAt?: DateTime.Utc
+}
+
+/** Builds a contract-typed run DTO; the wire encoder below produces the ISO
+ *  strings the browser decodes with the same contract schema. */
+export const buildRunDto = ({
+  prompt,
+  status = "waiting",
+  createdAt = DateTime.makeUnsafe(new Date()),
+  updatedAt = createdAt,
+  startedAt,
+  finishedAt,
+}: BuildRunInput): RunDto => ({
+  id: decodeRunId(crypto.randomUUID()),
+  prompt,
+  status,
+  createdAt,
+  updatedAt,
+  ...(startedAt === undefined ? {} : { startedAt }),
+  ...(finishedAt === undefined ? {} : { finishedAt }),
+})
+
+export const errorBody = (code: ApiErrorCode, error: string, message?: string): ApiErrorBody =>
+  apiError(code, error, message)
+
+export const notFoundBody = (id: string): ApiErrorBody =>
+  errorBody(API_ERROR_CODES.notFound, "not found", `run '${id}' not found`)
+
+export const conflictBody = (): ApiErrorBody =>
+  errorBody(API_ERROR_CODES.conflict, "conflict", "a run with this prompt is already active")
+
+export const badRequestBody = (message: string): ApiErrorBody =>
+  errorBody(API_ERROR_CODES.badRequest, "invalid request", message)
+
+export const internalBody = (): ApiErrorBody =>
+  errorBody(API_ERROR_CODES.internal, "internal error")
+
+/** One envelope body per stable error code (status comes from the contract map). */
+const ERROR_BODY_BY_CODE: Readonly<Record<ApiErrorCode, () => ApiErrorBody>> = {
+  [API_ERROR_CODES.badRequest]: () => badRequestBody("mock toggle"),
+  [API_ERROR_CODES.forbidden]: () => errorBody(API_ERROR_CODES.forbidden, "forbidden"),
+  [API_ERROR_CODES.notFound]: () => errorBody(API_ERROR_CODES.notFound, "not found"),
+  [API_ERROR_CODES.conflict]: () => conflictBody(),
+  [API_ERROR_CODES.internal]: () => internalBody(),
+}
+
+export const toggleErrorBody = (code: ApiErrorCode): ApiErrorBody => ERROR_BODY_BY_CODE[code]()
+
+/** The contract's code→status pairing, for the mock toggle response. */
+export const toggleErrorStatus = (code: ApiErrorCode): number => API_ERROR_STATUS_BY_CODE[code]
+
+/** Wire payloads: every route below returns one of these encoders, so the
+ *  contract test can decode exactly what the server sends. */
+export const wireRun = (run: RunDto) => encodeRun(run)
+export const wireRuns = (runs: ReadonlyArray<RunDto>) => encodeRuns(runs)
+export const wireHealth = () => encodeHealth(MOCK_HEALTH)
+export const wireIdentity = () => encodeIdentity(MOCK_IDENTITY)
+export const wireError = (body: ApiErrorBody) => encodeError(body)
