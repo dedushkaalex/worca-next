@@ -1,0 +1,419 @@
+# CLI journey — `worca run`, `worca runs`, `worca graph validate`
+
+Product spec for the CLI in the first usable milestone (**M1**). It defines the command
+surface, flags, output shapes, `--json` contracts and exit codes that the Epic 4 tickets
+(T4.1–T4.3, plus the proposed `graph validate`) must satisfy.
+
+The CLI is a **client of the HTTP API**: every read/control path goes through the same
+endpoints the web client uses, so the two surfaces cannot disagree. The legacy CLI read
+the SQLite store directly and worked with no server; that local-first property is a
+**known gap** (G-CLI-1), not a hidden assumption.
+
+Exit codes and `--json` are contracts (`docs/modernization/CONTRACTS.md` §1): a script
+must be able to branch on the code and parse stdout without colours or prompts.
+
+## 1. M1 command surface
+
+| command | status | deps |
+|---|---|---|
+| `worca --version` / `worca version` | M1 | T4.1 |
+| `worca --help` / `worca help` | M1 | T4.1 |
+| `worca run --prompt …` | M1 | T4.3 + T3.2 + T5.1 |
+| `worca runs list` | M1 | T4.2 + T3.2 |
+| `worca runs show <id>` (alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
+| `worca graph validate <file>` | M1 (new; proposed T4.7) | domain validator; T4.1 |
+| `worca logs/stop/pause/resume` | Epic 4, after M1 | T4.2 (control endpoints) |
+| `worca schedule`, `plugin`, `marketplace`, `models`, `workflow`, `script`, … | later epics | per TICKETS |
+
+Anything not in the table above must fail with exit `2` and a message naming the missing
+ticket — never a silent no-op and never a fake success.
+
+## 2. Global CLI contract
+
+### 2.1 Streams
+
+- **stdout** carries the command's data only: human tables in human mode, exactly one JSON
+  document in `--json` mode. No progress spinners, no warnings, no colours in JSON mode.
+- **stderr** carries diagnostics: `worca: <message>` (one line, no stack traces), usage
+  hints, and the human rendering of a failed run if it is not part of the data.
+- Human output uses colour only when stdout is a TTY; disabled by `--json`, `NO_COLOR`
+  (any value), or `TERM=dumb`. Colour never carries meaning by itself.
+- Both `--flag value` and `--flag=value` are accepted (legacy parity). Unknown options
+  fail on stderr with exit `2`, listing the offending options and `see: worca help`.
+
+### 2.2 Exit codes
+
+The four legacy codes stay; `130`/`143` remain signal exits (legacy documented them too).
+
+| code | meaning | what a script may conclude |
+|---|---|---|
+| `0` | success: `run` reached `done`; `runs list/show` read succeeded (even if empty); `graph validate` found no errors; `--help`/`--version` | the requested result exists |
+| `1` | failure or rejection: run `failed` or `cancelled`; API/network/server error; `show` got `404`; `graph validate` found errors (the workflow is rejected); no server reachable | the operation failed, or the artefact was checked and refused |
+| `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
+| `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
+| `130` | SIGINT escalated (second Ctrl-C while cancelling, or cancel could not be delivered) | interrupted by the person |
+| `143` | SIGTERM (supervisor stop); a cancel was attempted before exiting | stopped by a supervisor |
+
+M1 mapping detail: because M1 has no pause/resume/answer endpoints, `3` is reachable only
+when a future executor parks a run; the code is specified now so scripts do not need to
+change later. `worca run` with `--json` keeps the same exit codes.
+
+### 2.3 Server discovery and environment
+
+- Base URL: `WORCA_API_URL` if set, else `http://127.0.0.1:4317` (the server's default
+  `PORT` and the legacy UI's default port).
+- A missing/unreachable server is a hard error: stderr
+  `worca: no Worca server at <url> (start it first, or set WORCA_API_URL)` and exit `1`.
+  M1 does **not** auto-start a server (decision D-CLI-2).
+- No auth in M1 (`GET /api/identity` exists but no token is required); instance-token
+  support is a later ticket, so the CLI must not send or print secrets.
+- `--json` mode must not depend on locale/TZ: timestamps are the API's ISO-8601 UTC
+  strings, passed through unchanged.
+
+### 2.4 `--json` rules
+
+1. Exactly one JSON value on stdout (an object or array), followed by one trailing
+   newline; nothing else.
+2. Keys are the contract's DTO keys, unchanged — no renaming, no re-nesting, no added
+   `meta`/`ok` wrapper for DTO payloads (exceptions are stated per command).
+3. Optional DTO fields stay **omitted** when absent (matching the API), never `null`.
+4. Exit codes are unchanged by `--json`; an API/usage error prints nothing on stdout and a
+   human line on stderr. A settled run that ended `failed`/`cancelled` is **data**, not an
+   error: its `RunDto` still goes to stdout and the exit code carries the outcome.
+   Machine-readable error bodies are a gap (G-CLI-3), not invented here.
+5. The shapes below are versioned by this document; changing them is a contract change
+   and needs the CLI parity corpus (T4.6) updated in the same PR.
+
+## 3. `worca run` — start a run and watch it
+
+### 3.1 Usage
+
+```
+worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
+          [--json] [--yes]
+```
+
+| flag | meaning | M1 |
+|---|---|---|
+| `--prompt <text>` | the task; required unless `--file` | yes |
+| `--file <path\|->` | read the task from a file (or stdin with `-`); exactly one of `--prompt`/`--file` | yes |
+| `--mock` | select the deterministic mock engine; accepted only once `CreateRunInput.mock` is honoured end-to-end (G10), otherwise exit `2` with a message naming that gap | yes (G10) |
+| `--engine <id>` | engine id; only `mock` accepted in M1; anything else exits `2` with "engine <id> is not available in this milestone" | yes |
+| `--json` | final `RunDto` on stdout | yes |
+| `--yes`, `--non-interactive` | accepted for parity; M1 has no interactive questions, and a parked run under this flag exits `3` | yes |
+| `--workflow <path\|name>` | pick a workflow template | gap G-CLI-4 (T3.4) |
+| `--guardrails <mode>` | guardrail set | gap G-CLI-5 (T5.3) |
+| `--project <dir>` | run inside a project | gap G-CLI-6 (T3.3) |
+| `--title <t>` | run title (not in `CreateRunInput`/`RunDto`) | gap G-CLI-7 (T3.2 contract) |
+| `--no-wait` | print the id and return immediately | not M1 (foreground only; see D-CLI-3) |
+
+`--prompt` with an empty/whitespace-only value is a usage error (`2`): the contract's
+`NonEmptyString` after trimming is checked client-side before any request.
+
+### 3.2 Behaviour
+
+1. Validate flags (one prompt source, no unknown flags) — exit `2` on failure.
+2. `POST /api/runs` with `{ prompt }` (plus `mock` when the toggle is honoured, G10).
+3. Print the created run: human mode `Run <short> created` (short = first 8 chars of id);
+   `--json` prints nothing yet.
+4. Poll `GET /api/runs/:id` at 1 s; human mode prints a line on every status change
+   (`Waiting → Working → Done`); `--json` prints only the final document.
+   Ctrl-C performs the cancel handshake (§3.4).
+5. Settle and exit per §3.3.
+
+Network failure during creation is ambiguous (the request may have been applied):
+the CLI prints `worca: request outcome unknown for run creation; check: worca runs list`
+and exits `1`; it must **not** retry automatically (no idempotency key exists yet —
+G-CLI-8). List/detail reads are safe to retry once.
+
+### 3.3 Human output and exit
+
+Human success looks like:
+
+```
+Run 3f2a91c4 created
+  Waiting → Working → Done
+  done in 4.2s · id 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11
+  next: worca runs show 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11
+```
+
+Failure prints the final status and a one-line reason from the envelope (when the API
+supplied one) to stderr, e.g.
+`worca: run 3f2a91c4 failed (500 INTERNAL) — see: worca runs show 3f2a91c4`.
+
+| outcome | exit | stdout |
+|---|---|---|
+| final `done` | `0` | human summary / `RunDto` |
+| final `failed` | `1` | human summary / `RunDto` (the DTO is data, the failure is the code) |
+| final `cancelled` | `1` | human summary / `RunDto` |
+| parked (`needs-you`/`paused`/`interrupted`) with `--yes` or no TTY | `3` | summary naming the parked status and resume hint (future) |
+| parked interactively | `0` | summary (legacy parity: a pause the person witnessed is not an error) |
+| API/network error | `1` | empty (`--json`) / nothing on stdout |
+| usage | `2` | empty |
+
+`--json` on a settled run prints the final `RunDto` exactly as `GET /api/runs/:id` returns
+it (optional bookends omitted). A `failed`/`cancelled` run still prints its `RunDto` on
+stdout in `--json` mode — the exit code carries the failure, the DTO carries the data.
+
+### 3.4 Ctrl-C / SIGTERM (M1 divergence, deliberate)
+
+- First Ctrl-C: `POST /api/runs/:id/cancel`, print `Cancelling run…`, wait up to 10 s for a
+  terminal status; then exit `1` (the run is `cancelled`).
+- If a second Ctrl-C arrives while cancelling: exit `130` immediately; the cancel request
+  may still land server-side (report it as "cancel requested, outcome unknown").
+- SIGTERM: same cancel attempt, exit `143`.
+- **Divergence from legacy** (`1st Ctrl-C = pause, 2nd = stop`): M1 has no pause endpoint.
+  Recorded for the parity corpus (T4.6) and revisited with G5/G-CLI-9.
+
+### 3.5 Acceptance criteria
+
+- [ ] **AC-RUN-1** Given a prompt, when `worca run --prompt "..."` runs against a green
+  API, then exactly one `POST /api/runs` is made with `{prompt}` (body captured in the
+  test), the returned id is printed, and the process exits `0` after the run reports
+  `done`.
+- [ ] **AC-RUN-2** Given `--json`, when the run settles, then stdout is one JSON document
+  that decodes as `RunDto` with the same id and terminal status as the API; stderr is
+  empty on success.
+- [ ] **AC-RUN-3** Given a run that ends `failed`, then exit is `1`; with `--json` the
+  `RunDto` is still valid on stdout.
+- [ ] **AC-RUN-4** Given no server, then stderr names the URL, stdout is empty, exit `1`,
+  and no run was created.
+- [ ] **AC-RUN-5** Given `--prompt ""`, `--prompt` plus `--file`, an unknown flag, or
+  `--engine claude`, then exit `2` with one `worca: …` line and no HTTP request (asserted
+  with a stub client).
+- [ ] **AC-RUN-6** Given network failure on create, then the message says the outcome is
+  unknown and no retry is attempted (request count stays 1), exit `1`.
+- [ ] **AC-RUN-7** Given Ctrl-C during a live run, then one cancel request is issued, the
+  final status is reported, and exit is `1` (or `130` on a second Ctrl-C).
+- [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
+  status.
+
+## 4. `worca runs list` — see runs
+
+### 4.1 Usage
+
+```
+worca runs list [--status <status>] [--json]
+```
+
+| flag | meaning | M1 |
+|---|---|---|
+| `--status <s>` | exact status filter, case-insensitive; one of the nine `RUN_STATUSES` | yes (client-side; server query is T3.8) |
+| `--json` | `RunDto[]` exactly as `GET /api/runs` returns | yes |
+| `--project <name>`, `--tag <tag>` | legacy filters | gap G-CLI-6/G-CLI-10 (need fields/API, T3.3/T3.8) — parse and reject with exit `2` naming the gap |
+
+Bare `worca runs` lists (legacy parity). `worca runs list --help` and `worca runs help`
+print usage and exit `0`.
+
+### 4.2 Human output
+
+Fixed columns, ordered newest-first by `createdAt` (the API's order; the CLI may not
+re-sort):
+`ID` (first 8 chars, as in `run`), `STATUS` (status word, padded), `CREATED` (relative
+"3m ago"), `PROMPT` (first line, max 60 chars, ellipsis). Columns are sized from the data;
+colour is applied after padding so alignment is stable without colour.
+
+- Empty and no filters: `No runs yet. Start one with: worca run --prompt "<task>"` — exit
+  `0`.
+- Empty with a filter: `No runs match --status <s>.` — exit `0` (legacy parity: empty is
+  not an error).
+- The gap between `createdAt` order and "what I care about" (live first) is deliberately
+  not invented: no client-side regrouping in M1.
+
+### 4.3 `--json` output
+
+The array from `GET /api/runs`, passed through unchanged as one JSON document:
+`[{"id","prompt","status","createdAt","updatedAt",...}, ...]`, newest-first, optional
+bookends omitted. Empty → `[]`, exit `0`.
+
+### 4.4 Acceptance criteria
+
+- [ ] **AC-LIST-1** Given three runs, when the list is printed, then the order equals
+  `GET /api/runs` order (asserted by comparing ids, not by re-sorting in the test).
+- [ ] **AC-LIST-2** Given `--json`, then stdout parses as an array of `RunDto` and every
+  element equals the API response element-by-element (deep equality).
+- [ ] **AC-LIST-3** Given a valid `--status working`, only `working` runs are printed;
+  status matching is case-insensitive; exit `0` even when the result is empty.
+- [ ] **AC-LIST-4** Given an invalid `--status`, exit `2` and a message listing the nine
+  valid statuses; no request is made.
+- [ ] **AC-LIST-5** Given `--project`, exit `2` and a message naming the missing ticket
+  (no silent ignore).
+- [ ] **AC-LIST-6** Given a server error, stdout is empty (in `--json`), stderr has one
+  line, exit `1`.
+
+## 5. `worca runs show <id>` — inspect one run
+
+### 5.1 Usage
+
+```
+worca runs show <id> [--json]
+worca runs <id>          # legacy alias, same behaviour
+```
+
+M1 accepts the **full id** returned by `list`/`run`. Unique-prefix resolution is a legacy
+convenience that needs a list scan or a server prefix endpoint; it is a gap (G-CLI-11),
+not implemented.
+
+### 5.2 Human output
+
+```
+<first line of prompt>
+  id       3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11
+  status   Working
+  created  2026-11-08 11:57:21 (2m ago)
+  started  2026-11-08 11:57:23 (2m ago)
+  updated  2026-11-08 11:57:40 (just now)
+  prompt   <full prompt, wrapped, indented>
+```
+
+Only fields present in the `RunDto` are printed; absent bookends are omitted. No
+`project`, `engine`, `cost`, `branch`, `result`, `title` lines in M1 (they are not in the
+contract): printing `—` for them would imply data the product does not have.
+
+### 5.3 `--json`
+
+The `RunDto` from `GET /api/runs/:id`, unchanged.
+
+### 5.4 Errors and acceptance criteria
+
+- `404` → stderr `worca: no run with id "<id>"`, stdout empty, exit `1`.
+  (Legacy used the usage exit `2` for an unknown id via its `fail()` path; this spec
+  treats an unknown id as a data miss — recorded as parity divergence for T4.6, see
+  D-CLI-1.)
+- API/network error → exit `1`, one stderr line.
+- Missing id or more than one id → exit `2`.
+
+- [ ] **AC-SHOW-1** Given an existing id, human output contains id, status word and every
+  present timestamp; no field appears that is absent from the DTO.
+- [ ] **AC-SHOW-2** Given `--json`, stdout deep-equals `GET /api/runs/:id`.
+- [ ] **AC-SHOW-3** Given an unknown id, exit `1`, stderr names the id, stdout is empty.
+- [ ] **AC-SHOW-4** Given no id or two ids, exit `2` with usage text.
+- [ ] **AC-SHOW-5** The legacy alias `worca runs <id>` behaves identically (one test
+  asserts the same output for both spellings).
+
+## 6. `worca graph validate` — check a workflow before running
+
+New command (not in the legacy 28): the legacy only validated a graph implicitly at run
+start. It validates with the same pure domain validator the server will use
+(`validateGraph`, V1–V31), so the result is identical wherever it is checked (T3.4).
+
+### 6.1 Usage
+
+```
+worca graph validate <workflow.json|-> [--agents <dir>] [--scripts <dir>] [--json]
+```
+
+| flag | meaning |
+|---|---|
+| `<workflow.json\|->` | a workflow v2 template (`GraphTemplateSchema`); `-` reads stdin |
+| `--agents <dir>` | directory of agent cards/metadata used to resolve ports (V4/V14–V23) |
+| `--scripts <dir>` | directory of script metadata used to resolve ports |
+| `--json` | `ValidationResult` on stdout |
+| `--allow-unplaceable` | accepted as a documented opt-in (mirrors the domain option) |
+
+No server is contacted in M1: the command reads the file, decodes the template with the
+contract schema, resolves ports from the given metadata directories (agent/script
+normalizers already exist), and runs the validator. Without `--agents`/`--scripts`, keyed
+nodes have unresolved ports and produce V4 issues — the output says so; the command does
+not silently pass a graph it could not check.
+
+### 6.2 Output and exit
+
+Human mode:
+
+```
+workflow.json: 2 errors, 1 warning
+  error   V5   wire w_1 from n_a.out targets unknown port in n_b.in1
+  error   V20  task node n_t is not wired
+  warning V15  node n_z is unreachable
+```
+
+One issue per line: level (`error`/`warning`), code (`V1`…`V31`), message. Order follows
+the validator's collection order (errors then warnings are already separate arrays; the
+human block prints errors first, then warnings). A clean file prints `workflow.json: ok`
+and nothing else.
+
+`--json` prints the domain `ValidationResult` unchanged:
+
+```json
+{
+  "ok": false,
+  "errors": [{ "code": "V5", "message": "…", "wireId": "w_1" }],
+  "warnings": [{ "code": "V15", "message": "…", "nodeId": "n_z" }]
+}
+```
+
+`Issue` keys are `code`, `message` and optional `nodeId`/`wireId`/`wireIds`/`portId`/
+`sessionId`/`incomplete` (`packages/domain/src/graph/types.ts`).
+
+| outcome | exit |
+|---|---|
+| file decoded, no errors (warnings allowed) | `0` |
+| file decoded, ≥1 error | `1` |
+| file unreadable, invalid JSON, or not a v2 template (decode failure) | `2` |
+| missing argument / unknown flag | `2` |
+
+A decode failure must name the first contract violation (path + message) on stderr; it is
+a usage error because the input is not a workflow at all.
+
+### 6.3 Acceptance criteria
+
+- [ ] **AC-VAL-1** Given the committed clean differential graph fixture, exit `0`, human
+  output says `ok`, `--json` has `ok: true`, `errors: []`.
+- [ ] **AC-VAL-2** Given a fixture that the validator rejects (e.g. two task nodes), exit
+  `1`; `--json` equals `validateGraph(template)` deep-equal (same codes/messages).
+- [ ] **AC-VAL-3** Given a malformed JSON file, exit `2`, stderr says the file is not
+  valid JSON, no validator run.
+- [ ] **AC-VAL-4** Given a graph with a keyed node and no `--agents`, the output includes
+  the unresolved-ports issue (V4) — the command never reports `ok` for a graph whose ports
+  it could not resolve.
+- [ ] **AC-VAL-5** Given `--agents`/`--scripts` directories, the resolved ports match the
+  metadata (same `portsFn` the server-side validate would use); one test pins the same
+  fixture through domain `validateGraph` directly.
+- [ ] **AC-VAL-6** Warnings alone never change the exit code from `0`; `--json` still
+  lists them.
+- [ ] **AC-VAL-7** The command performs no network I/O (test injects a failing HTTP client
+  or asserts zero requests).
+
+## 7. Scripted journeys (what the product promises)
+
+**J1 — first run from the terminal.** `worca run --prompt "add a hello test"` → prints the
+run id, waits, exits `0` with `done`; then `worca runs show <id> --json | jq .status`
+returns `"done"`; the web UI lists the same run at the same id.
+
+**J2 — CI gate.** A pipeline checks its workflow first, then starts a mock run:
+`worca graph validate .worca/workflows/ci.json --json` (exit `0` clean, `1` errors) then
+`worca run --prompt "$TASK" --mock --yes --json > run.json`; the job reads `run.json` and
+the exit code (`0` only for `done`; `1` failed/cancelled; `3` parked → retry policy).
+
+**J3 — failure triage.** `worca runs list --status failed` shows the failing runs newest
+first; `worca runs show <id>` shows prompt, status and timestamps; the person re-runs the
+same task with `worca run --prompt "<same prompt>"` (M1 has no automatic `retry` verb;
+the web "Retry" button is the same `POST /api/runs`).
+
+## 8. Gaps and decisions
+
+| id | gap / decision | consequence | owner |
+|---|---|---|---|
+| G-CLI-1 | CLI is API-only; legacy reads worked with no server | needs a running server; auto-start/spawn deferred | D-CLI-2, T4.2/T7.x |
+| G-CLI-2 | no CLI command to start/stop the server | documented manual start for M1 | T4.x/T7.x |
+| G-CLI-3 | no machine-readable error body for CLI failures | scripts branch on exit codes + stderr; add a JSON error shape later (needs a decision) | T4.5 |
+| G-CLI-4 | `--workflow` needs workflow CRUD/validate | exit `2` with a named-ticket message in M1 | T3.4 |
+| G-CLI-5 | `--guardrails` needs the compiler | exit `2` with a named-ticket message | T5.3 |
+| G-CLI-6 | `--project` needs projects endpoints/fields | exit `2`; list has no project column | T3.3 |
+| G-CLI-7 | `--title` is not in `CreateRunInput`/`RunDto` | not accepted in M1 | T3.2 contract |
+| G-CLI-8 | no idempotency key on `POST /api/runs` | create is at-most-once in the CLI, ambiguous failure is reported, not retried | T3.2 |
+| G-CLI-9 | no pause/resume/answer verbs | Ctrl-C cancels; legacy pause behaviour returns with G5 | T4.2 + control endpoints |
+| G-CLI-10 | `--tag` needs run tags | exit `2`; not in M1 | later |
+| G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
+| G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
+
+Decisions to confirm (owner: Lead/architect):
+
+- **D-CLI-1** Unknown id in `show` exits `1` (data miss) rather than the legacy `2`
+  (usage). Proposed here; confirm before T4.6 freezes the parity corpus.
+- **D-CLI-2** M1 requires the server to be already running; auto-spawn is a later ticket.
+- **D-CLI-3** M1 `worca run` is foreground-only; `--no-wait`/detach comes with the event
+  stream (T3.5/T4.3).
+- **D-CLI-4** The JSON shapes above are the M1 contract; any change updates this doc and
+  T4.6's corpus in the same PR.

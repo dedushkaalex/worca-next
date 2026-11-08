@@ -16,6 +16,21 @@
 Размеры: **S** ≤ полдня, **M** ≤ 2 дня, **L** дробить дальше. Зависимости — ID
 тикетов; `—` значит можно брать сразу.
 
+## Продуктовые документы (M1 — первый пользовательский срез)
+
+- [runs-experience.md](../product/runs-experience.md) — jobs-to-be-done, экраны Runs
+  list/detail/new, acceptance criteria, карта полей контрактов и явные gaps.
+- [cli-journey.md](../product/cli-journey.md) — `worca run`, `worca runs list|show`,
+  `worca graph validate`: флаги, вывод, коды выхода, `--json`.
+- [priorities.md](../product/priorities.md) — порядок Epic 3–6 до M1, риски, non-goals,
+  предложенные атомарные тикеты (T3.8, T3.9, T4.7, T6.2a/b, T6.3a, T6.8).
+- [definition-of-done.md](../product/definition-of-done.md) — product-DoD тикета
+  (acceptance, a11y, состояния, docs, parity).
+
+Тикет с пользовательской поверхностью закрывается по `definition-of-done.md`; его
+acceptance criteria включают применимые пункты из `runs-experience.md` /
+`cli-journey.md`.
+
 ## Epic 0 — Foundations (готово)
 
 | ID | Тикет | S | Статус |
