@@ -6,7 +6,8 @@ import type { Row } from "effect/sql/SqlConnection"
 import { migrations } from "../migrations.ts"
 import { millisOf, rejectionOf, statusesOf } from "./sql-error-fixtures.ts"
 
-/** Stop before 0002: the upgrade path of a database that still has legacy rows. */
+/** The bare client: the test drives the migrator per phase itself, so the
+ *  0001-only scope comes from `legacyOnly()`, not from this layer. */
 const LegacyLayer = PgliteClient.layer({})
 
 type MigrationRecord = Record<string, (typeof migrations)[string]>
