@@ -1,8 +1,9 @@
-import { RUN_STATUSES, type RunEvent, type RunStatus } from "@worca-next/contracts"
+import { RunIdSchema, RUN_STATUSES, type RunEvent, type RunStatus } from "@worca-next/contracts"
 import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+import type { SqlError } from "effect/sql/SqlError"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
@@ -63,6 +64,59 @@ const runInStatus = (status: RunStatus): Effect.Effect<Run, RunTransitionError> 
 
 const statusesOfRuns = (runs: readonly Run[]): readonly string[] => runs.map((run) => run.status)
 
+const createdMillisOf = (runs: readonly Run[]): readonly number[] =>
+  runs.map((run) => DateTime.toEpochMillis(run.createdAt))
+
+const promptsOf = (runs: readonly Run[]): readonly string[] => runs.map((run) => run.prompt)
+
+const newestFirst = (left: number, right: number): number => right - left
+
+const orderedPrompts = (runs: readonly Run[]): readonly string[] =>
+  promptsOf(
+    runs.filter((run) => run.prompt.startsWith("order-") && !run.prompt.startsWith("order-tie-")),
+  )
+
+const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
+  runs.filter((run) => run.prompt.startsWith("order-tie-")).map((run) => run.id)
+
+const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
+
+/** The ordering contract both implementations share: newest-first by
+ *  created_at, id tie-break, and a self-contained three-row set. */
+interface ListableRepository {
+  readonly insert: (run: Run) => Effect.Effect<void, SqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Run>, SqlError>
+}
+
+const assertOrderingContract = (repository: ListableRepository): Effect.Effect<void, SqlError> =>
+  Effect.gen(function* () {
+    const oldest = newRun("order-oldest", { now: at("2030-01-01T00:00:00.000Z") })
+    const middle = newRun("order-middle", { now: at("2030-01-01T00:01:00.000Z") })
+    const newest = newRun("order-newest", { now: at("2030-01-01T00:02:00.000Z") })
+
+    for (const run of [middle, newest, oldest]) {
+      yield* repository.insert(run)
+    }
+
+    const tieWhen = at("2030-01-01T00:03:00.000Z")
+    const tieA = newRun("order-tie-a", { id: fixedTieId("order-tie-1"), now: tieWhen })
+    const tieB = newRun("order-tie-b", { id: fixedTieId("order-tie-2"), now: tieWhen })
+
+    for (const run of [tieA, tieB]) {
+      yield* repository.insert(run)
+    }
+
+    const listed = yield* repository.list
+    const millis = createdMillisOf(listed)
+    const tiedIds = tiedIdsOf(listed)
+
+    assert.deepStrictEqual(millis, [...millis].toSorted(newestFirst))
+    assert.deepStrictEqual(orderedPrompts(listed), ["order-newest", "order-middle", "order-oldest"])
+    // Same created_at, chosen ids: `id DESC` must put "…-2" before "…-1" on both
+    // implementations (fixed expectation, not the observed order).
+    assert.deepStrictEqual(tiedIds, ["order-tie-2", "order-tie-1"])
+  })
+
 const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()
 
 layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
@@ -114,6 +168,12 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
     }),
   )
 
+  it.effect("lists newest-first by created_at (SQL)", () =>
+    Effect.gen(function* () {
+      yield* assertOrderingContract(yield* RunsRepository)
+    }),
+  )
+
   it.effect("rejects the retired queued/running statuses at the CHECK", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
@@ -132,6 +192,14 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
           column: undefined,
         })
       }
+    }),
+  )
+})
+
+layer(RunsRepository.layerMemory)("RunsRepository (memory)", (it) => {
+  it.effect("lists newest-first by created_at (memory)", () =>
+    Effect.gen(function* () {
+      yield* assertOrderingContract(yield* RunsRepository)
     }),
   )
 })

@@ -62,7 +62,9 @@ statuses and adds `started_at`, `finished_at`, `updated_at` (`updated_at` is
 `NOT NULL`, backfilled from `created_at`; `started_at`/`finished_at` are
 backfilled for legacy rows: non-waiting rows get `started_at = created_at`,
 `done`/`failed` also get `finished_at = created_at`). The repository writes and
-ISO-projects all three bookends and round-trips every status.
+ISO-projects all three bookends and round-trips every status. Migration
+`0003_runs_indexes` adds the operational indexes; columns, constraints and index
+rationale are documented in [runs-schema.md](../db/runs-schema.md).
 
 Concurrency note: monotonicity and bookends are enforced in memory by
 `transitionRun`; a compare-and-set (`WHERE updated_at = $expected`) at the
