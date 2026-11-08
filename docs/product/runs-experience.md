@@ -355,8 +355,8 @@ component/route tests for all four cells per screen it owns (T6.2a/T6.2b/T6.3a).
 ## 7. Traceability
 
 Ticket IDs with an `a`/`b` suffix and T6.8 are **proposals** from
-`docs/product/priorities.md` (splits of T6.2/T6.3 plus two new tickets); they are not yet
-rows in `docs/plan/TICKETS.md`.
+`docs/product/priorities.md` (the T6.2a/T6.2b split, the T6.3a slice, plus the four new
+tickets T3.8/T3.9/T4.7/T6.8); they are not yet rows in `docs/plan/TICKETS.md`.
 
 | criterion | contract fields | endpoint | ticket |
 |---|---|---|---|

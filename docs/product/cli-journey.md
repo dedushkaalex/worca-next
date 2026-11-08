@@ -190,6 +190,10 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   `worca: cancel could not be delivered — the run may still be live` and exit `130`
   (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
   web cancel action).
+- If the run reaches a **terminal status on its own during the wait** — `done` or
+  `failed` before the cancel lands — report that status and use the settle rule from §3.3
+  (`done` → `0`, `failed` → `1`); a later cancel does nothing (terminal immutability), and
+  the CLI must not relabel the run as cancelled.
 - If the cancel was delivered but the run is **still not terminal after the 10 s wait**
   (a slow engine ignoring pause), print
   `worca: cancel delivered, but the run is still <status> after 10 s — check: worca runs show <id>`
@@ -228,10 +232,12 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
 - [ ] **AC-RUN-6** Given network failure on create, then the message says the outcome is
   unknown and no retry is attempted (request count stays 1), exit `1`.
 - [ ] **AC-RUN-7** Given Ctrl-C during a live run, then one cancel request is issued, the
-  final status is reported, and exit is `1`; a second Ctrl-C, or a cancel request that
-  cannot be delivered, exits `130` with the "outcome unknown" message; a delivered cancel
-  whose run is still non-terminal after 10 s prints the "still <status> after 10 s" line and
-  exits `1` without claiming cancellation.
+  final status is reported, and exit is `1` when the status is `cancelled`; a run that
+  reaches `done`/`failed` on its own during the wait reports that status with the §3.3 exit
+  (`0`/`1`) and is not relabelled; a second Ctrl-C, or a cancel request that cannot be
+  delivered, exits `130` with the "outcome unknown" message; a delivered cancel whose run is
+  still non-terminal after 10 s prints the "still <status> after 10 s" line and exits `1`
+  without claiming cancellation.
 - [ ] **AC-RUN-8** A run that parks in non-interactive mode (`--yes`/`--non-interactive`,
   **or no TTY**) exits `3` and prints the parked status; a park on an interactive TTY
   without `--yes` exits `0` (M1 verification: a stubbed API returns
@@ -457,8 +463,10 @@ returns `"done"`; the web UI lists the same run at the same id.
 `worca graph validate .worca/workflows/ci.json --json` (exit `0` clean, `1` errors) then
 `worca run --prompt "$TASK" --mock --yes --json > run.json` (the `--mock` round-trip is
 real once T5.1/T3.2 land; until then the server's typed `422` makes the job fail loudly
-with exit `1` rather than pretend); the job reads `run.json` and the exit code (`0` only
-for `done`; `1` failed/cancelled/rejected; `3` parked → retry policy).
+with exit `1` rather than pretend). The job **branches on the exit code first** — `0` only
+for `done`; `1` failed/cancelled/rejected; `3` parked → retry policy — and only then reads
+`run.json`: on any non-zero exit the file is empty by the §2.4 rule 4 (stdout carries no
+data on an error), so the job must not parse it as a `RunDto`.
 
 **J3 — failure triage.** `worca runs list --status failed` shows the failing runs newest
 first; `worca runs show <id>` shows prompt, status and timestamps; the person re-runs the
