@@ -73,12 +73,12 @@ both layers return the same canonical document; a shape violation is the mapped
 `workflows_project_created_id_idx` — `(project_id, created_at, id)`.
 
 The only list path is per-project newest-first with an id tie-break:
-`WHERE project_id = $1 ORDER BY created_at DESC, id::text COLLATE "C" DESC`.
+`WHERE project_id = $1 ORDER BY created_at DESC, id DESC`.
 The equality on `project_id` plus the `created_at` ordering is the index prefix
-(a btree scans backwards for `DESC`). The `id` tie-break is expressed as
-`id::text COLLATE "C"` (uuid vs text ordering), so it cannot be read from the
-index column itself: it is a small sort localized to one `created_at` value by
-the prefix, not an index-ordered column. The unique constraint's index serves
+(a btree scans backwards for `DESC`), and `id` is the third index column, so the
+whole ORDER BY is index-ordered — no sort. Workflow ids are canonical lowercase
+UUIDs, where the `uuid` btree order equals the code-unit order the in-memory
+comparator uses, so both layers agree. The unique constraint's index serves
 `(project_id, name)` lookups (the future "by name" endpoint); there is no global
 `created_at` list, so no second index. Like `0003`/`0004`, `CREATE INDEX`
 is not `CONCURRENTLY`: migrations run at startup against the local, single-user,

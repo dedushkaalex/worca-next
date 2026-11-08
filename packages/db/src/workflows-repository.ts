@@ -58,8 +58,9 @@ export interface WorkflowsRepositoryService {
 const SELECT_COLUMNS = selectColumnsOf(WORKFLOW_FIELDS, new Set(WORKFLOW_TIMESTAMP_COLUMNS))
 
 /** Newest-first with `id DESC` as the stable tie-break. Workflow ids are
- *  canonical lowercase UUID text (`PROJECT_ID_RE` shape), so code-unit and
- *  `uuid` order agree; SQL uses `id::text COLLATE "C"` for the same reason. */
+ *  canonical lowercase UUIDs (`PROJECT_ID_RE` shape), so the uuid column order
+ *  equals code-unit text order and the index's third column serves the whole
+ *  ORDER BY (no sort). */
 const newestFirst = (left: Workflow, right: Workflow): number => {
   const delta = DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt)
 
@@ -301,7 +302,7 @@ export class WorkflowsRepository extends Context.Service<
         const query = sql`
             SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM workflows
             WHERE project_id = ${projectId}
-            ORDER BY created_at DESC, id::text COLLATE "C" DESC
+            ORDER BY created_at DESC, id DESC
           `
 
         return query.pipe(Effect.mapError(mapSqlError), Effect.flatMap(decodeWorkflows))

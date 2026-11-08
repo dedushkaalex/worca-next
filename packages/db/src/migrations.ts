@@ -127,9 +127,10 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
       )
     `
 
-    // Per-project newest-first list with an id tie-break: the (project_id,
-    // created_at) prefix serves the filter+order, id keeps the tie-break local.
-    // Plain CREATE INDEX: same startup/small-table assumption as 0003/0004.
+    // Per-project newest-first list with an id tie-break: (project_id,
+    // created_at, id) makes the whole ORDER BY index-ordered (canonical ids are
+    // lowercase UUIDs, so uuid order == code-unit order). Plain CREATE INDEX:
+    // same startup/small-table assumption as 0003/0004.
     yield* sql`
       CREATE INDEX IF NOT EXISTS workflows_project_created_id_idx
       ON workflows (project_id, created_at, id)
