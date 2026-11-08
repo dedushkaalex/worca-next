@@ -91,9 +91,13 @@ mock executor itself never parks). `worca run` with `--json` keeps the same exit
 2. Keys are the contract's DTO keys, unchanged — no renaming, no re-nesting, no added
    `meta`/`ok` wrapper for DTO payloads (exceptions are stated per command).
 3. Optional DTO fields stay **omitted** when absent (matching the API), never `null`.
-4. Exit codes are unchanged by `--json`; an API/usage error prints nothing on stdout and a
-   human line on stderr. A settled run that ended `failed`/`cancelled` is **data**, not an
-   error: its `RunDto` still goes to stdout and the exit code carries the outcome.
+4. Exit codes are unchanged by `--json`. What `--json` writes to stdout, per outcome:
+   - settled run (`done`/`failed`/`cancelled`, exit `0`/`1`) → its **`RunDto`**; a failed or
+     cancelled run is data, not an error — the exit code carries the outcome;
+   - parked run (exit `3`) → its **`RunDto`**;
+   - API/usage error (any exit) → **nothing**; a human line goes to stderr;
+   - interrupt exits `130`/`143`, and the "cancel delivered but still non-terminal after
+     10 s" exit `1` → **nothing** (no reliable result); stderr carries the message.
    Machine-readable error bodies are a gap (G-CLI-3), not invented here.
 5. The shapes below are versioned by this document; changing them is a contract change
    and needs the CLI parity corpus (T4.6) updated in the same PR.
@@ -171,10 +175,12 @@ supplied one) to stderr, e.g.
 | final `done` | `0` | human summary / `RunDto` |
 | final `failed` | `1` | human summary / `RunDto` (the DTO is data, the failure is the code) |
 | final `cancelled` | `1` | human summary / `RunDto` |
-| parked (`needs-you`/`paused`/`interrupted`) in non-interactive mode (`--yes`/`--non-interactive` or no TTY) | `3` | summary naming the parked status and resume hint (future) |
-| parked interactively (TTY and no `--yes`) | `0` | summary (legacy parity: a pause the person witnessed is not an error) |
-| API/network error | `1` | empty (`--json`) / nothing on stdout |
-| usage | `2` | empty |
+| parked (`needs-you`/`paused`/`interrupted`) in non-interactive mode (`--yes`/`--non-interactive` or no TTY) | `3` | summary naming the parked status and resume hint (future) / `RunDto` |
+| parked interactively (TTY and no `--yes`) | `0` | summary (legacy parity: a pause the person witnessed is not an error) / `RunDto` |
+| cancel delivered, run still non-terminal after 10 s | `1` | stderr message; **nothing** on stdout, no DTO |
+| API/network error | `1` | human lines already printed stay; no final summary / **nothing** on stdout in `--json` |
+| usage | `2` | **nothing** |
+| interrupt `130`/`143` | `130`/`143` | stderr message; **nothing** on stdout |
 
 `--json` on a settled run prints the final `RunDto` exactly as `GET /api/runs/:id` returns
 it (optional bookends omitted). A `failed`/`cancelled` run still prints its `RunDto` on
@@ -242,7 +248,10 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   **or no TTY**) exits `3` and prints the parked status; a park on an interactive TTY
   without `--yes` exits `0` (M1 verification: a stubbed API returns
   `needs-you`/`paused`/`interrupted`; no M1 executor produces this state — the branch is
-  contract coverage for later engines).
+  contract coverage for later engines); with `--json` the parked `RunDto` is on stdout.
+- [ ] **AC-RUN-12** Given the slow-cancel branch (run still non-terminal after 10 s) or an
+  interrupt exit `130`/`143`, stdout is empty in `--json` mode (no `RunDto` is claimed) and
+  the message is on stderr.
 - [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight (before the
   id is printed), then the "interrupted before the run was created; the outcome is unknown"
   line is printed, no cancel request is attempted (no id), and the exit is `130`; an
@@ -463,10 +472,12 @@ returns `"done"`; the web UI lists the same run at the same id.
 `worca graph validate .worca/workflows/ci.json --json` (exit `0` clean, `1` errors) then
 `worca run --prompt "$TASK" --mock --yes --json > run.json` (the `--mock` round-trip is
 real once T5.1/T3.2 land; until then the server's typed `422` makes the job fail loudly
-with exit `1` rather than pretend). The job **branches on the exit code first** — `0` only
-for `done`; `1` failed/cancelled/rejected; `3` parked → retry policy — and only then reads
-`run.json`: on any non-zero exit the file is empty by the §2.4 rule 4 (stdout carries no
-data on an error), so the job must not parse it as a `RunDto`.
+with exit `1` rather than pretend). The job **branches on the exit code first**:
+`0` → `done`; `1` → either a settled `failed`/`cancelled` run (its `RunDto` is in
+`run.json`) or an API/usage error (stdout is empty by §2.4 rule 4 — read stderr);
+`3` → parked (`RunDto` in `run.json`, retry policy); `130`/`143` → interrupted (no
+document). A job that only parses `run.json` on `0`/`3` and treats `1` as "check the file
+first, then stderr" implements the contract.
 
 **J3 — failure triage.** `worca runs list --status failed` shows the failing runs newest
 first; `worca runs show <id>` shows prompt, status and timestamps; the person re-runs the
