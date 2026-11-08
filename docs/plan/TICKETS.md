@@ -27,15 +27,54 @@
 
 ## Epic 1 — Contracts и домен
 
-**T1.7 — in progress:** полный контракт script meta v2 в `contracts`
+**T1.7 — done:** PR #15; полный контракт script meta v2 в `contracts`
 (`ScriptMetaSchema` + словари), `normalizeScriptMeta` (baseline-exact
 errors/warnings/meta), V4-ветки `configPortsMissing`/`configPortsInvalid`/
 python `runtimeMissing`. Evidence: script-meta differential **52/52** корпусных
 sidecar (errors + warnings + нормализованная meta), graph differential **73/73**
-(4 V4 script-строки), `pnpm verify` зелёный, **252 теста / 28 файлов**. Реальный
+(4 V4 script-строки), `pnpm verify` зелёный, **267 тестов / 29 файлов** (после merge T1.6a). Реальный
 Sych `deepseek_flash` run `01a1b91a-a0a1-7596-9ead-ed6f90fe730e`:
 `NoBlockingFindingsInScope` / coverage PARTIAL (1 LOW finding — отклонён как
 baseline-паритет: baseline `readConfigPorts` тоже глушит warn; model-deadline gaps).
+
+**T1.6a — done:** PR #13 (squash `adca40c`); контракт agent meta v2 (core):
+`AgentMetaSchema` (key/label/description/placeable/verdict/domain/color/
+runnerType/sideEffects/progress/order; порты md/json/void без `any`;
+required/loop/expands; input `as` file|answers|fix-review|worktree, `worktree`
+только на void; output `when`/`stores`; reserved `await`; ≤8 портов, unique ids)
++ `normalizeAgentMeta` (defaults, unknown keys preserved+warned, errors/warnings;
+нормализатор разбит на `agent-meta.ts`/`agent-meta-ports.ts` под 300-line gate);
+committed differential probe `agent-meta-differential.mjs` **49/49**; реальный CI
+Sych `deepseek_flash`: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; **251 тест / 27 файлов**. Ask-формы (`normalizeAskBlock`)
+вынесены в T1.6b.
+
+**T1.9 — done:** PR #12 (squash `ac6ebdf`); lifecycle `RunStatus` (9 состояний:
+waiting/starting/working/needs-you/paused/interrupted/done/failed/cancelled;
+legacy queued/running ретайрены миграцией 0002: drop-CHECK → rewrite → new
+CHECK), типизированный `transitionRun` (Effect, `RunTransitionError`), инварианты:
+терминальная неизменяемость, timestamp-monotonic (floor =
+`max(updatedAt, startedAt, finishedAt)`), startedAt/finishedAt, backfill;
+`RunEvent`/`RunStatus` typed API, `RunDtoSchema` wire DTO, PGlite upgrade-тест
+(0001 → seed → 0002, SQLSTATE 23514/23502), `docs/domain/run-lifecycle.md`.
+Реальный CI Sych `deepseek_flash`: `NoBlockingFindingsInScope` /
+`CompleteForScope`, findings/gaps none (предыдущие ATTENTION-findings
+исправлены: migration-order `9aa408b`, восстановленные repository/API
+assertions); **236 тестов / 26 файлов**, parity **69/69**.
+
+**T1.11 — done:** PR #11; V8 or-resolution через общий резолвер типов (V8/V12):
+валидный `or.out (any) -> md` больше не даёт false-positive V8 (baseline-clean,
+включая chained-or); message-parity V3 (пустой `key` + `expected one of`),
+V4 (`agent "..." has no v2 ports` для обоих keyed kinds), V7 (суффикс fan-in +
+issue на каждый лишний wire), V8 (payload `(from.port -> to.port)`); parity
+**69/69** (4 фикстуры в `graph-differential-type-fixtures.mjs`: clean or,
+chained or, V8-gated `or resolved json -> md`, V3 empty key);
+V4 sidecar-ветки (`configPortsMissing`/`configPortsInvalid`/python
+`runtimeMissing`) -> T1.7. Реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none — все
+advisory NIT итераций исправлены; локально semantic/lint tool-cache read-only —
+CI sych-джоб перезапускает со своим кэшем; **221 тест / 23 файла**. Ветка слита с main
+(`51ceee0`, T1.5).
 
 **T1.5 — done:** PR #10 (squash `8451b60`); контракт workflow-шаблона v2:
 `GraphTemplate.sessions` (sparse map) + `SessionSettingsSchema` +
@@ -93,7 +132,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
-| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **in progress** |
+| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **done (PR #13)** |
 | T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M |
 | T1.7 | Контракт script meta v2 (ports/params/runtime), `normalizeScriptMeta` + V4 sidecar-ветки | T1.1 | S · **done (PR #15)** |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
