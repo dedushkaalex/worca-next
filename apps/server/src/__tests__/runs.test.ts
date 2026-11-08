@@ -6,7 +6,7 @@ import {
   type ApiErrorBody,
 } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { newRun, transitionRun } from "@worca-next/domain"
+import { Run, newRun, transitionRun } from "@worca-next/domain"
 import { cancelRun } from "../application/runs.ts"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Schema } from "effect"
@@ -285,6 +285,17 @@ layer(TestLayer)("runs endpoints", (test) => {
       assert.isTrue(yield* repository.update(cancelled, run.updatedAt))
       // The same expected version is now stale: a second writer loses.
       assert.isFalse(yield* repository.update(cancelled, run.updatedAt))
+
+      // A run id that was never stored is also a failed compare-and-set.
+      const orphan = new Run({
+        id: missingId,
+        prompt: run.prompt,
+        status: run.status,
+        createdAt: run.createdAt,
+        updatedAt: run.updatedAt,
+      })
+
+      assert.isFalse(yield* repository.update(orphan, run.updatedAt))
     }),
   )
 })
