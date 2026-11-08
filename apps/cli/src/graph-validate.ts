@@ -1,7 +1,6 @@
 import {
   GraphTemplateSchema,
   KEYED_KINDS,
-  LIMITS,
   type AgentMeta,
   type GraphNode,
   type GraphTemplate,
@@ -69,32 +68,6 @@ export const decodeWorkflow = (
         }),
     ),
   )
-
-const flowPorts = (node: GraphNode): PortsResolution => {
-  if (node.kind === "task") {
-    return { known: true, ported: true, inputs: [], outputs: [{ id: "task", type: "md" }] }
-  }
-
-  if (node.kind === "end") {
-    return {
-      known: true,
-      ported: true,
-      inputs: [{ id: "result", type: "md", required: true }],
-      outputs: [],
-    }
-  }
-
-  // V12 leaves a gate at the contract's minimum arity when the card carries no
-  // explicit `config.arity`; the limit itself is contract-owned.
-  const arity = typeof node.config?.arity === "number" ? node.config.arity : LIMITS.minArity
-
-  const inputs = Array.from({ length: arity }, (_, index) => ({
-    id: `in${index + 1}`,
-    type: "md" as const,
-  }))
-
-  return { known: true, ported: true, inputs, outputs: [{ id: "out", type: "md" }] }
-}
 
 const inputPortOf = (port: AgentMeta["inputs"][number]): Port => ({
   id: port.id,
@@ -240,8 +213,11 @@ export const portsFromMetadata = (
         return null
       }
 
+      // Non-keyed nodes (task/end/gates) are left to the engine registry: like the
+      // server's T3.4 validation surface, without sidecar metadata their ports stay
+      // unknown, so port-dependent rules (V5/V12 wiring) are not synthesized here.
       if (!keyed.has(node.kind)) {
-        return flowPorts(node)
+        return { known: false, ported: false, inputs: [], outputs: [] }
       }
 
       if (typeof node.key !== "string") {

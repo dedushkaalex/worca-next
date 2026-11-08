@@ -15,9 +15,6 @@ const ValidationSummary = Schema.Struct({
   errors: Schema.Array(Schema.Struct({ code: Schema.String })),
 })
 
-const codesOf = (body: { readonly errors: ReadonlyArray<{ readonly code: string }> }) =>
-  body.errors.map((issue) => issue.code)
-
 layer(TestEnv)("worca graph validate", (suite) => {
   suite.effect("valid fixture prints ok and exits 0", () =>
     Effect.gen(function* () {
@@ -52,26 +49,28 @@ layer(TestEnv)("worca graph validate", (suite) => {
     }),
   )
 
-  suite.effect("V5 fixture exits 1 and --json returns the validator result", () =>
+  suite.effect("bogus-port fixture matches validateGraph without sidecars (registry seam)", () =>
     Effect.gen(function* () {
+      const text = fixture("v5.json")
+      const template = yield* Schema.decodeUnknownEffect(GraphTemplateSchema)(JSON.parse(text))
+      const expected = validateGraph(template, undefined, { allowUnplaceable: false })
       const human = yield* runCase(
         ["graph", "validate", "/f/v5.json"],
         {},
         {
-          files: { "/f/v5.json": fixture("v5.json") },
+          files: { "/f/v5.json": text },
         },
       )
       const json = yield* runCase(
         ["graph", "validate", "/f/v5.json", "--json"],
         {},
         {
-          files: { "/f/v5.json": fixture("v5.json") },
+          files: { "/f/v5.json": text },
         },
       )
 
-      assert.strictEqual(human.code, EXIT_CODES.failure)
-      assert.include(human.stdout, "errors")
-      assert.include(human.stdout, "V5")
+      assert.strictEqual(human.code, expected.ok ? EXIT_CODES.success : EXIT_CODES.failure)
+      assert.deepStrictEqual(parsedJson(json.stdout), expected)
 
       const decoded = Schema.decodeUnknownOption(ValidationSummary)(parsedJson(json.stdout))
 
@@ -81,8 +80,28 @@ layer(TestEnv)("worca graph validate", (suite) => {
         return
       }
 
-      assert.isFalse(decoded.value.ok)
-      assert.include(codesOf(decoded.value), "V5")
+      assert.strictEqual(decoded.value.ok, expected.ok)
+    }),
+  )
+
+  suite.effect("wire to an unknown node reports V5 regardless of sidecars", () =>
+    Effect.gen(function* () {
+      const graph = {
+        version: 2,
+        name: "unknown node",
+        nodes: [{ id: "n_task", kind: "task", x: 0, y: 0 }],
+        wires: [
+          { id: "w1", from: { node: "n_task", port: "task" }, to: { node: "ghost", port: "x" } },
+        ],
+      }
+      const result = yield* runCase(
+        ["graph", "validate", "/f/bad.json"],
+        {},
+        { files: { "/f/bad.json": JSON.stringify(graph) } },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.failure)
+      assert.include(result.stdout, "V5")
     }),
   )
 
