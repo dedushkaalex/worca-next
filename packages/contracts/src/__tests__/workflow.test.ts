@@ -100,10 +100,11 @@ describe("normalizeWorkflowTemplate", () => {
     const encoded = encodeWorkflowTemplate(normalized)
 
     expect(normalized.name).toBeUndefined()
-    expect(normalized.nodes[0]?.config).toBeUndefined()
     expect(Object.hasOwn(normalized.nodes[0] ?? {}, "key")).toBe(false)
-    expect(JSON.stringify(encoded)).not.toContain("undefined")
-    expect(JSON.stringify(encoded)).not.toContain('"hostModel"')
+    expect(Object.hasOwn(normalized.nodes[0] ?? {}, "config")).toBe(false)
+    expect(Object.hasOwn(normalized.wires[0] ?? {}, "config")).toBe(false)
+    expect(Object.hasOwn(normalized.sessions?.s_aaaaaaaa ?? {}, "hostModel")).toBe(false)
+    expect(JSON.stringify(encoded)).toContain('"nodes"')
   })
 
   it("is idempotent", () => {
