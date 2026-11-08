@@ -1,0 +1,69 @@
+import { assert, layer } from "@effect/vitest"
+import { Effect, Layer } from "effect"
+import { PgliteLive } from "../client.ts"
+import { ProjectsRepository } from "../projects-repository.ts"
+import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
+import { at, draftOf, freshProject, randomWorkflowId, template } from "./workflows-fixtures.ts"
+
+const DbTestLayer = Layer.mergeAll(WorkflowsRepository.layer, ProjectsRepository.layer).pipe(
+  Layer.provideMerge(PgliteLive()),
+)
+
+layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
+  it.effect("rejects updated_at earlier than created_at (typed, both write paths)", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectsRepository
+      const workflows = yield* WorkflowsRepository
+      const project = freshProject()
+      const createdAt = at("2026-03-02T00:00:00.000Z")
+      const backwards = draftOf({
+        id: randomWorkflowId(),
+        projectId: project.id,
+        name: "backwards",
+        graph: template,
+        createdAt,
+        updatedAt: at("2026-03-01T00:00:00.000Z"),
+      })
+
+      yield* projects.insert(project)
+
+      const insertFailure = yield* Effect.flip(workflows.insert(backwards))
+
+      assert.isTrue(insertFailure instanceof InvalidWorkflowInputError)
+
+      if (insertFailure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(insertFailure.kind, "times")
+      }
+
+      // Update path: the stored created_at is the baseline (draft.createdAt is
+      // ignored by SQL UPDATE), so an updated_at before it is rejected too.
+      const id = randomWorkflowId()
+      const valid = draftOf({
+        id,
+        projectId: project.id,
+        name: "ordered",
+        graph: template,
+        createdAt: at("2026-03-02T00:00:00.000Z"),
+        updatedAt: at("2026-03-03T00:00:00.000Z"),
+      })
+
+      yield* workflows.insert(valid)
+
+      const stale = draftOf({
+        id,
+        projectId: project.id,
+        name: "ordered",
+        graph: template,
+        createdAt,
+        updatedAt: at("2026-03-01T12:00:00.000Z"),
+      })
+      const updateFailure = yield* Effect.flip(workflows.update(stale))
+
+      assert.isTrue(updateFailure instanceof InvalidWorkflowInputError)
+
+      if (updateFailure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(updateFailure.kind, "times")
+      }
+    }),
+  )
+})

@@ -77,7 +77,7 @@ interface PreparedDraft {
   readonly name: string
   /** The canonical JSONB document (sorted session keys, unknown keys kept). */
   readonly canonical: unknown
-  /** The canonical typed graph both layers expose. */
+  /** The canonical typed graph both layers expose (decoded from `canonical`). */
   readonly typed: GraphTemplate
 }
 
@@ -118,7 +118,15 @@ const prepareDraft = (
       catch: (cause) => invalid("graph", `workflow graph is not JSON-encodable: ${String(cause)}`),
     })
 
-    return { name, canonical, typed }
+    const raw: unknown = canonical
+
+    const canonicalTyped = yield* Schema.decodeUnknownEffect(GraphTemplateSchema)(raw).pipe(
+      Effect.mapError((error) =>
+        invalid("graph", `canonical graph did not decode: ${error.message}`),
+      ),
+    )
+
+    return { name, canonical, typed: canonicalTyped }
   })
 
 /** A DB CHECK for a backwards update maps to the same typed error as the

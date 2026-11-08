@@ -97,7 +97,7 @@ bounded table (see the `0003` note).
 - `listByProject(projectId)` — the ordering contract above.
 - Error channel: `MappedSqlError` (T2.5 helpers: FK `23503`, unique `23505`, row
   decode → `UnexpectedSqlError`), plus `RowNotFoundError` and
-  `InvalidWorkflowGraphError`.
+  `InvalidWorkflowInputError`.
 - `layerMemory` mirrors the ordering, primary-key and per-project name
   uniqueness contracts, the same write validations and the canonical graph for
   HTTP/CLI tests; the FK/cascade and JSONB storage stay database facts

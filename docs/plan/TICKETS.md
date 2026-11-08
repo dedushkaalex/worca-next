@@ -219,7 +219,7 @@ V17 session-settings перенесён в T1.4 (sessions).
  (project_id, name)`, индекс `(project_id, created_at, id)` для списка;
 `WorkflowsRepository` (insert/findById/listByProject/update/delete) через
 хелперы T2.5: валидация графа контрактом (типизированный
-`InvalidWorkflowGraphError`), FK `23503`, unique `23505`, row-decode →
+`InvalidWorkflowInputError`), FK `23503`, unique `23505`, row-decode →
 `UnexpectedSqlError`, `Option` для отсутствия, `RowNotFoundError` на update,
 идемпотентный delete; тесты fresh/upgrade миграций, real-graph round-trip,
 констрейнты, ordering SQL+memory; док — `docs/db/workflows-schema.md`.
