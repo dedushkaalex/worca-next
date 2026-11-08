@@ -17,10 +17,10 @@ import { RequestId, RequestStartedAt } from "./request-id.ts"
 
 /** One status-annotated envelope schema per documented failure class. */
 export const BadRequestEnvelope = ApiErrorEnvelope.pipe(
-  HttpApiSchema.status(API_ERROR_STATUS.badRequest),
+  HttpApiSchema.status(API_ERROR_STATUS_BY_CODE[API_ERROR_CODES.badRequest]),
 )
 export const NotFoundEnvelope = ApiErrorEnvelope.pipe(
-  HttpApiSchema.status(API_ERROR_STATUS.notFound),
+  HttpApiSchema.status(API_ERROR_STATUS_BY_CODE[API_ERROR_CODES.notFound]),
 )
 
 interface ApiFailure {

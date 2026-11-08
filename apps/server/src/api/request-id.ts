@@ -1,9 +1,8 @@
 /* eslint-disable max-classes-per-file -- one module owns the request-scoped correlation services */
-import { OPAQUE_ID_PATTERN } from "@worca-next/contracts"
+import { OPAQUE_ID_PATTERN, REQUEST_ID_HEADER } from "@worca-next/contracts"
 import { Context, Schema } from "effect"
 
-/** The request-correlation header, accepted and echoed by the server. */
-export const REQUEST_ID_HEADER = "x-request-id"
+export { REQUEST_ID_HEADER }
 
 /** A request id is an opaque id like the instance id (same neutral grammar),
  *  branded so it cannot be passed where another string is expected. */
@@ -13,8 +12,9 @@ export const RequestIdSchema = Schema.String.pipe(
 )
 export type RequestIdValue = typeof RequestIdSchema.Type
 
-/** Request ids use the shared opaque-id grammar: URL-safe, 8–128 chars. */
-export const isValidRequestId = (value: string): boolean => OPAQUE_ID_PATTERN.test(value)
+/** Request ids use the shared opaque-id grammar: the predicate IS the brand
+ *  schema, so the accept gate and the decoded value cannot diverge. */
+export const isValidRequestId = Schema.is(RequestIdSchema)
 
 const requestIdOf = (value: string): RequestIdValue => Schema.decodeSync(RequestIdSchema)(value)
 
