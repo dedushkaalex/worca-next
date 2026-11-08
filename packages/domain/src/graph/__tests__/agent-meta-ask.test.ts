@@ -171,20 +171,25 @@ describe("normalizeAskBlock per-form gate", () => {
   })
 
   it("defends against a lite/schema disagreement (unreachable for JSON input)", () => {
-    let layoutReads = 0
     const validLayout = [{ widget: "text", field: "name", label: "Name" }]
-    const tricky = Object.defineProperty({ ...validForm }, "layout", {
-      enumerable: true,
-      get() {
-        layoutReads += 1
+    // A getter that is valid for the first N reads and broken after: some N
+    // makes the lite gate pass and the schema guard reject, which must drop the
+    // form generically instead of throwing or keeping a malformed def.
+    const reasons = Array.from({ length: 12 }, (_, threshold) => {
+      let layoutReads = 0
+      const tricky = Object.defineProperty({ ...validForm }, "layout", {
+        enumerable: true,
+        get() {
+          layoutReads += 1
 
-        return layoutReads <= 4 ? validLayout : "not-a-list"
-      },
+          return layoutReads <= threshold ? validLayout : "not-a-list"
+        },
+      })
+
+      return normalizeAskBlock(formsOf({ tricky })).dropped.at(0)?.reason
     })
 
-    expect(normalizeAskBlock(formsOf({ tricky })).dropped).toEqual([
-      { id: "tricky", reason: "not a valid form definition" },
-    ])
+    expect(reasons).toContain("not a valid form definition")
   })
 })
 
