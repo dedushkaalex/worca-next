@@ -27,6 +27,16 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.5 — done:** PR #10 (squash `8451b60`); контракт workflow-шаблона v2:
+`GraphTemplate.sessions` (sparse map) + `SessionSettingsSchema` +
+`normalizeWorkflowTemplate`/`encodeWorkflowTemplate` (детерминированная
+сериализация: undefined дропается, unknown keys и порядок node/wire
+сохраняются); round-trip/normalize/reject тесты; contracts-only scope
+(domain/parity не тронуты); реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope` (Findings: none, Gaps: none),
+1 INFO nit исправлен в `a9c3b21`; CI sych-джоб зелёный; **199 тестов / 21 файл**
+(contracts 30). T1.6/T1.7 (полные Schema контрактов) остаются отдельными.
+
 **T1.4c — done:** PR #9 (squash `cf2373f`); V25–V30 (сессии) + V17
 session-settings + V31 provider-`secondOpinion` branch портированы, parity
 **65/65** per sink на V1–V31; реальный Sych `deepseek_flash`:
@@ -72,7 +82,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M · **done (PR #4)** |
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
-| T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **in review (PR #10)** |
+| T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
