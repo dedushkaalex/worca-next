@@ -472,12 +472,12 @@ returns `"done"`; the web UI lists the same run at the same id.
 `worca graph validate .worca/workflows/ci.json --json` (exit `0` clean, `1` errors) then
 `worca run --prompt "$TASK" --mock --yes --json > run.json` (the `--mock` round-trip is
 real once T5.1/T3.2 land; until then the server's typed `422` makes the job fail loudly
-with exit `1` rather than pretend). The job **branches on the exit code first**:
-`0` → `done`; `1` → either a settled `failed`/`cancelled` run (its `RunDto` is in
-`run.json`) or an API/usage error (stdout is empty by §2.4 rule 4 — read stderr);
-`3` → parked (`RunDto` in `run.json`, retry policy); `130`/`143` → interrupted (no
-document). A job that only parses `run.json` on `0`/`3` and treats `1` as "check the file
-first, then stderr" implements the contract.
+with exit `1` rather than pretend). The job **branches on the exit code first**, one arm
+per code: `0` → `done` (parse `run.json`); `1` → a settled `failed`/`cancelled` run (its
+`RunDto` is in `run.json`) **or** an API/network error (stdout empty by §2.4 rule 4 — check
+the file first, then stderr); `2` → usage error, nothing was run and stdout is empty (fix
+the command line; never parse `run.json`); `3` → parked (`RunDto` in `run.json`, retry
+policy); `130`/`143` → interrupted (no document).
 
 **J3 — failure triage.** `worca runs list --status failed` shows the failing runs newest
 first; `worca runs show <id>` shows prompt, status and timestamps; the person re-runs the
@@ -525,7 +525,7 @@ then D-CLI-2 (manual start, actionable failure) is the accepted M1 behaviour.
 |---|---|---|---|
 | AC-RUN-1, AC-RUN-2 | `CreateRunInput`, `RunDto` | `POST /api/runs`, `GET /api/runs/:id` | T4.3, T3.2 |
 | AC-RUN-3, AC-RUN-9, AC-RUN-11 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
-| AC-RUN-4…AC-RUN-8, AC-RUN-10, AC-ENV-1 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs`, `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
+| AC-RUN-4…AC-RUN-8, AC-RUN-10, AC-RUN-12, AC-ENV-1 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs`, `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
 | AC-LIST-1…AC-LIST-8 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
 | AC-SHOW-1…AC-SHOW-5 | `RunDto`, `404` envelope | `GET /api/runs/:id` | T4.2, T3.2 |
 | AC-VAL-1…AC-VAL-7 | `GraphTemplate`, `ValidationResult`, `Issue` | `validateGraph` (in-process; no endpoint) | T4.7 |
