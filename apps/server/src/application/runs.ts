@@ -85,18 +85,19 @@ export const cancelRun = (
 ): Effect.Effect<
   Run,
   RunNotFound | RunStaleWrite | RunTransitionError,
-  RunsRepository | RunStatusWriter | ExecutionBackend
+  RunStatusWriter | ExecutionBackend
 > =>
   Effect.gen(function* () {
-    const run = yield* getRun(id)
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
-    const cancelled = yield* writer.transition({ runId: run.id, event: "cancel" })
+    // The writer loads the run itself for the CAS; the 404 for a missing run
+    // comes from that load, so no extra pre-read is needed here.
+    const cancelled = yield* writer.transition({ runId: id, event: "cancel" })
 
-    yield* backend.cancel(run.id).pipe(
+    yield* backend.cancel(id).pipe(
       Effect.tapError((error) =>
         Effect.logError("execution.cancel-failed").pipe(
-          Effect.annotateLogs({ runId: run.id, reason: error.reason }),
+          Effect.annotateLogs({ runId: id, reason: error.reason }),
         ),
       ),
       Effect.orDie,
