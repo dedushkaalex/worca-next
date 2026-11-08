@@ -19,7 +19,7 @@ Effect `HttpApi` server with tests. Coding standard and research: `docs/standard
 
 ```
 apps/server      Effect HttpApi + WebSocket + static UI (walking skeleton now)
-apps/cli         effect/cli (planned, P3)
+apps/cli         effect/cli CLI (`worca`: version/help/health/identity, T4.1)
 apps/web         React 19 + Vite 8 + shadcn/ui (planned, P6)
 packages/contracts  Effect Schema: API, events, file formats, ids, errors
 packages/domain     pure domain: graph validation, run entity/policy
