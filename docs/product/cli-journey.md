@@ -499,7 +499,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-9 | no pause/resume/answer verbs | Ctrl-C cancels; legacy pause behaviour returns with G5 | T4.2 + control endpoints |
 | G-CLI-10 | `--tag` needs run tags/labels | exit `2`; not in M1 | **candidate T3.11** (run tags/labels) — to be evaluated in the follow-up docs PR |
 | G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
-| G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
+| G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | **candidate T4.7** (one of the seven proposals) — to be inserted in the follow-up docs PR |
 | G-CLI-13 | no `worca stop` **verb** in M1 | M1 cancel = the web action (`/runs/:id`) plus the `worca run` Ctrl-C handshake (§3.4); the `stop`/`pause`/`resume` verbs land with the rest of T4.2 after M1 | T4.2 |
 
 G-CLI-1 and G-CLI-2 (server lifecycle) have **no dedicated ticket on `main` today**: they
