@@ -9,13 +9,13 @@ the same port without touching the domain or the server.
 
 | item | source | shape |
 |---|---|---|
-| tag | `packages/engines/src/engine-adapter.ts` | `EngineAdapter extends Context.Service<EngineAdapter, EngineAdapterService>` |
+| tag | `packages/engines/src/engine-adapter.ts` | `EngineAdapter extends Context.Service<EngineAdapter, EngineAdapterPort>` |
 | `name` | service | stable engine name, the capability-matrix key |
 | `capabilities` | service | `{ resume, stream, abort }` — declared, never probed |
 | `start` | service | `(request: EngineRequest) => Stream<EngineEvent, EngineError>` |
 | `abort` | service | `(runId: RunId) => Effect<void>` — idempotent, safe for unknown/finished runs |
 | request | `packages/contracts/src/engine.ts` | `{ runId, prompt, config? }` |
-| error | `packages/contracts/src/engine.ts` | `EngineError` (`spawn-failed`, `non-zero-exit`, `aborted`, `protocol`) in the Effect error channel |
+| error | `packages/contracts/src/engine.ts` | `EngineError` (`spawn-failed`, `non-zero-exit`, `protocol`) in the Effect error channel; cancellation is a `done`/`cancelled` event, not an error |
 
 `start` ends its stream after exactly one terminal `done` event. A session that
 is cancelled mid-run ends with `done`/`cancelled`; a spawn or protocol problem
@@ -71,8 +71,8 @@ nothing is probed at run start.
 
 ## Mock engine
 
-`packages/engines/src/mock-engine.ts` exports `MockEngineLayer` (defaults) and
-`mockEngineLayer(options)` for configured scripts:
+`packages/engines/src/mock-engine.ts` exports `MockEngineLive` (defaults) and
+`mockEngineLive(options)` for configured scripts:
 
 | option | default | meaning |
 |---|---|---|
@@ -85,7 +85,9 @@ nothing is probed at run start.
 The script is fixed: `status: starting → status: working → (log, progress)* →
 done`. There is no spawn, no network and no `Date.now`: every wait is
 `Effect.sleep` on the injected `Clock`, so tests drive it with `TestClock` and
-never wait in wall time. `abort(runId)` ends a running session with
+never wait in wall time: each step waits on the injected `Clock`
+(`Effect.sleep` raced with the abort signal by `Effect.timeoutOrElse`).
+`abort(runId)` ends a running session with
 `done`/`cancelled`; aborting an unknown or finished run is a no-op. State lives
 in a `Ref` owned by one layer build, so a layer is one engine instance.
 
@@ -99,12 +101,28 @@ const program = Effect.gen(function* () {
 }).pipe(Effect.provide(MockEngineLayer))
 ```
 
+## Dev/test composition and D5
+
+The port is selected once, in the composition root, from the run's frozen `mock`
+flag (`CreateRunInput.mock`, decision D5). `packages/engines/src/selection.ts`
+is the whole selection rule:
+
+| run flag | `engineSelectionFor` | composition |
+|---|---|---|
+| `mock: true` | `"mock"` | `MockEngineLive` / `mockEngineLive(options)` |
+| `mock: false` or absent | `"unsupported"` | typed refusal until a real adapter lands (T5.2); never a silent mock, never a silently ignored flag |
+
+The runs executor wires this when it is composed (the run-create path plus the
+mock executor; T3.2/T4.3): it reads the flag, provides the selected layer and
+folds the resulting `EngineEvent` stream through `applyEngineEvent`. Nothing in
+the domain, the run lifecycle or the adapter contract changes for that step.
+
 ## Plugging a real adapter (T5.2+)
 
 1. Implement `EngineAdapterService` in `packages/engines/src/<engine>.ts`: map the
    engine's wire events to `EngineEvent`, declare `EngineCapabilities`, implement
    `start` (spawn + stream + normalize) and `abort` (kill/terminate).
-2. Export an `engineLayer(options)` factory next to `MockEngineLayer`.
+2. Export an `engineLive(options)` layer next to `MockEngineLive`.
 3. Add the adapter's test file and run `engineAdapterContract({ name, layer })`
    (`packages/engines/src/__tests__/adapter-contract.ts`) — the shared suite
    checks the port shape, event schema, terminal `done` and legal lifecycle fold.

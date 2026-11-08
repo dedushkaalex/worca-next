@@ -77,7 +77,6 @@ export type EngineRequest = typeof EngineRequestSchema.Type
 export const ENGINE_ERROR_REASONS = Object.freeze([
   "spawn-failed",
   "non-zero-exit",
-  "aborted",
   "protocol",
 ] as const)
 export type EngineErrorReason = (typeof ENGINE_ERROR_REASONS)[number]

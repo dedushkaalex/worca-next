@@ -166,7 +166,7 @@ const mockEngineOf = (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockE
   })
 
 /** A fresh mock engine per layer build; options configure the script. */
-export const mockEngineLayer = (options: MockEngineOptions = {}): Layer.Layer<EngineAdapter> => {
+export const mockEngineLive = (options: MockEngineOptions = {}): Layer.Layer<EngineAdapter> => {
   const runs = Ref.make<ReadonlyMap<RunId, MockRun>>(new Map())
 
   return Layer.effect(
@@ -176,4 +176,4 @@ export const mockEngineLayer = (options: MockEngineOptions = {}): Layer.Layer<En
 }
 
 /** The default mock: no delay, two progress steps, `done`. */
-export const MockEngineLayer: Layer.Layer<EngineAdapter> = mockEngineLayer()
+export const MockEngineLive: Layer.Layer<EngineAdapter> = mockEngineLive()

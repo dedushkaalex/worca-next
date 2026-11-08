@@ -1,28 +1,34 @@
-import type { EngineEvent, EngineOutcome, RunEvent, RunStatus } from "@worca-next/contracts"
+import type { EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
 import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { Effect, type DateTime } from "effect"
+
+/** The one outcome row: how each terminal engine outcome ends a run. */
+const OUTCOME_EVENTS: Readonly<Record<EngineOutcome, RunEvent>> = Object.freeze({
+  done: "finish",
+  failed: "fail",
+  cancelled: "cancel",
+})
 
 /** The run event an adapter event applies, or `undefined` for telemetry-only
  *  events (`log`, `artifact`), which never move the lifecycle. */
 export const runEventOf = (event: EngineEvent): RunEvent | undefined => {
-  if ("outcome" in event) {
-    return event.outcome === "done" ? "finish" : event.outcome === "failed" ? "fail" : "cancel"
-  }
+  switch (event["_tag"]) {
+    case "status":
+      return event.status === "starting" ? "start" : "progress"
+    case "progress":
+      return "progress"
+    case "done":
+      return OUTCOME_EVENTS[event.outcome]
+    case "log":
+    case "artifact":
+      return undefined
+    default: {
+      const exhaustive: never = event
 
-  if ("status" in event) {
-    return event.status === "starting" ? "start" : "progress"
+      return exhaustive
+    }
   }
-
-  if ("step" in event) {
-    return "progress"
-  }
-
-  return undefined
 }
-
-/** The run status an outcome settles on (the mapper's terminal row). */
-export const runStatusOfOutcome = (outcome: EngineOutcome): RunStatus =>
-  outcome === "done" ? "done" : outcome === "failed" ? "failed" : "cancelled"
 
 /** Apply one adapter event to a run at `at`. Telemetry events return the run
  *  unchanged; a pair outside the lifecycle table (or a stale timestamp) fails

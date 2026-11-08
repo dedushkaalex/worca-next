@@ -40,6 +40,7 @@ apps/web/…               # React 19 + Vite (позже)
 packages/contracts/src/<entity>.ts   # shared kernel: схемы, id, ошибки, константы
 packages/domain/src/<context>/       # сущности, политики, порты (чистый)
 packages/db/src/                     # SqlClient-слои, репозитории, миграции
+packages/engines/src/                # EngineAdapter-порт, движки, детерминированный mock
 packages/parity/src/                 # старый-vs-новый компараторы (P3+)
 tools/oxlint-plugin/                 # домовые lint-правила
 ```

@@ -3,7 +3,7 @@ import { assert, layer } from "@effect/vitest"
 import { Duration, Effect, Fiber, Schema, Stream } from "effect"
 import * as TestClock from "effect/testing/TestClock"
 import { EngineAdapter } from "../engine-adapter.ts"
-import { mockEngineLayer, MockEngineLayer } from "../mock-engine.ts"
+import { mockEngineLive, MockEngineLive } from "../mock-engine.ts"
 import { collectEvents, engineAdapterContract, REQUEST } from "./adapter-contract.ts"
 
 const EXPECTED_SCRIPT: readonly EngineEvent[] = [
@@ -16,14 +16,18 @@ const EXPECTED_SCRIPT: readonly EngineEvent[] = [
   { _tag: "done", outcome: "done" },
 ]
 
-const FAILED_LAYER = mockEngineLayer({ outcome: "failed", failureMessage: "scripted boom" })
-const CANCELLED_LAYER = mockEngineLayer({ outcome: "cancelled" })
-const THREE_STEPS_LAYER = mockEngineLayer({ progressSteps: 3 })
-const CLOCK_LAYER = mockEngineLayer({ stepDelay: Duration.minutes(1) })
-const RESUMABLE_LAYER = mockEngineLayer({ capabilities: { resume: true } })
+const FAILED_LAYER = mockEngineLive({ outcome: "failed", failureMessage: "scripted boom" })
+const CANCELLED_LAYER = mockEngineLive({ outcome: "cancelled" })
+const THREE_STEPS_LAYER = mockEngineLive({ progressSteps: 3 })
+const CLOCK_LAYER = mockEngineLive({ stepDelay: Duration.minutes(1) })
+const RESUMABLE_LAYER = mockEngineLive({ capabilities: { resume: true } })
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
-engineAdapterContract({ name: "mock", layer: MockEngineLayer })
+engineAdapterContract({
+  name: "mock",
+  layer: MockEngineLive,
+  abortFixture: { layer: CLOCK_LAYER, request: REQUEST },
+})
 
 /** Start a clocked session and drive every wait through the injected TestClock. */
 const drain = (): Effect.Effect<readonly EngineEvent[], EngineError, EngineAdapter> =>
@@ -37,7 +41,7 @@ const drain = (): Effect.Effect<readonly EngineEvent[], EngineError, EngineAdapt
     return yield* Fiber.join(fiber)
   })
 
-layer(MockEngineLayer, { buildPerTest: true })("MockEngine default script", (it) => {
+layer(MockEngineLive, { buildPerTest: true })("MockEngine default script", (it) => {
   it.effect("plays the fixed starting → working → done timeline", () =>
     Effect.gen(function* () {
       const events = yield* collectEvents()
@@ -51,6 +55,11 @@ layer(MockEngineLayer, { buildPerTest: true })("MockEngine default script", (it)
       const adapter = yield* EngineAdapter
 
       yield* adapter.abort(UNKNOWN_RUN_ID)
+
+      // The unknown id changed nothing: the regular script still plays.
+      const events = yield* collectEvents()
+
+      assert.deepStrictEqual(events, EXPECTED_SCRIPT)
     }),
   )
 })
@@ -96,22 +105,6 @@ layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine clock", (it) => {
       const events = yield* drain()
 
       assert.deepStrictEqual(events, EXPECTED_SCRIPT)
-    }),
-  )
-
-  it.effect("aborts a running session with a cancelled done event", () =>
-    Effect.gen(function* () {
-      const adapter = yield* EngineAdapter
-      const fiber = yield* Effect.forkChild(Stream.runCollect(adapter.start(REQUEST)))
-
-      yield* Effect.yieldNow
-      yield* TestClock.adjust(Duration.minutes(1))
-      yield* adapter.abort(REQUEST.runId)
-
-      const events = yield* Fiber.join(fiber)
-
-      assert.deepStrictEqual(events.at(-1), { _tag: "done", outcome: "cancelled" })
-      assert.isTrue(events.length < EXPECTED_SCRIPT.length)
     }),
   )
 })

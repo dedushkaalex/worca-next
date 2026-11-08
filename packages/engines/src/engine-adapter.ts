@@ -10,7 +10,7 @@ import { Context, type Effect, type Stream } from "effect"
 /** The engine port: every adapter (mock, Claude, Codex, …) implements this
  *  service, and every consumer (server, CLI, tests) talks only to it. Engine
  *  wire formats never leak past `start`. */
-export interface EngineAdapterService {
+export interface EngineAdapterPort {
   /** Stable engine name — the capability-matrix key. */
   readonly name: string
   /** What this adapter can do; declared, never probed. */
@@ -23,6 +23,6 @@ export interface EngineAdapterService {
 }
 
 /** The adapter tag: swapping the engine layer swaps the engine everywhere. */
-export class EngineAdapter extends Context.Service<EngineAdapter, EngineAdapterService>()(
+export class EngineAdapter extends Context.Service<EngineAdapter, EngineAdapterPort>()(
   "worca-next/engines/EngineAdapter",
 ) {}

@@ -4,12 +4,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import type { DateTime } from "effect"
 import { isFailure, isSuccess, type Result } from "effect/Result"
-import {
-  applyEngineEvent,
-  applyEngineEvents,
-  runEventOf,
-  runStatusOfOutcome,
-} from "../lifecycle.ts"
+import { applyEngineEvent, applyEngineEvents, runEventOf } from "../lifecycle.ts"
 
 const RUN_ID = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-0000000000b2")
 const at = (iso: string): DateTime.Utc => Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
@@ -39,12 +34,6 @@ describe("runEventOf (mapping table)", () => {
       table.map(([event]) => runEventOf(event)),
       table.map(([, runEvent]) => runEvent),
     )
-  })
-
-  it("settles every outcome on its run status", () => {
-    assert.strictEqual(runStatusOfOutcome("done"), "done")
-    assert.strictEqual(runStatusOfOutcome("failed"), "failed")
-    assert.strictEqual(runStatusOfOutcome("cancelled"), "cancelled")
   })
 })
 
