@@ -236,7 +236,7 @@ newest-first; других индексов нет — нет query path), CHECK
 
 ## Epic 3 — HTTP API
 
-**T3.1 — done:** PR #21; фундамент API: контракт `InstanceIdentity` +
+**T3.1 — done:** PR #21 (squash `a3221b8`); фундамент API: контракт `InstanceIdentity` +
 `GET /api/identity` (instanceId брендирован общим `OPAQUE_ID_PATTERN`, стабилен
 на процесс), request-id middleware (эхо без trim / минт / 400 на битый id,
 заголовок на каждом ответе включая 500-дефект, `RequestId`+`RequestStartedAt`
@@ -246,8 +246,8 @@ newest-first; других индексов нет — нет query path), CHECK
 `ApiFoundationLayer`; тесты echo/mint/reject, identity, поля логов через
 capture-logger, конверт; док — `docs/api/FOUNDATION.md`. Двухосевое
 self-review (review-change, 2 субагента) — findings закрыты; реальный Sych
-`deepseek_flash` и CI Sych — см. PR #21; `pnpm verify` зелёный,
-**327 тестов / 37 файлов**.
+`deepseek_flash` / CI Sych: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 файлов**.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
