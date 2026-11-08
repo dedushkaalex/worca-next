@@ -4,7 +4,7 @@ import {
   ProjectIdSchema,
   type ProjectId,
 } from "@worca-next/contracts"
-import { assert, describe, it } from "@effect/vitest"
+import { assert, describe, expectTypeOf, it } from "@effect/vitest"
 import { DateTime, Effect, Schema } from "effect"
 import { isFailure } from "effect/Result"
 import { newProject } from "../project.ts"
@@ -77,9 +77,7 @@ describe("newProject", () => {
     }),
   )
 
-  it("keeps the injected id branded", () => {
-    const id: ProjectId = PROJECT_ID
-
-    assert.strictEqual(id, PROJECT_ID)
+  it("keeps the injected id branded at the type level", () => {
+    expectTypeOf(PROJECT_ID).toEqualTypeOf<ProjectId>()
   })
 })
