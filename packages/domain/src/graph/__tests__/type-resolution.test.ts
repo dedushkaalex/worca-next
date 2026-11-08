@@ -5,6 +5,8 @@ import type { PortsResolution } from "../types.ts"
 
 const out = (id: string, type: PortType): Port => ({ id, type })
 
+const inPort = (id: string, type: PortType): Port => ({ id, type })
+
 const node = (id: string, kind: GraphNode["kind"]): GraphNode => ({ id, kind, x: 0, y: 0 })
 
 const link = (input: {
@@ -127,6 +129,45 @@ describe("sourceTypeOf", () => {
 
     expect(sourceTypeOf(ctx, orNode, out("out", "any"))).toBeUndefined()
   })
+
+  it("breaks an inbound tie by wire id after the inK order", () => {
+    const orNode = node("n_or", "or")
+    const wires = [
+      link({ id: "w_b", from: "n_md", to: "n_or", toPort: "in1" }),
+      link({ id: "w_a", from: "n_json", to: "n_or", toPort: "in1" }),
+    ]
+    const ctx = context({
+      nodes: [orNode, node("n_md", "agent"), node("n_json", "agent")],
+      wires,
+      table: {
+        n_or: spec([inPort("in1", "any")], [out("out", "any")]),
+        n_md: spec([], [out("out", "md")]),
+        n_json: spec([], [out("out", "json")]),
+      },
+    })
+
+    expect(sourceTypeOf(ctx, orNode, out("out", "any"))).toBe("json")
+  })
+
+  it("resolves a sibling inbound when the or chain cycles back into itself", () => {
+    const orNode = node("n_or1", "or")
+    const wires = [
+      link({ id: "w1", from: "n_or2", to: "n_or1", toPort: "in1" }),
+      link({ id: "w2", from: "n_or1", to: "n_or2", toPort: "in1" }),
+      link({ id: "w3", from: "n_md", to: "n_or1", toPort: "in2" }),
+    ]
+    const ctx = context({
+      nodes: [orNode, node("n_or2", "or"), node("n_md", "agent")],
+      wires,
+      table: {
+        n_or1: spec([inPort("in1", "any"), inPort("in2", "any")], [out("out", "any")]),
+        n_or2: spec([inPort("in1", "any")], [out("out", "any")]),
+        n_md: spec([], [out("out", "md")]),
+      },
+    })
+
+    expect(sourceTypeOf(ctx, orNode, out("out", "any"))).toBe("md")
+  })
 })
 
 describe("wireSourceType", () => {
@@ -152,5 +193,16 @@ describe("wireSourceType", () => {
 
     expect(wireSourceType(ctx, dangling)).toBeUndefined()
     expect(wireSourceType(ctx, undeclared)).toBeUndefined()
+  })
+
+  it("resolves a wire out of an or through its inbound source", () => {
+    const wire = link({ id: "w1", from: "n_or", to: "n_sink" })
+    const ctx = context({
+      nodes: [node("n_or", "or"), node("n_src", "agent")],
+      wires: [link({ id: "w2", from: "n_src", to: "n_or", toPort: "in1" }), wire],
+      table: { n_or: orPorts(), n_src: spec([], [out("out", "md")]) },
+    })
+
+    expect(wireSourceType(ctx, wire)).toBe("md")
   })
 })

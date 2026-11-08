@@ -32,7 +32,8 @@
 включая chained-or); message-parity V3 (пустой `key` + `expected one of`),
 V4 (`agent "..." has no v2 ports` для обоих keyed kinds), V7 (суффикс fan-in +
 issue на каждый лишний wire), V8 (payload `(from.port -> to.port)`); parity
-**67/67** (2 новые or-фикстуры в `graph-differential-type-fixtures.mjs`);
+**69/69** (4 фикстуры в `graph-differential-type-fixtures.mjs`: clean or,
+chained or, V8-gated `or resolved json -> md`, V3 empty key);
 V4 sidecar-ветки (`configPortsMissing`/`configPortsInvalid`/python
 `runtimeMissing`) -> T1.7. Реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none (1 LOW NIT
@@ -95,13 +96,13 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4a | Домен: V19–V21 (терминалы/структура), V23–V24 (agent config, onExhausted), V31 (roleReview shape) + фикстуры | T1.3 | M · **done (PR #4)** |
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
-| T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S |
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M |
+| T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
 

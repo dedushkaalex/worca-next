@@ -1,6 +1,12 @@
 import { OUTPUT_WHEN, type GraphNode, type GraphWire, type PortType } from "@worca-next/contracts"
-import { wireSourceType, type SourceTypeContext } from "./type-resolution.ts"
-import { findPort, type AddIssue, type PortsResolution, type ValidationLimits } from "./types.ts"
+import { sourceTypeContext, wireSourceType, type SourceTypeContext } from "./type-resolution.ts"
+import {
+  findPort,
+  resolvedPorts,
+  type AddIssue,
+  type PortsResolution,
+  type ValidationLimits,
+} from "./types.ts"
 
 /** The flow cards whose input count is `config.arity` (baseline V12's local set). */
 const ARITY_KINDS = new Set<string>(["and", "or", "combine"])
@@ -10,13 +16,6 @@ type PortsOf = (nodeId: string) => PortsResolution | undefined
 
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)
-
-/** The ports only when V4 already resolved them — an unresolved node is its issue, not ours. */
-const resolvedPorts = (portsOf: PortsOf, nodeId: string): PortsResolution | undefined => {
-  const ports = portsOf(nodeId)
-
-  return ports !== undefined && ports.ported ? ports : undefined
-}
 
 const checkArity = (node: GraphNode, limits: ValidationLimits, add: AddIssue): void => {
   const arity = node.config?.arity
@@ -97,11 +96,11 @@ export const checkFlowArity = (
   },
   add: AddIssue,
 ): void => {
-  const context: SourceTypeContext = {
-    nodesById: new Map(input.nodes.map((node) => [node.id, node] as const)),
-    portsOf: input.portsOf,
+  const context = sourceTypeContext({
+    nodes: input.nodes,
     wires: input.wires,
-  }
+    portsOf: input.portsOf,
+  })
 
   for (const node of input.nodes) {
     if (!ARITY_KINDS.has(node.kind)) {

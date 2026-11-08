@@ -8,7 +8,7 @@ import {
 import { runLoopChecks } from "./loop-checks.ts"
 import { classifyLoops } from "./loops.ts"
 import { runSemanticChecks } from "./semantic-checks.ts"
-import { sourceTypeOf, type SourceTypeContext } from "./type-resolution.ts"
+import { sourceTypeContext, sourceTypeOf } from "./type-resolution.ts"
 import {
   findPort,
   isObject,
@@ -24,9 +24,9 @@ export { isObject } from "./types.ts"
 const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
 
-/** Baseline `!n.key`: a keyed kind with no key (or an empty one) is V3's error. */
-const hasKey = (node: GraphNode): node is GraphNode & { readonly key: string } =>
-  typeof node.key === "string" && node.key !== ""
+/** Baseline `!n.key`: any FALSY key (missing, empty string, null, 0) is V3's
+ *  error, while a truthy non-string key stays "declared" exactly like the baseline. */
+const hasKey = (node: GraphNode): node is GraphNode & { readonly key: string } => Boolean(node.key)
 
 const isGraphNode = (value: unknown): value is GraphNode =>
   isObject(value) &&
@@ -258,8 +258,7 @@ const checkWireTypes = (
   add: AddIssue,
 ): void => {
   const { nodes, wires, portsOf } = input
-  const nodesById = new Map(nodes.map((node) => [node.id, node] as const))
-  const context: SourceTypeContext = { nodesById, portsOf, wires }
+  const context = sourceTypeContext({ nodes, wires, portsOf })
 
   for (const wire of wires) {
     const inPort = findPort(portsOf(wire.to.node)?.inputs, wire.to.port)
@@ -268,7 +267,7 @@ const checkWireTypes = (
       continue
     }
 
-    const source = nodesById.get(wire.from.node)
+    const source = context.nodesById.get(wire.from.node)
     const outPort = findPort(portsOf(wire.from.node)?.outputs, wire.from.port)
 
     if (source === undefined || outPort === undefined) {

@@ -9,6 +9,17 @@ export interface SourceTypeContext {
   readonly wires: readonly GraphWire[]
 }
 
+/** One construction site for the resolver context: nodes, wires and their ports. */
+export const sourceTypeContext = (input: {
+  readonly nodes: readonly GraphNode[]
+  readonly wires: readonly GraphWire[]
+  readonly portsOf: (nodeId: string) => PortsResolution | undefined
+}): SourceTypeContext => ({
+  nodesById: new Map(input.nodes.map((node) => [node.id, node] as const)),
+  portsOf: input.portsOf,
+  wires: input.wires,
+})
+
 /** `inK` order: the numeric suffix, then the wire id (baseline's stable order). */
 const portIndex = (portId: string): number => {
   const match = /^in(\d+)$/u.exec(portId)

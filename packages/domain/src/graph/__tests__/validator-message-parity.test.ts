@@ -81,6 +81,12 @@ describe("V3 message parity", () => {
 
     expect(messages(result, "V3")).toEqual(["agent node 'n_agent' must declare a key"])
   })
+
+  it("keeps a truthy non-string key out of V3 (baseline `!n.key`)", () => {
+    const result = check({ ...trunk, nodes: [task, { ...agent, key: 42 }, end] }, trunkPorts)
+
+    expect(messages(result, "V3")).toEqual([])
+  })
 })
 
 describe("V4 message parity", () => {
