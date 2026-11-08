@@ -59,7 +59,7 @@ Rule: a run takes the full page; there is no list-plus-preview split. URL query 
   line above the first row of a section. Card/section fill is `background`.
 - The whole row opens the run detail. One `<a>` in the Run cell stretches over the row
   (`::after` overlay) so there is **no second link** in the row; every other cell is text.
-- Row hover: `bg-hover`; row focus: 2px `ring` inset `-2px`. Selected row: `bg-selection` (only
+- Row hover: `bg-hover`; row focus: `focusRing` 2px ring, inset `-2px`. Selected row: `bg-selection` (only
   used once selection ships; v1 has no multi-select).
 
 ### Columns
@@ -149,8 +149,8 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 - On route change to a run, focus moves to the detail `h1` (`tabindex="-1"`), `document.title`
   becomes `<run title> · Runs · Worca`, and a `role="status"` region announces the page name.
 - No global shortcuts in v1. `Escape` only closes any open menu/dialog; it never navigates.
-- Touch: every control ≥40px tall; rows ≥48px; no hover-only affordance (row action `…` is not
-  planned in v1).
+- Touch: every control ≥ `controlSize.touch` (40px); rows `rowHeight.default` (48px); no hover-only
+affordance (row action `…` is not planned in v1).
 
 ### Responsive
 
