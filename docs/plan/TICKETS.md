@@ -42,6 +42,20 @@ acceptance criteria включают применимые пункты из `run
 
 ## Epic 1 — Contracts и домен
 
+**T1.6b — done:** PR #20 (squash `2dc3cc2`); ask-формы: `packages/contracts/src/forms.ts`
+(`AskFormsSchema`, `FormDef`, `ASK_LIMITS` — formsPerAgent/askBlockBytes/
+maxJsonDepth, single-sourced; unknown nested keys preserved), `normalizeAskBlock`
+(baseline-exact: `{forms, dropped}` с per-form `{id, reason}`, никогда не бросает,
+baseline-verbatim reason strings/order) интегрирован в `normalizeAgentMeta`
+(`ask` нормализуется, dropped → warnings); committed agent-meta differential probe
+с ask-фикстурами — **67/67**; реальный CI Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
+`pnpm verify` зелёный, **343 теста / 36 файлов**; merge-гейт — ветка включала
+main `6799d77`. **Follow-up:** accepted BE-advisor note — `PositiveIntSchema`
+теперь принимает любой integer как baseline (например `1e21`), исправлено в
+follow-up PR #24 (squash `583cf20`; parity probe **69/69**, unit + contract-decode
+тесты, итог main — **344 теста / 36 файлов**).
+
 **T1.13 — done:** PR #18 (squash `39e2f84`); parity harness contract (issue #7):
 строка дифференциала может нести `expected { errors?, warnings? }` — замороженный
 code+message (сравниваются code, точный message, payload-поля
@@ -188,7 +202,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
 | T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **done (PR #13)** |
-| T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M |
+| T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M · **done (PR #20)** |
 | T1.7 | Контракт script meta v2 (ports/params/runtime), `normalizeScriptMeta` + V4 sidecar-ветки | T1.1 | S · **done (PR #15)** |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S · **done (PR #12)** |
@@ -237,9 +251,22 @@ newest-first; других индексов нет — нет query path), CHECK
 
 ## Epic 3 — HTTP API
 
+**T3.1 — done:** PR #21 (squash `a3221b8`); фундамент API: контракт `InstanceIdentity` +
+`GET /api/identity` (instanceId брендирован общим `OPAQUE_ID_PATTERN`, стабилен
+на процесс), request-id middleware (эхо без trim / минт / 400 на битый id,
+заголовок на каждом ответе включая 500-дефект, `RequestId`+`RequestStartedAt`
+в контексте), структурные Effect-логи `http.request`/`http.error`
+(метод/путь/статус/длительность/request-id; `errorCode` из конверта; без
+внутренностей), конверт T1.8 без изменений; один composition root
+`ApiFoundationLayer`; тесты echo/mint/reject, identity, поля логов через
+capture-logger, конверт; док — `docs/api/FOUNDATION.md`. Двухосевое
+self-review (review-change, 2 субагента) — findings закрыты; реальный Sych
+`deepseek_flash` / CI Sych: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 файлов**.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M |
+| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
@@ -278,6 +305,14 @@ newest-first; других индексов нет — нет query path), CHECK
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
+
+**Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
+[`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,
+состояния, a11y; [`docs/design/tokens.json`](../design/tokens.json) +
+[`tokens.md`](../design/tokens.md) — токены (Tailwind v4 + shadcn, light/dark, WCAG AA);
+[`flows.md`](../design/flows.md) — три сценария (первый прогон, идёт, упал+retry);
+[`components.md`](../design/components.md) — контракты `common/ui`. Доки не изобретают API:
+пробелы помечены (list-пагинация, retry/cancel, причина падения, push).
 
 ## Epic 7 — Cutover
 

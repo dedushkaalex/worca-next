@@ -20,6 +20,17 @@ export const API_ERROR_CODES = Object.freeze({
 } as const)
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES]
 
+/** The one code→status pairing. A lookup (not a switch) so a new code must
+ *  extend this record and handlers cannot silently re-derive a status. */
+export const API_ERROR_STATUS_BY_CODE: Readonly<Record<ApiErrorCode, ApiErrorStatus>> =
+  Object.freeze({
+    [API_ERROR_CODES.badRequest]: API_ERROR_STATUS.badRequest,
+    [API_ERROR_CODES.forbidden]: API_ERROR_STATUS.forbidden,
+    [API_ERROR_CODES.notFound]: API_ERROR_STATUS.notFound,
+    [API_ERROR_CODES.conflict]: API_ERROR_STATUS.conflict,
+    [API_ERROR_CODES.internal]: API_ERROR_STATUS.internal,
+  })
+
 const API_ERROR_CODE_VALUES = Object.freeze(Object.values(API_ERROR_CODES))
 
 /** The one error body every 400/403/404/409/500 response carries
