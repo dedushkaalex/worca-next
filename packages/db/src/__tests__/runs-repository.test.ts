@@ -218,6 +218,34 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
     }),
   )
 
+  it.effect("persists a transitioned run via update", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const created = newRun("update-target", { now: at("2032-01-01T00:00:00.000Z") })
+      yield* repository.insert(created)
+
+      const cancelled = yield* transitionRun(created, "cancel", at("2032-01-01T00:01:00.000Z"))
+
+      const expected = { status: created.status, updatedAt: created.updatedAt }
+
+      assert.isTrue(yield* repository.update(cancelled, expected))
+      // The stored state changed, so the same expected state is stale.
+      assert.isFalse(yield* repository.update(cancelled, expected))
+      const staleTime = { status: "cancelled" as const, updatedAt: at("2032-01-01T00:02:00.000Z") }
+      const staleStatus = { status: "waiting" as const, updatedAt: cancelled.updatedAt }
+
+      assert.isFalse(yield* repository.update(cancelled, staleTime))
+      assert.isFalse(yield* repository.update(cancelled, staleStatus))
+      const found = Option.getOrThrow(yield* repository.findById(created.id))
+
+      assert.strictEqual(found.status, "cancelled")
+      assert.strictEqual(
+        DateTime.toEpochMillis(found.updatedAt),
+        DateTime.toEpochMillis(at("2032-01-01T00:01:00.000Z")),
+      )
+    }),
+  )
+
   it.effect("lists newest-first by created_at (SQL)", () =>
     Effect.gen(function* () {
       yield* assertOrderingContract(yield* RunsRepository)

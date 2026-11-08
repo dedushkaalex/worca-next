@@ -1,0 +1,101 @@
+# Runs API (T3.2)
+
+Four endpoints over the run lifecycle (`docs/domain/run-lifecycle.md`), all under
+the T3.1 foundation (request id, structured logging, one error envelope) and the
+T1.8 error contract in `@worca-next/contracts`. Wire shapes live in
+`packages/contracts/src/run.ts` (`RunDtoSchema`, `CreateRunInputSchema`); the domain `Run` is mapped to the DTO at the server edge,
+never published directly.
+
+## `POST /api/runs` — create
+
+Request body (`CreateRunInputSchema`):
+
+```json
+{ "prompt": "Add /search", "mock": false }
+```
+
+- `prompt` — required, non-empty string.
+- `mock` — optional boolean. **Frozen D5:** the executor that honours mock runs
+  lands in T5.1; until then `mock: true` is refused with a typed
+  `422 UNPROCESSABLE` (never silently ignored). `mock: false`/omitted behave as
+  a normal run.
+
+Response: **201 Created**, `RunDto` body, `x-request-id` header.
+
+```json
+{
+  "id": "5c0d…",
+  "prompt": "Add /search",
+  "status": "waiting",
+  "createdAt": "2026-11-08T12:00:00.000Z",
+  "updatedAt": "2026-11-08T12:00:00.000Z"
+}
+```
+
+A created run is always `waiting`; `startedAt`/`finishedAt` appear only once the
+lifecycle sets them.
+
+Errors: `400 BAD_REQUEST` (body does not decode — e.g. empty prompt, non-JSON),
+`422 UNPROCESSABLE` (`mock: true` until T5.1).
+
+## `GET /api/runs` — list
+
+No query parameters in M1. The response is the **full** list, **newest-first**
+(`created_at DESC`, `id COLLATE "C" DESC` tie-break — the repository's ordering
+contract). Frozen product decision G9: the web renders the full list and filters
+**client-side**; a server-side `status`/`limit`/`cursor` pagination surface is
+T3.8's work (`docs/product/runs-experience.md` §4 G9, `docs/product/priorities.md`).
+This endpoint therefore deliberately has no `status`, `limit` or `cursor`
+parameters — their absence is the frozen M1 contract, not an omission.
+
+Response: **200**, JSON array of `RunDto`.
+
+## `GET /api/runs/:id` — fetch
+
+Response: **200** `RunDto` for an existing run.
+
+Errors: `404 NOT_FOUND` — `{ "error": "not found", "message": "run '<id>' not found", "code": "NOT_FOUND" }`.
+`:id` is an opaque string on the wire; an unknown value is simply a 404.
+
+## `POST /api/runs/:id/cancel` — cancel (frozen D2)
+
+Cancel is a lifecycle event (`waiting|starting|working|needs-you|paused|interrupted → cancelled`).
+It returns the **updated run**, not an empty acknowledgement:
+
+- **200** `RunDto` with `status: "cancelled"`; `finishedAt` is set only for a run
+  that had already started (a never-started `waiting` run gets no bookend), and
+  `updatedAt` advances to the cancel instant.
+- **409 CONFLICT** for two distinct cases, same code, readable from `message`:
+  - illegal transition — terminal runs cannot be cancelled again:
+    `{ "error": "conflict", "message": "run '<id>' cannot cancel from status '<status>'", "code": "CONFLICT" }`;
+  - lost compare-and-set (another writer changed the run first):
+    `{ "error": "conflict", "message": "run '<id>' changed while the request was applied — retry", "code": "CONFLICT" }` —
+    re-read the run and decide from its fresh state. Both cases share
+    `CONFLICT`; this **exact** retry message is the stable discriminator
+    (pinned by the server test and used by `docs/product/cli-journey.md`).
+- **404 NOT_FOUND** when the id does not exist.
+
+The cancel instant comes from the server clock; the client sends no body.
+
+## Error envelope
+
+Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable
+codes `BAD_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT`
+(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` was added for "understood
+but refused" semantics (frozen D5 mock, and later template validation in T3.4).
+Every response — success or envelope — carries `x-request-id`; failures log one
+`http.error` event (`status`, `code`, `requestId`, never the cause/stack), per
+`docs/api/FOUNDATION.md`.
+
+## Tests
+
+`apps/server/src/__tests__/runs.test.ts` drives the in-process `HttpRouter`
+pipeline used by `ServerLive`: create→get→list round-trips, the 201 body and
+header, the mock 422 (+ exactly one `http.error` and nothing created), the full
+list payload, repo CAS on cancel, started-run `finishedAt`, repeated-cancel 409
+and missing-run 404 envelopes (each logging exactly one `http.error`). The
+newest-first ordering contract itself is pinned in
+`packages/db/src/__tests__/runs-repository.test.ts` for **both** the SQL and the
+in-memory repository.
+`packages/db/src/__tests__/runs-repository.test.ts` covers the `update`
+persistence cancel relies on (PGlite).

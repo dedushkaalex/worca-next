@@ -20,8 +20,8 @@ import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { apiPipeline, ApiFoundationLayer } from "../server.ts"
-import { getJson, makeWebApp, releaseApp } from "./support.ts"
+import { apiPipeline } from "../server.ts"
+import { getJson, makeWebApp, postJson, releaseApp, runsTestApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
@@ -61,36 +61,11 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   ),
 )
 
-/** The runs pipeline: the production composition root plus the in-memory repo. */
-const runsApp = () =>
-  makeWebApp(
-    ApiFoundationLayer.pipe(
-      Layer.provide(RunsRepository.layerMemory),
-      Layer.provide(InstanceIdentityLive),
-      Layer.provide(HttpServer.layerServices),
-    ),
-  )
-
 const probeApp = () =>
   makeWebApp(
     apiPipeline(HttpApiBuilder.layer(ProbeApi)).pipe(
       Layer.provide(ProbeHandlers),
       Layer.provide(HttpServer.layerServices),
-    ),
-  )
-
-const postRaw = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-  body: string,
-): Effect.Effect<Response> =>
-  Effect.promise(() =>
-    handler(
-      new Request(`http://localhost${path}`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body,
-      }),
     ),
   )
 
@@ -143,8 +118,8 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers an undecodable body with a 400 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
-      const response = yield* postRaw(app.handler, "/api/runs", "{not json")
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
+      const response = yield* postJson(app.handler, "/api/runs", "{not json")
 
       yield* expectEnvelope(response, 400, {
         error: "invalid request",
@@ -156,7 +131,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers a missing run with a 404 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
       const response = yield* getJson(app.handler, `/api/runs/${runId}`)
 
       yield* expectEnvelope(response, 404, {
@@ -169,7 +144,7 @@ layer(TestLayer)("worca-next API", (test) => {
 
   test.effect("answers an unknown route with a 404 envelope", () =>
     Effect.gen(function* () {
-      const app = yield* Effect.acquireRelease(Effect.sync(runsApp), releaseApp)
+      const app = yield* Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp)
       const response = yield* getJson(app.handler, "/api/no-such-route")
 
       yield* expectEnvelope(response, 404, { error: "not found", code: "NOT_FOUND" })
