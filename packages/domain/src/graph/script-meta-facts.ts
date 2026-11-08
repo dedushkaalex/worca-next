@@ -4,6 +4,9 @@ import {
   MAX_ATTRIBUTION_BY,
   MAX_TIMEOUT_MS,
   MIN_TIMEOUT_MS,
+  MAX_EXTRA_FILES,
+  SCRIPT_EXTRA_GLOB_RE,
+  SCRIPT_EXTRA_KIND_RE,
   SCRIPT_KEY_RE,
   SCRIPT_RUNTIMES,
   type Port,
@@ -24,10 +27,6 @@ import { readExitCodes, readParams, readPlatformValue } from "./script-meta-valu
  *  sentence in the error callback; nothing throws. */
 
 /** Baseline `readExtraFiles` cap: at most 8 extra-file entries per output port. */
-const MAX_EXTRA_FILES = 8
-const EXTRA_GLOB_RE = /^(?=[^/]*[A-Za-z0-9_-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.*-]+$/u
-const EXTRA_KIND_RE = /^[a-z][a-z0-9-]{0,31}$/u
-
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)
 
@@ -250,13 +249,13 @@ const readExtraFileEntry = (
   const kind = isObject(entry) ? trimmed(entry.kind) : ""
   const glob = isObject(entry) ? trimmed(entry.glob) : ""
 
-  if (!EXTRA_KIND_RE.test(kind)) {
+  if (!SCRIPT_EXTRA_KIND_RE.test(kind)) {
     err(`outputs.${portId}: extraFiles kind "${kind}" is not a valid artifact kind`)
 
     return undefined
   }
 
-  if (!EXTRA_GLOB_RE.test(glob) || glob.includes("..")) {
+  if (!SCRIPT_EXTRA_GLOB_RE.test(glob) || glob.includes("..")) {
     err(
       `outputs.${portId}: extraFiles glob "${glob}" must be "<dir>/<name-or-*pattern>" under the pipeline dir`,
     )

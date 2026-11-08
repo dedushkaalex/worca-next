@@ -92,6 +92,13 @@ export const DEFAULT_EXIT_CODES = Object.freeze({
 export const PLATFORM_KEYS = ["default", "win32", "darwin", "linux"] as const
 export type PlatformKey = (typeof PLATFORM_KEYS)[number]
 
+/** `extraFiles` entry vocabulary: an artifact kind and a one-level
+ *  `<dir>/<name-or-*pattern>` glob under the pipeline dir (baseline
+ *  `readExtraFiles`); at most 8 entries per output port. */
+export const MAX_EXTRA_FILES = 8
+export const SCRIPT_EXTRA_KIND_RE = /^[a-z][a-z0-9-]{0,31}$/u
+export const SCRIPT_EXTRA_GLOB_RE = /^(?=[^/]*[A-Za-z0-9_-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.*-]+$/u
+
 /** Filename-template tokens the engine expands: `{cycle}`, `{vsuffix}`, `{base}`. */
 export const FILENAME_TOKENS: readonly string[] = Object.freeze([
   "cycle",
@@ -149,13 +156,25 @@ const SCRIPT_PORT_FIELDS = {
   description: Schema.optional(Schema.String),
 } as const
 
-const ScriptExtraFileFields = Schema.Struct({ kind: Schema.String, glob: Schema.String })
+const ScriptExtraFileFields = Schema.Struct({
+  kind: Schema.String.check(Schema.isPattern(SCRIPT_EXTRA_KIND_RE)),
+  glob: Schema.String.check(Schema.isPattern(SCRIPT_EXTRA_GLOB_RE)),
+})
 
-/** One `extraFiles` entry of a non-void output. */
+/** One `extraFiles` entry of a non-void output; the glob may not escape the
+ *  pipeline dir (`..`), matching baseline `readExtraFiles`. */
 export const ScriptExtraFileSchema = Schema.StructWithRest(ScriptExtraFileFields, [
   Schema.Record(Schema.String, Schema.Unknown),
-])
+]).pipe(
+  Schema.check(Schema.makeFilter((file: { readonly glob: string }) => !file.glob.includes(".."))),
+)
 export type ScriptExtraFile = Schema.Schema.Type<typeof ScriptExtraFileSchema>
+
+const ScriptExtraFilesSchema = Schema.Array(ScriptExtraFileSchema).pipe(
+  Schema.check(
+    Schema.makeFilter((files: ReadonlyArray<unknown>) => files.length <= MAX_EXTRA_FILES),
+  ),
+)
 
 const ScriptInputPortFields = Schema.Struct({
   ...SCRIPT_PORT_FIELDS,
@@ -171,7 +190,7 @@ const ScriptOutputPortFields = Schema.Struct({
   filename: Schema.optional(Schema.String),
   store: Schema.optional(Schema.Literals(AGENT_OUTPUT_STORES)),
   artifactKind: Schema.optional(Schema.String),
-  extraFiles: Schema.optional(Schema.Array(ScriptExtraFileSchema)),
+  extraFiles: Schema.optional(ScriptExtraFilesSchema),
 })
 
 /** A void output carries no filename, store or extraFiles (baseline `readPortHead`

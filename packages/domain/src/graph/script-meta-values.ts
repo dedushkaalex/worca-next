@@ -152,7 +152,8 @@ const applyEnumOptions = (input: ParamRuleInput): void => {
   param.options = options
 }
 
-/** Code params declare `js` or `python` (an absent language defaults to `js`). */
+/** Code params declare `js` or `python`; an absent/invalid language is an
+ *  ERROR, but the materialized value still falls back to `js` (baseline). */
 const applyCodeLanguage = (input: ParamRuleInput): void => {
   const { entry, param, err } = input
 

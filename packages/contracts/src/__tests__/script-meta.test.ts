@@ -120,6 +120,40 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
 
     const longTimeout = decodeOption(normalized({ timeoutMs: 90000000 }))
     expect(Option.isNone(longTimeout)).toBe(true)
+
+    const badExtraKind = decodeOption(
+      normalized({
+        outputs: [
+          { id: "o", type: "md", filename: "o.md", extraFiles: [{ kind: "Bad", glob: "d/*" }] },
+        ],
+      }),
+    )
+    expect(Option.isNone(badExtraKind)).toBe(true)
+
+    const badExtraGlob = decodeOption(
+      normalized({
+        outputs: [
+          {
+            id: "o",
+            type: "md",
+            filename: "o.md",
+            extraFiles: [{ kind: "image", glob: "d/../x" }],
+          },
+        ],
+      }),
+    )
+    expect(Option.isNone(badExtraGlob)).toBe(true)
+
+    const tooManyExtraFiles = Array.from({ length: 9 }, (_, index) => ({
+      kind: "image",
+      glob: `d/${index}*.png`,
+    }))
+    const manyExtraFiles = decodeOption(
+      normalized({
+        outputs: [{ id: "o", type: "md", filename: "o.md", extraFiles: tooManyExtraFiles }],
+      }),
+    )
+    expect(Option.isNone(manyExtraFiles)).toBe(true)
   })
 
   it("rejects values the normalizer would never materialize", () => {
