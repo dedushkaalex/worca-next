@@ -20,3 +20,5 @@ Thumbs.db
 sych-review.md
 # Local tool installs (cargo home for the pinned Sych build)
 .tools/
+# throwaway FEOD boundary fixtures from apps/web/scripts/check-architecture.mjs
+**/__architecture_check__/
