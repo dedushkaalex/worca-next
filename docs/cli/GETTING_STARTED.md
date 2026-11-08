@@ -90,8 +90,8 @@ help documents to stdout and concise parse/validation errors to stderr, mapped t
 2; built-in `--help` is 0. `--wizard`/`--completions`/`--log-level` are disabled
 (not part of the CLI contract yet). No command calls `process.exit` — the
 classified code travels through `Runtime.errorExitCode` into the runtime teardown
-(the SIGTERM handler in `src/signals.ts` is the only signal `process.exit`, at the
-entry point).
+(the SIGTERM handler in `src/signals.ts` is the only signal-triggered
+`process.exit`, and it lives at the entry point).
 
 ## Tests
 
