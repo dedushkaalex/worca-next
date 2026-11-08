@@ -285,6 +285,10 @@ export const useRun = (
       controller.mounted = false
       clearTimer(controller)
       controller.abort?.abort()
+      // A torn-down request must not settle: `settle` only acts when the
+      // controller still owns the in-flight abort handle.
+      controller.abort = undefined
+      controller.inFlight = false
       unsubscribe()
     }
   }, [id, getController])

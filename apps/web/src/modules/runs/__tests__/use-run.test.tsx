@@ -211,6 +211,27 @@ describe("useRun", () => {
     expect(result.current.announcement).not.toContain("Run status changed")
   })
 
+  it("does not settle an in-flight request after unmount", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+
+    fetchRun.mockResolvedValueOnce(makeRunDto(ID, { status: "working" }))
+    fetchRun.mockReturnValueOnce(new Promise(() => {}))
+
+    const { result, unmount } = renderHook(() => useRun(ID))
+
+    await flush()
+
+    act(() => {
+      result.current.refresh()
+    })
+    unmount()
+
+    await flush()
+
+    expect(consoleError).not.toHaveBeenCalled()
+    consoleError.mockRestore()
+  })
+
   it("applyRun renders the authoritative cancel response", async () => {
     fetchRun.mockResolvedValue(makeRunDto(ID, { status: "working" }))
 
