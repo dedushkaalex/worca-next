@@ -7,7 +7,9 @@ import { migrations } from "./migrations.ts"
  *  per applied migration id. Startup reads it BEFORE the migrator runs. */
 export const MIGRATIONS_TABLE = "effect_sql_migrations"
 
-const MIGRATION_KEY_RE = /^(\d+)_(.+)$/u
+/** The migrator's own key shape (`<id>_<name>`), exported so tests can hold
+ *  the `migrations` record to it. A key outside it is ignored by the migrator. */
+export const MIGRATION_KEY_RE = /^(\d+)_(.+)$/u
 
 const idOf = (key: string): number | undefined => {
   const match = MIGRATION_KEY_RE.exec(key)
@@ -65,7 +67,7 @@ const hasUnknown = (applied: readonly number[]): boolean => {
 }
 
 /** Sorted set equality against the canonical prefix of the same length. */
-const isPrefixSubset = (applied: readonly number[]): boolean => {
+const isPrefixSet = (applied: readonly number[]): boolean => {
   const sorted = [...applied].toSorted((left, right) => left - right)
   const prefix = MIGRATION_IDS.slice(0, applied.length)
 
@@ -85,12 +87,13 @@ const isPrefixOrder = (applied: readonly number[]): boolean =>
  * startup extends the prefix. Anything else is a divergence that must not be
  * repaired silently by re-running migrations:
  *
- * - `duplicate` — the same id recorded twice (tracking-table corruption);
  * - `unknown-id` — an id the code does not have (a database from another build,
  *   or a row inserted by hand);
  * - `gap` — a canonical id was skipped while a later one is applied, so the
  *   schema was never built by an ordered run;
- * - `out-of-order` — the right prefix, applied in the wrong order.
+ * - `duplicate` / `out-of-order` — guards for direct `planAppliedSet` callers:
+ *   the tracking table's `migration_id` is a primary key and `readAppliedIds`
+ *   orders by it, so the production DB path cannot produce them.
  */
 export const planAppliedSet = (
   applied: readonly number[],
@@ -103,7 +106,7 @@ export const planAppliedSet = (
     return reject("unknown-id", applied)
   }
 
-  if (!isPrefixSubset(applied)) {
+  if (!isPrefixSet(applied)) {
     return reject("gap", applied)
   }
 
@@ -115,29 +118,31 @@ export const planAppliedSet = (
 }
 
 /** Read the applied ids from the migrator's tracking table; a database that has
- *  never been migrated has no table and therefore an empty applied set. */
-export const readAppliedIds: Effect.Effect<readonly number[], SqlError, SqlClient.SqlClient> =
+ *  never been migrated has no table and therefore an empty applied set. `table`
+ *  must match the `table` the migrator was configured with. */
+export const readAppliedIds = (
+  table: string = MIGRATIONS_TABLE,
+): Effect.Effect<readonly number[], SqlError, SqlClient.SqlClient> =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
-    const existing =
-      yield* sql`SELECT 1 AS found WHERE to_regclass(${MIGRATIONS_TABLE}) IS NOT NULL`
+    const existing = yield* sql`SELECT 1 AS found WHERE to_regclass(${table}) IS NOT NULL`
 
     if (existing.length === 0) {
       return []
     }
 
-    const rows = yield* sql`SELECT migration_id FROM ${sql(MIGRATIONS_TABLE)} ORDER BY migration_id`
+    const rows = yield* sql`SELECT migration_id FROM ${sql(table)} ORDER BY migration_id`
 
     return rows.map((row) => Number(row["migration_id"]))
   })
 
-/** Fail closed when the database's applied set diverges from the code. */
-export const checkAppliedSet: Effect.Effect<
-  readonly number[],
-  MigrationSetError | SqlError,
-  SqlClient.SqlClient
-> = Effect.flatMap(readAppliedIds, (applied) => Effect.fromResult(planAppliedSet(applied)))
+/** Fail closed when the database's applied set diverges from the code.
+ *  `table` must be the same tracking table the migrator writes. */
+export const checkAppliedSet = (
+  table: string = MIGRATIONS_TABLE,
+): Effect.Effect<readonly number[], MigrationSetError | SqlError, SqlClient.SqlClient> =>
+  Effect.flatMap(readAppliedIds(table), (applied) => Effect.fromResult(planAppliedSet(applied)))
 
 /**
  * Pre-flight check + the real migrator, composed as one startup layer. The check
@@ -147,5 +152,8 @@ export const checkAppliedSet: Effect.Effect<
  */
 export const checkedMigrations = <X, E, R>(
   migrate: Effect.Effect<X, E, R>,
+  options: { readonly table?: string | undefined } = {},
 ): Layer.Layer<never, MigrationSetError | SqlError | E, SqlClient.SqlClient | R> =>
-  Layer.effectDiscard(Effect.flatMap(checkAppliedSet, () => migrate))
+  Layer.effectDiscard(
+    Effect.flatMap(checkAppliedSet(options.table ?? MIGRATIONS_TABLE), () => migrate),
+  )

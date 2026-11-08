@@ -31,12 +31,19 @@ record (single source — adding a migration to the record adds its id here).
 | `gap` | `[1, 3]` | a canonical id was skipped while a later one is applied: no ordered run ever built the schema |
 | `out-of-order` | `[2, 1]` | the right prefix in the wrong order |
 
+`duplicate` and `out-of-order` are guards for direct `planAppliedSet` callers:
+the tracking table's `migration_id` is a primary key and `readAppliedIds` orders
+by it, so a real database cannot produce them — the production path reports
+`unknown-id` or `gap`.
+
 ## Fail closed, before the migrator
 
 `checkedMigrations(run)` composes the check **before** the migrator, and that is
 what `PgliteLive`/`PgLive` use:
 
-1. read `effect_sql_migrations` (`readAppliedIds`; a missing table = empty);
+1. read the tracking table (`readAppliedIds(table)`; a missing table = empty —
+   `checkedMigrations` takes `{ table }` and must get the same value the
+   migrator is configured with; `PgliteLive`/`PgLive` pass `MIGRATIONS_TABLE`);
 2. `planAppliedSet` → `Result` (pure) → `MigrationSetError` in the Effect error
    channel (`checkAppliedSet`);
 3. only on success run the migrator.

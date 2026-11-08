@@ -1,10 +1,11 @@
-import { PgliteClient } from "@effect/sql-pglite"
+import { PgliteMigrator, PgliteClient } from "@effect/sql-pglite"
 import { assert, describe, it, layer } from "@effect/vitest"
-import { Effect, Exit, Layer, Ref } from "effect"
+import { Cause, Effect, Exit, Layer, Ref } from "effect"
 import { isFailure, isSuccess } from "effect/Result"
 import { SqlClient } from "effect/sql"
 import {
   MIGRATION_IDS,
+  MIGRATION_KEY_RE,
   MIGRATIONS_TABLE,
   MigrationSetError,
   checkAppliedSet,
@@ -14,10 +15,11 @@ import {
 import { migrations } from "../migrations.ts"
 import { migrationIdsOf, runMigrations } from "./migration-helpers.ts"
 
-/** Canonical id at `index`; a missing one fails the test loudly with `-1`. */
+/** Canonical id at `index`; the set has at least four ids (asserted below), so
+ *  `-1` only appears if a fixture change slipped through and fails the test. */
 const idAt = (index: number): number => MIGRATION_IDS[index] ?? -1
 
-const middleId = (): number => idAt(1)
+const secondId = (): number => idAt(1)
 
 /** Last canonical id plus one: an id from a build the code does not have. */
 const futureId = (): number => (MIGRATION_IDS.at(-1) ?? 0) + 1
@@ -42,22 +44,24 @@ const insertRow = (sql: SqlClient.SqlClient, id: number) =>
 
 const applyMigrations = runMigrations(migrations).pipe(Effect.orDie)
 
-/** Assert `checkAppliedSet` fails with the typed error and return it. */
 const withoutId = (applied: readonly number[], id: number): readonly number[] =>
   applied.filter((migrationId) => migrationId !== id)
 
+/** Describe the typed failure of one `checkAppliedSet` observation. */
 const checkFailure = Effect.gen(function* () {
-  const exit = yield* Effect.exit(checkAppliedSet)
+  const exit = yield* Effect.exit(checkAppliedSet())
 
-  assert.isTrue(Exit.isFailure(exit))
-
-  const error = yield* Effect.flip(checkAppliedSet)
-
-  if (!(error instanceof MigrationSetError)) {
-    return yield* Effect.die(error)
+  if (!Exit.isFailure(exit)) {
+    return yield* Effect.die("expected the applied-set check to fail")
   }
 
-  return error
+  const failed = exit.cause.reasons.find(Cause.isFailReason)?.error
+
+  if (!(failed instanceof MigrationSetError)) {
+    return yield* Effect.die("expected a MigrationSetError")
+  }
+
+  return failed
 })
 
 describe("MIGRATION_IDS", () => {
@@ -72,11 +76,16 @@ describe("MIGRATION_IDS", () => {
     assert.strictEqual(new Set(MIGRATION_IDS).size, MIGRATION_IDS.length)
 
     for (const key of keys) {
-      const [rawId] = key.split("_")
-      const id = Number(rawId)
-
-      assert.isTrue(MIGRATION_IDS.includes(id))
+      assert.match(key, MIGRATION_KEY_RE)
     }
+
+    // Ids are the migrator's order; a dropped key would shorten this list and
+    // make a correctly migrated database look like an `unknown-id` divergence.
+    assert.isAtLeast(MIGRATION_IDS.length, 4)
+    assert.deepStrictEqual(
+      MIGRATION_IDS,
+      Array.from({ length: MIGRATION_IDS.length }, (_, index) => index + 1),
+    )
   })
 })
 
@@ -122,7 +131,7 @@ describe("planAppliedSet", () => {
 layer(PgliteClient.layer({}))("applied set: fresh database", (test) => {
   test.effect("accepts a database with no tracking table yet", () =>
     Effect.gen(function* () {
-      assert.deepStrictEqual(yield* checkAppliedSet, [])
+      assert.deepStrictEqual(yield* checkAppliedSet(), [])
     }),
   )
 })
@@ -133,7 +142,7 @@ layer(PgliteClient.layer({}))("applied set: migrated database", (test) => {
       const applied = yield* applyMigrations
 
       assert.deepStrictEqual(migrationIdsOf(applied), MIGRATION_IDS)
-      assert.deepStrictEqual(yield* checkAppliedSet, MIGRATION_IDS)
+      assert.deepStrictEqual(yield* checkAppliedSet(), MIGRATION_IDS)
     }),
   )
 })
@@ -159,7 +168,7 @@ layer(PgliteClient.layer({}))("applied set: deleted mid row", (test) => {
   test.effect("fails closed with gap instead of silently re-running the migration", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
-      const id = middleId()
+      const id = secondId()
 
       yield* applyMigrations
       yield* deleteRow(sql, id)
@@ -172,13 +181,31 @@ layer(PgliteClient.layer({}))("applied set: deleted mid row", (test) => {
   )
 })
 
+layer(PgliteClient.layer({}))("applied set: custom tracking table", (test) => {
+  test.effect("checks the same table the migrator was configured with", () =>
+    Effect.gen(function* () {
+      const custom = "custom_migrations"
+
+      yield* PgliteMigrator.run({
+        loader: PgliteMigrator.fromRecord(migrations),
+        table: custom,
+      }).pipe(Effect.orDie)
+
+      // The default table sees nothing (empty is a legal prefix); the configured
+      // table is the one that proves the applied set matches.
+      assert.deepStrictEqual(yield* checkAppliedSet(), [])
+      assert.deepStrictEqual(yield* checkAppliedSet(custom), MIGRATION_IDS)
+    }),
+  )
+})
+
 layer(PgliteClient.layer({}))("applied set: startup composition", (test) => {
   test.effect("refuses to run the migrator on a tampered applied set", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
 
       yield* applyMigrations
-      yield* deleteRow(sql, middleId())
+      yield* deleteRow(sql, secondId())
 
       const migrated = yield* Ref.make(false)
       const layerUnderTest = checkedMigrations(Ref.set(migrated, true))
