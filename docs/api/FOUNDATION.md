@@ -16,7 +16,7 @@ Header: `x-request-id`.
 | malformed | answers `400` with the standard envelope and a **fresh** minted id in the response header (the bad id is never echoed) |
 
 Grammar: same as the instance id — 8–128 characters from `[A-Za-z0-9._:-]`
-(`INSTANCE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header,
+(`OPAQUE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header,
 or one with surrounding whitespace, counts as malformed (no silent trim, so the
 logged value is exactly the client's). The 400 body:
 
@@ -31,9 +31,11 @@ client trace and the server logs join on one value. The value is also provided
 to the request effect as the `RequestId` service, which is what the error
 middleware and handlers log.
 
-The observability middleware is registered **before** the error middleware in
-the global layer list; global middleware wraps in reverse registration order, so
-it sees the final response (and its status) after error envelopes are built.
+The observability middleware is registered **before** the error middleware in the
+global layer list; global middleware wraps in reverse registration order, so it
+sees the final response (and its status) after error envelopes are built. The
+composition lives in one place (`ApiFoundationLayer` in `server.ts`), shared by
+`ServerLive` and the tests.
 
 ## `GET /api/identity`
 

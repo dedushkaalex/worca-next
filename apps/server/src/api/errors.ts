@@ -1,9 +1,12 @@
 import {
   API_ERROR_CODES,
   API_ERROR_STATUS,
+  API_ERROR_STATUS_BY_CODE,
   ApiErrorEnvelope,
+  OPAQUE_ID_RULE,
   apiError,
   type ApiErrorBody,
+  type ApiErrorCode,
   type ApiErrorStatus,
   type RunNotFound,
 } from "@worca-next/contracts"
@@ -42,26 +45,16 @@ const envelopeResponse = (failure: ApiFailure): HttpServerResponse.HttpServerRes
   HttpServerResponse.jsonUnsafe(encodeEnvelope(failure.body), { status: failure.status })
 
 /** The envelope's status for its code (producers log before failing). */
-export const statusOfErrorCode = (code: ApiErrorBody["code"]): ApiErrorStatus => {
-  if (code === undefined) {
-    return API_ERROR_STATUS.badRequest
-  }
+export const statusOfErrorCode = (code: ApiErrorCode | undefined): ApiErrorStatus =>
+  code === undefined ? API_ERROR_STATUS.badRequest : API_ERROR_STATUS_BY_CODE[code]
 
-  switch (code) {
-    case API_ERROR_CODES.badRequest:
-      return API_ERROR_STATUS.badRequest
-    case API_ERROR_CODES.forbidden:
-      return API_ERROR_STATUS.forbidden
-    case API_ERROR_CODES.notFound:
-      return API_ERROR_STATUS.notFound
-    case API_ERROR_CODES.conflict:
-      return API_ERROR_STATUS.conflict
-    case API_ERROR_CODES.internal:
-      return API_ERROR_STATUS.internal
-    default:
-      return API_ERROR_STATUS.badRequest
-  }
-}
+/** The 400 body for a malformed `x-request-id` (one builder, used by the
+ *  middleware and asserted by the tests). */
+export const invalidRequestIdBody = (): ApiErrorBody =>
+  apiError(API_ERROR_CODES.badRequest, "invalid request", `x-request-id must be ${OPAQUE_ID_RULE}`)
+
+/** URL path without the query string, for access/error logs. */
+export const requestPathOf = (url: string): string => url.split("?")[0] ?? url
 
 /** The ONE error log event: status, code and route only — never the cause,
  *  payload or a stack. Called by the router middleware and by typed endpoint
@@ -74,7 +67,7 @@ export const logApiFailure = (failure: { readonly status: number; readonly body:
     yield* Effect.logWarning("http.error").pipe(
       Effect.annotateLogs({
         method: request.method,
-        path: pathOf(request.url),
+        path: requestPathOf(request.url),
         status: failure.status,
         errorCode: failure.body.code ?? API_ERROR_CODES.internal,
         ...(Option.isSome(requestId) ? { requestId: requestId.value } : {}),
@@ -88,8 +81,6 @@ export const envelopeResponseFor = (
   status: ApiErrorStatus,
   body: ApiErrorBody,
 ): HttpServerResponse.HttpServerResponse => envelopeResponse({ status, body })
-
-const pathOf = (url: string): string => url.split("?")[0] ?? url
 
 /** Request-side decode failures belong to 400; response-side encode failures are defects. */
 const isRequestFailure = (error: HttpApiError.HttpApiSchemaError): boolean =>

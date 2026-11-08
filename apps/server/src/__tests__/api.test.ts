@@ -7,7 +7,7 @@ import {
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
+import { HttpServer } from "effect/http"
 import {
   HttpApi,
   HttpApiBuilder,
@@ -21,7 +21,8 @@ import { ObservabilityMiddleware } from "../api/observability.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { ApiRoutes } from "../server.ts"
+import { ApiFoundationLayer } from "../server.ts"
+import { getJson, makeWebApp, releaseApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
@@ -61,16 +62,10 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   ),
 )
 
-/** The API routes plus the one error middleware, exercised in-process through the
- *  router's web handler: same routing/encoding pipeline as ServerLive, no port.
- *  ServerLive itself starts PGlite migrations and listens on a socket, so the
- *  pipeline is composed the same way (`ApiRoutes` + `ApiErrorMiddleware`) here. */
-const makeWebApp = (appLayer: Layer.Layer<never, never, HttpRouter.HttpRouter>) =>
-  HttpRouter.toWebHandler(appLayer, { disableLogger: true })
-
+/** The runs pipeline: the production composition root plus the in-memory repo. */
 const runsApp = () =>
   makeWebApp(
-    Layer.mergeAll(ObservabilityMiddleware, ApiRoutes, ApiErrorMiddleware).pipe(
+    ApiFoundationLayer.pipe(
       Layer.provide(RunsRepository.layerMemory),
       Layer.provide(InstanceIdentityLive),
       Layer.provide(HttpServer.layerServices),
@@ -85,14 +80,6 @@ const probeApp = () =>
       ApiErrorMiddleware,
     ).pipe(Layer.provide(ProbeHandlers), Layer.provide(HttpServer.layerServices)),
   )
-
-const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
-  Effect.promise(app.dispose)
-
-const getJson = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-): Effect.Effect<Response> => Effect.promise(() => handler(new Request(`http://localhost${path}`)))
 
 const postRaw = (
   handler: (request: Request) => Promise<Response>,

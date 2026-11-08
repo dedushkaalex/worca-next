@@ -74,7 +74,7 @@ baseline — `ui/server.mjs` и `ui/routes/**`.
 
 - **Instance identity** (`packages/contracts/src/instance.ts`): `GET /api/identity`
   → `{ instanceId, service, version }`; `InstanceId` — брендированная строка
-  по `INSTANCE_ID_PATTERN` (8–128 символов `[A-Za-z0-9._:-]`); стабильна на
+  по общему `OPAQUE_ID_PATTERN` (8–128 символов `[A-Za-z0-9._:-]`); стабильна на
   время процесса (`WORCA_INSTANCE_ID` или случайный UUID, `npm_package_version`
   или `0.0.0`).
 - **Request id**: заголовок `x-request-id` с той же грамматикой; отсутствует →

@@ -1,68 +1,37 @@
 import { InstanceIdentitySchema, RunIdSchema } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Logger, References, Schema } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
+import { Effect, Layer, Logger, Schema } from "effect"
+import { HttpServer } from "effect/http"
 import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
-import { ApiErrorMiddleware } from "../api/errors.ts"
-import { ObservabilityMiddleware } from "../api/observability.ts"
 import { isValidRequestId, REQUEST_ID_HEADER, resolveRequestId } from "../api/request-id.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive, makeIdentity } from "../identity.ts"
-import { ApiRoutes } from "../server.ts"
+import { ApiFoundationLayer } from "../server.ts"
+import {
+  captureLogger,
+  errorLogs,
+  getJson,
+  makeWebApp,
+  releaseApp,
+  requestLogs,
+  type CapturedLog,
+} from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
-interface CapturedLog {
-  readonly message: unknown
-  readonly level: string
-  readonly annotations: Readonly<Record<string, unknown>>
-}
-
-const captureLogger = (entries: CapturedLog[]) =>
-  Logger.make<unknown, void>((options) => {
-    entries.push({
-      message: options.message,
-      level: options.logLevel,
-      annotations: { ...options.fiber.getRef(References.CurrentLogAnnotations) },
-    })
-  })
-
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
-  Layer.mergeAll(ObservabilityMiddleware, ApiRoutes, ApiErrorMiddleware).pipe(
+  ApiFoundationLayer.pipe(
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),
   )
 
-const makeWebApp = (logger: Logger.Logger<unknown, void>) =>
-  // Logger stays enabled: the access/error logs are the subject here.
-  HttpRouter.toWebHandler(foundationLayer(logger), { disableLogger: false })
-
-const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
-  Effect.promise(app.dispose)
-
-const get = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-  headers: Record<string, string> = {},
-): Effect.Effect<Response> =>
-  Effect.promise(() => handler(new Request(`http://localhost${path}`, { headers })))
-
-const messageText = (message: unknown): string =>
-  Array.isArray(message) ? message.map(String).join(" ") : String(message)
-
-const logsWith = (entries: readonly CapturedLog[], event: string): readonly CapturedLog[] =>
-  entries.filter((entry) => messageText(entry.message) === event)
-
-const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
-  logsWith(entries, "http.request")
-
-const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
-  logsWith(entries, "http.error")
+const loggingWebApp = (entries: CapturedLog[]) =>
+  makeWebApp(foundationLayer(captureLogger(entries)), { logs: true })
 
 const decodeIdentity = Schema.decodeUnknownSync(InstanceIdentitySchema)
 
@@ -97,12 +66,12 @@ layer(
 describe("request ids over the wire", () => {
   it("echoes a valid client id in the response header and in the logs", async () => {
     const entries: CapturedLog[] = []
-    const app = makeWebApp(captureLogger(entries))
+    const app = loggingWebApp(entries)
     const header = "client-trace-12345678"
 
     try {
       const response = await Effect.runPromise(
-        get(app.handler, "/api/health", { [REQUEST_ID_HEADER]: header }),
+        getJson(app.handler, "/api/health", { [REQUEST_ID_HEADER]: header }),
       )
       const logs = requestLogs(entries)
 
@@ -123,10 +92,10 @@ describe("request ids over the wire", () => {
 
   it("mints an id when the header is absent", async () => {
     const entries: CapturedLog[] = []
-    const app = makeWebApp(captureLogger(entries))
+    const app = loggingWebApp(entries)
 
     try {
-      const response = await Effect.runPromise(get(app.handler, "/api/health"))
+      const response = await Effect.runPromise(getJson(app.handler, "/api/health"))
       const header = response.headers.get(REQUEST_ID_HEADER)
 
       expect(header).not.toBeNull()
@@ -137,14 +106,14 @@ describe("request ids over the wire", () => {
     }
   })
 
-  it("rejects a malformed id with the 400 envelope and a fresh trace id", async () => {
+  it("rejects a malformed id with the 400 envelope, a fresh trace id and both logs", async () => {
     const entries: CapturedLog[] = []
-    const app = makeWebApp(captureLogger(entries))
+    const app = loggingWebApp(entries)
     const malformed = "bad id with spaces"
 
     try {
       const response = await Effect.runPromise(
-        get(app.handler, "/api/health", { [REQUEST_ID_HEADER]: malformed }),
+        getJson(app.handler, "/api/health", { [REQUEST_ID_HEADER]: malformed }),
       )
       const body: unknown = await response.json()
       const header = response.headers.get(REQUEST_ID_HEADER)
@@ -181,13 +150,13 @@ describe("request ids over the wire", () => {
 
   it("keeps the envelope consistent on an error response and logs its code", async () => {
     const entries: CapturedLog[] = []
-    const app = makeWebApp(captureLogger(entries))
+    const app = loggingWebApp(entries)
     const header = "trace-error-12345678"
     const missing = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
     try {
       const response = await Effect.runPromise(
-        get(app.handler, `/api/runs/${missing}`, { [REQUEST_ID_HEADER]: header }),
+        getJson(app.handler, `/api/runs/${missing}`, { [REQUEST_ID_HEADER]: header }),
       )
       const body: unknown = await response.json()
       const logs = requestLogs(entries)
@@ -196,6 +165,7 @@ describe("request ids over the wire", () => {
       expect(response.status).toBe(404)
       expect(response.headers.get(REQUEST_ID_HEADER)).toBe(header)
       expect(body).toMatchObject({ error: "not found", code: "NOT_FOUND" })
+      expect(logs).toHaveLength(1)
       expect(logs[0]?.annotations).toMatchObject({
         requestId: header,
         method: "GET",
@@ -223,10 +193,10 @@ describe("request ids over the wire", () => {
 
   it("does not leak internals on a happy response", async () => {
     const entries: CapturedLog[] = []
-    const app = makeWebApp(captureLogger(entries))
+    const app = loggingWebApp(entries)
 
     try {
-      const response = await Effect.runPromise(get(app.handler, "/api/health"))
+      const response = await Effect.runPromise(getJson(app.handler, "/api/health"))
       const body: unknown = await response.json()
 
       expect(response.status).toBe(200)
@@ -270,12 +240,15 @@ describe("request id validation", () => {
   })
 
   it("builds identity from the environment and rejects a malformed id", () => {
-    const identity = makeIdentity({ WORCA_INSTANCE_ID: "instance-12345678" })
+    const identity = makeIdentity({
+      WORCA_INSTANCE_ID: "instance-12345678",
+      npm_package_version: "1.2.3",
+    })
 
     expect(identity).toEqual({
       instanceId: "instance-12345678",
       service: "worca-next",
-      version: "0.0.0",
+      version: "1.2.3",
     })
     expect(() => makeIdentity({ WORCA_INSTANCE_ID: "bad id" })).toThrow()
   })

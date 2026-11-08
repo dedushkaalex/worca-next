@@ -16,12 +16,17 @@ export const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json
 
 export const DocsRoute = HttpApiScalar.layer(Api, { path: "/docs" })
 
+/** The API pipeline composition root: routes + global middleware in the one
+ *  order that makes observability wrap the error envelopes. Tests reuse it so
+ *  the order is not re-created by hand. */
+export const ApiFoundationLayer = Layer.mergeAll(
+  ObservabilityMiddleware,
+  ApiRoutes,
+  ApiErrorMiddleware,
+)
+
 export const ServerLive = (options: { readonly port: number; readonly pgliteDataDir?: string }) =>
-  // Observability registers first: global middleware apply in reverse layer
-  // order, so it wraps the error middleware and every route (headers + logs).
-  HttpRouter.serve(
-    Layer.mergeAll(ObservabilityMiddleware, ApiRoutes, DocsRoute, ApiErrorMiddleware),
-  ).pipe(
+  HttpRouter.serve(Layer.mergeAll(ApiFoundationLayer, DocsRoute)).pipe(
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
     Layer.provide(RunsRepository.layer),
     Layer.provide(InstanceIdentityLive),

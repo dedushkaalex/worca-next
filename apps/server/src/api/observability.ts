@@ -1,54 +1,45 @@
-import { API_ERROR_CODES, API_ERROR_STATUS, apiError } from "@worca-next/contracts"
+import { API_ERROR_STATUS } from "@worca-next/contracts"
 import { Clock, Duration, Effect, Option } from "effect"
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
-import { envelopeResponseFor } from "./errors.ts"
-import { REQUEST_ID_HEADER, RequestId, resolveRequestId } from "./request-id.ts"
+import {
+  envelopeResponseFor,
+  invalidRequestIdBody,
+  logApiFailure,
+  requestPathOf,
+} from "./errors.ts"
+import {
+  REQUEST_ID_HEADER,
+  RequestId,
+  type RequestIdValue,
+  resolveRequestId,
+} from "./request-id.ts"
 
-type AccessLog = {
-  readonly requestId: string
+interface AccessLog {
+  readonly requestId: RequestIdValue
   readonly method: string
   readonly path: string
   readonly status: number
   readonly durationMs: number
-} & Readonly<Record<string, unknown>>
-
-const pathOf = (url: string): string => url.split("?")[0] ?? url
+}
 
 const accessLog = (fields: AccessLog): Effect.Effect<void> =>
-  Effect.logInfo("http.request").pipe(Effect.annotateLogs(fields))
-
-const requestIdErrorLog = (
-  input: {
-    readonly requestId: string
-    readonly method: string
-    readonly path: string
-  } & Readonly<Record<string, unknown>>,
-): Effect.Effect<void> =>
-  Effect.logWarning("http.error").pipe(
-    Effect.annotateLogs({
-      ...input,
-      status: API_ERROR_STATUS.badRequest,
-      errorCode: API_ERROR_CODES.badRequest,
-    }),
-  )
+  Effect.logInfo("http.request").pipe(Effect.annotateLogs({ ...fields }))
 
 const invalidRequestId = (input: {
-  readonly requestId: string
+  readonly requestId: RequestIdValue
   readonly method: string
   readonly path: string
   readonly durationMs: number
-}): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
+}): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  RequestId | HttpServerRequest.HttpServerRequest
+> =>
   Effect.gen(function* () {
-    const response = envelopeResponseFor(
-      API_ERROR_STATUS.badRequest,
-      apiError(
-        API_ERROR_CODES.badRequest,
-        "invalid request",
-        "x-request-id must be 8-128 chars of [A-Za-z0-9._:-]",
-      ),
-    )
+    const body = invalidRequestIdBody()
+    const response = envelopeResponseFor(API_ERROR_STATUS.badRequest, body)
 
-    yield* requestIdErrorLog(input)
+    yield* logApiFailure({ status: API_ERROR_STATUS.badRequest, body })
 
     // The access-log promise is "one per request", including this rejected one.
     yield* accessLog({
@@ -79,17 +70,21 @@ const observe = <E, R>(
     const started = yield* Clock.currentTimeMillis
     const header = Option.getOrUndefined(Headers.get(REQUEST_ID_HEADER)(request.headers))
     const resolution = resolveRequestId(header)
-    const path = pathOf(request.url)
+    const path = requestPathOf(request.url)
 
     if (resolution.kind === "invalid") {
       const durationMs = (yield* Clock.currentTimeMillis) - started
 
-      return yield* invalidRequestId({
-        requestId: resolution.id,
-        method: request.method,
-        path,
-        durationMs,
-      })
+      return yield* Effect.provideService(
+        invalidRequestId({
+          requestId: resolution.id,
+          method: request.method,
+          path,
+          durationMs,
+        }),
+        RequestId,
+        resolution.id,
+      )
     }
 
     const [duration, response] = yield* Effect.timed(
