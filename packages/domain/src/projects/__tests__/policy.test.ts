@@ -1,6 +1,8 @@
 import {
   InvalidProjectName,
   InvalidProjectPath,
+  PROJECT_NAME_MAX,
+  PROJECT_PATH_MAX,
   type InvalidProjectNameReason,
   type InvalidProjectPathReason,
 } from "@worca-next/contracts"
@@ -44,20 +46,20 @@ const INVALID_PATHS: readonly (readonly [string, InvalidProjectPathReason])[] = 
   ["//server/../x", "traversal"],
   ["//./share", "traversal"],
   ["/a/\u0007b", "control-char"],
-  [`/${"x".repeat(4096)}`, "too-long"],
+  [`/${"x".repeat(PROJECT_PATH_MAX)}`, "too-long"],
 ]
 
 const VALID_NAMES: readonly (readonly [string, string])[] = [
   ["My project", "My project"],
   ["  padded  ", "padded"],
   ["Проект", "Проект"],
-  ["a".repeat(80), "a".repeat(80)],
+  ["a".repeat(PROJECT_NAME_MAX), "a".repeat(PROJECT_NAME_MAX)],
 ]
 
 const INVALID_NAMES: readonly (readonly [string, InvalidProjectNameReason])[] = [
   ["", "empty"],
   ["   ", "empty"],
-  ["a".repeat(81), "too-long"],
+  ["a".repeat(PROJECT_NAME_MAX + 1), "too-long"],
   ["a/b", "path-separator"],
   ["a\\b", "path-separator"],
   ["a\u0007b", "control-char"],
