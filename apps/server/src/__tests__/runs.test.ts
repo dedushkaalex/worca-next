@@ -89,7 +89,7 @@ const envelopeOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   jsonOf(response, decodeEnvelope)
 
 const sortedStrings = (values: ReadonlyArray<string>): string[] =>
-  [...values].toSorted((left, right) => (left < right ? -1 : 1))
+  [...values].toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0))
 
 const allWaiting = (runs: ReadonlyArray<{ readonly status: string }>): boolean =>
   runs.every((run) => run.status === "waiting")
