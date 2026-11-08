@@ -103,11 +103,13 @@ walking skeleton, затем пилот PROVEN.
   format, tests, build; `pnpm verify` is the single pre-push/CI command.
 - Contracts: `Health`, `CreateRunInput`, `RunId`, `RunStatus`, `RunNotFound` moved
   to `packages/contracts`; graph regexes/kinds/limits are single-sourced there.
-- Errors: `GET /api/runs/:id` now declares `RunNotFound` → 404; handlers only
-  convert unexpected failures to logged defects.
+- Errors: unified `{ error, message?, code? }` envelope (T1.8) for 400/404/500;
+  `GET /api/runs/:id` → 404 envelope; request-decode failures → 400 envelope via
+  global router middleware; unexpected defects → 500 envelope without internal
+  text; 403/409 producers deferred to T3.1/T3.2.
 - DB: `TIMESTAMPTZ` + `CHECK` on status; ISO projection via `to_char`; row schema
   in its own module.
-- Tests: contracts tests moved to `src/__tests__`; 28 green.
+- Tests: contracts tests moved to `src/__tests__`; 17 files / 146 tests green (T1.8).
 - Parity: `packages/parity/scripts/graph-differential.mjs` — baseline vs port,
   **39** fixtures with error/warning sinks compared: 38 on the implemented set
   (V1–V24/V31, V22 filtered out) plus one explicit V22-not-implemented row;
@@ -116,7 +118,7 @@ walking skeleton, затем пилот PROVEN.
   V19 blocking→End, V23/V31 agent config); per-rule clean rows were consolidated
   to stay under the scripts max-lines gate.
 
-Remaining from the standard: error envelope `{error,message?,code?}` exactness,
+Remaining from the standard: 403/409 envelope producers (T3.1/T3.2),
 turbo/build outputs (P3), `apps/cli` skeleton, module split under
 `apps/server/src/modules/**`, Stryker/Playwright configs when their first real
 target exists.
