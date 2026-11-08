@@ -59,6 +59,32 @@ const assertStoredFormRejected = (
     }
   }).pipe(Effect.orDie)
 
+/** `findById` and `list` both surface a shape-violating row as the mapped error
+ *  (not a fiber defect); the row is deleted even if an assertion throws. */
+const assertBadRowMapped = (
+  sql: SqlClient.SqlClient,
+  repository: ReadableRepository,
+): Effect.Effect<void> => {
+  const badId = fixedId(crypto.randomUUID())
+  const unique = crypto.randomUUID()
+
+  return Effect.gen(function* () {
+    yield* sql`
+      INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
+      VALUES (${badId}, '', ${`/work/${unique}`}, now(), now())
+    `
+
+    const single = yield* Effect.flip(repository.findById(badId))
+    const all = yield* Effect.flip(repository.list)
+
+    assert.isTrue(single instanceof UnexpectedSqlError)
+    assert.isTrue(all instanceof UnexpectedSqlError)
+  }).pipe(
+    Effect.ensuring(sql`DELETE FROM projects WHERE id = ${badId}`.pipe(Effect.orDie)),
+    Effect.orDie,
+  )
+}
+
 interface ListableRepository {
   readonly insert: (
     project: Project,
@@ -223,6 +249,15 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
       if (failure instanceof ProjectWorkspacePathConflict) {
         assert.strictEqual(failure.workspacePath, project.workspacePath)
       }
+    }),
+  )
+
+  it.effect("maps a shape-violating row to UnexpectedSqlError instead of a defect", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const repository = yield* ProjectsRepository
+
+      yield* assertBadRowMapped(sql, repository)
     }),
   )
 
