@@ -124,7 +124,7 @@ const program = Effect.gen(function* () {
     engine.start({ runId, prompt: "Do the work" }),
   )
   return events
-}).pipe(Effect.provide(MockEngineLayer))
+}).pipe(Effect.provide(MockEngineLive))
 ```
 
 ## Dev/test composition and D5
