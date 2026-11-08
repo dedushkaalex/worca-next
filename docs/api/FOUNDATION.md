@@ -24,7 +24,9 @@ logged value is exactly the client's). The 400 body:
 { "error": "invalid request", "message": "x-request-id must be 8-128 chars of [A-Za-z0-9._:-]", "code": "BAD_REQUEST" }
 ```
 
-Every response (success, envelope, 404, 400, 500) carries `x-request-id`, so a
+Every response (success, envelope, 404, 400, and the 500 for an uncaught
+defect — the error middleware answers defects itself so the outer observability
+layer still sets the header and logs the request) carries `x-request-id`, so a
 client trace and the server logs join on one value. The value is also provided
 to the request effect as the `RequestId` service, which is what the error
 middleware and handlers log.
@@ -60,7 +62,9 @@ Effect logging only (no `console`), two events:
   `{ requestId, method, path, status, errorCode }`, where `errorCode` is the
   T1.8 envelope code (`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`,
   `INTERNAL`). It never carries the cause, the payload or a stack — internals
-  stay out of the logs and out of the 500 body.
+  stay out of the logs and out of the 500 body. Uncaught defects are answered by
+  the error middleware as `{ error: "internal error", code: "INTERNAL" }`, so
+  they also get one `http.error` + one access line and the header.
 
 Classified router failures (bad path/query/body decode, unknown route) are
 logged by the error middleware; the malformed-request-id 400 is logged by the

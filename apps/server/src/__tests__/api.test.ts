@@ -228,6 +228,9 @@ layer(TestLayer)("worca-next API", (test) => {
 
         yield* expectEnvelope(defect, 500, internal)
         yield* expectEnvelope(encodeFailure, 500, internal)
+        // The error middleware answers defects itself, so observability still
+        // sets the correlation header on a 500.
+        assert.isNotNull(defect.headers.get("x-request-id"))
       }),
   )
 })

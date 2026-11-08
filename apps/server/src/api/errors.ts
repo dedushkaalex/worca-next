@@ -117,15 +117,11 @@ const failureFromError = (error: unknown): ApiFailure =>
         body: apiError(API_ERROR_CODES.internal, "internal error"),
       }
 
-/** Classify one route failure.
- *
- *  - `HttpApiBuilder` dies with `HttpApiSchemaError` on schema failures
- *    (request-side → 400, response-side → 500);
- *  - the router fails with `HttpServerError` (`RouteNotFound` for an unmatched
- *    path → 404);
- *  - anything else is an unexpected defect → 500 without internal text.
- *
- *  Interrupt-only causes stay unclassified, so client aborts keep propagating. */
+/** Whether a cause carries a failure/defect we answer with an envelope.
+ *  Interrupt-only causes (client aborts) stay unhandled and propagate. */
+const isAnswerableCause = (cause: Cause.Cause<unknown>): boolean =>
+  cause.reasons.some((reason) => Cause.isDieReason(reason) || Cause.isFailReason(reason))
+
 const classifyCause = (cause: Cause.Cause<unknown>): ApiFailure | undefined => {
   for (const reason of cause.reasons) {
     if (Cause.isDieReason(reason)) {
@@ -148,11 +144,9 @@ const respondFailure = (
   HttpServerRequest.HttpServerRequest
 > =>
   Effect.gen(function* () {
-    const failure = classifyCause(cause)
-
-    // The predicate guarantees a classified failure here; re-die otherwise.
-    if (failure === undefined) {
-      return yield* Effect.die(cause)
+    const failure = classifyCause(cause) ?? {
+      status: API_ERROR_STATUS.internal,
+      body: apiError(API_ERROR_CODES.internal, "internal error"),
     }
 
     yield* logApiFailure(failure)
@@ -163,6 +157,6 @@ const respondFailure = (
 /** Global router middleware: runs before the server turns a failure into a response. */
 const envelopeMiddleware = <E, R>(
   app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
-) => Effect.catchCauseIf(app, (cause) => classifyCause(cause) !== undefined, respondFailure)
+) => Effect.catchCauseIf(app, isAnswerableCause, respondFailure)
 
 export const ApiErrorMiddleware = HttpRouter.middleware(envelopeMiddleware, { global: true })

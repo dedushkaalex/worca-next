@@ -202,6 +202,7 @@ describe("request ids over the wire", () => {
         path: `/api/runs/${missing}`,
         status: 404,
       })
+      expect(errors).toHaveLength(1)
       expect(errors[0]?.annotations).toMatchObject({
         requestId: header,
         status: 404,
