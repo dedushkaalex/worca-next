@@ -2,8 +2,8 @@
 
 The engine port (T5.1): one typed interface between the run lifecycle and
 whatever actually executes a prompt. The mock adapter is deterministic and is
-the M1 executor; real adapters (Claude, Codex, Copilot, Cursor — T5.2+) implement
-the same port without touching the domain or the server.
+the M1 executor; the real OMP adapter (T5.2) and further adapters (T5.4)
+implement the same port without touching the domain or the server.
 
 ## Port
 
@@ -83,7 +83,7 @@ terminal row.
 | adapter | resume | stream | abort | notes |
 |---|---|---|---|---|
 | mock (T5.1) | no | yes | yes | deterministic, offline, `Clock`-driven |
-| Claude (T5.2) | yes | yes | yes | spawns the CLI, session ids |
+| OMP (T5.2) | yes | yes | yes | spawns `omp --mode rpc`, JSONL frames, sessions/resume, model roles |
 | Codex/Copilot/Cursor (T5.4) | per adapter | yes | yes | declared per capability matrix |
 
 A `false` means the feature is absent and the consumer must degrade explicitly;
@@ -145,6 +145,13 @@ The runs executor wires this when it is composed (the run-create path plus the
 mock executor; T3.2/T4.3): it reads the flag, provides the selected layer and
 folds the resulting `EngineEvent` stream through `applyEngineEvent`. Nothing in
 the domain, the run lifecycle or the adapter contract changes for that step.
+
+## OMP (T5.2)
+
+`packages/engines/src/omp-adapter.ts` implements this port over
+`omp --mode rpc`: spawn argv, JSONL frame decode (protocol v1 + v2 chunk
+reassembly), model roles, sessions/resume, cost/time limits and bounded abort.
+See [omp-adapter.md](./omp-adapter.md).
 
 ## Plugging a real adapter (T5.2+)
 
