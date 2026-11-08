@@ -51,6 +51,11 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
     const perPlatform = decode({ file: { default: "run.mjs", win32: "run.cmd" } })
     expect(perPlatform).toMatchObject({ file: { default: "run.mjs", win32: "run.cmd" } })
 
+    const forwardCompatible = decode({
+      file: { default: "run.mjs", plan9: "run.pl" },
+    })
+    expect(forwardCompatible).toMatchObject({ file: { plan9: "run.pl" } })
+
     const config = decode({ ports: "config", defaultPorts: { inputs: [], outputs: [] } })
     expect(config).toMatchObject({ ports: "config", defaultPorts: { inputs: [], outputs: [] } })
   })

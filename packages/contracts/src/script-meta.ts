@@ -68,7 +68,7 @@ export const PARAM_TYPES = Object.freeze([
 export type ParamType = (typeof PARAM_TYPES)[number]
 
 /** The param types an import shows the user before saving (D18). */
-export const CONFIRM_PARAM_TYPES: readonly string[] = Object.freeze(["command", "code"] as const)
+export const CONFIRM_PARAM_TYPES = Object.freeze(["command", "code"] as const)
 /** Baseline `MAX_PARAMS`: a card with more params cannot be authored sanely. */
 export const MAX_PARAMS = 16
 
@@ -117,9 +117,11 @@ export const FILENAME_TOKENS: readonly string[] = Object.freeze([
 export const SCRIPT_PORT_TYPES = AGENT_PORT_TYPES
 export type ScriptPortType = Exclude<PortType, "any">
 
+const CONFIRM_PARAM_TYPES_WIDE: readonly string[] = CONFIRM_PARAM_TYPES
+
 /** Param types a WIRE may set: `command`/`code` are what the card RUNS. */
 export const WIRABLE_PARAM_TYPES: readonly string[] = Object.freeze(
-  PARAM_TYPES.filter((type) => !CONFIRM_PARAM_TYPES.includes(type)),
+  PARAM_TYPES.filter((type) => !CONFIRM_PARAM_TYPES_WIDE.includes(type)),
 )
 
 /** The engine-owned `params` input a placed script card opts into with
@@ -147,7 +149,12 @@ const PLATFORM_VALUE_FIELDS = Object.fromEntries(
   ]),
 )
 
-const PlatformValueSchema = Schema.Union([Schema.String, Schema.Struct(PLATFORM_VALUE_FIELDS)])
+const PlatformMapFields = Schema.Struct(PLATFORM_VALUE_FIELDS)
+
+const PlatformValueSchema = Schema.Union([
+  Schema.String,
+  Schema.StructWithRest(PlatformMapFields, [Schema.Record(Schema.String, Schema.Unknown)]),
+])
 export type ScriptPlatformValue = Schema.Schema.Type<typeof PlatformValueSchema>
 
 /** Reserved `await` is refused; the rest is the shared graph port id grammar. */
