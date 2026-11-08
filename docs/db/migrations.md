@@ -68,7 +68,8 @@ reports it.
 - PGlite: a migrator-built database passes; a hand-inserted unknown
   `effect_sql_migrations` row fails with `unknown-id`; deleting a middle row
   fails with `gap`; the startup composition fails before the migrator runs
-  (`checkedMigrations` with a flagged migrator). PGlite only — no Postgres
-  docker needed for this check.
+  (`checkedMigrations` with a flagged migrator); a custom `table:` option and a
+  mixed-case (quoted-identifier) table are both followed by the check and still
+  report a real gap. PGlite only — no Postgres docker needed for this check.
 
 Schema docs: [runs-schema.md](./runs-schema.md), [projects-schema.md](./projects-schema.md).
