@@ -72,15 +72,16 @@ export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog
 
 /** Execution services over the caller-provided repository layer: the same
  *  graph as `ExecutionLive`, with the in-memory event store and a test engine. */
-export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
-  executionLive({ events: RunEventsRepository.layerMemory, engine })
+export const executionTestLayer = (
+  engine: Layer.Layer<EngineAdapter> | undefined = MockEngineLive,
+) => executionLive({ events: RunEventsRepository.layerMemory, engine })
 
 const appLayerWith = (
   repository: Layer.Layer<RunsRepository>,
   engine?: Layer.Layer<EngineAdapter>,
 ) =>
   ApiFoundationLayer.pipe(
-    Layer.provide(engine === undefined ? executionTestLayer() : executionTestLayer(engine)),
+    Layer.provide(executionTestLayer(engine)),
     Layer.provide(repository),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),

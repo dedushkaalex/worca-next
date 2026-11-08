@@ -115,13 +115,13 @@ export class RunEventsRepository extends Context.Service<
     RunEventsRepository,
     Effect.gen(function* () {
       const events = yield* Effect.sync(() => new Map<string, RunEventEnvelope[]>())
+      const eventIds = yield* Effect.sync(() => new Set<string>())
 
       const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
         Effect.gen(function* () {
           const current = events.get(event.runId) ?? []
-          const duplicate = current.some((existing) => existing.eventId === event.eventId)
 
-          if (duplicate) {
+          if (eventIds.has(event.eventId)) {
             return yield* new UniqueViolationError({
               sqlState: "23505",
               constraint: "run_events_pkey",
@@ -129,6 +129,7 @@ export class RunEventsRepository extends Context.Service<
             })
           }
 
+          eventIds.add(event.eventId)
           events.set(event.runId, [...current, { ...event, sequence: current.length }])
 
           return yield* Effect.void

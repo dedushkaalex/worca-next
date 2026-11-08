@@ -13,7 +13,8 @@ import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
 
 /** Create a `waiting` run and start it. Frozen D5: `mock: true` executes on the
- *  mock engine; any other create is refused with a typed 422 (never parked).
+ *  mock engine (the only pin T5.1b-1 writes); any other create is refused with a
+ *  typed 422 (never parked).
  *  The returned snapshot is the pre-engine run (status `waiting`), so the wire
  *  response is deterministic while the session proceeds in the background. */
 export const createRun = (

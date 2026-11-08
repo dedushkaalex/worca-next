@@ -107,8 +107,8 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     const sql = yield* SqlClient.SqlClient
 
     // Execution columns on `runs` (T5.1b):
-    //  - `engine` pins the backend/engine selection at creation ("mock" |
-    //    "unsupported" until T5.2) — a running run must not change engines;
+    //  - `engine` pins the backend/engine selection at creation ("mock" in
+    //    T5.1b-1) — a running run must not change engines;
     //  - `graph_snapshot_hash` is the frozen-template hash (nullable until the
     //    create path carries a template; impossible to backfill later);
     //  - `heartbeat_at` is the liveness signal for the recovery scan.

@@ -120,7 +120,7 @@ export class RunsRepository extends Context.Service<
       readonly engine: string | undefined
       readonly graphSnapshotHash: string | undefined
     }) => Effect.Effect<void, MappedSqlError>
-    /** The engine pinned at create time (`mock` | `unsupported`), if any. */
+    /** The engine pinned at create time (`mock` in T5.1b-1), if any. */
     readonly engineOf: (id: RunId) => Effect.Effect<Option.Option<string>, MappedSqlError>
     /** Active runs whose heartbeat is older than `before` (recovery scan). */
     readonly listStaleActive: (

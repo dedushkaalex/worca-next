@@ -144,10 +144,11 @@ layer(executionLayer())("ExecutionBackend (in-process)", (it) => {
     }),
   )
 
-  it.effect("start of a terminal run is a no-op and signal is unsupported", () =>
+  it.effect("terminal run start/signal are no-ops and append no events", () =>
     Effect.gen(function* () {
       const runs = yield* RunsRepository
       const backend = yield* ExecutionBackend
+      const events = yield* RunEventsRepository
       const at = yield* DateTime.now
       const run = newRun("finished", { now: at })
       const finished = yield* finishRun(run, at)
@@ -156,7 +157,10 @@ layer(executionLayer())("ExecutionBackend (in-process)", (it) => {
       yield* backend.start(run.id)
       yield* backend.signal(run.id, "cancel")
 
-      assert.strictEqual(finished.status, "done")
+      const stored = Option.getOrThrow(yield* runs.findById(run.id))
+
+      assert.strictEqual(stored.status, "done")
+      assert.deepStrictEqual(yield* events.listByRun(run.id), [])
     }),
   )
 })
