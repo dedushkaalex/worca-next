@@ -13,6 +13,9 @@ const ours = await import(
 const contracts = await import(
   pathToFileURL(resolve(repoRoot, "packages/contracts/src/agent-meta.ts"))
 )
+const { ASK_CASES, VALID_FORM } = await import(
+  pathToFileURL(resolve(here, "agent-meta-differential-ask-fixtures.mjs"))
+)
 
 const out = (patch = {}) => ({ id: "plan", type: "md", filename: "{base}-plan.md", ...patch })
 const meta = (patch = {}) => ({
@@ -27,6 +30,7 @@ const meta = (patch = {}) => ({
 /** The projected field list must cover every modeled key: a newly modeled meta
  *  field that is not compared here fails fast instead of silently diverging. */
 const PROJECTED_META_KEYS = [
+  "ask",
   "key",
   "metaVersion",
   "displayName",
@@ -57,6 +61,7 @@ if (sortedKeys(PROJECTED_KEYS) !== sortedKeys(contracts.AGENT_MODELED_META_KEYS)
  *  preserved verbatim by our normalizer, not normalized, so they are not
  *  compared here). */
 const project = (value) => ({
+  ask: value.ask,
   key: value.key,
   metaVersion: value.metaVersion,
   displayName: value.displayName,
@@ -92,6 +97,8 @@ const project = (value) => ({
 })
 
 const ninePorts = Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, type: "md" }))
+
+const validForm = VALID_FORM
 
 const cases = [
   ["non-object meta", "nope"],
@@ -162,6 +169,8 @@ const cases = [
     meta({ outputs: [{ id: "done", type: "void" }], inputs: [{ id: "task", type: "md" }] }),
   ],
   ["placeable false", meta({ placeable: false })],
+  ["bad identity", meta({ key: "BAD KEY", metaVersion: 1 })],
+  ...ASK_CASES(meta),
   [
     "deferred keys",
     meta({
@@ -181,6 +190,46 @@ const cases = [
  *  more extension cases can be added without touching the comparison. */
 const WARNING_EXTENSION = new Map([
   ["unknown key", ['unknown meta key "futureKey" — preserved and ignored']],
+])
+
+/** Intentional, documented divergences from the baseline instead of silently
+ *  passing them: the per-form gate is SHAPE-only (the layout walk, schema
+ *  dialect and auto-answer checks are later tickets), and unknown ask-block
+ *  keys are preserved (T1.6b) where the baseline strips them. Each checker
+ *  asserts BOTH sides explicitly — the full projected meta except the
+ *  intentional `ask` difference, plus the exact warning lists — so an extra or
+ *  missing warning (or any other field regression) fails the run. */
+const withoutAsk = (value) => {
+  const projected = value === null ? null : project(value)
+
+  return JSON.stringify({ ...projected, ask: undefined })
+}
+const sameExceptAsk = (baselineResult, oursResult) =>
+  withoutAsk(baselineResult.meta) === withoutAsk(oursResult.meta)
+
+const KNOWN_DIVERGENCE = new Map([
+  [
+    "ask layout-invalid form (known divergence)",
+    ({ baselineResult, oursResult, baselineWarnings }) =>
+      sameExceptAsk(baselineResult, oursResult) &&
+      JSON.stringify(baselineWarnings) ===
+        JSON.stringify([
+          '[agent-registry] BAD_ASK_FORM: planner/pick: layout#1: "nope" is not in the catalog and has no usable fallback',
+        ]) &&
+      JSON.stringify(oursResult.warnings) === "[]" &&
+      baselineResult.meta?.ask === undefined &&
+      oursResult.meta?.ask?.forms?.pick !== undefined,
+  ],
+  [
+    "ask extras with surviving form (known divergence)",
+    ({ baselineResult, oursResult, baselineWarnings }) =>
+      sameExceptAsk(baselineResult, oursResult) &&
+      JSON.stringify(baselineWarnings) === "[]" &&
+      JSON.stringify(oursResult.warnings) === "[]" &&
+      JSON.stringify(baselineResult.meta?.ask) === JSON.stringify({ forms: { pick: validForm } }) &&
+      JSON.stringify(oursResult.meta?.ask) ===
+        JSON.stringify({ futureFlag: true, forms: { pick: validForm } }),
+  ],
 ])
 
 let failures = 0
@@ -204,9 +253,18 @@ for (const [name, raw] of cases) {
     baselineResult.meta === null || oursResult.meta === null
       ? baselineResult.meta === oursResult.meta
       : JSON.stringify(project(baselineResult.meta)) === JSON.stringify(project(oursResult.meta))
+  const divergence = KNOWN_DIVERGENCE.get(name)
+  const knownOk =
+    divergence === undefined
+      ? undefined
+      : divergence({ baselineResult, oursResult, baselineWarnings })
+  // The error lists are always compared; a registered divergence only replaces
+  // the meta/warning comparison, never the error gate.
+  const ok =
+    divergence === undefined ? errorsOk && metaOk && warningsOk : errorsOk && knownOk === true
 
-  if (errorsOk && metaOk && warningsOk) {
-    console.log("PASS", name)
+  if (ok) {
+    console.log(divergence === undefined ? "PASS" : "PASS (known divergence)", name)
     continue
   }
 

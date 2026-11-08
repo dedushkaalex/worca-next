@@ -12,7 +12,9 @@ import {
   type AgentMeta,
   type AgentOutputPort,
   type AgentVerdict,
+  type AskForms,
 } from "@worca-next/contracts"
+import { normalizeAskBlock, type DroppedAskForm } from "./agent-meta-ask.ts"
 import {
   portSummary,
   readInputPorts,
@@ -31,6 +33,9 @@ export type AgentMetaNormalizeResult = {
   readonly meta: AgentMeta | null
   readonly errors: string[]
   readonly warnings: string[]
+  /** The structured `ask` drop channel: the same entries the warnings compose,
+   *  so a consumer (registry/store) never has to parse warning text. */
+  readonly droppedForms: readonly DroppedAskForm[]
 }
 
 /** The first `values` member equal to `value`, or `undefined` — narrows an
@@ -131,10 +136,11 @@ const buildMeta = (
     enums: Enums
     inputs: AgentInputPort[]
     outputs: AgentOutputPort[]
+    ask: AskForms | undefined
   },
   ctx: Ctx,
 ): AgentMeta => {
-  const { raw, key, runner, enums, inputs, outputs } = input
+  const { raw, key, runner, enums, inputs, outputs, ask } = input
 
   const meta: AgentMeta = {
     metaVersion: 2,
@@ -152,6 +158,7 @@ const buildMeta = (
     ...(enums.sideEffect === undefined ? {} : { sideEffect: enums.sideEffect }),
     ...(enums.progressStage === undefined ? {} : { progressStage: enums.progressStage }),
     ...placeableOf(raw),
+    ...(ask === undefined ? {} : { ask }),
   }
 
   // Known-but-deferred baseline keys are preserved verbatim without a warning;
@@ -173,6 +180,41 @@ const buildMeta = (
   return Object.assign(meta, preserved)
 }
 
+/** The ask block's own unknown keys (everything but `forms`), preserved only
+ *  alongside at least one surviving form — the baseline omits `ask` entirely
+ *  when every form is rejected, and a depth/byte-rejected block keeps nothing. */
+const askExtras = (raw: Raw): Record<string, unknown> => {
+  if (!isObject(raw.ask) || !isObject(raw.ask.forms)) {
+    return {}
+  }
+
+  // `Object.fromEntries` defines own properties, so a JSON `__proto__` key is
+  // preserved as data instead of hitting the prototype setter.
+  return Object.fromEntries(Object.entries(raw.ask).filter(([name]) => name !== "forms"))
+}
+
+/** Normalize the `ask` block and warn about every dropped form like the
+ *  baseline (`BAD_ASK_FORM: <agent>/<form>: <reason>`); the meta carries the
+ *  surviving forms only. */
+const readAsk = (
+  raw: Raw,
+  key: string,
+  ctx: Ctx,
+): { readonly ask: AskForms | undefined; readonly dropped: readonly DroppedAskForm[] } => {
+  const block = normalizeAskBlock(raw.ask)
+
+  for (const dropped of block.dropped) {
+    ctx.warnings.push(
+      `[agent-registry] BAD_ASK_FORM: ${key || "<unkeyed>"}/${dropped.id}: ${dropped.reason}`,
+    )
+  }
+
+  const ask =
+    Object.keys(block.forms).length === 0 ? undefined : { ...askExtras(raw), forms: block.forms }
+
+  return { ask, dropped: block.dropped }
+}
+
 const readIdentity = (raw: Raw, ctx: Ctx): string => {
   const key = typeof raw.key === "string" ? raw.key.trim() : ""
 
@@ -191,15 +233,23 @@ const readIdentity = (raw: Raw, ctx: Ctx): string => {
 
 /** Mirror of the baseline `normalizeAgentMeta` for the core v2 surface it
  *  materializes: defaults, baseline-verbatim errors for those fields, the
- *  loop/required coercion warning. Known-but-deferred baseline keys are
- *  preserved verbatim without warning; truly unknown keys are preserved and
- *  warned about. Ask forms, the capability/workspace keys, the `agentFile`
- *  basename rule and non-void output `filename` presence are T1.6b/later. */
+ *  loop/required coercion warning. The `ask` block is normalized for the SHAPE
+ *  gate only (layout walk/dialect/auto-answer are later tickets); dropped forms
+ *  warn like the baseline and are also returned structured. Known-but-deferred baseline
+ *  keys are preserved verbatim without warning; truly unknown keys are preserved
+ *  and warned about. The capability/workspace keys, the `agentFile` basename
+ *  rule, non-void output `filename` presence and the executable gate-1 checks
+ *  (widget catalog/data dialect/auto-answer) are later tickets. */
 export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   const ctx: Ctx = { errors: [], warnings: [] }
 
   if (!isObject(raw)) {
-    return { meta: null, errors: ["meta must be an object"], warnings: ctx.warnings }
+    return {
+      meta: null,
+      errors: ["meta must be an object"],
+      warnings: ctx.warnings,
+      droppedForms: [],
+    }
   }
 
   const key = readIdentity(raw, ctx)
@@ -213,7 +263,8 @@ export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   }
 
   const enums = readEnums(raw, ctx)
-  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs }, ctx)
+  const asked = readAsk(raw, key, ctx)
+  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs, ask: asked.ask }, ctx)
 
-  return { meta, errors: ctx.errors, warnings: ctx.warnings }
+  return { meta, errors: ctx.errors, warnings: ctx.warnings, droppedForms: asked.dropped }
 }
