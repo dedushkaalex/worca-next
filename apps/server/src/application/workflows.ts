@@ -278,6 +278,7 @@ export const updateWorkflow = (
   WorkflowsRepository | WorkflowsCasRepository
 > =>
   Effect.gen(function* () {
+    const repository = yield* WorkflowsRepository
     const cas = yield* WorkflowsCasRepository
     const existing = yield* getWorkflow(id)
     const graph = input.graph === undefined ? existing.graph : yield* requireValidGraph(input.graph)
@@ -303,7 +304,13 @@ export const updateWorkflow = (
     )
 
     if (!stored) {
-      return yield* new WorkflowStale({ id })
+      // A concurrent delete is a 404 on every layer; only a surviving row whose
+      // updated_at moved under us is the retryable 409.
+      const current = yield* storageOf(repository.findById(id))
+
+      return yield* Option.isNone(current)
+        ? new WorkflowNotFound({ id })
+        : new WorkflowStale({ id })
     }
 
     return yield* getWorkflow(id)
