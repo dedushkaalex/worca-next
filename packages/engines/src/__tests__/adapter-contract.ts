@@ -1,13 +1,16 @@
 import {
+  EngineError,
   EngineEventSchema,
   RunIdSchema,
-  type EngineError,
   type EngineEvent,
+  type EngineOutcome,
   type EngineRequest,
+  type RunStatus,
 } from "@worca-next/contracts"
 import { newRun } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Fiber, Schema, Stream } from "effect"
+import { isFailure } from "effect/Result"
 import * as TestClock from "effect/testing/TestClock"
 import type { Layer } from "effect"
 import { EngineAdapter } from "../engine-adapter.ts"
@@ -27,13 +30,19 @@ export const collectEvents = (
     return yield* Stream.runCollect(adapter.start(request))
   })
 
+/** Compile-time bridge: every terminal outcome must name a real run status. */
+const TERMINAL_STATUS: Readonly<Record<EngineOutcome, RunStatus>> = Object.freeze({
+  done: "done",
+  failed: "failed",
+  cancelled: "cancelled",
+})
+
 const stamped = (
   events: readonly EngineEvent[],
 ): readonly { readonly event: EngineEvent; readonly at: DateTime.Utc }[] =>
   events.map((event, index) => ({ event, at: DateTime.add(T0, { minutes: index + 1 }) }))
 
-export interface AdapterAbortFixture {
-  /** A layer whose sessions can be paused mid-run (e.g. a slow script). */
+export interface AdapterFixture {
   readonly layer: Layer.Layer<EngineAdapter>
   readonly request: EngineRequest
 }
@@ -41,8 +50,10 @@ export interface AdapterAbortFixture {
 export interface AdapterContractOptions {
   readonly name: string
   readonly layer: Layer.Layer<EngineAdapter>
-  /** Optional slow fixture proving the abort half of the port contract. */
-  readonly abortFixture?: AdapterAbortFixture | undefined
+  /** Required slow fixture proving the abort half of the port contract. */
+  readonly abortFixture: AdapterFixture
+  /** Optional fixture whose session fails with `EngineError` (no-start path). */
+  readonly failureFixture?: AdapterFixture | undefined
 }
 
 /** The shared adapter contract: every adapter's test file runs it, so a real
@@ -96,8 +107,7 @@ export const engineAdapterContract = (options: AdapterContractOptions): void => 
           return
         }
 
-        // The terminal run statuses and the done outcomes share their names.
-        assert.strictEqual(finished.status, last.outcome)
+        assert.strictEqual(finished.status, TERMINAL_STATUS[last.outcome])
       }),
     )
 
@@ -118,32 +128,52 @@ export const engineAdapterContract = (options: AdapterContractOptions): void => 
     )
   })
 
-  if (options.abortFixture !== undefined) {
-    const fixture = options.abortFixture
-    const adapter = fixture.request.runId
+  const abortFixture = options.abortFixture
+  const abortRunId = abortFixture.request.runId
 
-    layer(fixture.layer, { buildPerTest: true })(
-      `EngineAdapter abort contract: ${options.name}`,
+  layer(abortFixture.layer, { buildPerTest: true })(
+    `EngineAdapter abort contract: ${options.name}`,
+    (it) => {
+      it.effect("stops a running session with done/cancelled", () =>
+        Effect.gen(function* () {
+          const engine = yield* EngineAdapter
+          const fiber = yield* Effect.forkChild(
+            Stream.runCollect(engine.start(abortFixture.request)),
+          )
+
+          yield* Effect.yieldNow
+          yield* TestClock.adjust(1_000)
+          yield* engine.abort(abortRunId)
+
+          const events = yield* Fiber.join(fiber)
+          const last = events.at(-1)
+
+          assert.isTrue(last !== undefined && "outcome" in last)
+
+          if (last === undefined || !("outcome" in last)) {
+            return
+          }
+
+          assert.strictEqual(last.outcome, "cancelled")
+        }),
+      )
+    },
+  )
+
+  if (options.failureFixture !== undefined) {
+    const failureFixture = options.failureFixture
+
+    layer(failureFixture.layer, { buildPerTest: true })(
+      `EngineAdapter error contract: ${options.name}`,
       (it) => {
-        it.effect("stops a running session with done/cancelled", () =>
+        it.effect("fails the stream with a typed EngineError", () =>
           Effect.gen(function* () {
             const engine = yield* EngineAdapter
-            const fiber = yield* Effect.forkChild(Stream.runCollect(engine.start(fixture.request)))
+            const result = yield* Effect.result(
+              Stream.runCollect(engine.start(failureFixture.request)),
+            )
 
-            yield* Effect.yieldNow
-            yield* TestClock.adjust(1_000)
-            yield* engine.abort(adapter)
-
-            const events = yield* Fiber.join(fiber)
-            const last = events.at(-1)
-
-            assert.isTrue(last !== undefined && "outcome" in last)
-
-            if (last === undefined || !("outcome" in last)) {
-              return
-            }
-
-            assert.strictEqual(last.outcome, "cancelled")
+            assert.isTrue(isFailure(result) && result.failure instanceof EngineError)
           }),
         )
       },

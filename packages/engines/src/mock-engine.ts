@@ -1,5 +1,7 @@
+import { EngineError } from "@worca-next/contracts"
 import type {
   EngineCapabilities,
+  EngineErrorReason,
   EngineEvent,
   EngineOutcome,
   EngineRequest,
@@ -22,6 +24,11 @@ export interface MockEngineOptions {
   readonly failureMessage?: string | undefined
   /** Capability overrides; the mock declares streaming and abort. */
   readonly capabilities?: Partial<EngineCapabilities> | undefined
+  /** Scripted transport failure: the session stream fails with `EngineError`
+   *  before any event (the "engine did not start / broke protocol" path). */
+  readonly error?:
+    | { readonly reason: EngineErrorReason; readonly message?: string | undefined }
+    | undefined
 }
 
 const DEFAULT_PROGRESS_STEPS = 2
@@ -35,7 +42,7 @@ const MOCK_CAPABILITIES: EngineCapabilities = Object.freeze({
 const CANCELLED: EngineEvent = Object.freeze({ _tag: "done", outcome: "cancelled" })
 
 interface MockRun {
-  readonly queue: Queue.Queue<EngineEvent, Cause.Done>
+  readonly queue: Queue.Queue<EngineEvent, EngineError | Cause.Done>
   readonly cancelled: Deferred.Deferred<void>
 }
 
@@ -93,8 +100,15 @@ const driveScript = (input: {
   readonly run: MockRun
   readonly script: readonly EngineEvent[]
   readonly delay: Duration.Duration
+  readonly failure: EngineError | undefined
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
+    if (input.failure !== undefined) {
+      yield* Queue.fail(input.run.queue, input.failure)
+
+      return
+    }
+
     for (const event of input.script) {
       yield* sleepOrCancel(input.run, input.delay)
 
@@ -110,6 +124,18 @@ const driveScript = (input: {
     yield* Queue.end(input.run.queue)
   })
 
+const failureOf = (request: EngineRequest, options: MockEngineOptions): EngineError | undefined => {
+  const error = options.error
+
+  if (error === undefined) {
+    return undefined
+  }
+
+  return error.message === undefined
+    ? new EngineError({ runId: request.runId, reason: error.reason })
+    : new EngineError({ runId: request.runId, reason: error.reason, message: error.message })
+}
+
 const removeRun = (
   runs: ReadonlyMap<RunId, MockRun>,
   runId: RunId,
@@ -122,17 +148,22 @@ const removeRun = (
 
 const startOf =
   (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
-  (request: EngineRequest): Stream.Stream<EngineEvent> =>
+  (request: EngineRequest): Stream.Stream<EngineEvent, EngineError> =>
     Stream.unwrap(
       Effect.gen(function* () {
-        const queue = yield* Queue.unbounded<EngineEvent, Cause.Done>()
+        const queue = yield* Queue.unbounded<EngineEvent, EngineError | Cause.Done>()
         const cancelled = yield* Deferred.make<void>()
         const run: MockRun = { queue, cancelled }
 
         yield* Ref.update(runs, (current) => new Map(current).set(request.runId, run))
 
         yield* Effect.forkScoped(
-          driveScript({ run, script: scriptOf(options), delay: delayOf(options) }),
+          driveScript({
+            run,
+            script: scriptOf(options),
+            delay: delayOf(options),
+            failure: failureOf(request, options),
+          }),
         )
 
         return Stream.fromQueue(queue).pipe(

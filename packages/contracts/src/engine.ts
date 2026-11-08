@@ -1,13 +1,20 @@
 import { Schema } from "effect"
-import { RunIdSchema } from "./run.ts"
+import { RunIdSchema, type RunStatus } from "./run.ts"
 
 /** The status words an engine reports while it runs. `waiting` is the stored
  *  pre-engine state (the run is created there); the adapter starts at `starting`. */
-export const ENGINE_STATUSES = Object.freeze(["starting", "working"] as const)
+export const ENGINE_STATUSES = Object.freeze([
+  "starting",
+  "working",
+] as const satisfies readonly RunStatus[])
 export type EngineStatus = (typeof ENGINE_STATUSES)[number]
 
 /** How an engine session ends; maps 1:1 onto the run's terminal events. */
-export const ENGINE_OUTCOMES = Object.freeze(["done", "failed", "cancelled"] as const)
+export const ENGINE_OUTCOMES = Object.freeze([
+  "done",
+  "failed",
+  "cancelled",
+] as const satisfies readonly RunStatus[])
 export type EngineOutcome = (typeof ENGINE_OUTCOMES)[number]
 
 export const ENGINE_LOG_LEVELS = Object.freeze(["debug", "info", "warn", "error"] as const)
@@ -64,7 +71,12 @@ export const EngineCapabilitiesSchema = Schema.Struct({
 export type EngineCapabilities = typeof EngineCapabilitiesSchema.Type
 
 /** One engine session request: the run it belongs to, the prompt to execute and
- *  adapter-specific configuration (opaque here; typed by the adapter). */
+ *  adapter-specific `config`.
+ *
+ *  `config` is deliberately opaque in the shared kernel (CODING_STANDARD §3):
+ *  the shared kernel cannot know each engine's settings, so the adapter owns
+ *  and validates them at its own boundary. Nothing reads it today; the first
+ *  real adapter (T5.2) types its own view when it lands. */
 export const EngineRequestSchema = Schema.Struct({
   runId: RunIdSchema,
   prompt: Schema.NonEmptyString,

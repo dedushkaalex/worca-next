@@ -56,7 +56,7 @@ Refusals are typed, not thrown: an out-of-table pair fails `RunTransitionError`
 (`reason: "forbidden"`), a stale timestamp fails with `reason: "timestamp"`.
 Terminal immutability and the monotonic `updatedAt`/`startedAt`/`finishedAt`
 bookends come from `transitionRun` (see [run-lifecycle.md](./run-lifecycle.md)).
-`runStatusOfOutcome` states the terminal row of the table.
+the `OUTCOME_EVENTS` table in the same module states the terminal row.
 
 ## Capabilities
 
@@ -81,6 +81,7 @@ nothing is probed at run start.
 | `outcome` | `done` | scripted terminal outcome (`done` / `failed` / `cancelled`) |
 | `failureMessage` | `"mock engine failed"` | message on a scripted `failed` outcome |
 | `capabilities` | mock defaults | per-test capability overrides |
+| `error` | absent | scripted transport failure `{ reason, message? }`; the stream fails with `EngineError` before any event |
 
 The script is fixed: `status: starting → status: working → (log, progress)* →
 done`. There is no spawn, no network and no `Date.now`: every wait is
@@ -88,7 +89,9 @@ done`. There is no spawn, no network and no `Date.now`: every wait is
 never wait in wall time: each step waits on the injected `Clock`
 (`Effect.sleep` raced with the abort signal by `Effect.timeoutOrElse`).
 `abort(runId)` ends a running session with
-`done`/`cancelled`; aborting an unknown or finished run is a no-op. State lives
+`done`/`cancelled`; aborting an unknown or finished run is a no-op. A scripted
+`error` models the no-start path: the stream fails with a typed `EngineError`
+instead of emitting events. State lives
 in a `Ref` owned by one layer build, so a layer is one engine instance.
 
 ```ts
@@ -123,9 +126,12 @@ the domain, the run lifecycle or the adapter contract changes for that step.
    engine's wire events to `EngineEvent`, declare `EngineCapabilities`, implement
    `start` (spawn + stream + normalize) and `abort` (kill/terminate).
 2. Export an `engineLive(options)` layer next to `MockEngineLive`.
-3. Add the adapter's test file and run `engineAdapterContract({ name, layer })`
+3. Add the adapter's test file and run
+   `engineAdapterContract({ name, layer, abortFixture, failureFixture })`
    (`packages/engines/src/__tests__/adapter-contract.ts`) — the shared suite
-   checks the port shape, event schema, terminal `done` and legal lifecycle fold.
+   checks the port shape, event schema, terminal `done`, the legal lifecycle
+   fold, a mid-run `abort` → `done`/`cancelled` (required slow fixture) and,
+   when provided, a typed `EngineError` no-start fixture.
 4. Select the layer in the server/CLI composition root. Nothing in
    `packages/domain` or the run lifecycle changes: adapters speak events, the
    mapper speaks transitions.

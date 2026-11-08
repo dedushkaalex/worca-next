@@ -1,6 +1,7 @@
-import { RunIdSchema, type EngineError, type EngineEvent } from "@worca-next/contracts"
+import { EngineError, RunIdSchema, type EngineEvent } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
 import { Duration, Effect, Fiber, Schema, Stream } from "effect"
+import { isFailure } from "effect/Result"
 import * as TestClock from "effect/testing/TestClock"
 import { EngineAdapter } from "../engine-adapter.ts"
 import { mockEngineLive, MockEngineLive } from "../mock-engine.ts"
@@ -21,12 +22,16 @@ const CANCELLED_LAYER = mockEngineLive({ outcome: "cancelled" })
 const THREE_STEPS_LAYER = mockEngineLive({ progressSteps: 3 })
 const CLOCK_LAYER = mockEngineLive({ stepDelay: Duration.minutes(1) })
 const RESUMABLE_LAYER = mockEngineLive({ capabilities: { resume: true } })
+const FAILING_LAYER = mockEngineLive({
+  error: { reason: "spawn-failed", message: "cli not found" },
+})
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 engineAdapterContract({
   name: "mock",
   layer: MockEngineLive,
   abortFixture: { layer: CLOCK_LAYER, request: REQUEST },
+  failureFixture: { layer: FAILING_LAYER, request: REQUEST },
 })
 
 /** Start a clocked session and drive every wait through the injected TestClock. */
@@ -105,6 +110,19 @@ layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine clock", (it) => {
       const events = yield* drain()
 
       assert.deepStrictEqual(events, EXPECTED_SCRIPT)
+    }),
+  )
+})
+
+layer(FAILING_LAYER, { buildPerTest: true })("MockEngine scripted error", (it) => {
+  it.effect("fails the stream with the scripted EngineError", () =>
+    Effect.gen(function* () {
+      const adapter = yield* EngineAdapter
+      const result = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
+
+      assert.isTrue(isFailure(result) && result.failure instanceof EngineError)
+      assert.isTrue(isFailure(result) && result.failure.reason === "spawn-failed")
+      assert.isTrue(isFailure(result) && result.failure.message === "cli not found")
     }),
   )
 })
