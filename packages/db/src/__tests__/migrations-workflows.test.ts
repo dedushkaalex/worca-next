@@ -125,7 +125,11 @@ const assertWorkflowConstraints = (sql: SqlClient.SqlClient): Effect.Effect<void
       )
     `)
 
-    assert.strictEqual(rejectionOf(emptyName).code, "23514")
+    assert.deepStrictEqual(rejectionOf(emptyName), {
+      code: "23514",
+      constraint: "workflows_name_not_empty",
+      column: undefined,
+    })
 
     const backwards = yield* Effect.flip(sql`
       INSERT INTO workflows (id, project_id, name, graph, created_at, updated_at)
@@ -135,7 +139,11 @@ const assertWorkflowConstraints = (sql: SqlClient.SqlClient): Effect.Effect<void
       )
     `)
 
-    assert.strictEqual(rejectionOf(backwards).code, "23514")
+    assert.deepStrictEqual(rejectionOf(backwards), {
+      code: "23514",
+      constraint: "workflows_times_ordered",
+      column: undefined,
+    })
 
     yield* sql`DELETE FROM projects WHERE id = ${PROJECT_ID}`
 
