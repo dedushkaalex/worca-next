@@ -5,6 +5,7 @@ import {
   canCancelRun,
   canRetryRun,
   runDetailNote,
+  newestTimestamp,
   runDurationLabel,
   runHeadline,
 } from "../run-detail"
@@ -99,5 +100,17 @@ describe("runDurationLabel", () => {
     const run = makeRun({ id: "four", status: "cancelled" })
 
     expect(runDurationLabel(run, NOW)).toBeUndefined()
+  })
+})
+
+describe("newestTimestamp", () => {
+  it("keeps the newer of the clock tick and the last fetch", () => {
+    const fetchAt = new Date("2026-11-08T12:00:00.000Z")
+    const laterTick = new Date("2026-11-08T12:00:20.000Z")
+    const earlierTick = new Date("2026-11-08T11:59:50.000Z")
+
+    expect(newestTimestamp(laterTick, fetchAt)).toBe(laterTick)
+    expect(newestTimestamp(earlierTick, fetchAt)).toBe(fetchAt)
+    expect(newestTimestamp(undefined, fetchAt)).toBe(fetchAt)
   })
 })

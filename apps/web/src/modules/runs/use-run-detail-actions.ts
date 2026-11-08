@@ -32,6 +32,7 @@ const handleCancelFailure = (
     handlers.onRefresh()
   } else if (outcome.kind === "not-found") {
     handlers.onNotFound()
+    handlers.onRestoreHeading()
 
     return
   } else {

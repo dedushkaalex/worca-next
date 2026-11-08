@@ -72,3 +72,8 @@ export const runDetailHeading = (
 
   return runHeadline(run.title)
 }
+
+/** The clock used for relative freshness: the newer of the 30 s tick and the
+ *  last successful fetch, so a live poll is never older than a clock tick. */
+export const newestTimestamp = (tick: Date | undefined, fallback: Date): Date =>
+  tick !== undefined && tick.getTime() > fallback.getTime() ? tick : fallback

@@ -1,4 +1,4 @@
-import { formatClockTime, formatRelativeTime } from "@/common/libs/time-format"
+import { formatAbsoluteTime, formatClockTime, formatRelativeTime } from "@/common/libs/time-format"
 import { RunStatusMark } from "./RunStatusMark"
 import type { Run } from "./run"
 
@@ -17,7 +17,7 @@ export const RunStatusLine = ({
     <RunStatusMark status={run.status} size="heading" />
     <span className="text-meta text-muted-foreground">
       Updated{" "}
-      <time dateTime={run.updatedAt.toISOString()} title={run.updatedAt.toISOString()}>
+      <time dateTime={run.updatedAt.toISOString()} title={formatAbsoluteTime(run.updatedAt)}>
         {formatRelativeTime(run.updatedAt, now)}
       </time>
       <span> · Refreshed at {formatClockTime(refreshedAt)}</span>

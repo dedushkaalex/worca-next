@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom"
 import { getWebEnv } from "@/common/config/env"
 import { ROUTES } from "@/common/config/routes"
 import type { Run } from "./run"
-import { runDetailHeading } from "./run-detail"
+import { newestTimestamp, runDetailHeading } from "./run-detail"
 import type { RunDetailState } from "./use-run"
 import { useRun } from "./use-run"
 import { useRunActions } from "./use-run-actions"
@@ -70,7 +70,7 @@ const useDetailClock = (fallback: Date): Date => {
     }
   }, [])
 
-  return clockNow ?? fallback
+  return newestTimestamp(clockNow, fallback)
 }
 
 /** All state, effects and handlers for the detail page; the view is render-only. */

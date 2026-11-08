@@ -239,8 +239,10 @@ export const useRun = (
   const controllerRef = useRef<Controller | null>(null)
 
   const getController = useEvent((): Controller => {
-    controllerRef.current ??= createController(options?.intervalMs ?? DETAIL_POLL_INTERVAL_MS)
-    controllerRef.current.intervalMs = options?.intervalMs ?? DETAIL_POLL_INTERVAL_MS
+    const intervalMs = options?.intervalMs ?? DETAIL_POLL_INTERVAL_MS
+
+    controllerRef.current ??= createController(intervalMs)
+    controllerRef.current.intervalMs = intervalMs
 
     return controllerRef.current
   })
