@@ -27,6 +27,20 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.13 — done:** PR #18 (squash `39e2f84`); parity harness contract (issue #7):
+строка дифференциала может нести `expected { errors?, warnings? }` — замороженный
+code+message (сравниваются code, точный message, payload-поля
+nodeId/wireId/portId/wireIds/sessionId и `incomplete`; порядок issues не важен,
+`wireIds` — множество, транспортный `level` игнорируется); отсутствие/`null`
+`expected` = legacy code-set режим, отсутствующий sink = «ничего не ожидается»;
+baseline тоже сверяется с замороженным блоком (дрейф оракула репортится);
+компаратор вынесен в `graph-differential-compare.mjs`, contract-self-test —
+`graph-differential-compare.selftest.mjs` (**33/33** cases); §7.1 документирует
+контракт и proof: **17 строк message-режима** (8 V22 + V15/V19 + V3/V8 T1.11 +
+3 V4 script; python-строка остаётся code-set из-за host-probe). Проверено на
+main: graph differential **75/75** (17 message + 58 code-set), self-test
+**33/33**, script-meta **61/61**, **301 тест / 34 файла**. Закрывает issue #7.
+
 **T1.12 — done:** PR #17 (squash `20cdfc8`); V12 or-homogeneity теперь
 считается только по declared-port live wires: невалидный граф (V5) больше не
 даёт V12, как в baseline; genuine declared heterogeneity по-прежнему
@@ -166,7 +180,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M · **done (PR #14)** |
 | T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 | T1.12 | Валидатор: V12 or-homogeneity только на declared-port live wires (issue #6 residual) + фикстуры | T1.11 | S · **done (PR #17)** |
-| T1.13 | Parity: опциональный `expected` code+message на строку дифференциала (issue #7) + самопроверка компаратора | T1.11 | S · **in review (PR #18)** |
+| T1.13 | Parity: опциональный `expected` code+message на строку дифференциала (issue #7) + самопроверка компаратора | T1.11 | S · **done (PR #18)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
