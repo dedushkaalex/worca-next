@@ -344,6 +344,14 @@ request-id) + PGlite integration (UNIQUE-конфликт, каскад, пор�
 `docs/api/PROJECTS.md`. PR #34; `pnpm verify` зелёный (root suite + web);
 реальный Sych `deepseek_flash`: NO_BLOCKING/COMPLETE; two-axis review + BE
 advisors — Lead-run (session depth 0), findings закрыты до merge.
+Merge `ad5b1c9`, финальный head `7333f6a`, merge-гейт — ветка включала main
+`bfd33e5`. Перед merge Sych нашёл MEDIUM TEST-INTEGRITY (потерянный тест
+shape-violating row для `findById`/`list`) — восстановлен в `7333f6a`
+(`maps a shape-violating row to UnexpectedSqlError instead of a defect`); финальный
+CI Sych — `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`; 3 INFO
+NIT: дублирующиеся repository-дубли, looser local envelope struct в одном тесте,
+имя request-id теста шире его тела — follow-up polish, не блокируют). CI на
+финальном head: checks 1m23s, web-e2e 51s. Тесты: **487 / 56** (root suite).
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
