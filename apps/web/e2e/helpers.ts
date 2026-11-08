@@ -15,6 +15,10 @@ export type WireRun = {
   readonly updatedAt: string
 }
 
+/** Default (and CI) mode is the mock API, where every scenario runs. In the
+ *  opt-in `E2E_TARGET=real` mode the mock-only scenarios (toggles, conflict
+ *  body, lifecycle-to-done) skip themselves with a reason instead of silently
+ *  passing; contract-backed scenarios keep their selectors unchanged. */
 export { IS_REAL_API }
 
 type RunIdentity = Pick<WireRun, "id" | "prompt" | "status">
