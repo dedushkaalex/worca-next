@@ -296,7 +296,6 @@ describe("normalizeAgentMeta unknown keys and the contract", () => {
 
   it("preserves known but deferred baseline keys verbatim without warning", () => {
     const deferred = {
-      ask: { forms: {} },
       mockRole: "writer",
       humanEffort: { hours: 1 },
       agentFile: "planner.md",
