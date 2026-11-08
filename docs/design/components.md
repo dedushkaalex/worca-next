@@ -45,7 +45,7 @@ Not in `common/ui` in v1: toast (T6.3), dialog and select wrappers (T6.3), toolt
 ## Button
 
 `variant`: `secondary` (default) · `primary` · `outline` · `ghost` · `destructive` · `link`.
-`size`: `sm` (28px) · `default` (32px) · `lg` (40px) · `icon` (28/32/40 square) — the values are `controlSize` tokens in [tokens.json](./tokens.json).
+`size`: `sm` (28px) · `default` (32px) · `lg` (40px) · `icon` (square) — each size is a `controlSize` token (height, `paddingX`, type) in [tokens.json](./tokens.json); `lg` is at most once per view.
 `tone`: `default` · `danger`.
 
 | Prop | Type | Default | Contract |
@@ -200,14 +200,14 @@ focus ring. No `onClick` on `<tr>`.
 
 | Prop | Type | Contract |
 |---|---|---|
-| `tone` | tone union | `bg-status-<tone>-solid` (or `border` when `hollow`) |
-| `state` | `"filled" \| "hollow" \| "symbol"` | hollow = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`) |
+| `tone` | tone union | fill `bg-status-<tone>-solid` for `live`/`attention`/`success`/`danger`; `neutral` uses `bg-status-neutral-ink` (the grey `solid` is 2.57:1 on the light page) |
+| `state` | `"filled" \| "hollow" \| "symbol"` | hollow border `status-<tone>-ink` = `waiting`/`cancelled`; symbol = `needs-you` (`?`) / `failed` (`!`) |
 | `pulse` | boolean | `starting`/`working` only; disabled under `prefers-reduced-motion` |
 | `label` | string? | when the word is **not** adjacent, the dot becomes `role="img" aria-label="<label>"`; otherwise it is `aria-hidden="true"` |
 | `size` | `8px` default · `12px` symbol | 12px only for `symbol` |
 
-- 8px dot, 12px symbol circle; the symbol glyph uses `status-<tone>-ink` on `status-<tone>-solid`
-  (not white).
+- 8px dot, 12px symbol circle; the symbol glyph uses `on-status-solid` on `status-<tone>-solid`
+  (not `status-<tone>-ink`, not white — see [tokens.md](./tokens.md#status-tones)).
 - A dot never stands alone without a text alternative somewhere in the same row/heading.
 - No tooltip as the only source of the state; the word (or `aria-label`) carries it.
 
