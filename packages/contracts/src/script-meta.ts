@@ -36,7 +36,7 @@ export const RESERVED_SCRIPT_KEYS: readonly string[] = Object.freeze([
 ] as const)
 
 /** The six agent colours plus six of the same lightness that are a SCRIPT's alone. */
-export const SCRIPT_COLORS = [
+export const SCRIPT_COLORS = Object.freeze([
   ...AGENT_COLORS,
   "teal",
   "pink",
@@ -44,20 +44,27 @@ export const SCRIPT_COLORS = [
   "lime",
   "cocoa",
   "slate",
-] as const
+] as const)
 export type ScriptColor = (typeof SCRIPT_COLORS)[number]
 
 /** The three runtimes: an unknown runtime is a sidecar error, never a run-time
  *  surprise. `python` additionally needs an interpreter at RUN time. */
-export const SCRIPT_RUNTIMES = ["node", "shell", "python"] as const
+export const SCRIPT_RUNTIMES = Object.freeze(["node", "shell", "python"] as const)
 export type ScriptRuntime = (typeof SCRIPT_RUNTIMES)[number]
 
 /** The languages a `code` param may declare: one per first-class program runtime. */
-export const CODE_LANGUAGES = ["js", "python"] as const
+export const CODE_LANGUAGES = Object.freeze(["js", "python"] as const)
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number]
 
 /** Param value types a script sidecar may declare (baseline `PARAM_TYPES`). */
-export const PARAM_TYPES = ["string", "number", "boolean", "enum", "command", "code"] as const
+export const PARAM_TYPES = Object.freeze([
+  "string",
+  "number",
+  "boolean",
+  "enum",
+  "command",
+  "code",
+] as const)
 export type ParamType = (typeof PARAM_TYPES)[number]
 
 /** The param types an import shows the user before saving (D18). */
@@ -89,7 +96,7 @@ export const DEFAULT_EXIT_CODES = Object.freeze({
 })
 
 /** A per-platform value: a string, or a `{ default, win32?, darwin?, linux? }` map. */
-export const PLATFORM_KEYS = ["default", "win32", "darwin", "linux"] as const
+export const PLATFORM_KEYS = Object.freeze(["default", "win32", "darwin", "linux"] as const)
 export type PlatformKey = (typeof PLATFORM_KEYS)[number]
 
 /** `extraFiles` entry vocabulary: an artifact kind and a one-level

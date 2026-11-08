@@ -20,8 +20,8 @@ import {
 import { isObject } from "./types.ts"
 
 /** The script sidecar normalizer (baseline `normalizeScriptMeta`): defaults
- *  materialized, every problem a baseline-verbatim sentence, `meta` non-null
- *  only when `errors` is empty (the baseline's "meaningful only when empty"). */
+ *  materialized, every problem a baseline-verbatim sentence, best-effort `meta`
+ *  even with errors (baseline contract; meaningful when `errors` is empty). */
 
 interface PortsFacts {
   readonly configPorts: boolean
@@ -132,7 +132,8 @@ const textFields = (
   }
 }
 
-/** Materialize the normalized meta (only called when the sidecar is valid). */
+/** Materialize the normalized meta: built best-effort even when the sidecar has
+ *  errors (baseline contract); the canonical shape is the error-free one. */
 const buildMeta = (input: MetaInput): NormalizedScriptMeta => {
   const { raw, identity, runtime, runtimeFacts, limits, ports, mock } = input
   const createdBy = typeof raw.createdBy === "string" ? raw.createdBy.trim() : ""
