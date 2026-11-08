@@ -9,6 +9,7 @@ export default defineConfig({
       "@worca-next/contracts": fromRoot("./packages/contracts/src/index.ts"),
       "@worca-next/domain": fromRoot("./packages/domain/src/index.ts"),
       "@worca-next/db": fromRoot("./packages/db/src/index.ts"),
+      "@worca-next/engines": fromRoot("./packages/engines/src/index.ts"),
     },
   },
   test: {
