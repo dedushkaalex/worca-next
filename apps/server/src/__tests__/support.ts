@@ -55,10 +55,10 @@ export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog
 
 /** The production API pipeline with the in-memory repository — the one app
  *  every runs route test drives, so HTTP behaviour is asserted end to end. */
-export const runsTestApp = () =>
+export const runsTestApp = (repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory) =>
   makeWebApp(
     ApiFoundationLayer.pipe(
-      Layer.provide(RunsRepository.layerMemory),
+      Layer.provide(repository),
       Layer.provide(InstanceIdentityLive),
       Layer.provide(HttpServer.layerServices),
     ),

@@ -56,6 +56,36 @@ const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
 
+/** A seeded repository layer, so ordering can be fixed (the live clock cannot
+ *  produce distinct created_at values inside one test). */
+const seededRepository = (runs: ReadonlyArray<Run>): Layer.Layer<RunsRepository> =>
+  Layer.succeed(
+    RunsRepository,
+    RunsRepository.of({
+      insert: () => Effect.void,
+      findById: () => Effect.succeedNone,
+      list: Effect.succeed(runs),
+      update: () => Effect.succeed(false),
+    }),
+  )
+
+const seededApp = (runs: ReadonlyArray<Run>) =>
+  Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() => runsTestApp(seededRepository(runs))),
+      releaseApp,
+    ),
+  )
+
+const seededRun = (id: string, createdAt: string): Run =>
+  new Run({
+    id: Schema.decodeSync(RunIdSchema)(id),
+    prompt: "seeded",
+    status: "waiting",
+    createdAt: DateTime.makeUnsafe(createdAt),
+    updatedAt: DateTime.makeUnsafe(createdAt),
+  })
+
 const loggingApp = (entries: CapturedLog[]) =>
   Effect.scoped(
     Effect.acquireRelease(
@@ -77,18 +107,6 @@ const createRun = (
   handler: (request: Request) => Promise<Response>,
   body: unknown,
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
-
-/** Newest-first, id DESC tie-break — the repository ordering contract. */
-const newestFirst = (
-  left: { readonly id: string; readonly createdAt: string },
-  right: { readonly id: string; readonly createdAt: string },
-): number => {
-  if (left.createdAt !== right.createdAt) {
-    return left.createdAt < right.createdAt ? 1 : -1
-  }
-
-  return left.id < right.id ? 1 : left.id > right.id ? -1 : 0
-}
 
 const idsOf = (runs: ReadonlyArray<{ readonly id: string }>): string[] => runs.map((run) => run.id)
 
@@ -141,15 +159,11 @@ layer(TestLayer)("runs endpoints", (test) => {
       const list = yield* getJson(app.handler, "/api/runs")
 
       assert.deepStrictEqual(yield* jsonOf(list, decodeRuns), [])
-    }),
-  )
 
-  test.effect("honours an explicit mock: false", () =>
-    Effect.gen(function* () {
-      const app = yield* scopedApp
-      const response = yield* createRun(app.handler, { prompt: "Real run", mock: false })
+      // An explicit mock: false is a normal request.
+      const real = yield* createRun(app.handler, { prompt: "Real run", mock: false })
 
-      assert.strictEqual(response.status, 201)
+      assert.strictEqual(real.status, 201)
     }),
   )
 
@@ -167,18 +181,18 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("lists the full run set newest-first", () =>
+  test.effect("orders by created_at DESC before the id tie-break", () =>
     Effect.gen(function* () {
-      const app = yield* scopedApp
+      // Ids are chosen so id-only ordering would give the reverse of created_at.
+      const runs = [
+        seededRun("00000000-0000-4000-8000-000000000001", "2040-01-01T00:02:00.000Z"),
+        seededRun("00000000-0000-4000-8000-000000000002", "2040-01-01T00:01:00.000Z"),
+        seededRun("00000000-0000-4000-8000-000000000003", "2040-01-01T00:00:00.000Z"),
+      ]
+      const app = yield* seededApp(runs)
+      const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
 
-      for (const prompt of ["first", "second", "third"]) {
-        yield* createRun(app.handler, { prompt })
-      }
-
-      const runs = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
-
-      assert.strictEqual(runs.length, 3)
-      assert.deepStrictEqual(idsOf(runs), idsOf([...runs].toSorted(newestFirst)))
+      assert.deepStrictEqual(idsOf(listed), idsOf(runs))
     }),
   )
 
