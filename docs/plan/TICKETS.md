@@ -305,6 +305,14 @@ unit/component-тестов (4 файла) + 5 Playwright smoke, CI-джоба `
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
 
+**Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
+[`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,
+состояния, a11y; [`docs/design/tokens.json`](../design/tokens.json) +
+[`tokens.md`](../design/tokens.md) — токены (Tailwind v4 + shadcn, light/dark, WCAG AA);
+[`flows.md`](../design/flows.md) — три сценария (первый прогон, идёт, упал+retry);
+[`components.md`](../design/components.md) — контракты `common/ui`. Доки не изобретают API:
+пробелы помечены (list-пагинация, retry/cancel, причина падения, push).
+
 ## Epic 7 — Cutover
 
 | ID | Тикет | Deps | Size |
