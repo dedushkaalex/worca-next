@@ -120,6 +120,8 @@ const checkRequiredParams = (
       continue
     }
 
+    // `=== true` is type-driven: `ScriptParamDecl.required` is optional because the
+    // normalized param schema leaves it optional; false/undefined are both "not required".
     if (param.required === true && values[param.id] === undefined && param.default === undefined) {
       add(`V22`, `script node '${node.id}' is missing required param '${param.id}'`, {
         nodeId: node.id,

@@ -11,11 +11,12 @@ import {
   type ScriptExtraFile,
   type ScriptParam,
   type ScriptPlatformValue,
+  type ScriptPortType,
   type ScriptRuntime,
   type ScriptVerdict,
 } from "@worca-next/contracts"
 import { isObject } from "./types.ts"
-import { readExitCodes, readParams, readPlatformValue, readVerdict } from "./script-meta-values.ts"
+import { readExitCodes, readParams, readPlatformValue } from "./script-meta-values.ts"
 
 /** Script sidecar FACT readers: identity/attribution, runtime program, timeout,
  *  shell exit codes, extra files and the mock shape. Every problem is a verbatim
@@ -31,8 +32,10 @@ const trimmed = (value: unknown): string => (typeof value === "string" ? value.t
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)
 
+const RUNTIME_VALUES: readonly string[] = SCRIPT_RUNTIMES
+
 const isScriptRuntime = (value: unknown): value is ScriptRuntime =>
-  typeof value === "string" && SCRIPT_RUNTIMES.includes(value)
+  typeof value === "string" && RUNTIME_VALUES.includes(value)
 
 const isPlainBasename = (value: string): boolean =>
   value.trim() !== "" && !/[\\/]/u.test(value) && !value.includes("..")
@@ -200,6 +203,29 @@ const readTimeout = (raw: Record<string, unknown>, err: (message: string) => voi
   return timeout
 }
 
+/** The verdict slot: a plain-basename `filename` (baseline `readVerdict`). */
+const readVerdict = (raw: unknown, err: (message: string) => void): ScriptVerdict | null => {
+  if (raw === undefined) {
+    return null
+  }
+
+  const filename = isObject(raw) ? trimmed(raw.filename) : ""
+
+  if (filename === "") {
+    err("verdict must be an object with a filename")
+
+    return null
+  }
+
+  if (/[\\/]/u.test(filename) || filename.includes("..")) {
+    err(`verdict filename "${filename}" must be a plain basename`)
+
+    return null
+  }
+
+  return { filename }
+}
+
 /** timeoutMs bounds, shell exit codes and the verdict slot (baseline order). */
 export const readLimits = (
   raw: Record<string, unknown>,
@@ -216,15 +242,48 @@ export const readLimits = (
   return { timeoutMs, exitCodes, verdict: readVerdict(raw.verdict, err) }
 }
 
-/** Optional `extraFiles: [{ kind, glob }]` on a non-void output port. */
+/** One `extraFiles` entry: a valid artifact kind and a one-level glob. */
+const readExtraFileEntry = (
+  entry: unknown,
+  portId: string,
+  err: (message: string) => void,
+): ScriptExtraFile | undefined => {
+  const kind = isObject(entry) ? trimmed(entry.kind) : ""
+  const glob = isObject(entry) ? trimmed(entry.glob) : ""
+
+  if (!EXTRA_KIND_RE.test(kind)) {
+    err(`outputs.${portId}: extraFiles kind "${kind}" is not a valid artifact kind`)
+
+    return undefined
+  }
+
+  if (!EXTRA_GLOB_RE.test(glob) || glob.includes("..")) {
+    err(
+      `outputs.${portId}: extraFiles glob "${glob}" must be "<dir>/<name-or-*pattern>" under the pipeline dir`,
+    )
+
+    return undefined
+  }
+
+  return { kind, glob }
+}
+
+/** Optional `extraFiles: [{ kind, glob }]` on a NON-void output port. */
 export const readExtraFiles = (input: {
   readonly raw: unknown
   readonly portId: string
+  readonly type: ScriptPortType
   readonly err: (message: string) => void
 }): readonly ScriptExtraFile[] | undefined => {
-  const { raw, portId, err } = input
+  const { raw, portId, type, err } = input
 
   if (raw === undefined) {
+    return undefined
+  }
+
+  if (type === "void") {
+    err(`outputs.${portId}: void ports carry no extraFiles`)
+
     return undefined
   }
 
@@ -237,17 +296,10 @@ export const readExtraFiles = (input: {
   const files: ScriptExtraFile[] = []
 
   for (const entry of raw) {
-    const kind = isObject(entry) ? trimmed(entry.kind) : ""
-    const glob = isObject(entry) ? trimmed(entry.glob) : ""
+    const file = readExtraFileEntry(entry, portId, err)
 
-    if (!EXTRA_KIND_RE.test(kind)) {
-      err(`outputs.${portId}: extraFiles kind "${kind}" is not a valid artifact kind`)
-    } else if (!EXTRA_GLOB_RE.test(glob) || glob.includes("..")) {
-      err(
-        `outputs.${portId}: extraFiles glob "${glob}" must be "<dir>/<name-or-*pattern>" under the pipeline dir`,
-      )
-    } else {
-      files.push({ kind, glob })
+    if (file !== undefined) {
+      files.push(file)
     }
   }
 

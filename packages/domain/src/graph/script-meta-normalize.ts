@@ -4,6 +4,7 @@ import {
   type NormalizedScriptMeta,
   type ScriptInputPort,
   type ScriptOutputPort,
+  type ScriptColor,
   type ScriptRuntime,
 } from "@worca-next/contracts"
 import { readScriptInputs, readScriptOutputs, sharedFilenameRule } from "./script-meta-ports.ts"
@@ -86,8 +87,8 @@ const readMock = (
   return problems.length > 0 ? null : raw.mock
 }
 
-const colorField = (raw: Record<string, unknown>): string =>
-  typeof raw.color === "string" && SCRIPT_COLORS.includes(raw.color) ? raw.color : "amber"
+const colorField = (raw: Record<string, unknown>): ScriptColor =>
+  SCRIPT_COLORS.find((color) => color === raw.color) ?? "amber"
 
 const domainField = (raw: Record<string, unknown>): string =>
   typeof raw.domain === "string" && SCRIPT_DOMAIN_RE.test(raw.domain) ? raw.domain : "general"
@@ -105,7 +106,7 @@ const portsField = (
 interface MetaInput {
   readonly raw: Record<string, unknown>
   readonly identity: IdentityFacts
-  readonly runtime: ScriptRuntime
+  readonly runtime: ScriptRuntime | null
   readonly runtimeFacts: RuntimeFacts
   readonly limits: LimitFacts
   readonly ports: PortsFacts
@@ -212,17 +213,14 @@ export const normalizeScriptMeta = (raw: unknown): NormalizedScriptMetaResult =>
   }
 
   const facts = collectFacts(raw, err, warn)
-  const runtime = facts.runtimeFacts.runtime
 
-  if (errors.length > 0 || runtime === null) {
-    return { meta: null, errors, warnings }
-  }
-
+  // Best-effort meta even with errors, like baseline `normalizeScriptMeta`; the
+  // canonical valid shape is the error-free one.
   return {
     meta: buildMeta({
       raw,
       identity: facts.identity,
-      runtime,
+      runtime: facts.runtimeFacts.runtime,
       runtimeFacts: facts.runtimeFacts,
       limits: facts.limits,
       ports: facts.ports,
@@ -236,6 +234,7 @@ export const normalizeScriptMeta = (raw: unknown): NormalizedScriptMetaResult =>
 export interface ScriptPortsPair {
   readonly inputs: readonly ScriptInputPort[]
   readonly outputs: readonly ScriptOutputPort[]
+  readonly [key: string]: unknown
 }
 
 export interface ScriptConfigPortsResult {
@@ -274,6 +273,7 @@ export const readConfigPorts = (
 interface SummaryPort {
   readonly id: string
   readonly type: string
+  readonly [key: string]: unknown
 }
 
 const summaryIds = (ports: readonly SummaryPort[] | undefined): string[] => {
@@ -286,8 +286,8 @@ const summaryIds = (ports: readonly SummaryPort[] | undefined): string[] => {
 /** The palette one-liner; the non-void ids per side (an all-void side falls
  *  back to its declared ids so the sentence never degenerates). */
 export const derivePortSummary = (meta: {
-  readonly inputs?: readonly SummaryPort[]
-  readonly outputs?: readonly SummaryPort[]
+  readonly inputs?: readonly SummaryPort[] | undefined
+  readonly outputs?: readonly SummaryPort[] | undefined
 }): string => {
   const reads = summaryIds(meta.inputs)
   const writes = summaryIds(meta.outputs)

@@ -106,6 +106,13 @@ const corpus = [
       ],
     }),
   ],
+  [
+    "void output with extraFiles",
+    base({
+      outputs: [{ id: "v", type: "void", extraFiles: [{ kind: "image", glob: "img/*.png" }] }],
+    }),
+  ],
+  ["array port entry", base({ inputs: [["x"]] })],
   ["non-object", null],
   ["empty", {}],
   ["bad key", base({ key: "bad key" })],
@@ -214,8 +221,7 @@ for (const [name, raw] of corpus) {
   const actual = ours.normalizeScriptMeta(structuredClone(raw))
   const errorsOk = same(expected.errors, actual.errors)
   const warningsOk = same(expected.warnings, actual.warnings)
-  const metaOk =
-    expected.errors.length > 0 || actual.errors.length > 0 ? true : same(expected.meta, actual.meta)
+  const metaOk = same(expected.meta, actual.meta)
 
   if (!errorsOk || !warningsOk || !metaOk) {
     failed += 1

@@ -9,7 +9,6 @@ import {
   type ScriptExitCodes,
   type ScriptParam,
   type ScriptPlatformValue,
-  type ScriptVerdict,
 } from "@worca-next/contracts"
 import { isObject } from "./types.ts"
 
@@ -20,11 +19,15 @@ import { isObject } from "./types.ts"
 
 const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
+const CODE_LANGUAGE_VALUES: readonly string[] = CODE_LANGUAGES
+const PARAM_TYPE_VALUES: readonly string[] = PARAM_TYPES
+const PLATFORM_KEY_VALUES: readonly string[] = PLATFORM_KEYS
+
 const isCodeLanguage = (value: unknown): value is CodeLanguage =>
-  typeof value === "string" && CODE_LANGUAGES.includes(value)
+  typeof value === "string" && CODE_LANGUAGE_VALUES.includes(value)
 
 const isParamType = (value: unknown): value is ParamType =>
-  typeof value === "string" && PARAM_TYPES.includes(value)
+  typeof value === "string" && PARAM_TYPE_VALUES.includes(value)
 
 const PLATFORM_MAP_HINT =
   "must be a string or a per-platform map { default, win32?, darwin?, linux? }"
@@ -39,7 +42,7 @@ const readPlatformMap = (
   let bad = false
 
   for (const [platform, value] of Object.entries(raw)) {
-    if (!PLATFORM_KEYS.includes(platform)) {
+    if (!PLATFORM_KEY_VALUES.includes(platform)) {
       err(`${field}: unknown platform "${platform}" — expected default, win32, darwin or linux`)
       bad = true
     } else if (typeof value !== "string" || !check(value)) {
@@ -350,29 +353,6 @@ export const readExitCodes = (
   }
 
   return readExitCodesOf(raw, err)
-}
-
-/** The verdict slot: a plain-basename `filename` (baseline `readVerdict`). */
-export const readVerdict = (raw: unknown, err: (message: string) => void): ScriptVerdict | null => {
-  if (raw === undefined) {
-    return null
-  }
-
-  const filename = isObject(raw) ? trimmed(raw.filename) : ""
-
-  if (filename === "") {
-    err("verdict must be an object with a filename")
-
-    return null
-  }
-
-  if (/[\\/]/u.test(filename) || filename.includes("..")) {
-    err(`verdict filename "${filename}" must be a plain basename`)
-
-    return null
-  }
-
-  return { filename }
 }
 
 const textValueError = (value: unknown): string =>

@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { Schema } from "effect"
-import { ScriptMetaSchema } from "@worca-next/contracts"
 import { normalizeScriptMeta, type NormalizedScriptMetaResult } from "../script-meta.ts"
-import { isObject } from "../types.ts"
 
 const base = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
   metaVersion: 2,
@@ -245,6 +242,14 @@ describe("normalizeScriptMeta: errors (baseline-verbatim)", () => {
     expect(errorsOf(base({ inputs: [{ id: "await", type: "md" }] }))).toEqual([
       'inputs: port id "await" is reserved — the engine synthesizes the await gate port on every agent node',
     ])
+    expect(
+      errorsOf(
+        base({
+          outputs: [{ id: "v", type: "void", extraFiles: [{ kind: "image", glob: "img/*.png" }] }],
+        }),
+      ),
+    ).toEqual(["outputs.v: void ports carry no extraFiles"])
+    expect(errorsOf(base({ inputs: [["x"]] }))).toEqual(['inputs: bad port id ""'])
     expect(errorsOf(base({ outputs: [{ id: "o", type: "md" }] }))).toEqual([
       "outputs.o: md outputs require a filename template",
     ])
@@ -286,30 +291,5 @@ describe("normalizeScriptMeta: errors (baseline-verbatim)", () => {
     expect(errorsOf(base({ ports: "config", inputs: undefined, outputs: undefined }))).toEqual([
       "defaultPorts: ports config must be an object { inputs: [...], outputs: [...] }",
     ])
-  })
-})
-
-describe("ScriptMetaSchema", () => {
-  it("decodes a sidecar and keeps unknown keys", () => {
-    const decoded = Schema.decodeSync(ScriptMetaSchema)({
-      metaVersion: 2,
-      key: "report",
-      runtime: "node",
-      inputs: [],
-      outputs: [],
-      futureField: { keep: true },
-    })
-
-    expect(decoded.key).toBe("report")
-    expect(isObject(decoded) ? decoded.futureField : undefined).toEqual({ keep: true })
-  })
-
-  it("rejects a malformed key or runtime", () => {
-    expect(() =>
-      Schema.decodeSync(ScriptMetaSchema)({ metaVersion: 2, key: "9bad", runtime: "node" }),
-    ).toThrow()
-    expect(() =>
-      Schema.decodeUnknownSync(ScriptMetaSchema)({ metaVersion: 2, key: "ok", runtime: "ruby" }),
-    ).toThrow()
   })
 })

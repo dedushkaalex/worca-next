@@ -23,8 +23,10 @@ const STORE_VALUES: readonly string[] = Object.freeze(["run", "project"])
 const WHEN_VALUES: readonly string[] = OUTPUT_WHEN
 const FILENAME_TOKEN_SET: ReadonlySet<string> = new Set(FILENAME_TOKENS)
 
+const PORT_TYPE_VALUES: readonly string[] = SCRIPT_PORT_TYPES
+
 const isScriptPortType = (value: unknown): value is ScriptPortType =>
-  typeof value === "string" && SCRIPT_PORT_TYPES.includes(value)
+  typeof value === "string" && PORT_TYPE_VALUES.includes(value)
 
 const isOutputWhen = (value: unknown): value is OutputWhen =>
   typeof value === "string" && WHEN_VALUES.includes(value)
@@ -51,9 +53,21 @@ interface PortHeadInput {
   readonly err: (message: string) => void
 }
 
-/** The trimmed id of one port declaration (the text rules only). */
-const readPortIdText = (input: PortHeadInput): string | undefined => {
+interface PortIdResult {
+  readonly id: string
+  readonly entry: Record<string, unknown>
+}
+
+/** The trimmed id of one port declaration, before the duplicate check. */
+const readPortKey = (input: PortHeadInput): PortIdResult | undefined => {
   const { raw, side, err } = input
+
+  if (Array.isArray(raw)) {
+    // Baseline `typeof === 'object'` lets an array through to the id rule.
+    err(`${side}: bad port id ""`)
+
+    return undefined
+  }
 
   if (!isObject(raw)) {
     err(`${side}: each port must be an object`)
@@ -77,74 +91,57 @@ const readPortIdText = (input: PortHeadInput): string | undefined => {
     return undefined
   }
 
-  return id
+  return { id, entry: raw }
 }
 
 /** A port id: present, a port id, not the reserved await gate, declared once. */
-const readPortId = (input: PortHeadInput): string | undefined => {
-  const id = readPortIdText(input)
+const readPortId = (input: PortHeadInput): PortIdResult | undefined => {
+  const keyed = readPortKey(input)
 
-  if (id === undefined) {
+  if (keyed === undefined) {
     return undefined
   }
 
   const { seen, err, side } = input
 
-  if (seen.has(id)) {
-    err(`${side}: duplicate port id "${id}"`)
+  if (seen.has(keyed.id)) {
+    err(`${side}: duplicate port id "${keyed.id}"`)
 
     return undefined
   }
 
-  seen.add(id)
+  seen.add(keyed.id)
 
-  return id
-}
-
-/** The shared `id`/`type` head of one port declaration. */
-const readPortIdentity = (
-  input: PortHeadInput,
-): { readonly id: string; readonly type: ScriptPortType } | undefined => {
-  const id = readPortId(input)
-
-  if (id === undefined) {
-    return undefined
-  }
-
-  const { raw, err } = input
-
-  if (!isObject(raw) || !isScriptPortType(raw.type)) {
-    err(`${input.side}.${id}: type must be one of ${SCRIPT_PORT_TYPES.join(", ")}`)
-
-    return undefined
-  }
-
-  return { id, type: raw.type }
+  return keyed
 }
 
 /** A port head plus its optional label/description; the void rule is per side. */
 const readPortHead = (input: PortHeadInput): PortHead | undefined => {
-  const identity = readPortIdentity(input)
+  const identified = readPortId(input)
 
-  if (identity === undefined) {
+  if (identified === undefined) {
     return undefined
   }
 
-  const { raw, err } = input
+  const { entry } = identified
+  const type = entry.type
 
-  if (
-    isObject(raw) &&
-    identity.type === "void" &&
-    (raw.filename !== undefined || raw.store !== undefined)
-  ) {
-    err(`${input.side}.${identity.id}: void ports carry no filename or store`)
+  if (!isScriptPortType(type)) {
+    input.err(`${input.side}.${identified.id}: type must be one of ${SCRIPT_PORT_TYPES.join(", ")}`)
+
+    return undefined
   }
 
-  const label = isObject(raw) ? nonEmpty(raw.label) : ""
-  const description = isObject(raw) ? nonEmpty(raw.description) : ""
+  if (type === "void" && (entry.filename !== undefined || entry.store !== undefined)) {
+    input.err(`${input.side}.${identified.id}: void ports carry no filename or store`)
+  }
+
+  const label = nonEmpty(entry.label)
+  const description = nonEmpty(entry.description)
 
   return {
-    ...identity,
+    id: identified.id,
+    type,
     ...(label === "" ? {} : { label }),
     ...(description === "" ? {} : { description }),
   }
@@ -329,6 +326,7 @@ export const readScriptOutputs = (
     const extraFiles = readExtraFiles({
       raw: isObject(entry) ? entry.extraFiles : undefined,
       portId: head.id,
+      type: head.type,
       err,
     })
 

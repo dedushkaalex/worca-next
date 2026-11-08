@@ -28,15 +28,19 @@
 ## Epic 1 — Contracts и домен
 
 **T1.7 — done:** PR #15; полный контракт script meta v2 в `contracts`
-(`ScriptMetaSchema` + словари), `normalizeScriptMeta` (baseline-exact
-errors/warnings/meta), V4-ветки `configPortsMissing`/`configPortsInvalid`/
-python `runtimeMissing`. Evidence: script-meta differential **52/52** корпусных
-sidecar (errors + warnings + нормализованная meta), graph differential **73/73**
-(4 V4 script-строки), `pnpm verify` зелёный, **267 тестов / 29 файлов** (после merge T1.6a). Реальный
-Sych `deepseek_flash`: локально run `01a1b91a-a0a1-7596-9ead-ed6f90fe730e`,
-CI run `01a1b922-2a05-7180-98a7-4f59a2c29b97` — оба `NoBlockingFindingsInScope`
-coverage PARTIAL; findings разобраны (configPorts warn — baseline-паритет; STATUS/
-тест/комментарий исправлены), gaps — model-deadline/tool-cache, не код.
+(`ScriptMetaSchema` — normalized-контракт по образцу `AgentMetaSchema`, словари
+переиспользованы из `agent-meta`/`graph`, `PlatformValue` — partial map, вложенные
+строки сохраняют unknown keys), `normalizeScriptMeta` (baseline-exact: defaults,
+best-effort meta и на ошибочных sidecar, baseline-verbatim sentences, warnings),
+V4-ветки `configPortsMissing`/`configPortsInvalid`/python `runtimeMissing`
+(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **54/54**
+корпусных sidecar (errors + warnings + meta, включая error-кейсы),
+graph differential **73/73** (4 V4 script-строки), `pnpm verify` зелёный,
+**269 тестов**; schema-тесты — в `packages/contracts/src/__tests__`; probes —
+`pnpm parity:script-meta` / `pnpm parity:graph` (локальные гейты). Реальный Sych
+`deepseek_flash`: `NoBlockingFindingsInScope`; два раунда ревью-фиксов
+(extraFiles-void, partial platform map, array-port message, best-effort meta,
+vocabulary reuse, barrel export, nested schemas, probe wiring) — см. PR.
 
 **T1.6a — done:** PR #13 (squash `adca40c`); контракт agent meta v2 (core):
 `AgentMetaSchema` (key/label/description/placeable/verdict/domain/color/

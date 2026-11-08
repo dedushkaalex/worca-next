@@ -122,6 +122,11 @@ runner/     орекстратор: поднять старый/новый, пр
 
 `script-meta-differential.mjs` — отдельный корпус sidecar-меты (errors/warnings/meta).
 
+Оба дифференциала — **локальные гейты** (`pnpm parity:graph`, `pnpm parity:script-meta`),
+как graph differential: CI их не запускает (CI гоняет `pnpm verify`); отчёт graph
+пишется в `docs/modernization/graph-differential.json`, script-meta печатает итог
+в stdout и завершается ненулевым кодом на расхождении.
+
 Раннер конкатенирует все списки, поэтому ни одна строка не фильтруется молча.
 Новая строка идёт в корпус своего тикета; новый тикет добавляет свой модуль
 `graph-differential-<topic>-fixtures.mjs` и строку конкатенации в раннере.

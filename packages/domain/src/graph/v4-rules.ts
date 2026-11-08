@@ -10,9 +10,6 @@ const KEYED = new Set<string>(KEYED_KINDS)
 const metaOfPorts = (ports: PortsResolution): Readonly<Record<string, unknown>> =>
   isObject(ports.meta) ? ports.meta : {}
 
-/** Baseline truthiness for a registry meta flag (they are booleans when present). */
-const truthy: (value: unknown) => boolean = Boolean
-
 /** V4 for one keyed node whose sidecar ports were resolved. */
 const checkResolvedNode = (input: {
   readonly node: GraphNode
@@ -45,7 +42,8 @@ const checkResolvedNode = (input: {
     return
   }
 
-  if (meta.runtime === "python" && truthy(meta.runtimeMissing)) {
+  // Resolved registry flags are booleans; the baseline truthiness check collapses to them.
+  if (meta.runtime === "python" && meta.runtimeMissing === true) {
     add("V4", pythonMissingSentence(key), { nodeId: node.id })
   }
 }
@@ -61,7 +59,7 @@ const checkUnportedPorts = (input: {
 }): void => {
   const { nodeId, key, meta, add } = input
 
-  if (truthy(meta.configPortsMissing)) {
+  if (meta.configPortsMissing === true) {
     add("V4", `script "${key}" takes its ports per card — add them in the inspector`, {
       nodeId,
       incomplete: true,
@@ -70,7 +68,7 @@ const checkUnportedPorts = (input: {
     return
   }
 
-  if (truthy(meta.configPortsInvalid)) {
+  if (meta.configPortsInvalid === true) {
     add("V4", `script "${key}" has invalid ports in its config — fix them in the inspector`, {
       nodeId,
     })
