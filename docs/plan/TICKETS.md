@@ -213,7 +213,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
-**T2.3 — in review (PR #30):** миграция `0005_create_workflows` — UUID PK,
+**T2.3 — done (PR #30, squash `fd04934`, final head `5d6e80c`):** миграция `0005_create_workflows` — UUID PK,
 `project_id` FK→`projects` `ON DELETE CASCADE`, `name`, канонический
 `GraphTemplate` в JSONB, `created_at`/`updated_at TIMESTAMPTZ`, `UNIQUE
  (project_id, name)`, индекс `(project_id, created_at, id)` для списка;
@@ -228,9 +228,11 @@ V17 session-settings перенесён в T1.4 (sessions).
 не меняются, уникальность по сохранённому проекту), канонический граф на чтении
 обоих слоёв, `CHECK (name <> '')` и `CHECK (updated_at >= created_at)`,
 тесты memory-контракта; follow-up: `WorkflowId` → contracts и семантический
-`validateGraph`/CAS — в T3.4 (TICKETS выше). Реальный Sych `deepseek_flash`:
-`NoBlockingFindingsInScope`/`CompleteForScope` (rounds closed); `pnpm verify`
-зелёный, **386 тестов / 44 файла**.
+`validateGraph`/CAS — в T3.4 (TICKETS выше). После main-merge (`ea4ed19`) CI на
+финальном head: checks 1m37s, web-e2e 58s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN` /
+`RETRIES_EXHAUSTED`, **Findings: none**); `pnpm verify` зелёный, **443 теста /
+50 файлов**. Two-axis + BE-advisors (3/3) закрыты.
 
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
 `RowNotFoundError`), `columnList` для SELECT и `sql.insert(record)` для INSERT
@@ -284,7 +286,7 @@ newest-first; других индексов нет — нет query path), CHECK
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
-| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **in review (PR #30)** |
+| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **done (PR #30)** |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
