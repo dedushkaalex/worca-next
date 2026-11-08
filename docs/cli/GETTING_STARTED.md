@@ -44,7 +44,9 @@ and `--api-url=URL` are accepted; trailing slashes are normalized.
   **usage error (exit 2) before any request**. The base must be an absolute
   `http(s)` URL **without credentials, query or fragment** (all three are rejected, and credentials, query and fragment are all
   redacted before any value is echoed in an error message):
-  `worca: --api-url must be an absolute http(s) URL without credentials, query or fragment, got "…"`.
+  the message names the offending source, e.g.
+  `worca: --api-url must be an absolute http(s) URL without credentials, query or fragment, got "…"`
+  (or the same line with `WORCA_API_URL` when the env value is at fault).
 - A missing/unreachable/timed-out server is a hard error (exit 1) with the frozen
   message: `worca: no Worca server at <url> (start it first, or set WORCA_API_URL, or pass --api-url)`.
   Requests are bounded (5 s), so a hung server cannot hang the CLI.
@@ -92,6 +94,10 @@ classified code travels through `Runtime.errorExitCode` into the runtime teardow
 entry point).
 
 ## Tests
+
+```sh
+pnpm test:cli        # the CLI suite (also part of root `pnpm test` and `pnpm verify`)
+```
 
 `apps/cli/src/__tests__/cli.test.ts` drives the **real command tree** through
 `Command.runWith` with a **mocked `HttpClient`** (no network, no server): version
