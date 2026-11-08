@@ -54,7 +54,7 @@ layer(LegacyLayer)("run migrations (PGlite)", (it) => {
 
       const secondApplied = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(secondApplied), [2, 3])
+      assert.deepStrictEqual(migrationIdsOf(secondApplied), [2, 3, 4])
 
       const rows = yield* sql`SELECT id, status, created_at, started_at, finished_at, updated_at
         FROM runs ORDER BY id`

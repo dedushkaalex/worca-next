@@ -1,0 +1,205 @@
+import { ProjectIdSchema, type ProjectId } from "@worca-next/contracts"
+import type { Project } from "@worca-next/domain"
+import { assert, layer } from "@effect/vitest"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { SqlClient } from "effect/sql"
+import { PgliteLive } from "../client.ts"
+import { ProjectsRepository } from "../projects-repository.ts"
+import { UniqueViolationError, type MappedSqlError } from "../rows.ts"
+
+const DbTestLayer = ProjectsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
+
+const at = (iso: string): DateTime.Utc => Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
+const fixedId = (value: string): ProjectId => Schema.decodeSync(ProjectIdSchema)(value)
+
+const OLD_ID = fixedId("11111111-1111-4111-8111-111111111111")
+const TIE_LOW_ID = fixedId("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+const TIE_HIGH_ID = fixedId("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
+const NEW_ID = fixedId("22222222-2222-4222-8222-222222222222")
+
+const projectOf = (input: {
+  readonly id: ProjectId
+  readonly name: string
+  readonly workspacePath: string
+  readonly createdAt: DateTime.Utc
+}): Project => input
+
+const millisOf = (value: unknown): number =>
+  value instanceof Date ? value.getTime() : Date.parse(String(value))
+
+interface ListableRepository {
+  readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
+  readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
+  readonly delete: (id: ProjectId) => Effect.Effect<void, MappedSqlError>
+}
+
+const idsOf = (projects: readonly Project[]): readonly string[] =>
+  projects.map((project) => project.id)
+
+const onlyWithId = (projects: readonly Project[], id: string): readonly Project[] =>
+  projects.filter((project) => project.id === id)
+
+/** The ordering contract BOTH implementations share: newest-first by
+ *  created_at, then id DESC, as one self-contained four-row set. */
+const assertOrderingContract = (
+  repository: ListableRepository,
+): Effect.Effect<void, MappedSqlError> =>
+  Effect.gen(function* () {
+    const old = projectOf({
+      id: OLD_ID,
+      name: "old",
+      workspacePath: "/work/old",
+      createdAt: at("2026-01-01T00:00:00.000Z"),
+    })
+    const tieLow = projectOf({
+      id: TIE_LOW_ID,
+      name: "tie-low",
+      workspacePath: "/work/tie-low",
+      createdAt: at("2026-01-15T00:00:00.000Z"),
+    })
+    const tieHigh = projectOf({
+      id: TIE_HIGH_ID,
+      name: "tie-high",
+      workspacePath: "/work/tie-high",
+      createdAt: at("2026-01-15T00:00:00.000Z"),
+    })
+    const fresh = projectOf({
+      id: NEW_ID,
+      name: "new",
+      workspacePath: "/work/new",
+      createdAt: at("2026-02-01T00:00:00.000Z"),
+    })
+
+    // Deliberately scrambled insertion order.
+    for (const project of [tieLow, old, fresh, tieHigh]) {
+      yield* repository.insert(project)
+    }
+
+    const ours = new Set<string>([NEW_ID, TIE_HIGH_ID, TIE_LOW_ID, OLD_ID])
+    const listed = (yield* repository.list).filter((project) => ours.has(project.id))
+
+    assert.deepStrictEqual(idsOf(listed), [NEW_ID, TIE_HIGH_ID, TIE_LOW_ID, OLD_ID])
+    assert.deepStrictEqual(
+      listed.map((project) => DateTime.toEpochMillis(project.createdAt)),
+      [
+        DateTime.toEpochMillis(fresh.createdAt),
+        DateTime.toEpochMillis(tieHigh.createdAt),
+        DateTime.toEpochMillis(tieLow.createdAt),
+        DateTime.toEpochMillis(old.createdAt),
+      ],
+    )
+  })
+
+/** A fresh project row per test: the suite shares one PGlite database. */
+const freshProject = (name = "Round trip"): Project => {
+  const unique = crypto.randomUUID()
+
+  return projectOf({
+    id: fixedId(unique),
+    name,
+    workspacePath: `/work/${unique}`,
+    createdAt: at("2026-03-01T00:00:00.000Z"),
+  })
+}
+
+layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
+  it.effect("round-trips every field and mirrors updated_at from created_at", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const sql = yield* SqlClient.SqlClient
+      const project = freshProject()
+
+      yield* repository.insert(project)
+
+      const found = Option.getOrThrow(yield* repository.findById(project.id))
+
+      assert.deepStrictEqual(found, project)
+
+      const rows = yield* sql`SELECT created_at, updated_at FROM projects WHERE id = ${project.id}`
+
+      assert.strictEqual(rows.length, 1)
+      assert.strictEqual(millisOf(rows[0]?.["updated_at"]), millisOf(rows[0]?.["created_at"]))
+
+      const listed = yield* repository.list
+
+      assert.deepStrictEqual(onlyWithId(listed, project.id), [project])
+    }),
+  )
+
+  it.effect("returns Option.none for a missing project", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+
+      assert.isTrue(Option.isNone(yield* repository.findById(OLD_ID)))
+    }),
+  )
+
+  it.effect("orders newest-first with the id tie-break (SQL)", () =>
+    Effect.gen(function* () {
+      yield* assertOrderingContract(yield* ProjectsRepository)
+    }),
+  )
+
+  it.effect("maps a duplicate workspace_path to UniqueViolationError (23505)", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const project = freshProject()
+
+      yield* repository.insert(project)
+
+      const duplicate = projectOf({
+        id: fixedId("44444444-4444-4444-8444-444444444444"),
+        name: "Same folder",
+        workspacePath: project.workspacePath,
+        createdAt: at("2026-04-01T00:00:00.000Z"),
+      })
+      const failure = yield* Effect.flip(repository.insert(duplicate))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.sqlState, "23505")
+        assert.strictEqual(failure.constraint, "projects_workspace_path_key")
+      }
+    }),
+  )
+
+  it.effect("deletes by id and is idempotent", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const project = freshProject()
+
+      yield* repository.insert(project)
+      yield* repository.delete(project.id)
+
+      assert.isTrue(Option.isNone(yield* repository.findById(project.id)))
+
+      yield* repository.delete(project.id)
+    }),
+  )
+})
+
+layer(ProjectsRepository.layerMemory)("ProjectsRepository (memory)", (it) => {
+  it.effect("round-trips, deletes and answers Option.none for a missing project", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const project = freshProject()
+
+      yield* repository.insert(project)
+
+      assert.deepStrictEqual(Option.getOrThrow(yield* repository.findById(project.id)), project)
+
+      yield* repository.delete(project.id)
+
+      assert.isTrue(Option.isNone(yield* repository.findById(project.id)))
+      yield* repository.delete(project.id)
+    }),
+  )
+
+  it.effect("orders newest-first with the id tie-break (memory)", () =>
+    Effect.gen(function* () {
+      yield* assertOrderingContract(yield* ProjectsRepository)
+    }),
+  )
+})
