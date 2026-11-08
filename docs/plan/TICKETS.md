@@ -379,6 +379,7 @@ web **32**.
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
+| T5.1b | ExecutionBackend seam: порт + in-process backend + outbox + graph snapshot | T3.2, T5.1 | M |
 | T5.2 | Claude adapter: spawn, stream-события, resume сессии | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → deny/env | T5.1 | M |
 | T5.4 | Codex/Copilot/Cursor адаптеры + capability-матрица | T5.2 | L |
