@@ -425,6 +425,17 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
+**T5.2 — in review:** OMP (oh-my-pi) adapter: `omp --mode rpc` spawn with argv
+arrays, JSONL frame decode (protocol v1 + v2 `rpc_chunk` reassembly with 1 MiB /
+64 MiB caps), neutral event mapping (status/progress/log/artifact/done), session
+id/file capture and `--resume`/`--restore`, model roles (`--model/--smol/
+--slow/--plan`), `--thinking`, `--max-time`/`--max-cost` (exit 3 → typed
+`EngineError`), bounded abort (stdin → SIGTERM/SIGINT/SIGKILL), stderr kept
+separate; `OmpConfig` validation + T5.3 guardrail seam (`extraArgs`); doctor
+(`ompDoctor`: version ≥18 + `--mode rpc`, actionable errors); CI-safe contract
+tests against a recorded JSONL fixture + fake spawner, real smoke opt-in
+(`WORCA_OMP_SMOKE=1`, never in CI); docs `docs/domain/omp-adapter.md`.
+
 **T5.1b-1 — done (PR #35, squash `a3905a6`, final head `b789644`):** execution seam: `ExecutionBackend` port
 (`start`/`signal`/`cancel`, idempotent, backend-neutral), in-process backend that
 claims `waiting→starting` through the single `RunStatusWriter` and folds the mock
@@ -469,7 +480,7 @@ web **32**.
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
 | T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
-| T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L |
+| T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L · **in review** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 
