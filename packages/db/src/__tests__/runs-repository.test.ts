@@ -235,7 +235,7 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       // exercised on its own.
       assert.isFalse(
         yield* repository.update(cancelled, {
-          status: created.status,
+          status: "cancelled",
           updatedAt: at("2032-01-01T00:02:00.000Z"),
         }),
       )

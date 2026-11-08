@@ -257,9 +257,10 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("answers a repeated cancel with a 409 conflict envelope", () =>
+  test.effect("answers a repeated cancel with a 409 conflict envelope, logged once", () =>
     Effect.gen(function* () {
-      const app = yield* scopedApp
+      const entries: CapturedLog[] = []
+      const app = yield* loggingApp(entries)
       const created = yield* jsonOf(yield* createRun(app.handler, { prompt: "Twice" }), decodeRun)
 
       yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
@@ -271,15 +272,18 @@ layer(TestLayer)("runs endpoints", (test) => {
         message: `run '${created.id}' cannot cancel from status 'cancelled'`,
         code: "CONFLICT",
       })
+      assert.strictEqual(errorLogs(entries).length, 1)
     }),
   )
 
-  test.effect("answers cancelling a missing run with a 404 envelope", () =>
+  test.effect("answers cancelling a missing run with a 404 envelope, logged once", () =>
     Effect.gen(function* () {
-      const app = yield* scopedApp
+      const entries: CapturedLog[] = []
+      const app = yield* loggingApp(entries)
       const response = yield* postJson(app.handler, `/api/runs/${missingId}/cancel`, {})
 
       assert.strictEqual(response.status, 404)
+      assert.strictEqual(errorLogs(entries).length, 1)
       assert.deepStrictEqual(
         yield* envelopeOf(response),
         toApiError(new RunNotFound({ id: missingId })),
