@@ -41,6 +41,7 @@ packages/contracts/src/<entity>.ts   # shared kernel: схемы, id, ошибк
 packages/domain/src/<context>/       # сущности, политики, порты (чистый)
 packages/db/src/                     # SqlClient-слои, репозитории, миграции
 packages/engines/src/                # EngineAdapter-порт, движки, детерминированный mock
+packages/execution/src/              # ExecutionBackend-порт, in-process backend, single writer
 packages/parity/src/                 # старый-vs-новый компараторы (P3+)
 tools/oxlint-plugin/                 # домовые lint-правила
 ```

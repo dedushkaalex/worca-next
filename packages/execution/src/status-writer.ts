@@ -1,22 +1,17 @@
 /* eslint-disable max-classes-per-file -- the writer and its lost-CAS error are one unit */
 import {
   RUN_EVENT_SCHEMA_VERSION,
-  RunIdSchema,
   RunNotFound,
+  RunStaleWrite,
+  type RunIdSchema,
   type RunEvent,
   type RunEventEnvelope,
   type RunEventType,
 } from "@worca-next/contracts"
 import { RunEventsRepository, RunsRepository } from "@worca-next/db"
 import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { ExecutionIds } from "./ids.ts"
-
-/** A compare-and-set lost to another writer (the single-writer invariant). */
-export class RunStaleWrite extends Schema.TaggedError<
-  RunStaleWrite,
-  { readonly brand: unique symbol }
->()("RunStaleWrite", { id: RunIdSchema }) {}
 
 /** Storage failures are server defects here (the writer is the only SQL edge
  *  inside execution); domain failures stay typed for the API to map. */
@@ -70,22 +65,21 @@ export class RunStatusWriter extends Context.Service<
 
       const record = (input: RecordInput): Effect.Effect<void, RunStatusWriterError> =>
         Effect.gen(function* () {
-          const sequence = yield* events.nextSequence(input.runId).pipe(Effect.orDie)
+          const occurredAt = yield* DateTime.now
 
-          const event: RunEventEnvelope = {
+          const event: Omit<RunEventEnvelope, "sequence"> = {
             eventId: yield* ids.nextId,
             runId: input.runId,
             ...(input.nodeExecutionId === undefined
               ? {}
               : { nodeExecutionId: input.nodeExecutionId }),
-            sequence,
             schemaVersion: RUN_EVENT_SCHEMA_VERSION,
             type: input.type,
             payload: input.payload,
-            occurredAt: yield* DateTime.now,
+            occurredAt,
           }
 
-          yield* events.append(event).pipe(Effect.orDie)
+          yield* events.appendNext(event).pipe(Effect.orDie)
         })
 
       const transition = (input: {

@@ -120,7 +120,8 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
 
     // Projection event log (T5.1b envelope; API/WS exposure is T3.9). Sequence
     // is per run and unique, so a duplicated event id or a gap-free replay
-    // violation fails loudly.
+    // violation fails loudly; the unique constraint's index serves the
+    // (run_id, sequence) replay scan, so no second index.
     yield* sql`
       CREATE TABLE IF NOT EXISTS run_events (
         event_id TEXT PRIMARY KEY,
@@ -134,10 +135,6 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
         created_at TIMESTAMPTZ NOT NULL,
         CONSTRAINT run_events_run_sequence_key UNIQUE (run_id, sequence)
       )
-    `
-
-    yield* sql`
-      CREATE INDEX IF NOT EXISTS run_events_run_idx ON run_events (run_id, sequence)
     `
   }),
   "0005_create_workflows": Effect.gen(function* () {

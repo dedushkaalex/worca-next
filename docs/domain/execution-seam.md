@@ -47,7 +47,9 @@ inside the backend logic).
    session without error. Storage failures are defects (500), never client
    errors.
 5. `cancel` aborts the adapter session (the mock emits `done/cancelled`, which
-   the writer applies idempotently) and forgets the run id.
+   the writer applies idempotently) and forgets the run id. Events that arrive
+   after the run is terminal are ignored (their transition is refused); the
+   stream is not explicitly cut, so the adapter may finish its script.
 
 Limits: sessions live in this process only; a process restart loses them (the
 run stays live until T5.1b-2 recovery). There are no leases/fencing tokens yet,
@@ -111,6 +113,12 @@ until T5.2". Never accept-and-park. The response body is the pre-engine
   `heartbeat_at` and `RunsRepository.listStaleActive` are the groundwork.
 - **No leases/fencing**: one in-process backend; a second process would race on
   the same run (the writer CAS still prevents double status writes).
+- **CAS write and event append are separate statements**: a crash between the
+  run update and the `run_events` insert loses the projection event (the run
+  state itself is committed). T5.1b-2 makes the pair atomic with the outbox.
+- **Cancel after a lost CAS**: `cancelRun` stops the engine only when the
+  transition succeeds; a 409 leaves the live session running (the client can
+  retry).
 - Sessions, streams and timers are in-memory; engine events are not replayed.
 
 ## Migration path to a durable backend

@@ -1,10 +1,15 @@
-import { RunNotFound, type CreateRunInput, type RunId } from "@worca-next/contracts"
+import {
+  RunEngineUnsupported,
+  RunNotFound,
+  type CreateRunInput,
+  type RunId,
+  type RunStaleWrite,
+} from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
-import { ExecutionBackend, RunStatusWriter, type RunStaleWrite } from "@worca-next/execution"
+import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
 import { DateTime, Effect, Option } from "effect"
-import { RunEngineUnsupported } from "./run-engine-unsupported.ts"
 import { storage } from "./storage-defects.ts"
 
 /** Create a `waiting` run and start it. Frozen D5: `mock: true` executes on the
@@ -37,7 +42,14 @@ export const createRun = (
       })
       .pipe(Effect.orDie)
 
-    yield* backend.start(run.id).pipe(Effect.orDie)
+    yield* backend.start(run.id).pipe(
+      Effect.tapError((error) =>
+        Effect.logError("execution.start-failed").pipe(
+          Effect.annotateLogs({ runId: run.id, reason: error.reason }),
+        ),
+      ),
+      Effect.orDie,
+    )
 
     return run
   })
@@ -80,7 +92,14 @@ export const cancelRun = (
     const backend = yield* ExecutionBackend
     const cancelled = yield* writer.transition({ runId: run.id, event: "cancel" })
 
-    yield* backend.cancel(run.id).pipe(Effect.orDie)
+    yield* backend.cancel(run.id).pipe(
+      Effect.tapError((error) =>
+        Effect.logError("execution.cancel-failed").pipe(
+          Effect.annotateLogs({ runId: run.id, reason: error.reason }),
+        ),
+      ),
+      Effect.orDie,
+    )
 
     return cancelled
   })

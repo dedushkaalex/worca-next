@@ -1,4 +1,4 @@
-import { RunIdSchema } from "@worca-next/contracts"
+import { RunIdSchema, RunStaleWrite } from "@worca-next/contracts"
 import { RunEventsRepository, RunsRepository } from "@worca-next/db"
 import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { mockEngineLive } from "@worca-next/engines"
@@ -10,7 +10,6 @@ import {
   ExecutionIds,
   InProcessExecutionBackendLive,
   RunStatusWriter,
-  RunStaleWrite,
 } from "../index.ts"
 
 /** Real-time wait: the backend session is a detached fiber, so the assertion

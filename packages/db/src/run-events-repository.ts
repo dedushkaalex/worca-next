@@ -6,7 +6,13 @@ import {
 } from "@worca-next/contracts"
 import { Context, DateTime, Effect, Layer, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { mapSqlError, type MappedSqlError } from "./rows.ts"
+import {
+  decodeRowEffect,
+  isoTimestampProjection,
+  mapSqlError,
+  UniqueViolationError,
+  type MappedSqlError,
+} from "./rows.ts"
 
 /** The projection event log (T5.1b): append-only, per-run `sequence` unique, so
  *  a duplicate/envelope gap fails loudly. The API/WS projection (T3.9) reads
@@ -22,33 +28,35 @@ const EventRowSchema = Schema.Struct({
   occurred_at: Schema.DateTimeUtcFromString,
 })
 
-const decodeEvent = (row: unknown): RunEventEnvelope => {
-  const value = Schema.decodeUnknownSync(EventRowSchema)(row)
+const decodeEvent = (row: unknown): Effect.Effect<RunEventEnvelope, MappedSqlError> =>
+  Effect.map(decodeRowEffect(EventRowSchema, row, "run_events"), (value) =>
+    Schema.decodeSync(RunEventEnvelopeSchema)({
+      eventId: value.event_id,
+      runId: value.run_id,
+      ...(value.node_execution_id === null || value.node_execution_id === undefined
+        ? {}
+        : { nodeExecutionId: value.node_execution_id }),
+      sequence: value.sequence,
+      schemaVersion: value.schema_version,
+      type: value.type,
+      payload: value.payload,
+      occurredAt: value.occurred_at,
+    }),
+  )
 
-  return Schema.decodeSync(RunEventEnvelopeSchema)({
-    eventId: value.event_id,
-    runId: value.run_id,
-    ...(value.node_execution_id === null || value.node_execution_id === undefined
-      ? {}
-      : { nodeExecutionId: value.node_execution_id }),
-    sequence: value.sequence,
-    schemaVersion: value.schema_version,
-    type: value.type,
-    payload: value.payload,
-    occurredAt: value.occurred_at,
-  })
-}
-
-const decodeRows = (rows: ReadonlyArray<unknown>): RunEventEnvelope[] =>
-  rows.map((row) => decodeEvent(row))
+const decodeRows = (
+  rows: ReadonlyArray<unknown>,
+): Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError> =>
+  Effect.forEach(rows, (row) => decodeEvent(row))
 
 export class RunEventsRepository extends Context.Service<
   RunEventsRepository,
   {
-    /** The next per-run sequence (0-based, gap-free for a single writer). */
-    readonly nextSequence: (runId: RunId) => Effect.Effect<number, MappedSqlError>
-    /** Append one envelope; the caller owns id/sequence allocation. */
-    readonly append: (event: RunEventEnvelope) => Effect.Effect<void, MappedSqlError>
+    /** Append one projection event, allocating the per-run gap-free sequence in
+     *  the same INSERT (concurrent appends retry on the unique constraint). */
+    readonly appendNext: (
+      event: Omit<RunEventEnvelope, "sequence">,
+    ) => Effect.Effect<void, MappedSqlError>
     readonly listByRun: (
       runId: RunId,
     ) => Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError>
@@ -59,35 +67,34 @@ export class RunEventsRepository extends Context.Service<
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
 
-      const nextSequence = Effect.fn("RunEventsRepository.nextSequence")((runId: RunId) =>
-        sql`SELECT COALESCE(MAX(sequence) + 1, 0) AS next FROM run_events WHERE run_id = ${runId}`.pipe(
-          Effect.mapError(mapSqlError),
-          Effect.map((rows) => Number(rows[0]?.next ?? 0)),
-        ),
-      )
-
-      const append = Effect.fn("RunEventsRepository.append")((event: RunEventEnvelope) =>
-        sql`INSERT INTO run_events (event_id, run_id, node_execution_id, sequence, schema_version,
-            type, payload, occurred_at, created_at)
-          VALUES (${event.eventId}, ${event.runId}, ${event.nodeExecutionId ?? null},
-            ${event.sequence}, ${event.schemaVersion}, ${event.type},
-            ${JSON.stringify(event.payload)}::jsonb, ${DateTime.formatIso(event.occurredAt)},
-            ${DateTime.formatIso(DateTime.nowUnsafe())})`.pipe(
-          Effect.asVoid,
-          Effect.mapError(mapSqlError),
-        ),
+      const appendNext = Effect.fn("RunEventsRepository.appendNext")(
+        (event: Omit<RunEventEnvelope, "sequence">) =>
+          sql`INSERT INTO run_events (event_id, run_id, node_execution_id, sequence,
+              schema_version, type, payload, occurred_at, created_at)
+            SELECT ${event.eventId}, ${event.runId}, ${event.nodeExecutionId ?? null},
+              COALESCE(MAX(sequence) + 1, 0), ${event.schemaVersion}, ${event.type},
+              ${JSON.stringify(event.payload)}::jsonb, ${DateTime.formatIso(event.occurredAt)},
+              ${DateTime.formatIso(event.occurredAt)}
+            FROM run_events WHERE run_id = ${event.runId}`.pipe(
+            Effect.asVoid,
+            Effect.mapError(mapSqlError),
+            Effect.retry({
+              while: (error: MappedSqlError) => error instanceof UniqueViolationError,
+              times: 5,
+            }),
+          ),
       )
 
       const listByRun = Effect.fn("RunEventsRepository.listByRun")((runId: RunId) =>
         sql`SELECT ${sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
-              type, payload, occurred_at`)}
+              type, payload, ${isoTimestampProjection("occurred_at")}`)}
             FROM run_events WHERE run_id = ${runId} ORDER BY sequence`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.map(decodeRows),
+          Effect.flatMap(decodeRows),
         ),
       )
 
-      return RunEventsRepository.of({ nextSequence, append, listByRun })
+      return RunEventsRepository.of({ appendNext, listByRun })
     }),
   )
 
@@ -97,18 +104,16 @@ export class RunEventsRepository extends Context.Service<
     Effect.gen(function* () {
       const events = yield* Effect.sync(() => new Map<string, RunEventEnvelope[]>())
 
-      const nextSequence = (runId: RunId) => Effect.sync(() => events.get(runId)?.length ?? 0)
-
-      const append = (event: RunEventEnvelope) =>
+      const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
         Effect.sync(() => {
           const current = events.get(event.runId) ?? []
 
-          events.set(event.runId, [...current, event])
+          events.set(event.runId, [...current, { ...event, sequence: current.length }])
         })
 
       const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
 
-      return RunEventsRepository.of({ nextSequence, append, listByRun })
+      return RunEventsRepository.of({ appendNext, listByRun })
     }),
   )
 }

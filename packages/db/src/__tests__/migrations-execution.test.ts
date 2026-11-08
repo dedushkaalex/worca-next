@@ -63,7 +63,6 @@ const assertEventStore = (sql: SqlClient.SqlClient) =>
 
     assert.deepStrictEqual(indexNamesOf(indexes), [
       "run_events_pkey",
-      "run_events_run_idx",
       "run_events_run_sequence_key",
     ])
 

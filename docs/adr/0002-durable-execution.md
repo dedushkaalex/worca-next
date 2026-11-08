@@ -1,6 +1,6 @@
 # ADR 0002 — Durable execution for runs (Temporal as a future adapter)
 
-- Status: **partially accepted** — M1 execution seam implemented (T5.1b-1); durable backend selection stays deferred until the T5.1b-2 outbox/recovery evidence
+- Status: **accepted** — M1 execution seam implemented (T5.1b-1); durable backend selection is deferred to the T5.1b-2 outbox/recovery evidence (see Enforcement)
 - Date: 2026-11-08
 - Related: `docs/domain/run-lifecycle.md`, `docs/domain/engine-adapter.md`,
   `docs/product/priorities.md`, tickets T3.2/T3.9/T5.1/T5.2

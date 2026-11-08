@@ -1,10 +1,9 @@
 import { RunEventsRepository, RunsRepository } from "@worca-next/db"
 import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
-import { ExecutionIds, InProcessExecutionBackendLive, RunStatusWriter } from "@worca-next/execution"
 import { Effect, Layer, Logger, References } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { InstanceIdentityLive } from "../identity.ts"
-import { ApiFoundationLayer } from "../server.ts"
+import { executionLive, ApiFoundationLayer } from "../server.ts"
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -71,17 +70,10 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** Execution services over the caller-provided repository layer: the writer,
- *  the in-process backend and the in-memory event store + mock engine. */
-const executionBase = (engine: Layer.Layer<EngineAdapter>) =>
-  Layer.mergeAll(RunEventsRepository.layerMemory, engine, ExecutionIds.layer)
-
-export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) => {
-  const base = executionBase(engine)
-  const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
-
-  return InProcessExecutionBackendLive.pipe(Layer.provideMerge(writer))
-}
+/** Execution services over the caller-provided repository layer: the same
+ *  graph as `ExecutionLive`, with the in-memory event store and a test engine. */
+export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
+  executionLive({ events: RunEventsRepository.layerMemory, engine })
 
 const appLayerWith = (
   repository: Layer.Layer<RunsRepository>,
