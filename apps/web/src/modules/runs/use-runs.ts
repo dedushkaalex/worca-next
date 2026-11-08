@@ -1,21 +1,17 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
-import { Schema } from "effect"
-import { fetchRuns, HttpError } from "@/modules/http"
+import { fetchRuns } from "@/modules/http"
 import type { Run, RunStatus } from "./run"
 import { isPollingRun } from "./run-list"
 import { statusLabel } from "./status"
+import { RETRY_DELAYS_MS, isStale, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
+import { toRunsError } from "./run-error"
+import type { RunsError } from "./run-error"
 import { toRun } from "./to-run"
 
 export const LIST_POLL_INTERVAL_MS = 5000
-export const RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
 
-export type RunsError = {
-  readonly status: number
-  readonly message: string
-  readonly code?: string
-  readonly detail?: string
-}
+export { RETRY_DELAYS_MS }
 
 export type RunsState =
   | { readonly kind: "loading" }
@@ -63,31 +59,12 @@ const createController = (): PollController => ({
   mounted: false,
 })
 
-const toRunsError = (cause: unknown): RunsError => {
-  if (cause instanceof Schema.SchemaError) {
-    return { status: 0, message: "The server returned an unexpected response.", code: "DECODE" }
-  }
-
-  if (cause instanceof HttpError) {
-    return {
-      status: cause.status,
-      message: cause.message,
-      ...(cause.code === undefined ? {} : { code: cause.code }),
-      ...(cause.detail === undefined ? {} : { detail: cause.detail }),
-    }
-  }
-
-  return { status: 0, message: "The server could not be reached" }
-}
-
 const clearTimer = (controller: PollController): void => {
   if (controller.timer !== undefined) {
     clearTimeout(controller.timer)
     controller.timer = undefined
   }
 }
-
-const isVisible = (): boolean => document.visibilityState !== "hidden"
 
 const shouldContinue = (controller: PollController): boolean =>
   controller.mounted && isVisible() && controller.shouldPoll(controller.runs)
@@ -158,8 +135,7 @@ const applyFailure = (controller: PollController, update: RunsUpdate, cause: unk
     return
   }
 
-  const retryDelay =
-    RETRY_DELAYS_MS[Math.min(controller.retryIndex, RETRY_DELAYS_MS.length - 1)] ?? 30_000
+  const retryDelay = retryDelayAt(controller.retryIndex)
 
   controller.retryIndex += 1
 
@@ -300,11 +276,7 @@ export const useRuns = (options?: {
         return
       }
 
-      const stale =
-        controller.lastSuccessAt !== undefined &&
-        Date.now() - controller.lastSuccessAt >= LIST_POLL_INTERVAL_MS
-
-      if (controller.hasData && stale) {
+      if (controller.hasData && isStale(controller.lastSuccessAt, controller.intervalMs)) {
         void requestRuns(controller, update, "poll")
 
         return
@@ -313,13 +285,17 @@ export const useRuns = (options?: {
       scheduleNext(controller, update, controller.intervalMs)
     }
 
-    document.addEventListener("visibilitychange", onVisibilityChange)
+    const unsubscribe = subscribeVisibility(onVisibilityChange)
 
     return () => {
       controller.mounted = false
       clearTimer(controller)
       controller.abort?.abort()
-      document.removeEventListener("visibilitychange", onVisibilityChange)
+      // A torn-down request must not settle: `settle` only acts when the
+      // controller still owns the in-flight abort handle.
+      controller.abort = undefined
+      controller.inFlight = false
+      unsubscribe()
     }
   }, [])
 
@@ -335,7 +311,7 @@ export const useRuns = (options?: {
       return
     }
 
-    scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, LIST_POLL_INTERVAL_MS)
+    scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, controller.intervalMs)
   })
 
   return { state, refresh, ensurePolling, isRefreshing, announcement }

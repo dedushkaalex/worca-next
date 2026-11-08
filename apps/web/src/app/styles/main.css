@@ -449,3 +449,40 @@
     }
   }
 }
+
+/* Detail facts: two columns on the wide rail, single column 520-759, labels
+ * above values below 520 (design Responsive (detail)). */
+.run-facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.5rem;
+  padding-block: 0.5rem;
+}
+
+.run-facts .run-fact {
+  border-bottom: 0;
+}
+
+@media (max-width: 759px) {
+  .run-facts {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 519px) {
+  .run-facts .run-fact {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .run-detail-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .copy-run-id-label {
+    display: none;
+  }
+}
