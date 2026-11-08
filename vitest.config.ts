@@ -14,5 +14,6 @@ export default defineConfig({
   test: {
     include: ["packages/**/*.test.ts", "apps/**/*.test.ts", "tools/**/*.test.{js,ts}"],
     environment: "node",
+    exclude: ["**/node_modules/**", "**/dist/**", "apps/web/**"],
   },
 })

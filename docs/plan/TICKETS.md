@@ -254,6 +254,20 @@ newest-first; других индексов нет — нет query path), CHECK
 
 ## Epic 6 — UI
 
+**T6.1 — in review:** FEOD-профиль `apps/web/feod.profile.md` (слои
+`global → common → modules → pages → app`, alias `@/`, public API модулей,
+`common/{ui,config,libs}` — user-mandated override FEOD); React 19 + Vite 8 +
+TS 7 + Tailwind 4 + shadcn-примитивы; маршруты `/runs` (loading/empty/error/
+data) и 404; единственный `modules/http` с Effect-Schema-декодированием
+`@worca-next/contracts` и anti-corruption `RunDto → Run`; стандарт
+`docs/standards/FRONTEND_STANDARD.md` (arrow-only компоненты, hooks, state/ACL,
+токены, a11y, тесты); enforcement в `.oxlintrc.json` (react/jsx-a11y + FEOD
+`no-restricted-imports`, `import/no-relative-parent-imports`, запрет `fetch` вне
+`modules/http`) с fixture-доказательством `test:architecture`; root-скрипты
+`dev:web/build:web/typecheck:web/test:web/e2e:web`, CI-шаги; **13
+unit/component-тестов (3 файла) + 4 Playwright smoke**. Follow-up:
+`@o-feod/oxlint-structure-plugin`, type-aware rules, `@worca-next/contracts/types`.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M |
