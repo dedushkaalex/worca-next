@@ -216,8 +216,10 @@ export type ScriptOutputPort = Schema.Schema.Type<typeof ScriptOutputPortSchema>
 
 const ExitCodeSchema = Schema.Int.pipe(Schema.check(Schema.isBetween({ minimum: 0, maximum: 255 })))
 
-/** The normalizer clamps to [MIN_TIMEOUT_MS, MAX_TIMEOUT_MS]; the store contract
- *  carries the same bounds (a timer delay above 2^31-1 ms fires after ~1 ms). */
+/** The normalizer REJECTS non-integers and values outside
+ *  [MIN_TIMEOUT_MS, MAX_TIMEOUT_MS] and substitutes `DEFAULT_TIMEOUT_MS`; the
+ *  store contract carries the same bounds (a timer delay above 2^31-1 ms fires
+ *  after ~1 ms). */
 const TimeoutMsSchema = Schema.Int.pipe(
   Schema.check(Schema.isBetween({ minimum: MIN_TIMEOUT_MS, maximum: MAX_TIMEOUT_MS })),
 )

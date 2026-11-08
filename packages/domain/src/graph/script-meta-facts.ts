@@ -216,7 +216,7 @@ const readVerdict = (raw: unknown, err: (message: string) => void): ScriptVerdic
     return null
   }
 
-  if (/[\\/]/u.test(filename) || filename.includes("..")) {
+  if (!isPlainBasename(filename)) {
     err(`verdict filename "${filename}" must be a plain basename`)
 
     return null
