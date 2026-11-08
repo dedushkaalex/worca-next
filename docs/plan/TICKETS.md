@@ -282,6 +282,21 @@ newest-first; других индексов нет — нет query path), CHECK
 `deepseek_flash`: `NoBlockingFindingsInScope` / `CompleteForScope` (1 INFO nit
 исправлен); `pnpm verify` зелёный, **297 тестов / 34 файла**.
 
+**T2.6 — done (PR #32):** fail-closed applied-set pre-flight — канонический
+`MIGRATION_IDS` (single source из `migrations`, сверяется с loader'ом мигратора),
+чистый `planAppliedSet` по правилу «applied = точный префикс канона» с типизированным
+`MigrationSetError{reason, expected, applied}` (unknown-id/gap/duplicate/out-of-order),
+`checkAppliedSet` читает реальную tracking-таблицу мигратора (quoted-identifier probe,
+как у апстрима) ДО мигратора: расхождение валит старт, мигратор не запускается.
+PGlite-тесты: fresh, migrated, unknown row, deleted middle row, custom/mixed-case
+`table:`, startup-композиция с проверкой типизированного `gap`; дока —
+`docs/db/migrations.md`. Реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope` (1 INFO-нит по списку тестов в доке
+исправлен); `pnpm verify` зелёный: **470 тестов / 52 файла** (+ CLI 26, web 32).
+Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветка включала main
+`3c41bf8`; CI на финальном head: checks 1m22s, web-e2e 50s; Sych `deepseek_flash` —
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
@@ -289,7 +304,7 @@ newest-first; других индексов нет — нет query path), CHECK
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **done (PR #30)** |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
-| T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
+| T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
 | T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
 
 ## Epic 3 — HTTP API
