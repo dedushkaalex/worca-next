@@ -219,8 +219,9 @@ Review-MUSTs и LOW NIT (derive `ROW_COLUMNS`/alignment-теста из `RUN_FIE
 T3.3), `(created_at, id)` индекс под list-контракт `created_at DESC, id DESC`,
 NOT NULL bookends; `projects-row.ts` — contract `ProjectNameSchema`/
 `WorkspacePathSchema` + explicit timestamp tuple; `projects-repository.ts` —
-insert/findById/list/delete на T2.5-хелперах (`selectColumnsOf`/
-`insertRecordOf`/`decodeRowEffect`, общие с runs), stored-form decode через
+insert/findById/list/delete на общих SQL-хелперах rows.ts
+(`mapSqlError`/`columnList`/`requireRow` — из T2.5; `selectColumnsOf`/
+`insertRecordOf`/`decodeRowEffect` добавлены этим PR и переиспользованы runs), stored-form decode через
 domain policy, `Option` для missing, SQL+memory ordering, memory duplicate id →
 `UniqueViolationError` (`projects_pkey`); тесты fresh 0001→0004 и upgrade
 0003→0004, 23505/23502/22P02; схема — `docs/db/projects-schema.md`.
