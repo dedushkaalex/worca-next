@@ -56,8 +56,11 @@ the structured issues:
 `nodeId`/`wireId`/`wireIds`/`portId`/`sessionId`/`incomplete`. Messages are
 single-line and truncated (≤240 chars); no stack, schema internals or raw client
 control characters reach the envelope or the logs. Error codes are the validator
-rules (`V1`–`V31`); `GRAPH_SHAPE` is the one code produced by the contract-decode
-gate when the document is not a `GraphTemplate` at all.
+rules (`V1`–`V31`); `GRAPH_SHAPE` is produced by the contract-decode gate when the document is not a
+`GraphTemplate` at all; the repository boundary's own input refusals surface as
+`WORKFLOW_GRAPH`/`WORKFLOW_NAME` issues when they cannot be attributed to a
+validator rule. A `times` refusal (the server-generated timestamp/CHECK) is a
+logged storage fault (**500**), not a client-fixable 422.
 
 `POST /api/workflows/validate` is the persistence-free twin: it returns the same
 validator output as **200** `{ok, errors, warnings}` (warnings included) so the

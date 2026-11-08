@@ -11,24 +11,19 @@ import {
   type WorkflowValidationResult,
 } from "@worca-next/contracts"
 import {
-  CheckViolationError,
-  ConnectionFailureError,
   ForeignKeyViolationError,
   InvalidWorkflowInputError,
-  NotNullViolationError,
   ProjectsRepository,
   RowNotFoundError,
-  UnexpectedSqlError,
   UniqueViolationError,
   WorkflowsCasRepository,
   WorkflowsRepository,
-  type MappedSqlError,
   type Workflow,
   type WorkflowsRepositoryError,
 } from "@worca-next/db"
 import { validateGraph, type Issue, type PortsFn } from "@worca-next/domain"
 import { DateTime, Effect, Option, Schema } from "effect"
-import { storage, storageDefect, storageFault } from "./storage-defects.ts"
+import { storage, storageFault } from "./storage-defects.ts"
 import {
   WorkflowGraphInvalid,
   WorkflowNameConflict,
@@ -117,21 +112,10 @@ const requireValidGraph = (graph: unknown): Effect.Effect<GraphTemplate, Workflo
     : Effect.fail(graphInvalid(inspected.validation.errors))
 }
 
-const isMappedSqlError = (error: WorkflowsRepositoryError): error is MappedSqlError =>
-  error instanceof UniqueViolationError ||
-  error instanceof NotNullViolationError ||
-  error instanceof CheckViolationError ||
-  error instanceof ForeignKeyViolationError ||
-  error instanceof ConnectionFailureError ||
-  error instanceof UnexpectedSqlError
-
 /** Storage helper for the repository's WIDER error channel (reads/deletes):
- *  SQL failures are logged/500 like everywhere; a typed input error on a read is
- *  a server fault and is logged before dying. */
+ *  every unexpected repository failure is logged and answered as a 500. */
 const storageOf = <A>(effect: Effect.Effect<A, WorkflowsRepositoryError>): Effect.Effect<A> =>
-  effect.pipe(
-    Effect.catch((error) => (isMappedSqlError(error) ? storageDefect(error) : storageFault(error))),
-  )
+  effect.pipe(Effect.catch(storageFault))
 
 const requireProject = (
   projectId: ProjectId,
@@ -147,10 +131,19 @@ const requireProject = (
     ),
   )
 
-const inputGraphFailure = (error: InvalidWorkflowInputError): WorkflowGraphInvalid =>
-  graphInvalid([
-    { code: `WORKFLOW_${error.kind.toUpperCase()}`, message: safeMessage(error.message) },
-  ])
+/** Client-fixable input failures (graph/name) become 422 issues; the `times`
+ *  kind is a server-side timestamp/CHECK fault (server-generated clock) and is a
+ *  logged 500, never a graph issue the client could fix. */
+const inputFailure = (
+  error: InvalidWorkflowInputError,
+): Effect.Effect<never, WorkflowGraphInvalid> =>
+  error.kind === "times"
+    ? storageFault(error)
+    : Effect.fail(
+        graphInvalid([
+          { code: `WORKFLOW_${error.kind.toUpperCase()}`, message: safeMessage(error.message) },
+        ]),
+      )
 
 const nameConflictFailure = (
   error: WorkflowsRepositoryError,
@@ -178,9 +171,7 @@ const createFailure = (
     return Effect.fail(new ProjectNotFound({ id: projectId }))
   }
 
-  return error instanceof InvalidWorkflowInputError
-    ? Effect.fail(inputGraphFailure(error))
-    : storageFault(error)
+  return error instanceof InvalidWorkflowInputError ? inputFailure(error) : storageFault(error)
 }
 
 /** Update-side repository failures: missing row → 404 workflow, duplicate
@@ -203,9 +194,7 @@ const updateFailure = (
     return Effect.fail(new WorkflowNotFound({ id: context.id }))
   }
 
-  return error instanceof InvalidWorkflowInputError
-    ? Effect.fail(inputGraphFailure(error))
-    : storageFault(error)
+  return error instanceof InvalidWorkflowInputError ? inputFailure(error) : storageFault(error)
 }
 
 export const createWorkflow = (
