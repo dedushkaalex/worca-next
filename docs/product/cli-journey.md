@@ -56,7 +56,7 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 | `0` | success: `run` reached `done`, **or** an interactive run parked and the person witnessed it (legacy parity — a pause you watched is not a failure); `runs list/show` read succeeded (even if empty); `graph validate` found no errors; `--help`/`--version` | the requested result exists, or a park was surfaced to the person who can resume it |
 | `1` | failure or rejection: run `failed` or `cancelled`; API/network/server error; `show` got `404`; `graph validate` found errors (the workflow is rejected); no server reachable | the operation failed, or the artefact was checked and refused |
 | `2` | usage error: unknown flag, missing/conflicting argument, invalid flag value, unreadable/invalid workflow file, unsupported-yet command | nothing was created or read |
-| `3` | parked run: under `--yes`/non-interactive the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
+| `3` | parked run: in **non-interactive mode** (`--yes`/`--non-interactive`, **or no TTY**) the run settled in `needs-you`, `paused` or `interrupted` — parked, nobody attached to resume it | the run exists and can be resumed later; do **not** read as success |
 | `130` | SIGINT: a first Ctrl-C before the run id is printed (nothing to cancel), a second Ctrl-C while cancelling, **or** a cancel request that could not be delivered (the run may still be live) | interrupted by the person; run state unknown — check `worca runs show <id>` if an id was printed, else `worca runs list` |
 | `143` | SIGTERM (supervisor stop): after the run id is known a cancel was attempted before exiting; before the id is printed no request is made (§3.4) | stopped by a supervisor |
 
@@ -171,8 +171,8 @@ supplied one) to stderr, e.g.
 | final `done` | `0` | human summary / `RunDto` |
 | final `failed` | `1` | human summary / `RunDto` (the DTO is data, the failure is the code) |
 | final `cancelled` | `1` | human summary / `RunDto` |
-| parked (`needs-you`/`paused`/`interrupted`) with `--yes` or no TTY | `3` | summary naming the parked status and resume hint (future) |
-| parked interactively | `0` | summary (legacy parity: a pause the person witnessed is not an error) |
+| parked (`needs-you`/`paused`/`interrupted`) in non-interactive mode (`--yes`/`--non-interactive` or no TTY) | `3` | summary naming the parked status and resume hint (future) |
+| parked interactively (TTY and no `--yes`) | `0` | summary (legacy parity: a pause the person witnessed is not an error) |
 | API/network error | `1` | empty (`--json`) / nothing on stdout |
 | usage | `2` | empty |
 
@@ -232,9 +232,11 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   cannot be delivered, exits `130` with the "outcome unknown" message; a delivered cancel
   whose run is still non-terminal after 10 s prints the "still <status> after 10 s" line and
   exits `1` without claiming cancellation.
-- [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
-  status (M1 verification: a stubbed API returns `needs-you`/`paused`/`interrupted`; no M1
-  executor produces this state — the branch is contract coverage for later engines).
+- [ ] **AC-RUN-8** A run that parks in non-interactive mode (`--yes`/`--non-interactive`,
+  **or no TTY**) exits `3` and prints the parked status; a park on an interactive TTY
+  without `--yes` exits `0` (M1 verification: a stubbed API returns
+  `needs-you`/`paused`/`interrupted`; no M1 executor produces this state — the branch is
+  contract coverage for later engines).
 - [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight (before the
   id is printed), then the "interrupted before the run was created; the outcome is unknown"
   line is printed, no cancel request is attempted (no id), and the exit is `130`; an
@@ -435,7 +437,8 @@ a usage error because the input is not a workflow at all.
   valid JSON, no validator run.
 - [ ] **AC-VAL-4** Given a graph with a keyed node and no `--agents`, the output includes
   the unresolved-ports issue (V4) — the command never reports `ok` for a graph whose ports
-  it could not resolve.
+  it could not resolve. The same holds with `--allow-unplaceable` added: the flag relaxes
+  placeability only, so V4 is still present and the exit is `1`.
 - [ ] **AC-VAL-5** Given `--agents`/`--scripts` directories, the resolved ports match the
   metadata (same `portsFn` the server-side validate would use); one test pins the same
   fixture through domain `validateGraph` directly.
