@@ -51,8 +51,9 @@ Normalization:
 non-empty and already in canonical form (the outputs of
 `normalizeWorkspacePath`); a raw or invalid input answers `false`, never a
 guess. It is a lexical prefix check with a separator boundary (`/work` does not
-contain `/work2`; `/` contains every absolute path; roots compare with or without
-their trailing separator).
+contain `/work2`; `/` contains every POSIX absolute path, while a drive or UNC
+root contains only its own tree; roots compare with or without their trailing
+separator).
 
 Limits, stated explicitly:
 - **No filesystem check** — symlinks, mount points, `realpath` and disk identity

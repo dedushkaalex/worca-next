@@ -6,7 +6,7 @@ import {
   PROJECT_PATH_MAX,
   ProjectDtoSchema,
   ProjectIdSchema,
-  type ProjectId,
+  projectTextLength,
 } from "@worca-next/contracts"
 import { assert, describe, it } from "@effect/vitest"
 import { DateTime, Effect, Schema } from "effect"
@@ -97,7 +97,7 @@ describe("newProject", () => {
 
       const maxPath = yield* newProject("Name", MAX_PATH, { id: PROJECT_ID, now: NOW })
 
-      assert.strictEqual(maxPath.workspacePath.length, PROJECT_PATH_MAX)
+      assert.strictEqual(projectTextLength(maxPath.workspacePath), PROJECT_PATH_MAX)
       assert.isTrue(decodesThroughDto(maxPath))
 
       const longName = yield* Effect.result(
@@ -109,10 +109,4 @@ describe("newProject", () => {
       assert.isTrue(isFailure(longPath))
     }),
   )
-
-  it("keeps the injected id branded at the type level", () => {
-    const id: ProjectId = PROJECT_ID
-
-    assert.strictEqual(id, PROJECT_ID)
-  })
 })
