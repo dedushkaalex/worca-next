@@ -170,8 +170,8 @@ describe("checkFlowArity (V12)", () => {
       nodes: [node("n_or", "or"), node("n_md", "task"), node("n_json", "task")],
       entries: { n_or: gate("or", 2), n_md: source("md"), n_json: source("json") },
       wiredKeys: wired("n_or.in1", "n_or.in2"),
+      // The default declared-port liveness must keep both wires here.
       wires: [mdIntoOr, jsonIntoOr],
-      liveWires: [mdIntoOr, jsonIntoOr],
     })
 
     expect(issues).toEqual([
