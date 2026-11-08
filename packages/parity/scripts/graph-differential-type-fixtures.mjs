@@ -66,6 +66,31 @@ const jsonOr = g(
   ],
 )
 
+/** V5-invalid: n_x.in1 is fed BOTH by a declared md wire and by a wire from an
+ *  UNDECLARED output port of another or (whose own inbound resolves json — V7
+ *  covers the double inbound). Baseline V12 walks the declared-port `liveWires`,
+ *  so the undeclared wire is invisible and no heterogeneity is reported; the
+ *  pre-T1.12 port walked every wire, followed the bad source and invented a
+ *  json-vs-md V12. */
+const undeclaredOrSource = g(
+  [
+    { id: "n_js", kind: "agent", key: "js", x: 300, y: 0 },
+    { id: "n_js2", kind: "agent", key: "js2", x: 300, y: 0 },
+    orNode("n_y"),
+    { id: "n_a", kind: "agent", key: "a", x: 300, y: 0 },
+    { id: "n_b", kind: "agent", key: "b", x: 300, y: 0 },
+    orNode("n_x"),
+  ],
+  [
+    ...valid.wires,
+    wire("w3", "n_js", "out", "n_y", "in1"),
+    wire("w4", "n_y", "nope", "n_x", "in1"),
+    wire("w5", "n_a", "out", "n_x", "in1"),
+    wire("w6", "n_b", "out", "n_x", "in2"),
+    wire("w7", "n_js2", "out", "n_y", "in2"),
+  ],
+)
+
 /** Baseline `!n.key`: an empty key on a keyed kind is V3. */
 const emptyKey = { ...valid, nodes: [task, { ...agent, key: "" }, end] }
 
@@ -83,6 +108,15 @@ const typeFixtures = [
     ...BASE_PORTS,
     n_or1: OR,
     n_or2: OR,
+  }),
+  fx("V5 undeclared or output into an or", undeclaredOrSource, {
+    ...BASE_PORTS,
+    n_js: ports([], [out("out", "json")]),
+    n_js2: ports([], [out("out", "json")]),
+    n_y: OR,
+    n_a: ports([], [out("out", "md")]),
+    n_b: ports([], [out("out", "md")]),
+    n_x: OR,
   }),
 ]
 

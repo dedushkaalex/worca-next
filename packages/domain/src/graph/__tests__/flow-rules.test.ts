@@ -124,6 +124,66 @@ describe("checkFlowArity (V12)", () => {
     ])
   })
 
+  it("ignores a wire from an undeclared output port (V5-invalid graphs)", () => {
+    const badSource = wire({
+      id: "w_bad",
+      from: "n_bad",
+      fromPort: "nope",
+      to: "n_or",
+      toPort: "in2",
+    })
+    const jsonIntoBad = wire({ id: "w_json", from: "n_json", to: "n_bad", toPort: "in1" })
+    const mdIntoOr = wire({ id: "w_md", from: "n_md", to: "n_or", toPort: "in1" })
+
+    const issues = arityIssues({
+      nodes: [
+        node("n_or", "or"),
+        node("n_bad", "or"),
+        node("n_md", "task"),
+        node("n_json", "task"),
+      ],
+      entries: {
+        n_or: gate("or", 2),
+        n_bad: {
+          known: true,
+          ported: true,
+          inputs: [{ id: "in1", type: "json" }],
+          outputs: [{ id: "out", type: "any" }],
+        },
+        n_md: source("md"),
+        n_json: source("json"),
+      },
+      wiredKeys: wired("n_or.in1", "n_or.in2", "n_bad.in1"),
+      wires: [badSource, jsonIntoBad, mdIntoOr],
+      liveWires: [jsonIntoBad, mdIntoOr],
+    })
+
+    expect(issues).toEqual([])
+  })
+
+  it("still flags genuine heterogeneous declared-port sources", () => {
+    const mdIntoOr = wire({ id: "w_md", from: "n_md", to: "n_or", toPort: "in1" })
+    const jsonIntoOr = wire({ id: "w_json", from: "n_json", to: "n_or", toPort: "in2" })
+
+    const issues = arityIssues({
+      nodes: [node("n_or", "or"), node("n_md", "task"), node("n_json", "task")],
+      entries: { n_or: gate("or", 2), n_md: source("md"), n_json: source("json") },
+      wiredKeys: wired("n_or.in1", "n_or.in2"),
+      wires: [mdIntoOr, jsonIntoOr],
+      liveWires: [mdIntoOr, jsonIntoOr],
+    })
+
+    expect(issues).toEqual([
+      {
+        code: "V12",
+        message:
+          "or node 'n_or' has heterogeneous inbound types (md, json) — every wire into an or must carry the same payload type",
+        nodeId: "n_or",
+        wireIds: ["w_md", "w_json"],
+      },
+    ])
+  })
+
   it("resolves a chained or to the type it forwards", () => {
     const issues = arityIssues({
       nodes: [

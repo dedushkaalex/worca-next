@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T05:49:49.814Z",
+  "generatedAt": "2026-11-08T06:05:19.979Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 73,
+    "fixtures": 74,
     "failed": 0,
-    "passed": 73
+    "passed": 74
   },
   "rows": [
     {
@@ -733,6 +733,16 @@
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V5 undeclared or output into an or",
+      "baseline": ["V5", "V7"],
+      "expectedImplemented": ["V5", "V7"],
+      "ours": ["V5", "V7"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],

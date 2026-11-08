@@ -51,12 +51,17 @@ const checkGateInputs = (
 }
 
 const checkOrHomogeneity = (
-  input: { node: GraphNode; ports: PortsResolution; context: SourceTypeContext },
+  input: {
+    node: GraphNode
+    ports: PortsResolution
+    liveWires: readonly GraphWire[]
+    context: SourceTypeContext
+  },
   add: AddIssue,
 ): void => {
   const typed: { readonly wireId: string; readonly type: PortType }[] = []
 
-  for (const wire of input.context.wires) {
+  for (const wire of input.liveWires) {
     if (wire.to.node !== input.node.id) {
       continue
     }
@@ -85,12 +90,17 @@ const checkOrHomogeneity = (
   )
 }
 
-/** V12: gate arity bounds, every inK wired, and or-homogeneous inbound payload types. */
+/** V12: gate arity bounds, every inK wired, and or-homogeneous inbound payload types.
+ *  The homogeneity walk sees the DECLARED-PORT live wires (like the baseline), not
+ *  every wire: on a V5-invalid graph the resolver would otherwise follow an
+ *  undeclared source port. The resolver context keeps the whole wire list so a
+ *  chained `or` still resolves like the baseline. */
 export const checkFlowArity = (
   input: {
     nodes: readonly GraphNode[]
     portsOf: PortsOf
     wiredInputs: ReadonlySet<string>
+    liveWires: readonly GraphWire[]
     wires: readonly GraphWire[]
     limits: ValidationLimits
   },
@@ -118,7 +128,7 @@ export const checkFlowArity = (
     checkGateInputs({ node, ports, wiredInputs: input.wiredInputs }, add)
 
     if (node.kind === "or") {
-      checkOrHomogeneity({ node, ports, context }, add)
+      checkOrHomogeneity({ node, ports, liveWires: input.liveWires, context }, add)
     }
   }
 }

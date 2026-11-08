@@ -28,6 +28,6 @@ export const runLoopChecks = (
     add,
   )
 
-  checkFlowArity({ nodes, portsOf, wiredInputs, wires, limits }, add)
+  checkFlowArity({ nodes, portsOf, wiredInputs, liveWires: loops.liveWires, wires, limits }, add)
   checkVerdictWiring({ nodes, portsOf, wires, loopWireIds: loops.loopWireIds }, add)
 }

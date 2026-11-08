@@ -1,5 +1,6 @@
 import type { GraphNode, GraphWire, Port, PortType } from "@worca-next/contracts"
 import { checkFlowArity, checkVerdictWiring } from "../flow-rules.ts"
+import { liveWiresOf } from "../loops.ts"
 import type { AddIssue } from "../rules.ts"
 import { DEFAULT_LIMITS } from "../types.ts"
 import type { Issue, PortsResolution } from "../types.ts"
@@ -113,14 +114,22 @@ export const arityIssues = (input: {
   readonly entries: Readonly<Record<string, PortsResolution>>
   readonly wiredKeys?: ReadonlySet<string>
   readonly wires?: readonly GraphWire[]
+  /** Defaults to the declared-port liveness of `nodes`/`wires`/`entries`, so a
+   *  fixture without an explicit list still exercises the V12 narrowing. */
+  readonly liveWires?: readonly GraphWire[]
 }): Issue[] =>
   collect((add) => {
+    const portsOf = lookup(input.entries)
+    const wires = input.wires ?? []
+    const nodeById = new Map(input.nodes.map((item) => [item.id, item] as const))
+
     checkFlowArity(
       {
         nodes: input.nodes,
-        portsOf: lookup(input.entries),
+        portsOf,
         wiredInputs: input.wiredKeys ?? new Set<string>(),
-        wires: input.wires ?? [],
+        liveWires: input.liveWires ?? liveWiresOf(nodeById, wires, portsOf),
+        wires,
         limits: DEFAULT_LIMITS,
       },
       add,
