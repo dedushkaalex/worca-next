@@ -124,7 +124,8 @@ walking skeleton, затем пилот PROVEN.
   corpus.
   The clean side is a consolidated clean graph plus targeted clean rows
   (V17 task/agent/session config, V18 two task inputs, V19 blocking→End,
-  V23/V31 agent config, V28 loop inside the closure, sessions).
+  V23/V31 agent config, V28 loop inside the closure, sessions, V4 clean script
+  ports).
 
 Remaining from the standard: 403/409 envelope producers (T3.1/T3.2),
 turbo/build outputs (P3), `apps/cli` skeleton, module split under

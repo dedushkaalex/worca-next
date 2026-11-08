@@ -33,9 +33,10 @@ errors/warnings/meta), V4-ветки `configPortsMissing`/`configPortsInvalid`/
 python `runtimeMissing`. Evidence: script-meta differential **52/52** корпусных
 sidecar (errors + warnings + нормализованная meta), graph differential **73/73**
 (4 V4 script-строки), `pnpm verify` зелёный, **267 тестов / 29 файлов** (после merge T1.6a). Реальный
-Sych `deepseek_flash` run `01a1b91a-a0a1-7596-9ead-ed6f90fe730e`:
-`NoBlockingFindingsInScope` / coverage PARTIAL (1 LOW finding — отклонён как
-baseline-паритет: baseline `readConfigPorts` тоже глушит warn; model-deadline gaps).
+Sych `deepseek_flash`: локально run `01a1b91a-a0a1-7596-9ead-ed6f90fe730e`,
+CI run `01a1b922-2a05-7180-98a7-4f59a2c29b97` — оба `NoBlockingFindingsInScope`
+coverage PARTIAL; findings разобраны (configPorts warn — baseline-паритет; STATUS/
+тест/комментарий исправлены), gaps — model-deadline/tool-cache, не код.
 
 **T1.6a — done:** PR #13 (squash `adca40c`); контракт agent meta v2 (core):
 `AgentMetaSchema` (key/label/description/placeable/verdict/domain/color/

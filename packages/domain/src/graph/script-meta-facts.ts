@@ -21,6 +21,7 @@ import { readExitCodes, readParams, readPlatformValue, readVerdict } from "./scr
  *  shell exit codes, extra files and the mock shape. Every problem is a verbatim
  *  sentence in the error callback; nothing throws. */
 
+/** Baseline `readExtraFiles` cap: at most 8 extra-file entries per output port. */
 const MAX_EXTRA_FILES = 8
 const EXTRA_GLOB_RE = /^(?=[^/]*[A-Za-z0-9_-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.*-]+$/u
 const EXTRA_KIND_RE = /^[a-z][a-z0-9-]{0,31}$/u

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest"
-import { pythonMissingSentence } from "@worca-next/contracts"
 import type { PortsResolution } from "../types.ts"
 import { validateGraph } from "../validation.ts"
 
@@ -68,7 +67,10 @@ describe("V4 script sidecar branches", () => {
   })
 
   it("gates a python card whose runtime probe failed", () => {
-    expect(v4(pythonMissing)).toEqual([pythonMissingSentence("report")])
+    // The literal sentence, so a rewording of the helper is caught here.
+    expect(v4(pythonMissing)).toEqual([
+      'script "report" needs python 3.8 or newer — none found on this machine (set WORCA_PYTHON)',
+    ])
     expect(v4(pythonReady)).toEqual([])
   })
 })
