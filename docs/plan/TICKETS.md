@@ -184,12 +184,16 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
-**T2.5 — in progress:** `packages/db/src/rows.ts` — `requireRow` (типизированный
-`RowNotFoundError`, отсутствие строки не `undefined`), `columnList`/`insertColumns`
-из одного источника (`RUN_FIELDS`), `sqlStateOf`/`mapSqlError` для `23505`/`23502`/
-`23514`/`23503` + `UnexpectedSqlError`; `runs-repository` переведён на них без
-изменения поведения (ошибки теперь типизированы), тесты unit + PGlite; док —
-`docs/db/persistence-helpers.md`.
+**T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
+`RowNotFoundError`), `columnList`/`insertColumns` из одного источника (`RUN_FIELDS`,
+timestamp-проекции — из `RUN_TIMESTAMP_FIELDS`), `sqlStateOf`/`mapSqlError` для
+`23505`/`23502`/`23514`/`23503` + `UnexpectedSqlError` (код/сообщение сохранены;
+code-less `ConstraintError` намеренно не выдаётся за CHECK); `runs-repository`
+переведён без изменения SQL/порядка, ошибки теперь `MappedSqlError`; тесты unit +
+PGlite (duplicate/CHECK/NOT NULL); док — `docs/db/persistence-helpers.md`.
+Реальный Sych `deepseek_flash`: findings закрыты, финальный —
+`NoBlockingFindingsInScope`/`CompleteForScope`; `pnpm verify` зелёный,
+**313 тестов / 35 файлов**.
 
 **T2.1 — done:** PR #16; схема `runs` финализирована: миграция
 `0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
@@ -207,7 +211,7 @@ newest-first; других индексов нет — нет query path), CHECK
 | T2.2 | Схема `projects` + `project_config` + репозиторий | T2.1 | M |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
-| T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **in progress** |
+| T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
 | T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
 
