@@ -56,7 +56,7 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
 
     // Listing paths (see docs/db/runs-schema.md):
     //   - the unfiltered list (`RunsRepository.list`) orders by `created_at DESC,
-    //     id DESC`; the composite cannot serve it (status leads), so it gets its
+    //     id COLLATE "C" DESC`; the composite cannot serve it (status leads), so it gets its
     //     own index — this path exists today;
     //   - per-status listing (`?status=`, the already-planned T3.2 endpoint in
     //     docs/plan/TICKETS.md) is equality on `status` plus newest-first

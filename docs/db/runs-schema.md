@@ -56,7 +56,7 @@ domain transitions — CAS and the API will keep it that way, T3.2).
 | index | columns | serves |
 |---|---|---|
 | `runs_status_created_at_idx` | `(status, created_at)` | per-status listing (`GET /runs?status=…`), **the already-planned T3.2 endpoint** (committed in `docs/plan/TICKETS.md`): equality on the leading `status`, then newest-first `created_at`. One btree also serves `ORDER BY created_at DESC` backwards, so no second index for the filtered path. Forward-looking by one planned ticket, not speculative: the query and its shape are committed. |
-| `runs_created_at_idx` | `(created_at)` | the unfiltered list (`RunsRepository.list`, `ORDER BY created_at DESC, id DESC`). The composite cannot serve it: `status` leads that index, so the planner cannot use it for a global time order. |
+| `runs_created_at_idx` | `(created_at)` | the unfiltered list (`RunsRepository.list`, `ORDER BY created_at DESC, id COLLATE "C" DESC`). The composite cannot serve it: `status` leads that index, so the planner cannot use it for a global time order. |
 
 No index on `updated_at`, `started_at` or `finished_at`: no planned query reads
 them yet (unlike `(status, created_at)`, which serves the committed T3.2 list).
@@ -79,7 +79,8 @@ migration; the migrations are plain Effects, so nothing blocks that path.
 ## Query paths
 
 - `RunsRepository.findById` — primary-key lookup (no new index needed).
-- `RunsRepository.list` — `ORDER BY created_at DESC, id DESC` (deterministic ties)
+- `RunsRepository.list` — `ORDER BY created_at DESC, id COLLATE "C" DESC`
+  (locale-independent deterministic ties, mirrored by the in-memory comparator)
   → `runs_created_at_idx`.
 - T3.2's `GET /runs` list will filter `status` and order `created_at DESC` →
   `runs_status_created_at_idx`.
