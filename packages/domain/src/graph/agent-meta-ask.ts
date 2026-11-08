@@ -207,15 +207,21 @@ const readForms = (table: Record<string, unknown>): NormalizeAskBlockResult => {
  *  declared out of scope for this ticket (see the parity probe's divergence
  *  table) and accepted forms are kept RAW. */
 export const normalizeAskBlock = (raw?: unknown): NormalizeAskBlockResult => {
-  if (raw === undefined || raw === null) {
-    return emptyResult()
+  // Every read of the caller's object — including `raw.forms` — lives inside
+  // the guard: a hostile getter costs the agent its forms, never the sidecar.
+  try {
+    if (raw === undefined || raw === null) {
+      return emptyResult()
+    }
+
+    if (!isObject(raw) || !isObject(raw.forms)) {
+      return blockDrop('"ask" is { forms: { <id>: <form> } }')
+    }
+
+    const blockIssue = blockLimitIssue(raw)
+
+    return blockIssue === undefined ? readForms(raw.forms) : blockDrop(blockIssue)
+  } catch {
+    return blockDrop('"ask" is not JSON-serializable')
   }
-
-  if (!isObject(raw) || !isObject(raw.forms)) {
-    return blockDrop('"ask" is { forms: { <id>: <form> } }')
-  }
-
-  const blockIssue = blockLimitIssue(raw)
-
-  return blockIssue === undefined ? readForms(raw.forms) : blockDrop(blockIssue)
 }

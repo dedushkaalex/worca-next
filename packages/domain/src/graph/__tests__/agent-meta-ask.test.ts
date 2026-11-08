@@ -93,6 +93,19 @@ describe("normalizeAskBlock block limits", () => {
     ])
   })
 
+  it("never throws when the forms getter throws", () => {
+    const throwing = {
+      get forms(): unknown {
+        throw new Error("boom")
+      },
+    }
+
+    expect(normalizeAskBlock(throwing).dropped).toEqual([
+      { id: "*", reason: '"ask" is not JSON-serializable' },
+    ])
+    expect(() => normalizeAgentMeta(meta({ ask: throwing }))).not.toThrow()
+  })
+
   it("caps SURVIVORS, not examined entries", () => {
     const entries: Record<string, unknown> = { bad0: 42, bad1: 42, bad2: 42 }
 
