@@ -253,7 +253,7 @@ export const readOutputPorts = (raw: unknown, ctx: Ctx, hasVerdict: boolean): Ag
 
 /** The palette one-liner: the NON-VOID ids per side (an all-void side falls back
  *  to its declared ids so the sentence never degenerates). */
-const summaryIds = (ports: readonly AgentInputPort[]): string[] => {
+const summaryIds = (ports: readonly { readonly id: string; readonly type: string }[]): string[] => {
   const nonVoid = ports.filter((port) => port.type !== "void")
 
   return (nonVoid.length > 0 ? nonVoid : ports).map((port) => port.id)

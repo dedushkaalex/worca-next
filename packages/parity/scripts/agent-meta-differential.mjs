@@ -10,6 +10,9 @@ const baseline = await import(pathToFileURL(resolve(legacyRoot, "src/shared/grap
 const ours = await import(
   pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/agent-meta.ts"))
 )
+const contracts = await import(
+  pathToFileURL(resolve(repoRoot, "packages/contracts/src/agent-meta.ts"))
+)
 
 const out = (patch = {}) => ({ id: "plan", type: "md", filename: "{base}-plan.md", ...patch })
 const meta = (patch = {}) => ({
@@ -20,6 +23,35 @@ const meta = (patch = {}) => ({
   outputs: [out()],
   ...patch,
 })
+
+/** The projected field list must cover every modeled key: a newly modeled meta
+ *  field that is not compared here fails fast instead of silently diverging. */
+const PROJECTED_META_KEYS = [
+  "key",
+  "metaVersion",
+  "displayName",
+  "description",
+  "color",
+  "domain",
+  "order",
+  "runnerType",
+  "portSummary",
+  "verdict",
+  "sideEffect",
+  "progressStage",
+  "placeable",
+]
+
+const sortedKeys = (keys) =>
+  JSON.stringify([...keys].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)))
+
+const PROJECTED_KEYS = [...PROJECTED_META_KEYS, "inputs", "outputs"]
+
+if (sortedKeys(PROJECTED_KEYS) !== sortedKeys(contracts.AGENT_MODELED_META_KEYS)) {
+  throw new Error(
+    "project() does not cover every AGENT_MODELED_META_KEYS entry — update the projection",
+  )
+}
 
 /** The core meta surface both sides materialize (deferred baseline keys are
  *  preserved verbatim by our normalizer, not normalized, so they are not
