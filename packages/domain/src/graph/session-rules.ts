@@ -69,7 +69,7 @@ export const checkSessionSizes = (
       add(
         "V26",
         `session '${session.sid}' has ${session.members.length} steps — a session holds ${SESSION_MIN_MEMBERS} to ${MAX_SESSION_MEMBERS}`,
-        { nodeId: session.members[0] ?? "", sessionId: session.sid },
+        { nodeId: session.members[0] ?? "", sessionId: session.sid, level: "E" },
       )
     }
   }

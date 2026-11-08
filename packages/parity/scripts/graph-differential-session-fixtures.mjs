@@ -49,7 +49,7 @@ const sessionFixtures = [
       ...valid,
       nodes: [
         ...valid.nodes,
-        { ...peer("n_m1"), config: { session: "nope" } },
+        sessionAgent("n_m1", "nope"),
         { ...scriptNode, id: "n_m2", config: { session: SID_ONE } },
         { id: "n_m3", kind: "and", config: { session: SID_TWO }, x: 300, y: 0 },
       ],
