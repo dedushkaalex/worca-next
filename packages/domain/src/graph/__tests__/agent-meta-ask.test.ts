@@ -215,6 +215,16 @@ describe("normalizeAgentMeta ask integration", () => {
     ])
   })
 
+  it("preserves a __proto__ ask-block key as data (no prototype pollution)", () => {
+    const ownProto: Record<string, unknown> = Object.fromEntries([["__proto__", { kept: true }]])
+    const { meta: result } = normalizeAgentMeta(meta({ ask: { ...ownProto, forms: {} } }))
+    const asked = result?.ask
+
+    expect(Object.hasOwn(asked ?? {}, "__proto__")).toBe(true)
+    expect(Object.getPrototypeOf(asked ?? {})).toBe(Object.prototype)
+    expect(asked?.["__proto__"]).toEqual({ kept: true })
+  })
+
   it("keeps ask-block extras when every form is dropped", () => {
     const { meta: result, warnings } = normalizeAgentMeta(
       meta({ ask: { forms: { bad: 42 }, futureFlag: true } }),

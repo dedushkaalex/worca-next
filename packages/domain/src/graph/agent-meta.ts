@@ -180,19 +180,13 @@ const buildMeta = (
 /** The ask block's own unknown keys (everything but `forms`), preserved only
  *  when the block itself is shaped enough for the normalizer to have run. */
 const askExtras = (raw: Raw): Record<string, unknown> => {
-  const extras: Record<string, unknown> = {}
-
   if (!isObject(raw.ask) || !isObject(raw.ask.forms)) {
-    return extras
+    return {}
   }
 
-  for (const [name, value] of Object.entries(raw.ask)) {
-    if (name !== "forms") {
-      extras[name] = value
-    }
-  }
-
-  return extras
+  // `Object.fromEntries` defines own properties, so a JSON `__proto__` key is
+  // preserved as data instead of hitting the prototype setter.
+  return Object.fromEntries(Object.entries(raw.ask).filter(([name]) => name !== "forms"))
 }
 
 /** Normalize the `ask` block and warn about every dropped form like the
