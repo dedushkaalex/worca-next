@@ -47,7 +47,7 @@ describe("requireRow", () => {
   })
 })
 
-describe("columnList / insertColumns", () => {
+describe("columnList / single-source INSERT", () => {
   it("derives the SELECT list from the row schema, in schema order", () => {
     expect(columnList(RUN_FIELDS)).toBe(
       '"id", "prompt", "status", "created_at", "started_at", "finished_at", "updated_at"',

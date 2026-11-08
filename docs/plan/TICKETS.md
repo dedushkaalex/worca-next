@@ -186,7 +186,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
 `RowNotFoundError`), `columnList`/`insertColumns` из одного источника (`RUN_FIELDS`,
-timestamp-проекции — из `RUN_TIMESTAMP_FIELDS`), `sqlStateOf`/`mapSqlError` для
+timestamp-проекции — из `RUN_TIMESTAMP_COLUMNS`), `sqlStateOf`/`mapSqlError` для
 `23505`/`23502`/`23514`/`23503` + `UnexpectedSqlError` (код/сообщение сохранены;
 code-less `ConstraintError` намеренно не выдаётся за CHECK); `runs-repository`
 переведён без изменения SQL/порядка, ошибки теперь `MappedSqlError`; тесты unit +
