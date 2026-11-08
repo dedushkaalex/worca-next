@@ -49,6 +49,39 @@ export const listRuns = (): ReadonlyArray<StoredRun> => {
 
 export const runById = (id: string): StoredRun | undefined => state.runs.get(id)
 
+export type SeedRunInput = {
+  readonly prompt: string
+  readonly status: RunStatus
+  readonly createdAt?: string | undefined
+  readonly startedAt?: string | undefined
+  readonly finishedAt?: string | undefined
+}
+
+const toDate = (value: string | undefined): DateTime.Utc | undefined =>
+  value === undefined ? undefined : DateTime.makeUnsafe(new Date(value))
+
+/** Seed control for e2e/dev: creates runs with explicit statuses and
+ *  timestamps so sections, sorting and the 25-row cap can be exercised. */
+export const seedRuns = (inputs: ReadonlyArray<SeedRunInput>): ReadonlyArray<StoredRun> =>
+  inputs.map((input) => {
+    const createdAt = toDate(input.createdAt) ?? DateTime.makeUnsafe(new Date())
+    const startedAt = toDate(input.startedAt)
+    const finishedAt = toDate(input.finishedAt)
+
+    const run = buildRunDto({
+      prompt: input.prompt,
+      status: input.status,
+      createdAt,
+      updatedAt: finishedAt ?? startedAt ?? createdAt,
+      ...(startedAt === undefined ? {} : { startedAt }),
+      ...(finishedAt === undefined ? {} : { finishedAt }),
+    })
+
+    state.runs.set(run.id, run)
+
+    return run
+  })
+
 export const createRun = (prompt: string): StoredRun => {
   const run = buildRunDto({ prompt })
   state.runs.set(run.id, run)

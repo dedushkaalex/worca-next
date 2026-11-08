@@ -16,6 +16,12 @@ export const RUN_STATUSES = [
 
 export type RunStatus = (typeof RUN_STATUSES)[number]
 
+/** Stored statuses that accept no further event; polling stops for them. */
+export const TERMINAL_STATUSES = ["done", "failed", "cancelled"] as const
+
+export const isTerminalStatus = (status: RunStatus): boolean =>
+  (TERMINAL_STATUSES as ReadonlyArray<RunStatus>).includes(status)
+
 export type Run = {
   readonly id: string
   /** Human-facing title; the wire calls this `prompt`. */
@@ -23,4 +29,6 @@ export type Run = {
   readonly status: RunStatus
   readonly createdAt: Date
   readonly updatedAt: Date
+  readonly startedAt?: Date
+  readonly finishedAt?: Date
 }

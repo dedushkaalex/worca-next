@@ -18,6 +18,7 @@ export const MOCK_API_BASE_URL = `${MOCK_API_ORIGIN}${API_PATH_PREFIX}`
 /** Mock-only control endpoints (never part of the API contract). */
 export const MOCK_CONTROL_RESET = `${MOCK_API_BASE_URL}/__mock/reset`
 export const MOCK_CONTROL_TOGGLES = `${MOCK_API_BASE_URL}/__mock/toggles`
+export const MOCK_CONTROL_SEED = `${MOCK_API_BASE_URL}/__mock/runs`
 
 /** How long the mock keeps a polled run `working` before it reports `done`. */
 export const MOCK_POLL_WINDOW_MS = 3000

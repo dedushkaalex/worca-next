@@ -608,8 +608,10 @@
     {
       "files": ["apps/web/**/__tests__/**/*.{ts,tsx}", "apps/web/**/*.test.{ts,tsx}"],
       "rules": {
-        "import/no-relative-parent-imports": "off"
-      }
+        "import/no-relative-parent-imports": "off",
+        "jsx-a11y/prefer-tag-over-role": "off"
+      },
+      "plugins": ["jsx-a11y"]
     },
     {
       "files": ["apps/web/src/common/ui/button.tsx"],

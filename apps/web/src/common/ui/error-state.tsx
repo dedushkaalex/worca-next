@@ -1,35 +1,116 @@
-import { createElement, type ReactNode } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
 import { cn } from "@/common/libs/cn"
+import { Button } from "./button"
 
 export type ErrorStateProps = {
+  /** What failed, in words (`Could not load runs.`). */
   readonly title: string
   readonly description?: string
+  /** Envelope `code`, shown only inside the Details disclosure. */
+  readonly code?: string | undefined
+  /** Envelope `message`, shown only inside the Details disclosure. */
+  readonly details?: string | undefined
+  readonly onRetry?: () => void
   readonly action?: ReactNode
+  readonly role?: "alert" | "status"
+  readonly focusOnMount?: boolean
   readonly className?: string
-  /** `h1` when the error replaces page content; `h2` inside an existing page. */
-  readonly headingLevel?: "h1" | "h2"
 }
 
-/** Error panel announced to assistive technology. The caller supplies the
- *  recovery action, so a retry or a navigation stays in the owning layer. */
+const ErrorActions = ({
+  onRetry,
+  action,
+}: {
+  readonly onRetry?: (() => void) | undefined
+  readonly action?: ReactNode | undefined
+}) => {
+  if (onRetry === undefined && action === undefined) {
+    return null
+  }
+
+  return (
+    <div className="mt-1 flex items-center gap-2">
+      {onRetry === undefined ? null : (
+        <Button variant="primary" onClick={onRetry}>
+          Try again
+        </Button>
+      )}
+      {action}
+    </div>
+  )
+}
+
+type ErrorDetailsProps = {
+  readonly code?: string | undefined
+  readonly details?: string | undefined
+}
+
+const ErrorDetails = ({ code, details }: ErrorDetailsProps) => {
+  if (code === undefined && details === undefined) {
+    return null
+  }
+
+  return (
+    <details className="w-full text-meta text-muted-foreground">
+      <summary className="cursor-pointer text-label-sm">Details</summary>
+      <p className="mt-1 break-words">
+        {code === undefined ? null : <span className="mr-2 font-mono">{code}</span>}
+        {details}
+      </p>
+    </details>
+  )
+}
+
+/** Error surface: what failed + one sentence to act on + retry. Raw codes and
+ *  messages stay behind a Details disclosure; stacks never render. A
+ *  non-blocking `status` variant uses the semantic `<output>` element. */
 export const ErrorState = ({
   title,
   description,
+  code,
+  details,
+  onRetry,
   action,
+  role = "alert",
+  focusOnMount = false,
   className,
-  headingLevel = "h2",
-}: ErrorStateProps) => (
-  <div
-    role="alert"
-    className={cn(
-      "flex flex-col items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-5",
-      className,
-    )}
-  >
-    {createElement(headingLevel, { className: "text-base font-semibold text-foreground" }, title)}
-    {description === undefined ? null : (
-      <p className="text-sm text-muted-foreground">{description}</p>
-    )}
-    {action}
-  </div>
-)
+}: ErrorStateProps) => {
+  const headingRef = useRef<HTMLHeadingElement>(null)
+
+  useEffect(() => {
+    if (focusOnMount) {
+      headingRef.current?.focus()
+    }
+  }, [focusOnMount])
+
+  const content = (
+    <>
+      <h2
+        ref={headingRef}
+        tabIndex={focusOnMount ? -1 : undefined}
+        className="text-body-strong text-foreground"
+      >
+        {title}
+      </h2>
+      {description === undefined ? null : (
+        <p className="text-body text-muted-foreground">{description}</p>
+      )}
+      <ErrorActions onRetry={onRetry} action={action} />
+      <ErrorDetails code={code} details={details} />
+    </>
+  )
+
+  if (role === "status") {
+    return (
+      <output className={cn("flex max-w-prose flex-col items-start gap-2", className)}>
+        {content}
+      </output>
+    )
+  }
+
+  return (
+    <div role="alert" className={cn("flex max-w-prose flex-col items-start gap-2", className)}>
+      {content}
+    </div>
+  )
+}

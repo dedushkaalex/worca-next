@@ -68,13 +68,31 @@ describe("fetchRuns", () => {
     await expect(fetchRuns()).rejects.toBeInstanceOf(Schema.SchemaError)
   })
 
-  it("maps a non-2xx response to HttpError with its status", async () => {
-    mockFetch().mockResolvedValue(jsonResponse({ error: "boom" }, 500))
+  it("maps a non-2xx response to HttpError with the contract envelope", async () => {
+    mockFetch().mockResolvedValue(
+      jsonResponse({ error: "internal error", message: "internal error", code: "INTERNAL" }, 500),
+    )
 
     const failure = fetchRuns()
 
     await expect(failure).rejects.toBeInstanceOf(HttpError)
-    await expect(failure).rejects.toMatchObject({ status: 500 })
+    await expect(failure).rejects.toMatchObject({
+      status: 500,
+      code: "INTERNAL",
+      detail: "internal error",
+    })
+  })
+
+  it("falls back to a readable message when the error body is not an envelope", async () => {
+    mockFetch().mockResolvedValue(jsonResponse({ nope: true }, 502))
+
+    const failure = fetchRuns()
+
+    await expect(failure).rejects.toMatchObject({
+      status: 502,
+      message: "Request to /runs failed with HTTP 502",
+      code: undefined,
+    })
   })
 
   it("maps an unparsable body to HttpError with the response status", async () => {

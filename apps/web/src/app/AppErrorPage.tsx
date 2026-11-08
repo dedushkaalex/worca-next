@@ -19,19 +19,21 @@ export const AppErrorPage = () => {
   const navigate = useNavigate()
 
   return (
-    <ErrorState
-      headingLevel="h1"
-      title="Something went wrong"
-      description={describeError(error)}
-      action={
-        <Button
-          onClick={() => {
-            void navigate(ROUTES.runs)
-          }}
-        >
-          Back to runs
-        </Button>
-      }
-    />
+    <div className="flex flex-col gap-4">
+      <h1 className="text-page text-foreground">Something went wrong</h1>
+      <ErrorState
+        title="The page could not be rendered."
+        description={describeError(error)}
+        action={
+          <Button
+            onClick={() => {
+              void navigate(ROUTES.runs)
+            }}
+          >
+            Back to runs
+          </Button>
+        }
+      />
+    </div>
   )
 }

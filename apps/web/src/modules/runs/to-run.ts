@@ -25,4 +25,6 @@ export const toRun = (dto: RunDto): Run => ({
   status: toRunStatus(dto.status),
   createdAt: DateTime.toDate(dto.createdAt),
   updatedAt: DateTime.toDate(dto.updatedAt),
+  ...(dto.startedAt === undefined ? {} : { startedAt: DateTime.toDate(dto.startedAt) }),
+  ...(dto.finishedAt === undefined ? {} : { finishedAt: DateTime.toDate(dto.finishedAt) }),
 })

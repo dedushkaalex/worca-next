@@ -1,44 +1,113 @@
+import { useEvent } from "@siberiacancode/reactuse"
+import { useState } from "react"
+import { Link } from "react-router-dom"
 import { Button } from "@/common/ui/button"
-import { EmptyState } from "@/common/ui/empty-state"
-import { ErrorState } from "@/common/ui/error-state"
-import { Spinner } from "@/common/ui/spinner"
+import { buttonVariants } from "@/common/ui/button-variants"
+import { cn } from "@/common/libs/cn"
+import { RunsHeader } from "./RunsHeader"
+import { RunsListState } from "./RunsListState"
+import { RunsToolbar } from "./RunsToolbar"
+import type { Run } from "./run"
+import { countRunsByStatus, filterRuns, isPollingRun } from "./run-list"
+import type { RunFilter, RunSectionKey } from "./run-list"
+import type { RunsState } from "./use-runs"
 import { useRuns } from "./use-runs"
-import { RunCard } from "./RunCard"
+import { useRunsUrlState } from "./use-runs-url-state"
 
-/** Renders the four runs states: loading, error, empty and data. */
+/** Stable reference for the relative-time render before the first snapshot. */
+const EPOCH = new Date(0)
+
+const listMeta = (state: RunsState, filter: RunFilter) => {
+  const ready = state.kind === "ready" ? state : null
+  const runs = ready?.runs ?? []
+
+  return {
+    ready,
+    visibleCount: filterRuns(runs, filter).length,
+    counts: countRunsByStatus(runs, filter.query),
+    now: ready?.lastSuccessAt ?? EPOCH,
+  }
+}
+
+const NewRunLink = () => (
+  <Link to="/runs/new" className={cn(buttonVariants({ variant: "primary" }))}>
+    New run
+  </Link>
+)
+
+/** The whole `/runs` surface: URL-driven filter/search/sort, the four urgency
+ *  sections, explicit loading/empty/error/partial states, freshness and
+ *  polling. Data comes only from the runs hook (mock or real API). */
 export const RunsView = () => {
-  const { state, reload } = useRuns()
+  const url = useRunsUrlState()
+  const { filter, sort } = url
+  const [expanded, setExpanded] = useState<ReadonlySet<RunSectionKey>>(new Set())
 
-  if (state.kind === "loading") {
-    return <Spinner label="Loading runs" />
-  }
+  const shouldPoll = useEvent((runs: ReadonlyArray<Run>) =>
+    filterRuns(runs, filter).some((run) => isPollingRun(run)),
+  )
 
-  if (state.kind === "error") {
-    return (
-      <ErrorState
-        title="Could not load runs"
-        description={state.message}
-        action={<Button onClick={reload}>Try again</Button>}
-      />
-    )
-  }
+  const { state, refresh, isRefreshing, announcement } = useRuns({ shouldPoll })
+  const { ready, visibleCount, counts, now } = listMeta(state, filter)
 
-  if (state.runs.length === 0) {
-    return (
-      <EmptyState
-        title="No runs yet"
-        description="Runs started from the CLI or the API show up here."
-      />
-    )
+  const expand = (key: RunSectionKey): void => {
+    setExpanded((current) => new Set(current).add(key))
   }
 
   return (
-    <ul aria-label="Runs" className="flex flex-col gap-3">
-      {state.runs.map((run) => (
-        <li key={run.id}>
-          <RunCard run={run} />
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-8">
+      <RunsHeader
+        count={ready === null ? 0 : visibleCount}
+        lastSuccessAt={ready?.lastSuccessAt}
+        isRefreshing={isRefreshing}
+        onRefresh={refresh}
+      />
+      <div className="flex flex-col gap-4">
+        <RunsToolbar
+          status={filter.status}
+          query={url.queryInput}
+          counts={counts}
+          hasActiveFilters={filter.status !== null || filter.query !== ""}
+          onStatusChange={(status) => {
+            url.setStatus(status)
+          }}
+          onQueryChange={(query) => {
+            url.setQuery(query)
+          }}
+          onClear={() => {
+            url.clear()
+          }}
+        />
+        {ready?.sync === "paused" ? (
+          <output className="flex items-center gap-3 text-meta text-muted-foreground">
+            <span>Updates paused — retrying…</span>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                refresh()
+              }}
+            >
+              Retry now
+            </Button>
+          </output>
+        ) : null}
+        <p aria-live="polite" className="sr-only">
+          {announcement}
+        </p>
+        <RunsListState
+          state={state}
+          filter={filter}
+          sort={sort}
+          expanded={expanded}
+          now={now}
+          newRunAction={<NewRunLink />}
+          onSort={url.toggleSort}
+          onExpand={expand}
+          onClear={url.clear}
+          onRefresh={refresh}
+        />
+      </div>
+    </div>
   )
 }
