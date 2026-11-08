@@ -3,71 +3,81 @@
 One small home for the plumbing every repository needs, so the next schema
 (T2.2 projects) reuses the same primitives instead of growing another
 hand-copied column list or an ad-hoc SQLSTATE branch. The runs repository was
-refactored onto them with **no behavioural change**: same SQL, same ordering
-contract, only the error channel is typed now.
+refactored onto them with **the same statement plan and semantics** — same
+queries, same ordering contract, same results; identifiers are now quoted and
+the error channel is typed. The helpers stay module-internal (`packages/db/src`);
+only `RunsRepository` is part of the package's public surface.
 
 ## `requireRow(rows, table)`
 
 `Effect<Row, RowNotFoundError>` — the first row or a typed `RowNotFoundError`
-(which table, no silent `undefined`). Use it where a missing row is an error
+(which table, no silent `undefined`). For paths where a missing row is an error
 (`UPDATE … RETURNING`, `INSERT … RETURNING`). It returns the first row and does
 not reject multi-row results, so a caller that needs exactly one checks the
-count itself.
+count itself. Module-internal utility for T2.2+; `findById` keeps `Option`
+because absence of a run is a normal outcome there.
 
-Not used by `findById`: absence of a run there is a normal outcome, so it stays
-`Option.Option<Run>` (`Option.fromUndefinedOr(rows[0])`). The typed error is for
-callers that genuinely require a row.
+## One column source: `columnList` + `sql.insert`
 
-## `columnList(fields, render?)` / `insertColumns(fields)`
+`RUN_FIELDS` in `runs-row.ts` is the single source of the runs column set/order.
 
-Both derive from **one source**: the row-schema field map (`RUN_FIELDS` in
-`runs-row.ts`; the `RunRow` Schema.Class is built from the same object). Column
-order is the schema's order, so a SELECT and its INSERT cannot drift:
-
-- `columnList(RUN_FIELDS)` → `"id", "prompt", "status", "created_at", …`
-  (quoted identifiers; `quoteIdentifier` doubles embedded `"`).
-- the optional `render(column)` turns a column into a projection — the runs
-  repository uses it for `to_char(created_at AT TIME ZONE 'UTC', …) AS created_at`;
-  the timestamp set itself derives from `RUN_TIMESTAMP_FIELDS`, which is computed
-  from `RUN_FIELDS` (`_at` convention), so a new timestamp column cannot be
-  projected as raw driver text by accident.
-- `insertColumns(RUN_FIELDS)` is the explicit INSERT column list from the same
-  source. The runs repository does not need it: it builds one value per
-  `RUN_FIELDS` key through an exhaustive `valueOf` (a new column fails typecheck
-  until mapped) and lets `sql.insert(record)` derive the INSERT columns,
-  placeholders and bound values together — so columns and VALUES cannot drift.
+- `columnList(fields, render?)` builds the SELECT list: quoted identifiers, an
+  optional per-column projection renderer (`to_char(created_at AT TIME ZONE
+  'UTC', …) AS created_at`), schema order.
+- The INSERT side derives **both columns and values from the same record**: the
+  repository builds one value per `RUN_FIELDS` key through an exhaustive
+  `valueOf` (a new field fails typecheck until mapped) and lets
+  `sql.insert(record)` generate the column list, placeholders and bound values
+  together. A reordered/re-serialized field map cannot mispair columns and
+  values, and a raw-row test asserts each column by name after insert.
+- `RUN_TIMESTAMP_COLUMNS` is an explicit, `satisfies`-checked tuple of
+  `RUN_FIELDS` keys used for the ISO projection — no `_at` naming heuristic, so
+  a non-timestamp `*_at` or a timestamp without that suffix cannot be
+  misprojected.
 
 ## SQLSTATE mapping: `sqlStateOf` / `mapSqlError`
 
-`sqlStateOf(error)` reads the driver's `code` from the `SqlError` cause (and
-falls back to Effect SQL's reason classification when the driver did not expose
-a code: `UniqueViolation` → `23505` (with the reason's `constraint`). A code-less
-`ConstraintError` cannot distinguish NOT NULL/FK/CHECK, so it stays
-`UnexpectedSqlError` instead of being mis-typed as a CHECK violation).
+`sqlFailureOf(error)` reads the driver's diagnostics from the `SqlError` cause:
+`code`, `constraint`, `column`, `table`, and the **driver's own message**
+(`cause.message`, falling back to the wrapper message). Effect SQL's reason
+classification fills gaps only where unambiguous: `UniqueViolation` synthesizes
+`23505` (with the reason's `constraint`), `ConnectionError` synthesizes
+`08006`. A code-less `ConstraintError` cannot distinguish NOT NULL/FK/CHECK and
+stays untyped.
 
 `mapSqlError(error)` returns a closed `MappedSqlError` union of
 `Schema.TaggedError`s:
 
-| SQLSTATE | error | carries |
+| code | error | fields |
 |---|---|---|
-| `23505` unique_violation | `UniqueViolationError` | `sqlState`, `constraint`, `column?`, `table?`, `message` |
+| `23505` unique_violation | `UniqueViolationError` | sqlState, constraint?, column?, table?, driver message |
 | `23502` not_null_violation | `NotNullViolationError` | same |
 | `23514` check_violation | `CheckViolationError` | same |
 | `23503` foreign_key_violation | `ForeignKeyViolationError` | same |
-| anything else | `UnexpectedSqlError` | `sqlState?` (preserved), `message` |
+| class `08` / connection reason | `ConnectionFailureError` | sqlState?, driver message, raw `driverCause` |
+| anything else / none | `UnexpectedSqlError` | sqlState?, driver message, raw `driverCause` |
 
-Repositories expose it directly: `RunsRepository.insert`/`findById`/`list` have
-`Effect<…, MappedSqlError>`. The API edge still treats storage failures as
-defects (`asDefect` → `orDie`), so this is a typed seam, not a new HTTP contract;
-a later ticket can map `UniqueViolationError` to 409 without another SQL layer.
+`RunsRepository.insert/findById/list` expose `Effect<…, MappedSqlError>`.
+
+## Error layering (current contract)
+
+The API edge (`apps/server/src/handlers.ts`) still treats storage failures as
+defects (`asDefect` → `orDie`), so **today every DB failure is a 500**. The
+typed seam deliberately distinguishes `ConnectionFailureError` from
+constraint/unexpected errors so a later ticket can retry infra or map
+`UniqueViolationError` to 409/422; until then, callers should not assume a
+non-500 status.
 
 ## Evidence
 
-- `packages/db/src/__tests__/rows.test.ts` — unit coverage for `requireRow`
-  (present/absent), both column lists (schema order, projections, quoting) and
-  `mapSqlError` (all four SQLSTATEs, unknown code, no code, reason fallback).
-- `packages/db/src/__tests__/runs-repository.test.ts` — PGlite integration: a
-  duplicate `insert` maps to `UniqueViolationError` (`23505`, `runs_pkey`);
-  raw CHECK/NOT NULL inserts mapped through `mapSqlError` yield
-  `CheckViolationError` (`23514`, `runs_status_check`) and
-  `NotNullViolationError` (`23502`, `updated_at`).
+- `packages/db/src/__tests__/rows.test.ts` — `requireRow` present/absent; SELECT
+  list (schema order, projections, quoting); timestamp set pinned;
+  `mapSqlError` for the four integrity SQLSTATEs, a real unknown code with the
+  **driver message and raw cause**, connection failures (code and reason
+  fallback), and the reason fallbacks.
+- `packages/db/src/__tests__/runs-repository.test.ts` — PGlite integration:
+  duplicate `insert` → `UniqueViolationError` (`23505`, `runs_pkey`);
+  `SELECT 1/0` → `UnexpectedSqlError` (`22012`, "division by zero" from the
+  driver); CHECK/NOT NULL failures mapped through the same `mapSqlError`
+  (unreachable through the typed `Run`, which cannot express them); raw-row
+  insert alignment by column name; existing ordering/memory contract tests.

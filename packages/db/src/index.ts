@@ -1,5 +1,3 @@
 export * from "./client.ts"
 export * from "./migrations.ts"
 export * from "./runs-repository.ts"
-export * from "./rows.ts"
-export * from "./runs-row.ts"

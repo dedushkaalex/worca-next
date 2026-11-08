@@ -1,12 +1,18 @@
 import { Effect } from "effect"
-import { ConstraintError, SqlError, UniqueViolation, UnknownError } from "effect/sql/SqlError"
+import {
+  ConnectionError,
+  ConstraintError,
+  SqlError,
+  UniqueViolation,
+  UnknownError,
+} from "effect/sql/SqlError"
 import type { Row } from "effect/sql/SqlConnection"
 import { describe, expect, it } from "vitest"
 import {
   CheckViolationError,
+  ConnectionFailureError,
   columnList,
   ForeignKeyViolationError,
-  insertColumns,
   mapSqlError,
   NotNullViolationError,
   quoteIdentifier,
@@ -16,7 +22,7 @@ import {
   UnexpectedSqlError,
   UniqueViolationError,
 } from "../rows.ts"
-import { RUN_FIELDS, RUN_TIMESTAMP_FIELDS } from "../runs-row.ts"
+import { RUN_FIELDS, RUN_TIMESTAMP_COLUMNS } from "../runs-row.ts"
 
 const fakeSqlError = (cause: unknown, message = "boom"): SqlError =>
   new SqlError({ reason: new UnknownError({ cause, message }) })
@@ -48,12 +54,6 @@ describe("columnList / insertColumns", () => {
     )
   })
 
-  it("derives the INSERT list from the same source with its own expectation", () => {
-    expect(insertColumns(RUN_FIELDS)).toBe(
-      '"id", "prompt", "status", "created_at", "started_at", "finished_at", "updated_at"',
-    )
-  })
-
   it("renders projections through the optional renderer and quotes identifiers", () => {
     const renderer = (column: string): string =>
       column === "created_at" ? `to_char(${column}) AS ${column}` : quoteIdentifier(column)
@@ -65,8 +65,8 @@ describe("columnList / insertColumns", () => {
 })
 
 describe("runs row schema", () => {
-  it("derives the timestamp projection set from the row schema", () => {
-    expect(RUN_TIMESTAMP_FIELDS).toEqual(["created_at", "started_at", "finished_at", "updated_at"])
+  it("pins the explicit timestamp projection set", () => {
+    expect(RUN_TIMESTAMP_COLUMNS).toEqual(["created_at", "started_at", "finished_at", "updated_at"])
   })
 })
 
@@ -101,11 +101,19 @@ describe("sqlStateOf / mapSqlError", () => {
     expect(foreignKey).toMatchObject({ sqlState: "23503", table: "runs" })
   })
 
-  it("keeps an unknown SQLSTATE and message in UnexpectedSqlError", () => {
-    const unexpected = mapSqlError(fakeSqlError({ code: "08006" }, "connection lost"))
+  it("keeps an unknown SQLSTATE, the driver message and the driver cause", () => {
+    const driverCause = { code: "42P01", message: 'relation "nope" does not exist' }
+    const unexpected = mapSqlError(fakeSqlError(driverCause, "Failed to execute statement"))
 
     expect(unexpected).toBeInstanceOf(UnexpectedSqlError)
-    expect(unexpected).toMatchObject({ sqlState: "08006", message: "connection lost" })
+    expect(unexpected).toMatchObject({
+      sqlState: "42P01",
+      message: 'relation "nope" does not exist',
+    })
+
+    if (unexpected instanceof UnexpectedSqlError) {
+      expect(unexpected.driverCause).toBe(driverCause)
+    }
 
     const unknown = mapSqlError(fakeSqlError(undefined, "no diagnostics"))
 
@@ -116,6 +124,24 @@ describe("sqlStateOf / mapSqlError", () => {
     }
 
     expect(unknown.message).toBe("no diagnostics")
+  })
+
+  it("maps connection failures distinctly and preserves their cause", () => {
+    const cause = { code: "08006", message: "connection lost" }
+    const failure = mapSqlError(fakeSqlError(cause, "Failed to execute statement"))
+
+    expect(failure).toBeInstanceOf(ConnectionFailureError)
+    expect(failure).toMatchObject({ sqlState: "08006", message: "connection lost" })
+
+    if (failure instanceof ConnectionFailureError) {
+      expect(failure.driverCause).toBe(cause)
+    }
+
+    const connectionReason = new ConnectionError({ cause: new Error("refused") })
+    const classified = mapSqlError(new SqlError({ reason: connectionReason }))
+
+    expect(classified).toBeInstanceOf(ConnectionFailureError)
+    expect(classified).toMatchObject({ sqlState: "08006" })
   })
 
   it("falls back to the Effect reason classification when no code is exposed", () => {

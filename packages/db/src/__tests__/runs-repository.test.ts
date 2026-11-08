@@ -8,6 +8,7 @@ import {
   CheckViolationError,
   mapSqlError,
   NotNullViolationError,
+  UnexpectedSqlError,
   UniqueViolationError,
 } from "../rows.ts"
 import { PgliteLive } from "../client.ts"
@@ -86,6 +87,22 @@ const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
   runs.filter((run) => run.prompt.startsWith("order-tie-")).map((run) => run.id)
 
 const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
+
+const ROW_COLUMNS = [
+  "id",
+  "prompt",
+  "status",
+  "created_at",
+  "started_at",
+  "finished_at",
+  "updated_at",
+] as const
+
+const valuesByColumn = (row: Readonly<Record<string, unknown>>, columns: readonly string[]) =>
+  columns.map((column) => row[column])
+
+const millisValue = (value: unknown): number =>
+  value instanceof Date ? value.getTime() : Date.parse(String(value))
 
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
@@ -196,6 +213,50 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       if (failure instanceof UniqueViolationError) {
         assert.strictEqual(failure.sqlState, "23505")
         assert.strictEqual(failure.constraint, "runs_pkey")
+      }
+    }),
+  )
+
+  it.effect("maps real PGlite unknown-SQLSTATE failures with the driver message", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const division = sql`SELECT 1/0`.pipe(Effect.mapError(mapSqlError))
+      const failure = yield* Effect.flip(division)
+
+      assert.isTrue(failure instanceof UnexpectedSqlError)
+
+      if (failure instanceof UnexpectedSqlError) {
+        assert.strictEqual(failure.sqlState, "22012")
+        assert.include(failure.message.toLowerCase(), "division by zero")
+      }
+    }),
+  )
+
+  it.effect("keeps every value aligned with its RUN_FIELDS column on insert", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const repository = yield* RunsRepository
+      const run = newRun("aligned", { now: at("2031-03-01T00:00:00.000Z") })
+
+      yield* repository.insert(run)
+
+      const rows = yield* sql`SELECT * FROM runs WHERE id = ${run.id}`
+      const row = rows[0]
+
+      assert.isDefined(row)
+
+      if (row !== undefined) {
+        // Column/value pairing is checked by NAME, so a reordered RUN_FIELDS
+        // would surface here instead of corrupting a row silently.
+        const values = valuesByColumn(row, ROW_COLUMNS)
+
+        assert.deepStrictEqual(values.slice(0, 3), [run.id, run.prompt, run.status])
+        assert.deepStrictEqual(values.slice(4, 6), [null, null])
+        assert.strictEqual(millisValue(values[3]), DateTime.toEpochMillis(run.createdAt))
+        assert.strictEqual(
+          values[6] === null ? 0 : millisValue(values[6]),
+          DateTime.toEpochMillis(run.updatedAt),
+        )
       }
     }),
   )

@@ -1,15 +1,16 @@
 /* eslint-disable max-classes-per-file -- one persistence module owns the SQL error vocabulary and its tagged classes */
 import { Effect, Predicate, Schema } from "effect"
-import { UniqueViolation } from "effect/sql/SqlError"
 import type { SqlError, SqlErrorReason } from "effect/sql/SqlError"
+import { ConnectionError, UniqueViolation } from "effect/sql/SqlError"
 import type { Row } from "effect/sql/SqlConnection"
 
 /** SQLSTATE codes this layer gives typed errors to (PostgreSQL class 23:
- *  integrity constraint violations). */
-export const UNIQUE_VIOLATION = "23505"
-export const NOT_NULL_VIOLATION = "23502"
-export const CHECK_VIOLATION = "23514"
-export const FOREIGN_KEY_VIOLATION = "23503"
+ *  integrity constraint violations, plus class 08 connection failures). */
+const UNIQUE_VIOLATION = "23505"
+const NOT_NULL_VIOLATION = "23502"
+const CHECK_VIOLATION = "23514"
+const FOREIGN_KEY_VIOLATION = "23503"
+const CONNECTION_EXCEPTION_PREFIX = "08"
 
 /** The fact set of one SQL failure, read from the driver's diagnostic cause. */
 export interface SqlFailure {
@@ -17,7 +18,10 @@ export interface SqlFailure {
   readonly constraint: string | undefined
   readonly column: string | undefined
   readonly table: string | undefined
+  /** The driver's own diagnostic text when it has one, else the wrapper text. */
   readonly message: string
+  /** The raw driver cause, preserved for retries/observability. */
+  readonly driverCause: unknown
 }
 
 const stringField = (source: Record<string, unknown>, key: string): string | undefined => {
@@ -26,37 +30,48 @@ const stringField = (source: Record<string, unknown>, key: string): string | und
   return typeof value === "string" ? value : undefined
 }
 
-/** Effect SQL classifies unique violations into a typed reason; that is the
- *  ONLY unambiguous fallback when the driver exposes no SQLSTATE. A code-less
- *  `ConstraintError` cannot tell NOT NULL/FK/CHECK apart, so it stays
- *  `UnexpectedSqlError` rather than being mis-typed as a CHECK violation. */
+/** Effect SQL classifies unique violations and connection failures into typed
+ *  reasons; those are the fallbacks when the driver exposes no SQLSTATE. */
 const reasonConstraintOf = (reason: SqlErrorReason): string | undefined =>
   reason instanceof UniqueViolation ? reason.constraint : undefined
 
-const reasonStateOf = (reason: SqlErrorReason): string | undefined =>
-  reason instanceof UniqueViolation ? UNIQUE_VIOLATION : undefined
+const reasonStateOf = (reason: SqlErrorReason): string | undefined => {
+  if (reason instanceof UniqueViolation) {
+    return UNIQUE_VIOLATION
+  }
 
-/** Read the SQLSTATE + constraint diagnostics out of an `SqlError`. */
+  if (reason instanceof ConnectionError) {
+    return "08006"
+  }
+
+  return undefined
+}
+
+/** Read the SQLSTATE + diagnostics out of an `SqlError`. The driver cause is the
+ *  primary source; Effect's reason classification only fills gaps (a synthesized
+ *  `23505` for `UniqueViolation`, `08006` for `ConnectionError`). A code-less
+ *  `ConstraintError` cannot distinguish NOT NULL/FK/CHECK and stays untyped. */
 export const sqlFailureOf = (error: SqlError): SqlFailure => {
   const cause = error.reason.cause
   const source = Predicate.isObject(cause) ? cause : {}
   const reasonState = reasonStateOf(error.reason)
+  const causeMessage = stringField(source, "message")
 
   return {
     sqlState: stringField(source, "code") ?? reasonState,
     constraint: stringField(source, "constraint") ?? reasonConstraintOf(error.reason),
     column: stringField(source, "column"),
     table: stringField(source, "table"),
-    message: error.message,
+    message: causeMessage ?? error.message,
+    driverCause: cause,
   }
 }
 
-/** The SQLSTATE of a failure, or `undefined` when the driver exposed none. */
+/** The SQLSTATE of a failure: driver code, else the synthesized reason code
+ *  (`UniqueViolation` → `23505`, `ConnectionError` → `08006`), else undefined. */
 export const sqlStateOf = (error: SqlError): string | undefined => sqlFailureOf(error).sqlState
 
-/** The first row is missing: a lookup that requires a row never gets a silent
- *  `undefined`. A multi-row result yields its first row (callers that need
- *  exactly one check the count themselves). */
+/** A row was required but the result had none. */
 export class RowNotFoundError extends Schema.TaggedError<
   RowNotFoundError,
   { readonly brand: unique symbol }
@@ -64,7 +79,9 @@ export class RowNotFoundError extends Schema.TaggedError<
   table: Schema.String,
 }) {}
 
-/** The first row as a typed error: a missing row is never a silent `undefined`. */
+/** The first row as a typed error: a missing row is never a silent `undefined`.
+ *  A multi-row result yields its first row (callers that need exactly one check
+ *  the count themselves). Module-internal utility for the next repositories. */
 export const requireRow = (
   rows: readonly Row[],
   table: string,
@@ -87,10 +104,6 @@ export const columnList = (
   Object.keys(fields)
     .map((column) => (render === undefined ? quoteIdentifier(column) : render(column)))
     .join(", ")
-
-/** The INSERT column list of a row schema: same source and order as SELECT. */
-export const insertColumns = (fields: Readonly<Record<string, unknown>>): string =>
-  columnList(fields)
 
 const detailsOf = (
   failure: SqlFailure,
@@ -141,13 +154,27 @@ export class ForeignKeyViolationError extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("ForeignKeyViolationError", CONSTRAINED_FIELDS) {}
 
-/** Anything without a dedicated class: the SQLSTATE and message are preserved. */
+/** Retryable infrastructure failure (SQLSTATE class 08 / connection reason):
+ *  distinguishable from a constraint violation so a caller can retry instead of
+ *  returning 500 unconditionally. */
+export class ConnectionFailureError extends Schema.TaggedError<
+  ConnectionFailureError,
+  { readonly brand: unique symbol }
+>()("ConnectionFailureError", {
+  sqlState: Schema.optional(Schema.String),
+  message: Schema.String,
+  driverCause: Schema.optional(Schema.Unknown),
+}) {}
+
+/** Anything without a dedicated class: SQLSTATE, driver message and raw cause
+ *  are preserved for diagnostics. */
 export class UnexpectedSqlError extends Schema.TaggedError<
   UnexpectedSqlError,
   { readonly brand: unique symbol }
 >()("UnexpectedSqlError", {
   sqlState: Schema.optional(Schema.String),
   message: Schema.String,
+  driverCause: Schema.optional(Schema.Unknown),
 }) {}
 
 /** The closed error union a repository effect exposes to its callers. */
@@ -156,16 +183,28 @@ export type MappedSqlError =
   | NotNullViolationError
   | CheckViolationError
   | ForeignKeyViolationError
+  | ConnectionFailureError
   | UnexpectedSqlError
 
-/** Map a driver failure to the typed DB error union; unknown SQLSTATEs keep
- *  their code and message in `UnexpectedSqlError`. */
+/** Map a driver failure to the typed DB error union. Driver SQLSTATE wins;
+ *  unknown/infra states keep their code, driver message and raw cause. */
 export const mapSqlError = (error: SqlError): MappedSqlError => {
   const failure = sqlFailureOf(error)
   const state = failure.sqlState
 
   if (state === undefined) {
-    return new UnexpectedSqlError({ message: failure.message })
+    return new UnexpectedSqlError({
+      message: failure.message,
+      driverCause: failure.driverCause,
+    })
+  }
+
+  if (state.startsWith(CONNECTION_EXCEPTION_PREFIX)) {
+    return new ConnectionFailureError({
+      sqlState: state,
+      message: failure.message,
+      driverCause: failure.driverCause,
+    })
   }
 
   switch (state) {
@@ -178,6 +217,10 @@ export const mapSqlError = (error: SqlError): MappedSqlError => {
     case FOREIGN_KEY_VIOLATION:
       return new ForeignKeyViolationError(detailsOf(failure, FOREIGN_KEY_VIOLATION))
     default:
-      return new UnexpectedSqlError({ message: failure.message, sqlState: state })
+      return new UnexpectedSqlError({
+        sqlState: state,
+        message: failure.message,
+        driverCause: failure.driverCause,
+      })
   }
 }
