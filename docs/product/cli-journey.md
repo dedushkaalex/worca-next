@@ -93,7 +93,7 @@ change later. `worca run` with `--json` keeps the same exit codes.
 
 ```
 worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
-          [--json] [--yes]
+          [--json] [--yes|--non-interactive]
 ```
 
 | flag | meaning | M1 |
@@ -124,6 +124,10 @@ worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
    (`Waiting → Working → Done`); `--json` prints only the final document.
    Ctrl-C performs the cancel handshake (§3.4).
 5. Settle and exit per §3.3.
+
+Polling cadence is deliberately per surface: the CLI prints status transitions and uses
+**1 s**; the web list/detail uses 3 s (`runs-experience.md` D3). They are not required to
+share one constant — the surfaces have different feedback needs.
 
 Network failure during creation is ambiguous (the request may have been applied):
 the CLI prints `worca: request outcome unknown for run creation; check: worca runs list`
@@ -307,7 +311,8 @@ start. It validates with the same pure domain validator the server will use
 ### 6.1 Usage
 
 ```
-worca graph validate <workflow.json|-> [--agents <dir>] [--scripts <dir>] [--json]
+worca graph validate <workflow.json|-> [--agents <dir>] [--scripts <dir>]
+                      [--allow-unplaceable] [--json]
 ```
 
 | flag | meaning |

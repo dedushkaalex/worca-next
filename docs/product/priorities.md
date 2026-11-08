@@ -50,10 +50,15 @@ is encoded: `runs-experience.md` §8 and `cli-journey.md` §8.
 
 ## 2. Ordered backlog (waves)
 
-Ordering rule: a wave starts when its hard dependencies are merged; items inside a wave
-are independent and can run in parallel. "Why now" is the product reason, not a restated
-dependency. **Waves 0–3 deliver M1; Waves 4–5 are the ordered follow-ups** that keep the
-same value-first logic after the milestone (they are not part of its exit criteria).
+Ordering rule: a wave starts when its hard dependencies are merged. Items inside a wave
+are independent **except where a ticket's Deps name another item of the same wave** — those
+are same-wave chains, listed in dependency order (`T6.2a → T6.2b → T6.3a`,
+`T4.2 → T4.3`), so start the chain at its head and let the next item begin when the
+predecessor merges rather than waiting for the whole wave. "Why now" is the product reason,
+not a restated dependency. Dependencies already merged on `main` (T1.8, T1.9, T2.1, T2.5)
+are not repeated as wave rows. **Waves 0–3 deliver M1; Waves 4–5 are the ordered
+follow-ups** that keep the same value-first logic after the milestone (they are not part of
+its exit criteria).
 
 ### Wave 0 — already in flight (do not re-plan, keep unblocked)
 
