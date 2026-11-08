@@ -1,5 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { PgliteLive } from "../client.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
@@ -34,6 +34,9 @@ layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
       if (insertFailure instanceof InvalidWorkflowInputError) {
         assert.strictEqual(insertFailure.kind, "times")
       }
+
+      // The rejection happens before the write: nothing persisted.
+      assert.isTrue(Option.isNone(yield* workflows.findById(backwards.id)))
 
       // Update path: the stored created_at is the baseline (draft.createdAt is
       // ignored by SQL UPDATE), so an updated_at before it is rejected too.
