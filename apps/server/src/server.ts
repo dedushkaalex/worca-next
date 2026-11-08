@@ -26,10 +26,10 @@ export const apiPipeline = <A, E, R>(routes: Layer.Layer<A, E, R>) =>
 
 export const ApiFoundationLayer = apiPipeline(ApiRoutes)
 
-/** Execution composition: one writer + one in-process backend over the shared
- *  repositories, with the mock engine as the M1 adapter. */
-/** The execution layer factory: the writer+backend graph over one event store
- *  and engine. Production uses the SQL store + mock engine; tests swap either. */
+/** The execution layer factory: one writer + one in-process backend over one
+ *  event store and engine. Production uses the SQL store + mock engine; tests
+ *  swap either. */
+
 export const executionLive = <RE, RE2>(options: {
   readonly events: Layer.Layer<RunEventsRepository, never, RE>
   readonly engine: Layer.Layer<EngineAdapter, never, RE2>

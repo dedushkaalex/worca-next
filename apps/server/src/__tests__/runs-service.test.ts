@@ -52,6 +52,21 @@ layer(TestLayer)("runs repository/service", (test) => {
     }),
   )
 
+  test.effect("cancels a never-started run without finishedAt", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const run = newRun("waiting", { now: yield* DateTime.now })
+
+      yield* repository.insert(run)
+
+      const cancelled = yield* cancelRun(run.id)
+
+      assert.strictEqual(cancelled.status, "cancelled")
+      assert.isUndefined(cancelled.startedAt)
+      assert.isUndefined(cancelled.finishedAt)
+    }),
+  )
+
   test.effect("sets finishedAt when cancelling a started run", () =>
     Effect.gen(function* () {
       const repository = yield* RunsRepository

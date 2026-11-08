@@ -1,6 +1,6 @@
 import type { EngineEvent, RunEvent, RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import type { Run } from "@worca-next/domain"
+import { LIVE_STATUSES, type Run } from "@worca-next/domain"
 import { EngineAdapter, engineSelectionFor, runEventOf } from "@worca-next/engines"
 import { Effect, Layer, Option, Ref, Stream } from "effect"
 import {
@@ -10,8 +10,6 @@ import {
   type ExecutionSignal,
 } from "./execution-backend.ts"
 import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
-
-const TERMINAL: ReadonlySet<Run["status"]> = new Set(["done", "failed", "cancelled"])
 
 const failure = (runId: RunId, reason: ExecutionErrorReason, message?: string): ExecutionError =>
   new ExecutionError({ runId, reason, ...(message === undefined ? {} : { message }) })
@@ -25,7 +23,10 @@ const ignoreDomain = (
     Effect.catchTags({
       RunNotFound: () => Effect.void,
       RunStaleWrite: () => Effect.void,
-      RunTransitionError: () => Effect.void,
+      RunTransitionError: (error) =>
+        Effect.logWarning("execution.transition-refused").pipe(
+          Effect.annotateLogs({ status: error.status, event: error.event, reason: error.reason }),
+        ),
     }),
   )
 
@@ -110,7 +111,12 @@ export const InProcessExecutionBackendLive = Layer.effect(
           return yield* failure(runId, "run-not-found")
         }
 
-        if (TERMINAL.has(found.value.status)) {
+        // Only runs still in a live state may (re)start; terminal, paused,
+        // interrupted and needs-you runs are an idempotent no-op (the port
+        // contract), not a phantom engine session.
+        const startable = found.value.status === "waiting" || LIVE_STATUSES.has(found.value.status)
+
+        if (!startable) {
           return Option.none()
         }
 

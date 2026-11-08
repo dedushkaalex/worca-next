@@ -5,12 +5,13 @@ import { Context, Schema, type Effect } from "effect"
 export const EXECUTION_SIGNALS = Object.freeze(["cancel"] as const)
 export type ExecutionSignal = (typeof EXECUTION_SIGNALS)[number]
 
+/** The closed failure vocabulary of the port. Session/engine failures are not
+ *  port failures: they settle the run through the status writer and are
+ *  observed via `runs.status` (polling/WS), not as a `start` error. */
 export const EXECUTION_ERROR_REASONS = Object.freeze([
   "unsupported-engine",
   "run-not-found",
-  "engine-failed",
   "signal-unsupported",
-  "stale-run",
 ] as const)
 export type ExecutionErrorReason = (typeof EXECUTION_ERROR_REASONS)[number]
 
