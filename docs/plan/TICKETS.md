@@ -312,10 +312,15 @@ codes 0/1/2/3/130/143 зафиксирована и проверена; реал
 `Command.runWith` с mocked `HttpClient` (без сети): версия/help, JSON-формы,
 default/flag/env URL и precedence, unreachable/usage/non-2xx/contract, таблица
 кодов. Док — `docs/cli/GETTING_STARTED.md`.
+PR #28 (squash `df76c73`, финальный head `00f319d`; merge-гейт — ветка включала
+main `97321b0`; конфликт скриптов `package.json` с T6.2 разрешён объединением).
+CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`; 1 LOW IMPROVEMENT +
+2 LOW NIT + 2 INFO NIT — кандидаты follow-up polish, не блокируют).
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T4.1 | CLI skeleton: `effect/cli`, version/help/health/identity, `--json`, коды выхода 0/1/2 (+143; 3 зарезервирован за T4.3); док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done** |
+| T4.1 | CLI skeleton: `effect/cli`, version/help/health/identity, `--json`, коды выхода 0/1/2 (+143; 3 зарезервирован за T4.3); док — `docs/cli/GETTING_STARTED.md` | T1.8 | S · **done (PR #28)** |
 | T4.2 | `worca runs|logs|stop|pause|resume` + `--json` | T4.1, T3.2 | M |
 | T4.3 | `worca run` (mock) + `--workflow/--engine/--guardrails` | T4.2 | M |
 | T4.4 | `worca schedule` + `--at/--every/--after` | T4.3 | M |
