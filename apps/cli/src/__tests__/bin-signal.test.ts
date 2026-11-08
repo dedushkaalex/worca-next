@@ -40,7 +40,9 @@ const openSilentServer: Effect.Effect<SilentServer> = Effect.callback((resume) =
   })
 })
 
-/** Resolve with the child exit after sending SIGTERM once it is listening. */
+/** Resolve with the child exit after sending SIGTERM on a fixed delay: the
+ *  child spawns quickly and the assertion only needs the signal to arrive after
+ *  the wrapper has installed its forwarding listeners. */
 const terminateChild = (child: ChildProcess, delayMs: number): Effect.Effect<ExitResult> =>
   Effect.callback((resume) => {
     const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {

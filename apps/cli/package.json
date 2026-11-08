@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "node --experimental-strip-types src/main.ts",
     "start": "node --experimental-strip-types src/main.ts",
-    "build": "effect-tsgo tsc -p ../../tsconfig.json"
+    "build": "effect-tsgo tsc -p ../../tsconfig.json",
+    "test": "pnpm -w test:cli"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
