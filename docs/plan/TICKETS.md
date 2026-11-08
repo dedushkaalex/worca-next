@@ -411,7 +411,7 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
-**T5.1b-1 — in review (PR #35):** execution seam: `ExecutionBackend` port
+**T5.1b-1 — done (PR #35, squash `a3905a6`, final head `b789644`):** execution seam: `ExecutionBackend` port
 (`start`/`signal`/`cancel`, idempotent, backend-neutral), in-process backend that
 claims `waiting→starting` through the single `RunStatusWriter` and folds the mock
 engine stream into `run_events`; single-writer CAS + projection events
@@ -423,6 +423,17 @@ create accepts `mock:true` and executes it, non-mock creates get typed 422
 writer+`backend.cancel`; docs `docs/domain/execution-seam.md` + ADR 0002
 Enforcement; outbox/dispatcher/recovery stay T5.1b-2 (documented non-durable
 window).
+Merge-гейт — ветка включала main `da0911c`; CI на финальном head: checks 1m49s,
+web-e2e 55s; Sych `deepseek_flash` — `NEEDS_EVIDENCE` / `PARTIAL` /
+`LIMIT_REACHED`, **Findings: 1 LOW NIT** (`workflowsMemoryRuntime` дважды в
+`TestLayer` pipe — follow-up polish; MEDIUM/RULE_VIOLATION/DEFECT нет). MEDIUM
+TEST-INTEGRITY на предыдущем head закрыт видимыми CAS/error-mapping assertions
+(`api.test.ts` 14, `runs.test.ts` 9, `runs-service.test.ts` 5; moved-suite run
+42 tests) + before/after таблица в PR body; lockfile hunk reverted; doc comment
+fixed; idempotency asserts exactly one `started` event + gap-free sequences.
+Тесты: root **517 / 62** (+26 CLI, +73 web). Deferred → T5.1b-2: 2 LOW test/doc
+NITs + `listStaleActive` ANY(array) candidate; migration-map-order candidate —
+informational (migrator sorts by id).
 
 **T5.1 — done:** PR #31; `EngineAdapter`-порт, детерминированный `MockEngineLive`
 (Clock-driven, без spawn/сети) и маппер `EngineEvent → Run` через
@@ -442,7 +453,7 @@ web **32**.
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
-| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **in review (PR #35)** |
+| T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
