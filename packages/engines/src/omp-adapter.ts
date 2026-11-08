@@ -119,18 +119,25 @@ const settle = (input: {
   readonly session: OmpSession
   readonly state: () => OmpTranslationState
   readonly aborted: () => boolean
+  readonly cleanup: () => void
 }): Effect.Effect<Option.Option<EngineEvent>, EngineError> =>
   Effect.gen(function* () {
     yield* terminate(input.session)
 
+    // Read the abort flag BEFORE dropping the per-run entry: `abort` keeps it
+    // until this settle path observes it, so a cancel is never misreported as
+    // a non-zero-exit failure.
+    const wasAborted = input.aborted()
     const exit = yield* input.session.exitCode.pipe(Effect.orElseSucceed(() => 1))
     const current = input.state()
+
+    input.cleanup()
 
     if (current.done) {
       return Option.none()
     }
 
-    if (input.aborted()) {
+    if (wasAborted) {
       return Option.some({ _tag: "done", outcome: "cancelled" })
     }
 
@@ -172,26 +179,32 @@ export const ompEngineFromSpawner = Layer.effect(
         let state = initialState
         let emittedRef: string | undefined
 
-        return Stream.concat(
-          sessionEvents({
+        const events = sessionEvents({
+          session,
+          state: () => state,
+          setState: (next) => {
+            state = next
+          },
+          emittedRef: () => emittedRef,
+          setRef: (value) => {
+            emittedRef = value
+          },
+        })
+
+        const settled = Stream.fromEffect(
+          settle({
+            runId: request.runId,
             session,
             state: () => state,
-            setState: (next) => {
-              state = next
-            },
-            emittedRef: () => emittedRef,
-            setRef: (value) => {
-              emittedRef = value
+            aborted: () => live.get(request.runId)?.aborted ?? false,
+            cleanup: () => {
+              live.delete(request.runId)
             },
           }),
-          Stream.fromEffect(
-            settle({
-              runId: request.runId,
-              session,
-              state: () => state,
-              aborted: () => live.get(request.runId)?.aborted ?? false,
-            }),
-          ).pipe(Stream.flatMap((event) => Stream.fromIterable(Option.toArray(event)))),
+        ).pipe(Stream.flatMap((event) => Stream.fromIterable(Option.toArray(event))))
+
+        return Stream.concat(events, settled).pipe(
+          Stream.ensuring(Effect.sync(() => live.delete(request.runId))),
         )
       })
 
@@ -209,7 +222,9 @@ export const ompEngineFromSpawner = Layer.effect(
         entry.aborted = true
         yield* entry.session.write(abortCommand()).pipe(Effect.ignore)
         yield* terminate(entry.session)
-        live.delete(runId)
+        // Keep the entry (and its aborted flag) until the settle path reads it;
+        // settle removes it. Removing it here made the cancelled session look
+        // like an unexpected non-zero exit.
       })
 
     return EngineAdapter.of({

@@ -1,6 +1,17 @@
-import { EngineError, RunIdSchema } from "@worca-next/contracts"
+import { EngineError, RunIdSchema, type EngineEvent } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
-import { Deferred, Duration, Effect, Exit, Layer, Queue, Schema, Stream, type Cause } from "effect"
+import {
+  Deferred,
+  Duration,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Queue,
+  Schema,
+  Stream,
+  type Cause,
+} from "effect"
 import { isFailure } from "effect/Result"
 import { readFileSync } from "node:fs"
 import { EngineAdapter } from "../engine-adapter.ts"
@@ -123,6 +134,12 @@ const tagOf = (event: { readonly _tag?: string }): string => event["_tag"] ?? ""
 const tagsOf = (events: readonly { readonly _tag?: string }[]): string[] =>
   events.map((event) => tagOf(event))
 
+const terminalOf = (events: readonly EngineEvent[]): readonly EngineEvent[] =>
+  events.filter((event) => "outcome" in event)
+
+const outcomeOf = (event: EngineEvent | undefined): string | undefined =>
+  event !== undefined && "outcome" in event ? event.outcome : undefined
+
 const artifactPathOf = (
   events: readonly { readonly _tag?: string; readonly path?: string }[],
 ): string | undefined => events.find((event) => event["_tag"] === "artifact")?.path
@@ -178,6 +195,24 @@ layer(FAILURE)("OmpEngine failure", (it) => {
   )
 })
 
+layer(ABORTABLE, { buildPerTest: true })("OmpEngine abort lifecycle", (it) => {
+  it.effect("abort keeps the per-run flag until settle: exactly one done/cancelled", () =>
+    Effect.gen(function* () {
+      const adapter = yield* EngineAdapter
+      const fiber = yield* Effect.forkChild(Stream.runCollect(adapter.start(REQUEST)))
+
+      yield* Effect.yieldNow
+      yield* adapter.abort(REQUEST.runId)
+
+      const events = yield* Fiber.join(fiber)
+      const done = terminalOf(events)
+
+      assert.strictEqual(done.length, 1)
+      assert.strictEqual(outcomeOf(done[0]), "cancelled")
+    }),
+  )
+})
+
 layer(COST)("OmpEngine cost limit", (it) => {
   it.effect("a cost-cap prompt_result ends with a typed cost-limit error", () =>
     Effect.gen(function* () {
@@ -186,9 +221,17 @@ layer(COST)("OmpEngine cost limit", (it) => {
 
       assert.isTrue(isFailure(result))
 
-      if (isFailure(result) && result.failure instanceof EngineError) {
-        assert.strictEqual(result.failure.reason, "non-zero-exit")
-        assert.include(result.failure.message ?? "", "cost limit")
+      if (!isFailure(result)) {
+        return
+      }
+
+      const failure: unknown = result.failure
+
+      assert.isTrue(failure instanceof EngineError)
+
+      if (failure instanceof EngineError) {
+        assert.strictEqual(failure.reason, "non-zero-exit")
+        assert.include(failure.message ?? "", "cost limit")
       }
     }),
   )
