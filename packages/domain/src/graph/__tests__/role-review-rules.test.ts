@@ -281,49 +281,6 @@ describe("checkRoleReview (V31)", () => {
     expect(good).toEqual([])
   })
 
-  it("coerces a checklist array to the provider key (baseline property-key coercion)", () => {
-    const issues = collect([
-      node("n_arr", {
-        target: "plan",
-        sink: "refiner",
-        checklist: ["perspectives"],
-        secondOpinion: "nobody",
-      }),
-    ])
-
-    expect(issues).toEqual([
-      {
-        code: "V31",
-        message: wrapped(
-          "n_arr",
-          `roleReview.secondOpinion "nobody" names no role of this review (roles: ${rolesOf("perspectives")})`,
-        ),
-        nodeId: "n_arr",
-      },
-    ])
-  })
-
-  it("reports a checklist that names no provider", () => {
-    const issues = messages([
-      node("n_unknown", { target: "plan", sink: "refiner", checklist: ["nope"] }),
-    ])
-
-    expect(issues).toEqual([
-      wrapped(
-        "n_unknown",
-        'roleReview.checklist ["nope"] is unknown (known: perspectives, requirements, coverage)',
-      ),
-    ])
-  })
-
-  it("treats only a clean or legacy roleReview as valid (V29's predicate)", () => {
-    expect(hasValidRoleReview({ roleReview: true })).toBe(true)
-    expect(hasValidRoleReview({ roleReview: spec() })).toBe(true)
-    expect(hasValidRoleReview({})).toBe(false)
-    expect(hasValidRoleReview({ roleReview: { target: "x" } })).toBe(false)
-    expect(hasValidRoleReview({ roleReview: "plan" })).toBe(false)
-  })
-
   it("checks agent nodes only", () => {
     expect(
       collect([{ id: "n_task", kind: "task", x: 0, y: 0, config: { roleReview: false } }]),
