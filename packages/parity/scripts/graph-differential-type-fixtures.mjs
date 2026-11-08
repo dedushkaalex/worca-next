@@ -2,7 +2,9 @@
 // V3, and the or-output rows need a real `or` card the base corpus does not
 // carry. They live here (importing the shared builders) so the base fixture home
 // stays inside its 300-line scripts cap — the same split convention as the
-// session and role-review corpora.
+// session and role-review corpora. These rows carry the optional T1.13
+// `expected` block (exact V3/V8 issues, including the honest-mismatch message
+// payload); see PARITY_HARNESS.md §7.
 import {
   BASE_PORTS,
   agent,
@@ -70,20 +72,43 @@ const jsonOr = g(
 const emptyKey = { ...valid, nodes: [task, { ...agent, key: "" }, end] }
 
 const typeFixtures = [
-  fx("V3 empty key", emptyKey, BASE_PORTS),
-  fx("clean V8 or any out into md", plainOr, { ...BASE_PORTS, n_or: OR }),
-  fx("V8 or resolved json into md", jsonOr, {
-    ...BASE_PORTS,
-    n_js1: ports([], [out("out", "json")]),
-    n_js2: ports([], [out("out", "json")]),
-    n_or: OR,
-    n_sink: ports([md("in1")], []),
+  fx("V3 empty key", emptyKey, BASE_PORTS, {
+    errors: [{ code: "V3", message: "agent node 'n_agent' must declare a key", nodeId: "n_agent" }],
+    warnings: [],
   }),
-  fx("clean V8 chained or any out into md", chainedOr, {
-    ...BASE_PORTS,
-    n_or1: OR,
-    n_or2: OR,
-  }),
+  fx(
+    "clean V8 or any out into md",
+    plainOr,
+    { ...BASE_PORTS, n_or: OR },
+    { errors: [], warnings: [] },
+  ),
+  fx(
+    "V8 or resolved json into md",
+    jsonOr,
+    {
+      ...BASE_PORTS,
+      n_js1: ports([], [out("out", "json")]),
+      n_js2: ports([], [out("out", "json")]),
+      n_or: OR,
+      n_sink: ports([md("in1")], []),
+    },
+    {
+      errors: [
+        {
+          code: "V8",
+          message: "wire 'w5' type mismatch: json -> md (n_or.out -> n_sink.in1)",
+          wireId: "w5",
+        },
+      ],
+      warnings: [],
+    },
+  ),
+  fx(
+    "clean V8 chained or any out into md",
+    chainedOr,
+    { ...BASE_PORTS, n_or1: OR, n_or2: OR },
+    { errors: [], warnings: [] },
+  ),
 ]
 
 export { typeFixtures }

@@ -3,8 +3,14 @@
 // Base fixtures live in graph-differential-fixtures.mjs, session fixtures
 // (V25–V30) in graph-differential-session-fixtures.mjs, the V31 provider rows
 // in graph-differential-role-review-fixtures.mjs, the V3/V8 type parity rows in
-// graph-differential-type-fixtures.mjs and the V4 script rows in
-// graph-differential-script-fixtures.mjs.
+// graph-differential-type-fixtures.mjs, the V4 script rows in
+// graph-differential-script-fixtures.mjs and the V22 script-config rows in
+// graph-differential-v22-fixtures.mjs.
+//
+// A row is [name, template, portOverrides?, expected?]. Without `expected` the
+// runner keeps the legacy deduplicated code-set comparison; with it, the row
+// freezes exact issues per sink (code+message+payloads) — see
+// graph-differential-compare.mjs and PARITY_HARNESS.md §7.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
@@ -14,10 +20,12 @@ import {
   IMPLEMENTED,
   fixtures as baseFixtures,
 } from "./graph-differential-fixtures.mjs"
+import { compareRow, runSelfTest } from "./graph-differential-compare.mjs"
 import { roleReviewProviderFixtures } from "./graph-differential-role-review-fixtures.mjs"
 import { scriptFixtures } from "./graph-differential-script-fixtures.mjs"
 import { sessionFixtures } from "./graph-differential-session-fixtures.mjs"
 import { typeFixtures } from "./graph-differential-type-fixtures.mjs"
+import { v22Fixtures } from "./graph-differential-v22-fixtures.mjs"
 
 const fixtures = [
   ...baseFixtures,
@@ -25,7 +33,23 @@ const fixtures = [
   ...roleReviewProviderFixtures,
   ...typeFixtures,
   ...scriptFixtures,
+  ...v22Fixtures,
 ]
+
+/** @type {string[]} */
+const argv = process.argv
+const selfTestMode = argv.includes("--self-test")
+
+if (selfTestMode) {
+  const selfTest = runSelfTest()
+
+  for (const failure of selfTest.failures) {
+    console.log(`FAIL comparator self-test: ${failure.name}`)
+  }
+
+  console.log(`graph comparator self-test: ${selfTest.passed}/${selfTest.total} cases pass`)
+  process.exit(selfTest.failures.length === 0 ? 0 : 1)
+}
 
 const here = import.meta.dirname
 const repoRoot = resolve(here, "../../..")
@@ -45,14 +69,14 @@ const baselinePortsFor = (overrides) =>
 const codeSet = (issues) =>
   [...new Set(issues.map((i) => i.code))].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0))
 const onlyImplemented = (codes) => codes.filter((code) => IMPLEMENTED.has(code))
-const sameCodes = (left, right) => JSON.stringify(left) === JSON.stringify(right)
 
 /** V14–V24/V31 mix errors and warnings, so the two sinks are compared
  *  separately — a code landing in the wrong sink is a divergence, not noise. */
 const rows = []
 let failed = 0
+let messageRows = 0
 
-for (const [name, template, portOverrides = {}] of fixtures) {
+for (const [name, template, portOverrides = {}, expected] of fixtures) {
   const specs = { ...BASE_PORTS, ...portOverrides }
   const baselinePorts = baselinePortsFor(portOverrides)
   const baselineResult = baseline.validateGraph(
@@ -60,21 +84,32 @@ for (const [name, template, portOverrides = {}] of fixtures) {
     (n) => baselinePorts[n.id],
   )
   const oursResult = ours.validateGraph(structuredClone(template), (id) => specs[id])
-  const expectedErrors = onlyImplemented(codeSet(baselineResult.errors))
-  const expectedWarnings = onlyImplemented(codeSet(baselineResult.warnings))
-  const oursErrors = codeSet(oursResult.errors)
-  const oursWarnings = codeSet(oursResult.warnings)
-  const ok = sameCodes(expectedErrors, oursErrors) && sameCodes(expectedWarnings, oursWarnings)
-  failed += ok ? 0 : 1
+  const result = compareRow({
+    expected,
+    baseline: { errors: baselineResult.errors, warnings: baselineResult.warnings },
+    ours: { errors: oursResult.errors, warnings: oursResult.warnings },
+    implemented: IMPLEMENTED,
+  })
+
+  if (result.mode === "messages") {
+    messageRows += 1
+  }
+
+  if (!result.ok) {
+    failed += 1
+  }
+
   rows.push({
     fixture: name,
+    mode: result.mode,
     baseline: codeSet(baselineResult.errors),
-    expectedImplemented: expectedErrors,
-    ours: oursErrors,
+    expectedImplemented: onlyImplemented(codeSet(baselineResult.errors)),
+    ours: codeSet(oursResult.errors),
     baselineWarnings: codeSet(baselineResult.warnings),
-    expectedWarnings,
-    oursWarnings,
-    ok,
+    expectedWarnings: onlyImplemented(codeSet(baselineResult.warnings)),
+    oursWarnings: codeSet(oursResult.warnings),
+    failures: result.failures,
+    ok: result.ok,
   })
 }
 
@@ -89,7 +124,12 @@ const report = {
     validator: "packages/domain/src/graph/validation.ts",
     implemented: [...IMPLEMENTED],
   },
-  summary: { fixtures: fixtures.length, failed, passed: fixtures.length - failed },
+  summary: {
+    fixtures: fixtures.length,
+    messageRows,
+    failed,
+    passed: fixtures.length - failed,
+  },
   rows,
 }
 
@@ -98,12 +138,19 @@ mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`)
 
 console.log(
-  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on the implemented code set`,
+  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match ` +
+    `(${messageRows} rows message-checked, ${fixtures.length - messageRows} rows code-set)`,
 )
 for (const row of rows.filter((r) => !r.ok)) {
-  console.log(
-    `FAIL ${row.fixture}: errors baseline=${JSON.stringify(row.expectedImplemented)} ours=${JSON.stringify(row.ours)}; warnings baseline=${JSON.stringify(row.expectedWarnings)} ours=${JSON.stringify(row.oursWarnings)} (baseline all errors=${JSON.stringify(row.baseline)} warnings=${JSON.stringify(row.baselineWarnings)})`,
-  )
+  if (row.mode === "messages") {
+    console.log(`FAIL ${row.fixture}: ${row.failures.join("; ")}`)
+  } else {
+    console.log(
+      `FAIL ${row.fixture}: errors baseline=${JSON.stringify(row.expectedImplemented)} ours=${JSON.stringify(row.ours)}; ` +
+        `warnings baseline=${JSON.stringify(row.expectedWarnings)} ours=${JSON.stringify(row.oursWarnings)} ` +
+        `(baseline all errors=${JSON.stringify(row.baseline)} warnings=${JSON.stringify(row.baselineWarnings)})`,
+    )
+  }
 }
 console.log(`report: ${outPath}`)
 process.exit(failed === 0 ? 0 : 1)
