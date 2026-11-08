@@ -27,10 +27,8 @@ const FAILING_LAYER = mockEngineLive({
 })
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
-const recordCount =
-  (seen: Ref.Ref<number>) =>
-  (events: readonly EngineEvent[]): Effect.Effect<void> =>
-    Ref.set(seen, events.length)
+const countEmission = (seen: Ref.Ref<number>) => (): Effect.Effect<void> =>
+  Ref.update(seen, (count) => count + 1)
 
 engineAdapterContract({
   name: "mock",
@@ -126,10 +124,8 @@ layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine clock", (it) => {
     Effect.gen(function* () {
       const adapter = yield* EngineAdapter
       const seen = yield* Ref.make(0)
-      const fiber = yield* Stream.runCollect(adapter.start(REQUEST)).pipe(
-        Effect.tap(recordCount(seen)),
-        Effect.forkChild,
-      )
+      const counted = Stream.tap(adapter.start(REQUEST), countEmission(seen))
+      const fiber = yield* Effect.forkChild(Stream.runCollect(counted))
 
       // Give the forked consumer every scheduler turn it could need; a script
       // without waits would have completed all of them by now.
@@ -174,8 +170,11 @@ layer(CLOCK_LAYER, { buildPerTest: true })("MockEngine sessions", (it) => {
       const second = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
 
       yield* adapter.abort(REQUEST.runId)
-      yield* Fiber.join(running)
+      const aborted = yield* Fiber.join(running)
 
+      // The session was still waiting on its first step, so abort settles it
+      // with the cancelled done event and no earlier status.
+      assert.deepStrictEqual(aborted, [{ _tag: "done", outcome: "cancelled" }])
       assert.isTrue(isFailure(second) && second.failure instanceof EngineError)
       assert.isTrue(isFailure(second) && second.failure.reason === "protocol")
     }),

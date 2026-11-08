@@ -151,6 +151,15 @@ const removeRun = (
   return next
 }
 
+const admitRun = (
+  runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>,
+  runId: RunId,
+  run: MockRun,
+): Effect.Effect<boolean> =>
+  Ref.modify(runs, (current): readonly [boolean, ReadonlyMap<RunId, MockRun>] =>
+    current.has(runId) ? [false, current] : [true, new Map(current).set(runId, run)],
+  )
+
 const sessionInUse = (runId: RunId): EngineError =>
   new EngineError({
     runId,
@@ -167,13 +176,11 @@ const startOf =
         const cancelled = yield* Deferred.make<void>()
         const run: MockRun = { queue, cancelled }
 
-        const active = yield* Ref.get(runs)
-
-        if (active.has(request.runId)) {
+        if (yield* admitRun(runs, request.runId, run)) {
+          // Admitted atomically; the session below owns the registry entry.
+        } else {
           return yield* sessionInUse(request.runId)
         }
-
-        yield* Ref.update(runs, (current) => new Map(current).set(request.runId, run))
 
         yield* Effect.forkScoped(
           driveScript({
