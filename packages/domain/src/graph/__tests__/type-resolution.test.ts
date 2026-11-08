@@ -150,9 +150,15 @@ describe("wireSourceType", () => {
   })
 
   it("is undefined for a dangling source or an undeclared output", () => {
-    const wire = link({ id: "w1", from: "n_missing", to: "n_end" })
-    const ctx = context({ nodes: [], wires: [wire], table: {} })
+    const dangling = link({ id: "w1", from: "n_missing", to: "n_end" })
+    const undeclared = link({ id: "w2", from: "n_src", to: "n_end", fromPort: "nope" })
+    const ctx = context({
+      nodes: [node("n_src", "agent")],
+      wires: [dangling, undeclared],
+      table: { n_src: spec([], [out("out", "md")]) },
+    })
 
-    expect(wireSourceType(ctx, wire)).toBeUndefined()
+    expect(wireSourceType(ctx, dangling)).toBeUndefined()
+    expect(wireSourceType(ctx, undeclared)).toBeUndefined()
   })
 })
