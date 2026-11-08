@@ -1,6 +1,7 @@
 import {
   InvalidProjectName,
   InvalidProjectPath,
+  PROJECT_ID_RE,
   ProjectIdSchema,
   type ProjectId,
 } from "@worca-next/contracts"
@@ -11,7 +12,6 @@ import { newProject } from "../project.ts"
 
 const PROJECT_ID = Schema.decodeSync(ProjectIdSchema)("00000000-0000-4000-8000-000000000001")
 const NOW = Schema.decodeSync(Schema.DateTimeUtcFromString)("2026-11-08T00:00:00.000Z")
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 
 describe("newProject", () => {
   it.effect("builds a normalized project from raw name and path", () =>
@@ -32,7 +32,7 @@ describe("newProject", () => {
     Effect.gen(function* () {
       const project = yield* newProject("Do work", "/work/do")
 
-      assert.match(project.id, UUID_RE)
+      assert.match(project.id, PROJECT_ID_RE)
       assert.isTrue(DateTime.toEpochMillis(project.createdAt) > 0)
     }),
   )

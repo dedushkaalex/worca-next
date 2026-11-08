@@ -1,8 +1,13 @@
 /* eslint-disable max-classes-per-file -- one contract module owns the project vocabulary and its tagged errors */
 import { Schema } from "effect"
 
-/** Branded project id: a UUID string that cannot be confused with other strings. */
-export const ProjectIdSchema = Schema.String.pipe(Schema.brand("ProjectId"))
+/** A project id is a UUID: the brand makes it unconfusable with other strings,
+ *  and the pattern refuses a malformed id at the boundary (not just in a test). */
+export const PROJECT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+export const ProjectIdSchema = Schema.String.pipe(
+  Schema.check(Schema.isPattern(PROJECT_ID_RE)),
+  Schema.brand("ProjectId"),
+)
 export type ProjectId = typeof ProjectIdSchema.Type
 
 /** Policy limits and vocabularies, single-sourced for the contracts and the

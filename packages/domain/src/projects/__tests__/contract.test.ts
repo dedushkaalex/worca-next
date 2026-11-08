@@ -49,6 +49,12 @@ describe("ProjectSchema", () => {
     )
   })
 
+  it("refuses a malformed project id at the boundary", () => {
+    assert.isFalse(Schema.is(ProjectIdSchema)("abc"))
+    assert.isFalse(Schema.is(ProjectIdSchema)("00000000-0000-4000-8000-00000000000"))
+    assert.isTrue(Schema.is(ProjectIdSchema)("00000000-0000-4000-8000-000000000001"))
+  })
+
   it("keeps the branded id and the input shape at the type level", () => {
     expectTypeOf<Project["id"]>().toEqualTypeOf<ProjectId>()
     expectTypeOf<CreateProjectInput["name"]>().toEqualTypeOf<string>()
