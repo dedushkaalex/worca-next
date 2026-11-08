@@ -1,5 +1,5 @@
 import { RUN_STATUSES, type RunStatus, type RunTransitionError } from "@worca-next/contracts"
-import { newRun, transitionRun, type Run } from "@worca-next/domain"
+import { newRun, transitionRun, type Run, type RunEvent } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -14,7 +14,7 @@ const T1 = at("2026-11-08T00:01:00.000Z")
 const T2 = at("2026-11-08T00:02:00.000Z")
 
 /** The events that reach each status from a fresh `waiting` run, in order. */
-const EVENTS_TO: Readonly<Record<RunStatus, readonly (readonly [string, DateTime.Utc])[]>> = {
+const EVENTS_TO: Readonly<Record<RunStatus, readonly (readonly [RunEvent, DateTime.Utc])[]>> = {
   waiting: [],
   starting: [["start", T1]],
   working: [
