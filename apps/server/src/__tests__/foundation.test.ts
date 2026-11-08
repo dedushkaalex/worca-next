@@ -23,6 +23,7 @@ import {
   releaseApp,
   requestLogs,
   type CapturedLog,
+  workflowsMemoryRuntime,
 } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -30,7 +31,9 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),
@@ -44,7 +47,9 @@ const decodeIdentity = Schema.decodeUnknownSync(InstanceIdentitySchema)
 layer(
   Layer.mergeAll(SystemHandlers, RunsHandlers, ProjectsHandlers, HttpServer.layerServices).pipe(
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
+    Layer.provide(workflowsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
   ),
 )("API foundation", (test) => {
