@@ -67,7 +67,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S |
 | T1.6 | Контракт agent meta v2 (порты, ask-формы) + валидация | T1.1 | S |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
-| T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M |
+| T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S |
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M |
 
