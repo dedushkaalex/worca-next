@@ -12,12 +12,13 @@ Header: `x-request-id`.
 | client sends | server does |
 |---|---|
 | absent | mints a UUID, returns it in the response header |
-| valid id | echoes it unchanged in the response header |
+| valid id | echoes it **unchanged** in the response header (no trimming) |
 | malformed | answers `400` with the standard envelope and a **fresh** minted id in the response header (the bad id is never echoed) |
 
 Grammar: same as the instance id — 8–128 characters from `[A-Za-z0-9._:-]`
-(`INSTANCE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header
-counts as malformed. The 400 body:
+(`INSTANCE_ID_PATTERN` in `@worca-next/contracts`). An explicitly empty header,
+or one with surrounding whitespace, counts as malformed (no silent trim, so the
+logged value is exactly the client's). The 400 body:
 
 ```json
 { "error": "invalid request", "message": "x-request-id must be 8-128 chars of [A-Za-z0-9._:-]", "code": "BAD_REQUEST" }
@@ -52,7 +53,9 @@ Effect logging only (no `console`), two events:
 
 - `http.request` — exactly one per request, with annotations
   `{ requestId, method, path, status, durationMs }`. `path` is the URL path
-  without the query string.
+  without the query string. A request rejected for a malformed `x-request-id`
+  still gets this access line (`status: 400`), so log volume matches request
+  volume.
 - `http.error` — one per failed request, with annotations
   `{ requestId, method, path, status, errorCode }`, where `errorCode` is the
   T1.8 envelope code (`BAD_REQUEST`, `NOT_FOUND`, `CONFLICT`, `FORBIDDEN`,
@@ -60,7 +63,8 @@ Effect logging only (no `console`), two events:
   stay out of the logs and out of the 500 body.
 
 Classified router failures (bad path/query/body decode, unknown route) are
-logged by the error middleware; typed endpoint failures whose envelope
+logged by the error middleware; the malformed-request-id 400 is logged by the
+observability middleware itself (error line + access line); typed endpoint failures whose envelope
 `HttpApi` builds from the error schema (e.g. a missing run) are logged by the
 producer through `logApiFailure` before failing, so every non-2xx response has
 exactly one `http.error` event.

@@ -1,5 +1,5 @@
 import { API_ERROR_CODES, API_ERROR_STATUS, apiError } from "@worca-next/contracts"
-import { Duration, Effect, Option } from "effect"
+import { Clock, Duration, Effect, Option } from "effect"
 import { Headers, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { envelopeResponseFor } from "./errors.ts"
 import { REQUEST_ID_HEADER, RequestId, resolveRequestId } from "./request-id.ts"
@@ -36,6 +36,7 @@ const invalidRequestId = (input: {
   readonly requestId: string
   readonly method: string
   readonly path: string
+  readonly durationMs: number
 }): Effect.Effect<HttpServerResponse.HttpServerResponse> =>
   Effect.gen(function* () {
     const response = envelopeResponseFor(
@@ -48,6 +49,15 @@ const invalidRequestId = (input: {
     )
 
     yield* requestIdErrorLog(input)
+
+    // The access-log promise is "one per request", including this rejected one.
+    yield* accessLog({
+      requestId: input.requestId,
+      method: input.method,
+      path: input.path,
+      status: API_ERROR_STATUS.badRequest,
+      durationMs: input.durationMs,
+    })
 
     return HttpServerResponse.setHeader(response, REQUEST_ID_HEADER, input.requestId)
   })
@@ -66,15 +76,19 @@ const observe = <E, R>(
 > =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
+    const started = yield* Clock.currentTimeMillis
     const header = Option.getOrUndefined(Headers.get(REQUEST_ID_HEADER)(request.headers))
     const resolution = resolveRequestId(header)
     const path = pathOf(request.url)
 
     if (resolution.kind === "invalid") {
+      const durationMs = (yield* Clock.currentTimeMillis) - started
+
       return yield* invalidRequestId({
         requestId: resolution.id,
         method: request.method,
         path,
+        durationMs,
       })
     }
 

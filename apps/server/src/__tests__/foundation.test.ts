@@ -7,7 +7,7 @@ import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
 import { ApiErrorMiddleware } from "../api/errors.ts"
 import { ObservabilityMiddleware } from "../api/observability.ts"
-import { isValidRequestId, REQUEST_ID_HEADER } from "../api/request-id.ts"
+import { isValidRequestId, REQUEST_ID_HEADER, resolveRequestId } from "../api/request-id.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive, makeIdentity } from "../identity.ts"
@@ -157,7 +157,19 @@ describe("request ids over the wire", () => {
       })
       expect(header).not.toBe(malformed)
       expect(isValidRequestId(header ?? "")).toBe(true)
-      expect(errorLogs(entries)[0]?.annotations).toMatchObject({
+
+      const access = requestLogs(entries)
+      const errors = errorLogs(entries)
+
+      expect(access).toHaveLength(1)
+      expect(access[0]?.annotations).toMatchObject({
+        requestId: header,
+        method: "GET",
+        path: "/api/health",
+        status: 400,
+      })
+      expect(errors).toHaveLength(1)
+      expect(errors[0]?.annotations).toMatchObject({
         requestId: header,
         status: 400,
         errorCode: "BAD_REQUEST",
@@ -240,6 +252,20 @@ describe("request id validation", () => {
     expect(isValidRequestId("has space")).toBe(false)
     expect(isValidRequestId("has/slash")).toBe(false)
     expect(isValidRequestId("line\nbreak")).toBe(false)
+  })
+
+  it("rejects padded ids instead of silently trimming them", () => {
+    const padded = " client-trace-12345678 "
+
+    expect(isValidRequestId(padded)).toBe(false)
+    expect(resolveRequestId(padded, () => "minted-fallback-0001").kind).toBe("invalid")
+    expect(resolveRequestId(" client-trace-12345678", () => "minted-fallback-0001").kind).toBe(
+      "invalid",
+    )
+    expect(resolveRequestId("client-trace-12345678", () => "minted-fallback-0001")).toEqual({
+      kind: "accepted",
+      id: "client-trace-12345678",
+    })
   })
 
   it("builds identity from the environment and rejects a malformed id", () => {

@@ -17,9 +17,10 @@ export type RequestIdResolution =
   | { readonly kind: "minted"; readonly id: string }
   | { readonly kind: "invalid"; readonly id: string }
 
-/** Accept a well-formed incoming id, mint one when the header is absent, and
- *  mint a fresh id (for tracing) while flagging the request when it is
- *  malformed. An explicitly empty header counts as malformed. */
+/** Accept a well-formed incoming id EXACTLY as sent (no trimming — a padded id
+ *  is malformed, so provenance stays unambiguous), mint one when the header is
+ *  absent, and mint a fresh id (for tracing) while flagging the request when it
+ *  is malformed. An explicitly empty header counts as malformed. */
 export const resolveRequestId = (
   header: string | undefined,
   mint: () => string = () => crypto.randomUUID(),
@@ -28,7 +29,7 @@ export const resolveRequestId = (
     return { kind: "minted", id: mint() }
   }
 
-  const value = header.trim()
-
-  return isValidRequestId(value) ? { kind: "accepted", id: value } : { kind: "invalid", id: mint() }
+  return isValidRequestId(header)
+    ? { kind: "accepted", id: header }
+    : { kind: "invalid", id: mint() }
 }
