@@ -394,6 +394,23 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 
 ## Epic 4 — CLI
 
+**T4.2 — done (PR #41, squash `e42b780`):** CLI commands on the frozen
+`docs/product/cli-journey.md` contract: `runs list` (status/limit/JSON, empty-list lines),
+`runs show` (human detail, 404→1), `runs cancel` (200/404/409, terminal never reported as
+cancelled), `run` (mock create with `--prompt/--file`, bounded polling to terminal, done→0 /
+failed|cancelled→1 / parked→3 per table, JSON final DTO, Ctrl-C cancel handshake incl. the
+interrupt-during-POST line), `graph validate` (local V1–V31 with `--agents/--scripts`
+`*.meta.json` sidecars, stdin `-`, V4 for unresolved keys; port-dependent rules run only with
+sidecar metadata so the command matches the server's T3.4 validation surface). Shared
+`printJson`/`firstLine`, typed `StaleWriteError`/`SettledOutcome`, frozen message strings,
+docs `docs/cli/GETTING_STARTED.md`, fixtures; CLI tests 66/7 files (+26 before).
+Merge-гейт: CI at `05a9336` green (checks/web-e2e/Sych findings none); at `a64810a` GitHub
+Actions jobs could not start (account billing/spending limit) — merged under a documented Lead
+exception with local `pnpm verify` green (root 571/70, CLI 66/7, web 134/16) and a CLI/test/docs-
+only delta. Deferred (recorded): legacy `worca runs <id>` alias (AC-SHOW-5), `--project/--tag`
+flags, SIGTERM pre-create cancel attempt, second Ctrl-C immediate 130, part of the request-body
+test matrix. Re-run CI when billing is restored.
+
 **T4.1 — done:** `apps/cli` (`@worca-next/cli`, bin `worca`) на `effect/cli` +
 `@effect/platform-node`; `--version`/`version` (версия из `package.json`),
 `--help`/`help` (generated), `health` (`GET /api/health`) и `identity`
