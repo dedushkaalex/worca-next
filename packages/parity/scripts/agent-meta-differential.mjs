@@ -94,6 +94,7 @@ const project = (value) => ({
 const ninePorts = Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, type: "md" }))
 
 const cases = [
+  ["non-object meta", "nope"],
   ["minimal", meta()],
   [
     "defaults",
