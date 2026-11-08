@@ -289,7 +289,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
-| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
+| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **in review** |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
