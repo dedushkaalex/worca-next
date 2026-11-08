@@ -1,18 +1,19 @@
 import { EngineError, RunIdSchema, type EngineEvent } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
 import {
+  Cause,
   Deferred,
   Duration,
   Effect,
   Exit,
   Fiber,
   Layer,
+  Option,
   Queue,
   Schema,
   Stream,
-  type Cause,
 } from "effect"
-import { isFailure } from "effect/Result"
+import { isFailure, isSuccess } from "effect/Result"
 import { readFileSync } from "node:fs"
 import { EngineAdapter } from "../engine-adapter.ts"
 import { ompEngineFromSpawner } from "../omp-adapter.ts"
@@ -29,8 +30,18 @@ type LineQueue = Queue.Queue<string, EngineError | Cause.Done>
 const UNKNOWN_RUN_ID = Schema.decodeSync(RunIdSchema)("11111111-1111-4111-8111-111111111111")
 
 interface FakeScript {
-  readonly kind: "success" | "abortable" | "failure" | "cost"
+  readonly kind: "success" | "abortable" | "failure" | "cost" | "malformed" | "prompt-error"
 }
+
+const promptResult = (status: string, error?: Record<string, unknown>): string =>
+  JSON.stringify({
+    type: "prompt_result",
+    id: "prompt",
+    agentInvoked: true,
+    status,
+    ...(error === undefined ? {} : { error }),
+    sessionSettled: true,
+  })
 
 const fakeSpawner = (script: FakeScript): Layer.Layer<OmpSpawner> =>
   Layer.succeed(
@@ -77,30 +88,29 @@ const fakeSpawner = (script: FakeScript): Layer.Layer<OmpSpawner> =>
               if (script.kind === "cost") {
                 offer(
                   queue,
-                  JSON.stringify({
-                    type: "prompt_result",
-                    id: "prompt",
-                    agentInvoked: true,
-                    status: "error",
-                    error: { message: "budget", code: "cost_cap", retryable: false },
-                    sessionSettled: true,
-                  }),
+                  promptResult("error", { message: "budget", code: "cost_cap", retryable: false }),
                 )
                 yield* settle(queue, 3)
                 return
               }
 
-              const emitAborted = (): Effect.Effect<void> => {
+              if (script.kind === "malformed") {
+                offer(queue, "{not json")
+                yield* settle(queue, 1)
+                return
+              }
+
+              if (script.kind === "prompt-error") {
                 offer(
                   queue,
-                  JSON.stringify({
-                    type: "prompt_result",
-                    id: "prompt",
-                    agentInvoked: true,
-                    status: "aborted",
-                    sessionSettled: true,
-                  }),
+                  promptResult("error", { message: "provider exploded", retryable: true }),
                 )
+                yield* settle(queue, 1)
+                return
+              }
+
+              const emitAborted = (): Effect.Effect<void> => {
+                offer(queue, promptResult("aborted"))
 
                 return settle(queue, 130)
               }
@@ -151,6 +161,8 @@ const SUCCESS = adapterLayer({ kind: "success" })
 const ABORTABLE = adapterLayer({ kind: "abortable" })
 const FAILURE = adapterLayer({ kind: "failure" })
 const COST = adapterLayer({ kind: "cost" })
+const MALFORMED = adapterLayer({ kind: "malformed" })
+const PROMPT_ERROR = adapterLayer({ kind: "prompt-error" })
 
 engineAdapterContract({
   name: "omp",
@@ -219,20 +231,59 @@ layer(COST)("OmpEngine cost limit", (it) => {
       const adapter = yield* EngineAdapter
       const result = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
 
-      assert.isTrue(isFailure(result))
+      assert.isTrue(isFailure(result) && result.failure instanceof EngineError)
 
-      if (!isFailure(result)) {
-        return
-      }
-
-      const failure: unknown = result.failure
-
-      assert.isTrue(failure instanceof EngineError)
-
-      if (failure instanceof EngineError) {
-        assert.strictEqual(failure.reason, "non-zero-exit")
-        assert.include(failure.message ?? "", "cost limit")
+      if (isFailure(result) && result.failure instanceof EngineError) {
+        assert.strictEqual(result.failure.reason, "non-zero-exit")
+        assert.include(result.failure.message ?? "", "cost limit")
       }
     }),
+  )
+})
+
+layer(PROMPT_ERROR)("OmpEngine failed prompt result", (it) => {
+  it.effect("emits exactly one done/failed and ends the stream without a failure", () =>
+    Effect.gen(function* () {
+      const adapter = yield* EngineAdapter
+      const result = yield* Effect.result(Stream.runCollect(adapter.start(REQUEST)))
+
+      assert.isTrue(isSuccess(result))
+
+      if (isSuccess(result)) {
+        const done = terminalOf(result.success)
+        const terminal = done[0]
+        const message =
+          terminal !== undefined && "message" in terminal ? terminal.message : undefined
+
+        assert.strictEqual(done.length, 1)
+        assert.strictEqual(outcomeOf(terminal), "failed")
+        assert.include(message ?? "", "provider exploded")
+      }
+    }),
+  )
+})
+
+layer(MALFORMED)("OmpEngine protocol failure", (it) => {
+  it.effect(
+    "a malformed JSONL frame fails the stream with a typed protocol error, not a defect",
+    () =>
+      Effect.gen(function* () {
+        const adapter = yield* EngineAdapter
+        const exit = yield* Effect.exit(Stream.runCollect(adapter.start(REQUEST)))
+
+        assert.isTrue(Exit.isFailure(exit))
+
+        if (Exit.isFailure(exit)) {
+          assert.isFalse(Cause.hasDies(exit.cause))
+
+          const failure = Cause.findErrorOption(exit.cause)
+
+          assert.isTrue(Option.isSome(failure) && failure.value instanceof EngineError)
+
+          if (Option.isSome(failure) && failure.value instanceof EngineError) {
+            assert.strictEqual(failure.value.reason, "protocol")
+          }
+        }
+      }),
   )
 })

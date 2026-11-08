@@ -21,6 +21,12 @@ export const OMP_APPROVAL_MODES = Object.freeze([
 ] as const)
 
 const NonEmpty = Schema.NonEmptyString
+/** OMP duration strings: one or more `<number><unit>` groups (`10m`, `1h30m`). */
+const DURATION = /^(?:\d+(?:\.\d+)?(?:ms|s|m|h|d))+$/u
+const Positive = Schema.Finite.pipe(Schema.check(Schema.isGreaterThan(0)))
+const DurationString = Schema.String.pipe(Schema.check(Schema.isPattern(DURATION)))
+const MaxTime = Schema.Union([Positive, DurationString])
+const MaxCost = Schema.Finite.pipe(Schema.check(Schema.isGreaterThanOrEqualTo(0)))
 
 /** Per-run adapter config (validated at the adapter boundary, never in the
  *  shared kernel). All fields are optional with OMP-native defaults. */
@@ -36,9 +42,9 @@ export const OmpConfigSchema = Schema.Struct({
   slow: Schema.optional(NonEmpty),
   plan: Schema.optional(NonEmpty),
   thinking: Schema.optional(Schema.Literals(OMP_THINKING_LEVELS)),
-  /** e.g. "10m", "1h" or a number of seconds. */
-  maxTime: Schema.optional(Schema.Union([Schema.String, Schema.Finite])),
-  maxCost: Schema.optional(Schema.Finite),
+  /** e.g. "10m", "1h" or a positive number of seconds. */
+  maxTime: Schema.optional(MaxTime),
+  maxCost: Schema.optional(MaxCost),
   tools: Schema.optional(Schema.Array(NonEmpty)),
   noTools: Schema.optional(Schema.Boolean),
   approvalMode: Schema.optional(Schema.Literals(OMP_APPROVAL_MODES)),
@@ -47,6 +53,12 @@ export const OmpConfigSchema = Schema.Struct({
   extraArgs: Schema.optional(Schema.Array(Schema.String)),
 })
 export type OmpConfig = typeof OmpConfigSchema.Type
+
+const configError = (runId: RunId, message: string): EngineError =>
+  new EngineError({ runId, reason: "protocol", message: `invalid OMP adapter config: ${message}` })
+
+const conflict = (config: OmpConfig): boolean =>
+  config.noTools === true && (config.tools?.length ?? 0) > 0
 
 /** Parse the opaque `EngineRequest.config`; a bad shape is a typed protocol
  *  error at the adapter boundary, not a crash inside the process spawn. */
@@ -57,13 +69,10 @@ export const parseOmpConfig = (
   config === undefined
     ? Effect.succeed({})
     : Schema.decodeUnknownEffect(OmpConfigSchema)(config).pipe(
-        Effect.mapError(
-          (error) =>
-            new EngineError({
-              runId,
-              reason: "protocol",
-              message: `invalid OMP adapter config: ${error.message}`,
-            }),
+        Effect.mapError((error) => configError(runId, error.message)),
+        Effect.filterOrFail(
+          (parsed) => !conflict(parsed),
+          () => configError(runId, "tools cannot be combined with noTools"),
         ),
       )
 

@@ -49,6 +49,18 @@ overlays, hooks/extensions and tool/approval flags without touching the adapter.
 logins. The adapter never passes API keys, never reads OMP's credential store,
 and only forwards a non-secret `OMP_PROFILE` name when a profile is configured.
 
+**Child environment**: the spawned `omp` process inherits the server's
+`process.env` unchanged; the adapter adds only `OMP_PROFILE` when `profile` is
+configured. Credentials therefore stay OMP-native (profile store / subscription
+login) and are never copied into `EngineRequest.config`, but every environment
+variable visible to the server is visible to the child too. Operators are
+responsible for the environment they expose to the server; M1 does not scrub or
+redesign child-env inheritance.
+
+Validation rejects a negative `maxCost`, a `maxTime` that is neither a positive
+number of seconds nor a duration string such as `10m`/`1h30m`, and `tools`
+combined with `noTools` — all as typed `EngineError/protocol`.
+
 ## Sessions and resume
 
 The adapter declares `capabilities.resume: true`. On a session it writes
@@ -63,16 +75,24 @@ foreign session ref is OMP's own error on spawn/start, surfaced as a typed
 
 | event | neutral result |
 |---|---|
-| `prompt_result.completed` | `done/done` (message = last assistant text) |
-| `prompt_result.aborted` | `done/cancelled` |
-| `prompt_result.error` (provider) | `done/failed` + error message |
-| `prompt_result.error.code = cost_cap` / exit 3 | `EngineError/non-zero-exit` ("cost limit reached") |
-| exit 1 or other non-zero | `EngineError/non-zero-exit` |
+| `prompt_result.completed` | `done/done` (message = last assistant text); then the stream ends |
+| `prompt_result.aborted` | `done/cancelled`; then the stream ends |
+| `prompt_result.error` (provider, non cost-cap) | `done/failed` + error message; then the stream ends **successfully** (no second terminal event and no `EngineError`) |
+| `prompt_result.error.code = cost_cap` / exit 3 | `EngineError/non-zero-exit` ("cost limit reached"), no `done` event |
+| process exits without a `prompt_result` | `EngineError/non-zero-exit` (exit code in the message; exit 0 becomes "OMP ended without a prompt_result") |
 | binary missing / spawn ENOENT | `EngineError/spawn-failed` |
-| malformed frame, bad chunk, oversized line, no terminal frame | `EngineError/protocol` |
+| invalid JSON, malformed reassembly, bad chunk sequence, oversized line/frame | `EngineError/protocol` (a typed stream failure, never a defect) |
 
-`--max-time` stops the session (exit/abort → `done/cancelled`); `--max-cost`
-is the explicit cost stop (exit 3 → typed error, no silent success).
+Every non-cost-cap `prompt_result` is terminal: the adapter emits exactly one
+`done` event and ends the stream without an additional failure. A cost-cap
+result is deliberately *not* translated to `done`; it ends as the typed
+cost-limit error above.
+
+`--max-time` is passed through to OMP; the adapter does not synthesize a
+terminal event for it. If OMP reports `prompt_result.aborted`, the run ends
+`done/cancelled`; if the process exits without a `prompt_result`, the
+no-terminal-frame rule applies (`EngineError/non-zero-exit`). `--max-cost` is
+the explicit cost stop (exit 3 → typed error, no silent success).
 Abort closes stdin politely, then escalates SIGTERM → SIGINT → SIGKILL with
 bounded 2 s/1 s/1 s grace, so no orphan process survives; aborting an unknown or
 finished run is a no-op and abort is idempotent.

@@ -150,7 +150,10 @@ const outcomeOf = (
   const doneMessage = message ?? (status === "completed" ? state.lastText : undefined)
 
   return {
-    state: { ...initialState, done: status === "completed" },
+    // Any non-cost-cap prompt_result is terminal, including a provider error:
+    // `done/failed` already ends the run, so the adapter must end the stream
+    // successfully instead of appending a second, failing terminal.
+    state: { ...initialState, done: true },
     events: [
       {
         _tag: "done",

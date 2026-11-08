@@ -89,24 +89,28 @@ const sessionEvents = (input: {
   readonly emittedRef: () => string | undefined
   readonly setRef: (value: string) => void
 }): Stream.Stream<EngineEvent, EngineError> => {
-  const decoder = new OmpFrameDecoder()
+  const decoder = new OmpFrameDecoder(input.session.runId)
 
   return input.session.lines.pipe(
-    Stream.map((line) => {
-      const translated = translateFrame(decoder.push(line), input.state())
+    Stream.mapEffect((line) =>
+      Effect.fromResult(decoder.push(line)).pipe(
+        Effect.map((frame) => {
+          const translated = translateFrame(frame, input.state())
 
-      input.setState(translated.state)
+          input.setState(translated.state)
 
-      const path = translated.session.sessionFile ?? translated.session.sessionId
-      const isNew = path !== undefined && path !== input.emittedRef()
-      const artifact = path === undefined || !isNew ? undefined : sessionArtifact(path)
+          const path = translated.session.sessionFile ?? translated.session.sessionId
+          const isNew = path !== undefined && path !== input.emittedRef()
+          const artifact = path === undefined || !isNew ? undefined : sessionArtifact(path)
 
-      if (path !== undefined) {
-        input.setRef(path)
-      }
+          if (path !== undefined) {
+            input.setRef(path)
+          }
 
-      return artifact === undefined ? translated.events : [...translated.events, artifact]
-    }),
+          return artifact === undefined ? translated.events : [...translated.events, artifact]
+        }),
+      ),
+    ),
     Stream.flatMap((events) => Stream.fromIterable(events)),
     Stream.takeUntil((event) => "outcome" in event),
   )
@@ -204,6 +208,9 @@ export const ompEngineFromSpawner = Layer.effect(
         ).pipe(Stream.flatMap((event) => Stream.fromIterable(Option.toArray(event))))
 
         return Stream.concat(events, settled).pipe(
+          // A typed protocol failure skips `settle`, so terminate the child
+          // here as well; `settle` already did this on the normal path.
+          Stream.onError(() => terminate(session).pipe(Effect.ignore)),
           Stream.ensuring(Effect.sync(() => live.delete(request.runId))),
         )
       })
