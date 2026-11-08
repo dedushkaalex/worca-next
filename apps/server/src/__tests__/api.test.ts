@@ -17,14 +17,17 @@ import {
 } from "effect/http-api"
 import { describe, expect, it } from "vitest"
 import { ApiErrorMiddleware, NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
+import { ObservabilityMiddleware } from "../api/observability.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
+import { InstanceIdentityLive } from "../identity.ts"
 import { ApiRoutes } from "../server.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(InstanceIdentityLive),
 )
 
 const decodeBody = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
@@ -67,18 +70,20 @@ const makeWebApp = (appLayer: Layer.Layer<never, never, HttpRouter.HttpRouter>) 
 
 const runsApp = () =>
   makeWebApp(
-    Layer.mergeAll(ApiRoutes, ApiErrorMiddleware).pipe(
+    Layer.mergeAll(ObservabilityMiddleware, ApiRoutes, ApiErrorMiddleware).pipe(
       Layer.provide(RunsRepository.layerMemory),
+      Layer.provide(InstanceIdentityLive),
       Layer.provide(HttpServer.layerServices),
     ),
   )
 
 const probeApp = () =>
   makeWebApp(
-    Layer.mergeAll(HttpApiBuilder.layer(ProbeApi), ApiErrorMiddleware).pipe(
-      Layer.provide(ProbeHandlers),
-      Layer.provide(HttpServer.layerServices),
-    ),
+    Layer.mergeAll(
+      ObservabilityMiddleware,
+      HttpApiBuilder.layer(ProbeApi),
+      ApiErrorMiddleware,
+    ).pipe(Layer.provide(ProbeHandlers), Layer.provide(HttpServer.layerServices)),
   )
 
 const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>

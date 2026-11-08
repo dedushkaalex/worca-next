@@ -222,9 +222,17 @@ newest-first; других индексов нет — нет query path), CHECK
 
 ## Epic 3 — HTTP API
 
+**T3.1 — in progress:** фундамент API: контракт `InstanceIdentity` +
+`GET /api/identity`, request-id middleware (эхо/минт/400 на битый id, заголовок
+на каждом ответе, `RequestId` в контексте), структурные Effect-логи
+`http.request`/`http.error` (метод/путь/статус/длительность/request-id, код
+конверта для ошибок, без внутренностей), конверт T1.8 без изменений; тесты
+echo/mint/reject, identity, поля логов через capture-logger, консистентность
+конверта; док — `docs/api/FOUNDATION.md`.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M |
+| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **in progress** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |

@@ -7,9 +7,10 @@ import {
   type ApiErrorStatus,
   type RunNotFound,
 } from "@worca-next/contracts"
-import { Cause, Effect, Schema } from "effect"
-import { HttpRouter, HttpServerError, HttpServerResponse } from "effect/http"
+import { Cause, Effect, Option, Schema } from "effect"
+import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiError, HttpApiSchema } from "effect/http-api"
+import { RequestId } from "./request-id.ts"
 
 /** One status-annotated envelope schema per documented failure class. */
 export const BadRequestEnvelope = ApiErrorEnvelope.pipe(
@@ -39,6 +40,56 @@ const encodeEnvelope = Schema.encodeSync(ApiErrorEnvelope)
  *  schemas through their error channel. */
 const envelopeResponse = (failure: ApiFailure): HttpServerResponse.HttpServerResponse =>
   HttpServerResponse.jsonUnsafe(encodeEnvelope(failure.body), { status: failure.status })
+
+/** The envelope's status for its code (producers log before failing). */
+export const statusOfErrorCode = (code: ApiErrorBody["code"]): ApiErrorStatus => {
+  if (code === undefined) {
+    return API_ERROR_STATUS.badRequest
+  }
+
+  switch (code) {
+    case API_ERROR_CODES.badRequest:
+      return API_ERROR_STATUS.badRequest
+    case API_ERROR_CODES.forbidden:
+      return API_ERROR_STATUS.forbidden
+    case API_ERROR_CODES.notFound:
+      return API_ERROR_STATUS.notFound
+    case API_ERROR_CODES.conflict:
+      return API_ERROR_STATUS.conflict
+    case API_ERROR_CODES.internal:
+      return API_ERROR_STATUS.internal
+    default:
+      return API_ERROR_STATUS.badRequest
+  }
+}
+
+/** The ONE error log event: status, code and route only — never the cause,
+ *  payload or a stack. Called by the router middleware and by typed endpoint
+ *  producers whose envelope is built by HttpApi rather than the middleware. */
+export const logApiFailure = (failure: { readonly status: number; readonly body: ApiErrorBody }) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const requestId = yield* Effect.serviceOption(RequestId)
+
+    yield* Effect.logWarning("http.error").pipe(
+      Effect.annotateLogs({
+        method: request.method,
+        path: pathOf(request.url),
+        status: failure.status,
+        errorCode: failure.body.code ?? API_ERROR_CODES.internal,
+        ...(Option.isSome(requestId) ? { requestId: requestId.value } : {}),
+      }),
+    )
+  })
+
+/** The one-envelope response builder for middleware that answers before routing
+ *  (e.g. an invalid `x-request-id`): contract body + status, no internal text. */
+export const envelopeResponseFor = (
+  status: ApiErrorStatus,
+  body: ApiErrorBody,
+): HttpServerResponse.HttpServerResponse => envelopeResponse({ status, body })
+
+const pathOf = (url: string): string => url.split("?")[0] ?? url
 
 /** Request-side decode failures belong to 400; response-side encode failures are defects. */
 const isRequestFailure = (error: HttpApiError.HttpApiSchemaError): boolean =>
@@ -91,12 +142,23 @@ const classifyCause = (cause: Cause.Cause<unknown>): ApiFailure | undefined => {
 
 const respondFailure = (
   cause: Cause.Cause<unknown>,
-): Effect.Effect<HttpServerResponse.HttpServerResponse> => {
-  const failure = classifyCause(cause)
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  HttpServerRequest.HttpServerRequest
+> =>
+  Effect.gen(function* () {
+    const failure = classifyCause(cause)
 
-  // The predicate guarantees a classified failure here; re-die otherwise.
-  return failure === undefined ? Effect.die(cause) : Effect.succeed(envelopeResponse(failure))
-}
+    // The predicate guarantees a classified failure here; re-die otherwise.
+    if (failure === undefined) {
+      return yield* Effect.die(cause)
+    }
+
+    yield* logApiFailure(failure)
+
+    return envelopeResponse(failure)
+  })
 
 /** Global router middleware: runs before the server turns a failure into a response. */
 const envelopeMiddleware = <E, R>(
