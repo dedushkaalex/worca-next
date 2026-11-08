@@ -62,7 +62,8 @@ The four legacy codes stay; `130`/`143` remain signal exits (legacy documented t
 
 M1 mapping detail: because M1 has no pause/resume/answer endpoints, `3` is reachable only
 when a future executor parks a run; the code is specified now so scripts do not need to
-change later. `worca run` with `--json` keeps the same exit codes.
+change later (AC-RUN-8 is verified in M1 with a stubbed API returning a parked status — the
+mock executor itself never parks). `worca run` with `--json` keeps the same exit codes.
 
 ### 2.3 Server discovery and environment
 
@@ -230,7 +231,8 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   whose run is still non-terminal after 10 s prints the "still <status> after 10 s" line and
   exits `1` without claiming cancellation.
 - [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
-  status.
+  status (M1 verification: a stubbed API returns `needs-you`/`paused`/`interrupted`; no M1
+  executor produces this state — the branch is contract coverage for later engines).
 - [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight (before the
   id is printed), then the "interrupted before the run was created; the outcome is unknown"
   line is printed, no cancel request is attempted (no id), and the exit is `130`; an
