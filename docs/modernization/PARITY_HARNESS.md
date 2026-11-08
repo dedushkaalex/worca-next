@@ -107,3 +107,19 @@ runner/     орекстратор: поднять старый/новый, пр
 2. P1: каркас `packages/parity` + нормализация + отчёт.
 3. P2 (пилот): CLI `run --mock`, граф-валидация, запись прогона в БД.
 4. P3+: HTTP/WS/БД по мере готовности модулей; UI — с P6.
+
+## 7. Дифференциальный корпус графа
+
+`packages/parity/scripts/graph-differential.mjs` — раннер: только сравнение и отчёт.
+Корпус разбит по тикетам из-за лимита 300 строк на скрипт:
+
+- `graph-differential-fixtures.mjs` — базовые строки (V1–V24, V31) и `BASE_PORTS`;
+  builder'ы экспортируются отсюда, `IMPLEMENTED` покрывает V1–V31;
+- `graph-differential-session-fixtures.mjs` — сессии V25–V30;
+- `graph-differential-role-review-fixtures.mjs` — провайдерские V31-`secondOpinion`.
+
+Раннер конкатенирует все списки, поэтому ни одна строка не фильтруется молча.
+Новая строка идёт в корпус своего тикета; новый тикет добавляет свой модуль
+`graph-differential-<topic>-fixtures.mjs` и строку конкатенации в раннере.
+Запуск: `node packages/parity/scripts/graph-differential.mjs` (baseline-репозиторий
+ожидается рядом, `../`), отчёт — `docs/modernization/graph-differential.json`.

@@ -1,10 +1,21 @@
 // Differential oracle: baseline validate.mjs vs our Effect-TS port.
 // Run from the repository root: node packages/parity/scripts/graph-differential.mjs
+// Base fixtures live in graph-differential-fixtures.mjs, session fixtures
+// (V25–V30) in graph-differential-session-fixtures.mjs and the V31 provider
+// rows in graph-differential-role-review-fixtures.mjs.
 import { execSync } from "node:child_process"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { dirname, resolve } from "node:path"
 import { pathToFileURL } from "node:url"
-import { BASE_PORTS, IMPLEMENTED, fixtures } from "./graph-differential-fixtures.mjs"
+import {
+  BASE_PORTS,
+  IMPLEMENTED,
+  fixtures as baseFixtures,
+} from "./graph-differential-fixtures.mjs"
+import { roleReviewProviderFixtures } from "./graph-differential-role-review-fixtures.mjs"
+import { sessionFixtures } from "./graph-differential-session-fixtures.mjs"
+
+const fixtures = [...baseFixtures, ...sessionFixtures, ...roleReviewProviderFixtures]
 
 const here = import.meta.dirname
 const repoRoot = resolve(here, "../../..")
@@ -77,7 +88,7 @@ mkdirSync(dirname(outPath), { recursive: true })
 writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`)
 
 console.log(
-  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on V1–V24/V31`,
+  `graph differential: ${report.summary.passed}/${report.summary.fixtures} fixtures match on the implemented code set`,
 )
 for (const row of rows.filter((r) => !r.ok)) {
   console.log(

@@ -1,9 +1,11 @@
 import {
   KNOWN_NODE_CONFIG,
   KNOWN_WIRE_CONFIG,
+  SESSION_SETTING_KEYS,
   type GraphNode,
   type GraphWire,
 } from "@worca-next/contracts"
+import { rawSessionSettings, type SessionSpec } from "./sessions.ts"
 import type { AddIssue } from "./types.ts"
 
 /** Session membership is owned by the session checks, not by the per-kind table. */
@@ -55,13 +57,49 @@ const checkWireConfig = (wires: readonly GraphWire[], add: AddIssue): void => {
   }
 }
 
+/** V17 (sessions): for every DERIVED session, report every `template.sessions[sid]`
+ *  key outside the vocabulary. Baseline parity: an entry no agent references
+ *  forms no session and is not diagnosed here. */
+const checkSessionConfig = (
+  input: {
+    readonly sessions: readonly SessionSpec[]
+    readonly settings: Readonly<Record<string, unknown>>
+  },
+  add: AddIssue,
+): void => {
+  for (const session of input.sessions) {
+    const raw = rawSessionSettings(input.settings, session.sid)
+
+    if (raw === null) {
+      continue
+    }
+
+    for (const key of Object.keys(raw)) {
+      if (SESSION_SETTING_KEYS.includes(key)) {
+        continue
+      }
+
+      add("V17", `session '${session.sid}' has unknown setting '${key}' — preserved and ignored`, {
+        nodeId: session.members[0] ?? "",
+        sessionId: session.sid,
+      })
+    }
+  }
+}
+
 /** V17: unknown config keys are preserved and ignored — warn so a typo is
  *  visible without rejecting the graph and without losing the authored value.
- *  TODO(T1.4): session settings (`template.sessions`, V25+) are not iterated yet. */
+ *  Reads nodes, wires and the sparse `template.sessions` map. */
 export const checkUnknownConfig = (
-  input: { nodes: readonly GraphNode[]; wires: readonly GraphWire[] },
+  input: {
+    readonly nodes: readonly GraphNode[]
+    readonly wires: readonly GraphWire[]
+    readonly sessions: readonly SessionSpec[]
+    readonly settings: Readonly<Record<string, unknown>>
+  },
   add: AddIssue,
 ): void => {
   checkNodeConfig(input.nodes, add)
   checkWireConfig(input.wires, add)
+  checkSessionConfig(input, add)
 }

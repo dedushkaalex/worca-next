@@ -1,9 +1,12 @@
 // Differential fixtures: templates and port resolutions shared by the baseline
 // validator and our port. Every row is [name, template, port overrides?].
-// Single fixture home: append new rows to `fixtures` (and import the builders
-// from this file); `IMPLEMENTED` gates which codes the runner compares.
-// Every numeric rule is ported; V25–V30 are session rules (a later ticket).
-const IMPLEMENTED = new Set(Array.from({ length: 24 }, (_, i) => `V${i + 1}`).concat("V31"))
+// Single base fixture home: append non-session rows to `fixtures` (and import
+// the builders from this file); `IMPLEMENTED` gates which codes the runner
+// compares. Session rows (V25–V30) live in graph-differential-session-fixtures.mjs
+// and the V31 provider rows in graph-differential-role-review-fixtures.mjs
+// because this corpus is at the 300-line cap; a new ticket appends to its own
+// corpus module.
+const IMPLEMENTED = new Set(Array.from({ length: 31 }, (_, i) => `V${i + 1}`))
 
 const md = (id, required = false) => ({ id, type: "md", required })
 /** An input port with any extra declaration flags (`expands`, `loop`, `synthetic`). */

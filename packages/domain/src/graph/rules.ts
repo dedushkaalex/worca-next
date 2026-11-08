@@ -49,7 +49,9 @@ export const asWires = (tpl: Record<string, unknown>): GraphWire[] =>
 export const addIssue =
   (sink: Issue[]): AddIssue =>
   (code, message, extra = {}) => {
-    sink.push({ code, message, ...extra })
+    const { level: _level, ...rest } = extra
+
+    sink.push({ code, message, ...rest })
   }
 
 const checkShape = (
@@ -321,5 +323,5 @@ export const runChecks = (
   const loops = classifyLoops(nodes, wires, portsOf)
 
   runLoopChecks({ nodes, wires, portsOf, wiredInputs, limits, loops }, add)
-  runSemanticChecks({ nodes, wires, portsOf, wiredInputs, loops }, add)
+  runSemanticChecks({ tpl, nodes, wires, portsOf, wiredInputs, loops }, add)
 }

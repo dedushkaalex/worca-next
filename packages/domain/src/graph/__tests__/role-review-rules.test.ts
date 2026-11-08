@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { GraphNode } from "@worca-next/contracts"
-import { checkRoleReview } from "../role-review-rules.ts"
+import { ROLE_REVIEW_PROVIDER_ROLES, type GraphNode } from "@worca-next/contracts"
+import { checkRoleReview, hasValidRoleReview } from "../role-review-rules.ts"
 import { addIssue } from "../rules.ts"
 import type { Issue } from "../types.ts"
 
@@ -36,6 +36,10 @@ const messages = (nodes: readonly GraphNode[]): string[] => {
 }
 
 const wrapped = (id: string, message: string): string => `node '${id}': ${message}`
+
+/** The provider role list the baseline prints, straight from the contracts. */
+const rolesOf = (checklist: string): string =>
+  (ROLE_REVIEW_PROVIDER_ROLES[checklist] ?? []).join(", ")
 
 describe("checkRoleReview (V31)", () => {
   it("accepts an absent, true or well-formed roleReview", () => {
@@ -132,10 +136,72 @@ describe("checkRoleReview (V31)", () => {
     ])
   })
 
-  it("leaves secondOpinion to the provider branch (TODO T1.4c)", () => {
-    const provider = { target: "plan", sink: "refiner", checklist: "perspectives" }
+  it("validates secondOpinion against a checklist provider's roles", () => {
+    const perspectives = { target: "plan", sink: "refiner", checklist: "perspectives" }
+    const coverage = { target: "diff", sink: "implementer", checklist: "coverage" }
+    const bad = messages([
+      node("n_p", { ...perspectives, secondOpinion: "nobody" }),
+      node("n_c", { ...coverage, secondOpinion: "product" }),
+    ])
+    const good = collect([
+      node("n_ok", { ...perspectives, secondOpinion: "qa" }),
+      node("n_cov_ok", { ...coverage, secondOpinion: "requirements" }),
+    ])
 
-    expect(collect([node("n_provider", { ...provider, secondOpinion: "nope" })])).toEqual([])
+    expect(bad).toEqual([
+      wrapped(
+        "n_p",
+        `roleReview.secondOpinion "nobody" names no role of this review (roles: ${rolesOf("perspectives")})`,
+      ),
+      wrapped(
+        "n_c",
+        `roleReview.secondOpinion "product" names no role of this review (roles: ${rolesOf("coverage")})`,
+      ),
+    ])
+    expect(good).toEqual([])
+  })
+
+  it("coerces a checklist array to the provider key (baseline property-key coercion)", () => {
+    const issues = collect([
+      node("n_arr", {
+        target: "plan",
+        sink: "refiner",
+        checklist: ["perspectives"],
+        secondOpinion: "nobody",
+      }),
+    ])
+
+    expect(issues).toEqual([
+      {
+        code: "V31",
+        message: wrapped(
+          "n_arr",
+          `roleReview.secondOpinion "nobody" names no role of this review (roles: ${rolesOf("perspectives")})`,
+        ),
+        nodeId: "n_arr",
+      },
+    ])
+  })
+
+  it("reports a checklist that names no provider", () => {
+    const issues = messages([
+      node("n_unknown", { target: "plan", sink: "refiner", checklist: ["nope"] }),
+    ])
+
+    expect(issues).toEqual([
+      wrapped(
+        "n_unknown",
+        'roleReview.checklist ["nope"] is unknown (known: perspectives, requirements, coverage)',
+      ),
+    ])
+  })
+
+  it("treats only a clean or legacy roleReview as valid (V29's predicate)", () => {
+    expect(hasValidRoleReview({ roleReview: true })).toBe(true)
+    expect(hasValidRoleReview({ roleReview: spec() })).toBe(true)
+    expect(hasValidRoleReview({})).toBe(false)
+    expect(hasValidRoleReview({ roleReview: { target: "x" } })).toBe(false)
+    expect(hasValidRoleReview({ roleReview: "plan" })).toBe(false)
   })
 
   it("requires a list of 1–12 declared roles", () => {

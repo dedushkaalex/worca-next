@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T23:23:38.023Z",
+  "generatedAt": "2026-11-08T00:17:57.270Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -33,13 +33,19 @@
       "V22",
       "V23",
       "V24",
+      "V25",
+      "V26",
+      "V27",
+      "V28",
+      "V29",
+      "V30",
       "V31"
     ]
   },
   "summary": {
-    "fixtures": 46,
+    "fixtures": 65,
     "failed": 0,
-    "passed": 46
+    "passed": 65
   },
   "rows": [
     {
@@ -494,6 +500,196 @@
     },
     {
       "fixture": "clean V18 two task inputs",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V25 bad session membership",
+      "baseline": ["V25"],
+      "expectedImplemented": ["V25"],
+      "ours": ["V25"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V26 oversized session",
+      "baseline": ["V26"],
+      "expectedImplemented": ["V26"],
+      "ours": ["V26"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V26 lone member",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V26"],
+      "expectedWarnings": ["V26"],
+      "oursWarnings": ["V26"],
+      "ok": true
+    },
+    {
+      "fixture": "V27 disconnected session",
+      "baseline": ["V27"],
+      "expectedImplemented": ["V27"],
+      "ours": ["V27"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V27 between outside card",
+      "baseline": ["V27"],
+      "expectedImplemented": ["V27"],
+      "ours": ["V27"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V28 crossing loop",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V28"],
+      "expectedWarnings": ["V28"],
+      "oursWarnings": ["V28"],
+      "ok": true
+    },
+    {
+      "fixture": "V29 fan-out member",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V29"],
+      "expectedWarnings": ["V29"],
+      "oursWarnings": ["V29"],
+      "ok": true
+    },
+    {
+      "fixture": "V29 role-review member",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V29"],
+      "expectedWarnings": ["V29"],
+      "oursWarnings": ["V29"],
+      "ok": true
+    },
+    {
+      "fixture": "V30 bad session settings",
+      "baseline": ["V30"],
+      "expectedImplemented": ["V30"],
+      "ours": ["V30"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V17 unknown session setting",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": ["V17"],
+      "expectedWarnings": ["V17"],
+      "oursWarnings": ["V17"],
+      "ok": true
+    },
+    {
+      "fixture": "orphan session settings are ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "non-object sessions map is ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "empty sessions map is ignored (baseline parity)",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V28 loop inside the closure",
+      "baseline": ["V13"],
+      "expectedImplemented": ["V13"],
+      "ours": ["V13"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V29 invalid roleReview member is silent (V31 owns it)",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean sessions",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V31 provider checklist coerced from an array",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "V31 provider secondOpinion",
+      "baseline": ["V31"],
+      "expectedImplemented": ["V31"],
+      "ours": ["V31"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean provider secondOpinion",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
