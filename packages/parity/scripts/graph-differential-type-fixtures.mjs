@@ -23,10 +23,14 @@ const orNode = (id) => ({ id, kind: "or", x: 300, y: 0 })
 /** A two-input or card; its output is `any`, resolved through the inbound wires. */
 const OR = ports([port("in1", "any"), port("in2", "any")], [out("out", "any")])
 
+/** The base trunk bound by explicit ids, not by position in the shared builder. */
+const TRUNK_IN = wire("w1", "n_task", "task", "n_agent", "task")
+const TRUNK_OUT = wire("w2", "n_agent", "plan", "n_end", "result")
+
 const plainOr = g(
   [orNode("n_or")],
   [
-    valid.wires[0],
+    TRUNK_IN,
     wire("w2", "n_task", "task", "n_or", "in1"),
     wire("w3", "n_task", "task", "n_or", "in2"),
     wire("w4", "n_or", "out", "n_end", "result"),
@@ -36,7 +40,7 @@ const plainOr = g(
 const chainedOr = g(
   [orNode("n_or1"), orNode("n_or2")],
   [
-    valid.wires[0],
+    TRUNK_IN,
     wire("w2", "n_task", "task", "n_or1", "in1"),
     wire("w3", "n_task", "task", "n_or1", "in2"),
     wire("w4", "n_or1", "out", "n_or2", "in1"),
@@ -54,7 +58,8 @@ const jsonOr = g(
     { id: "n_sink", kind: "agent", key: "sink", x: 500, y: 0 },
   ],
   [
-    ...valid.wires,
+    TRUNK_IN,
+    TRUNK_OUT,
     wire("w3", "n_js1", "out", "n_or", "in1"),
     wire("w4", "n_js2", "out", "n_or", "in2"),
     wire("w5", "n_or", "out", "n_sink", "in1"),
