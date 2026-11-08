@@ -258,28 +258,30 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("answers a repeated cancel with a 409 conflict envelope, logged once", () =>
-    Effect.gen(function* () {
-      const entries: CapturedLog[] = []
-      const app = yield* loggingApp(entries)
-      const created = yield* jsonOf(
-        yield* createRun(app.handler, { prompt: "Twice", mock: true }),
-        decodeRun,
-      )
+  test.effect(
+    "answers a cancel of an already-finished run with a 409 conflict envelope, logged once",
+    () =>
+      Effect.gen(function* () {
+        const entries: CapturedLog[] = []
+        const app = yield* loggingApp(entries)
+        const created = yield* jsonOf(
+          yield* createRun(app.handler, { prompt: "Twice", mock: true }),
+          decodeRun,
+        )
 
-      // Default engine is instant: wait for the run to finish, then cancel it.
-      yield* pollTerminal(app.handler, created.id)
+        // Default engine is instant: wait for the run to finish, then cancel it.
+        yield* pollTerminal(app.handler, created.id)
 
-      const conflict = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
+        const conflict = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
-      assert.strictEqual(conflict.status, 409)
-      assert.deepStrictEqual(yield* envelopeOf(conflict), {
-        error: "conflict",
-        message: `run '${created.id}' cannot cancel from status 'done'`,
-        code: "CONFLICT",
-      })
-      assert.strictEqual(errorLogs(entries).length, 1)
-    }),
+        assert.strictEqual(conflict.status, 409)
+        assert.deepStrictEqual(yield* envelopeOf(conflict), {
+          error: "conflict",
+          message: `run '${created.id}' cannot cancel from status 'done'`,
+          code: "CONFLICT",
+        })
+        assert.strictEqual(errorLogs(entries).length, 1)
+      }),
   )
 
   test.effect("maps a lost compare-and-set to the 409 retry envelope", () =>
