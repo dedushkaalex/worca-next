@@ -74,6 +74,17 @@ const assertWorkflowSchema = (sql: SqlClient.SqlClient): Effect.Effect<void> =>
     `
 
     assert.strictEqual(String(fk[0]?.["confdeltype"]), "c")
+
+    const checks = yield* sql`
+      SELECT conname FROM pg_constraint
+      WHERE conrelid = 'workflows'::regclass AND contype = 'c'
+      ORDER BY conname
+    `
+
+    assert.deepStrictEqual(
+      checks.map((row) => row["conname"]),
+      ["workflows_name_not_empty", "workflows_times_ordered"],
+    )
   }).pipe(Effect.orDie)
 
 const assertWorkflowConstraints = (sql: SqlClient.SqlClient): Effect.Effect<void> =>
@@ -104,6 +115,26 @@ const assertWorkflowConstraints = (sql: SqlClient.SqlClient): Effect.Effect<void
       constraint: "workflows_project_id_fkey",
       column: undefined,
     })
+
+    const emptyName = yield* Effect.flip(sql`
+      INSERT INTO workflows (id, project_id, name, graph, created_at, updated_at)
+      VALUES (
+        'dddddddd-dddd-4ddd-8ddd-dddddddddddd', ${PROJECT_ID}, '',
+        ${GRAPH}::jsonb, now(), now()
+      )
+    `)
+
+    assert.strictEqual(rejectionOf(emptyName).code, "23514")
+
+    const backwards = yield* Effect.flip(sql`
+      INSERT INTO workflows (id, project_id, name, graph, created_at, updated_at)
+      VALUES (
+        'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', ${PROJECT_ID}, 'backwards',
+        ${GRAPH}::jsonb, now(), now() - interval '1 hour'
+      )
+    `)
+
+    assert.strictEqual(rejectionOf(backwards).code, "23514")
 
     yield* sql`DELETE FROM projects WHERE id = ${PROJECT_ID}`
 

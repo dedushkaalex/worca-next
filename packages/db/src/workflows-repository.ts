@@ -1,4 +1,4 @@
-/* eslint-disable max-classes-per-file -- one module owns the workflows repository and its graph-validation error */
+/* eslint-disable max-classes-per-file -- one module owns the workflows repository and its input-validation error */
 import {
   GraphTemplateSchema,
   encodeWorkflowTemplate,
@@ -7,10 +7,9 @@ import {
 } from "@worca-next/contracts"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import type { Row } from "effect/sql/SqlConnection"
 import {
+  CheckViolationError,
   decodeRowEffect,
-  insertRecordOf,
   mapSqlError,
   requireRow,
   RowNotFoundError,
@@ -19,6 +18,7 @@ import {
   type MappedSqlError,
 } from "./rows.ts"
 import {
+  insertRecord,
   WORKFLOW_FIELDS,
   WORKFLOW_TIMESTAMP_COLUMNS,
   WorkflowRow,
@@ -27,18 +27,20 @@ import {
   type WorkflowId,
 } from "./workflows-row.ts"
 
-/** The caller's graph is validated against the contract before it reaches JSONB;
- *  a malformed graph is a typed error, never a throw inside encoding. */
-export class InvalidWorkflowGraphError extends Schema.TaggedError<
-  InvalidWorkflowGraphError,
+/** Any invalid write input (graph shape, name, timestamp order) is one tagged
+ *  error with a `kind`, so callers see a closed typed channel; SQL and memory
+ *  raise the same `kind` for the same input. */
+export class InvalidWorkflowInputError extends Schema.TaggedError<
+  InvalidWorkflowInputError,
   { readonly brand: unique symbol }
->()("InvalidWorkflowGraphError", {
+>()("InvalidWorkflowInputError", {
+  kind: Schema.Literals(["graph", "name", "times"]),
   message: Schema.String,
 }) {}
 
 /** The repository's closed error channel: DB constraints/schema, a missing row
- *  on update, and the contract rejection of the graph document. */
-export type WorkflowsRepositoryError = MappedSqlError | RowNotFoundError | InvalidWorkflowGraphError
+ *  on update, and the validated-input rejections. */
+export type WorkflowsRepositoryError = MappedSqlError | RowNotFoundError | InvalidWorkflowInputError
 
 export interface WorkflowsRepositoryService {
   readonly insert: (draft: WorkflowDraft) => Effect.Effect<void, WorkflowsRepositoryError>
@@ -68,139 +70,172 @@ const newestFirst = (left: Workflow, right: Workflow): number => {
   return left.id < right.id ? 1 : left.id > right.id ? -1 : 0
 }
 
-type WorkflowColumn = keyof typeof WORKFLOW_FIELDS
+const invalid = (kind: "graph" | "name" | "times", message: string): InvalidWorkflowInputError =>
+  new InvalidWorkflowInputError({ kind, message })
 
-const isWorkflowColumn = (value: string): value is WorkflowColumn => value in WORKFLOW_FIELDS
-
-const invalidGraph = (cause: Schema.SchemaError): InvalidWorkflowGraphError =>
-  new InvalidWorkflowGraphError({
-    message: `workflow graph is not a valid GraphTemplate: ${cause.message}`,
-  })
-
-/** Validate the caller's graph against the contract (typed error, never a throw). */
-const decodedGraph = (graph: unknown): Effect.Effect<GraphTemplate, InvalidWorkflowGraphError> =>
-  Schema.decodeUnknownEffect(GraphTemplateSchema)(graph).pipe(Effect.mapError(invalidGraph))
-
-/** The canonical JSONB document: decoded by the contract, then encoded to its
- *  canonical form (sorted session keys, unknown config keys kept). */
-const encodedGraph = (graph: unknown): Effect.Effect<unknown, InvalidWorkflowGraphError> =>
-  decodedGraph(graph).pipe(Effect.map(encodeWorkflowTemplate))
-
-const valueOf = (column: WorkflowColumn, draft: WorkflowDraft, graph: unknown): unknown => {
-  switch (column) {
-    case "id":
-      return draft.id
-    case "project_id":
-      return draft.projectId
-    case "name":
-      return draft.name
-    case "graph":
-      return graph
-    case "created_at":
-      return DateTime.formatIso(draft.createdAt)
-    case "updated_at":
-      return DateTime.formatIso(draft.updatedAt)
-    default: {
-      const exhausted: never = column
-
-      return exhausted
-    }
-  }
+interface PreparedDraft {
+  readonly name: string
+  /** The canonical JSONB document (sorted session keys, unknown keys kept). */
+  readonly canonical: unknown
+  /** The canonical typed graph both layers expose. */
+  readonly typed: GraphTemplate
 }
 
-/** One bound value per row-schema column; `sql.insert` derives the column list
- *  and placeholders from this record, so schema and statement cannot drift. */
-const insertRecord = (draft: WorkflowDraft, graph: unknown): Record<string, unknown> =>
-  insertRecordOf(WORKFLOW_FIELDS, (column) =>
-    isWorkflowColumn(column) ? valueOf(column, draft, graph) : undefined,
-  )
+/** Validate every write input before SQL: name per its row schema, timestamp
+ *  order when a baseline is known, and the graph through the contract + its
+ *  canonical JSON encoding (encoding can refuse non-JSON config values, so it
+ *  is wrapped: a typed error, never a synchronous throw inside `Effect.map`). */
+const prepareDraft = (
+  draft: WorkflowDraft,
+  notBefore?: DateTime.Utc,
+): Effect.Effect<PreparedDraft, InvalidWorkflowInputError> =>
+  Effect.gen(function* () {
+    const name = yield* Schema.decodeEffect(Schema.NonEmptyString)(draft.name).pipe(
+      Effect.mapError((error) =>
+        invalid("name", `workflow name must be non-empty: ${error.message}`),
+      ),
+    )
 
-const toWorkflow = (decoded: WorkflowRow): Workflow => ({
+    const ordered =
+      notBefore === undefined ||
+      DateTime.toEpochMillis(draft.updatedAt) >= DateTime.toEpochMillis(notBefore)
+
+    if (!ordered) {
+      return yield* invalid(
+        "times",
+        `workflow updated_at (${DateTime.formatIso(draft.updatedAt)}) is before created_at (${DateTime.formatIso(notBefore)})`,
+      )
+    }
+
+    const typed = yield* Schema.decodeUnknownEffect(GraphTemplateSchema)(draft.graph).pipe(
+      Effect.mapError((error) =>
+        invalid("graph", `workflow graph is not a GraphTemplate: ${error.message}`),
+      ),
+    )
+
+    const canonical = yield* Effect.try({
+      try: () => encodeWorkflowTemplate(typed),
+      catch: (cause) => invalid("graph", `workflow graph is not JSON-encodable: ${String(cause)}`),
+    })
+
+    return { name, canonical, typed }
+  })
+
+/** A DB CHECK for a backwards update maps to the same typed error as the
+ *  pre-write validation, so SQL and memory expose one contract. */
+const mapWorkflowSqlError = (error: MappedSqlError): WorkflowsRepositoryError =>
+  error instanceof CheckViolationError && error.constraint === "workflows_times_ordered"
+    ? invalid("times", `workflow updated_at is before the stored created_at: ${error.message}`)
+    : error
+
+const toWorkflow = (decoded: WorkflowRow, graph: GraphTemplate): Workflow => ({
   id: decoded.id,
   projectId: decoded.project_id,
   name: decoded.name,
-  graph: decoded.graph,
+  graph,
   createdAt: decoded.created_at,
   updatedAt: decoded.updated_at,
 })
 
-const decodeWorkflow = (row: unknown): Effect.Effect<Workflow, MappedSqlError> =>
-  Effect.map(decodeRowEffect(WorkflowRow, row, "workflows"), toWorkflow)
+/** Re-canonicalise a stored graph: encode to the canonical JSON, then decode
+ *  back, so reads return the same document the write path stored. */
+const canonicalStoredGraph = (
+  graph: GraphTemplate,
+): Effect.Effect<GraphTemplate, InvalidWorkflowInputError> =>
+  Effect.flatMap(
+    Effect.try({
+      try: () => encodeWorkflowTemplate(graph),
+      catch: (cause) => invalid("graph", `stored graph is not JSON-encodable: ${String(cause)}`),
+    }),
+    (canonical) => {
+      const raw: unknown = canonical
+
+      return Schema.decodeUnknownEffect(GraphTemplateSchema)(raw).pipe(
+        Effect.mapError((error) =>
+          invalid("graph", `stored graph did not decode: ${error.message}`),
+        ),
+      )
+    },
+  )
+
+const decodeWorkflow = (row: unknown): Effect.Effect<Workflow, WorkflowsRepositoryError> =>
+  Effect.flatMap(decodeRowEffect(WorkflowRow, row, "workflows"), (decoded) =>
+    Effect.map(canonicalStoredGraph(decoded.graph), (graph) => toWorkflow(decoded, graph)),
+  )
 
 const decodeWorkflows = (
-  rows: readonly Row[],
-): Effect.Effect<ReadonlyArray<Workflow>, MappedSqlError> => Effect.forEach(rows, decodeWorkflow)
+  rows: readonly Readonly<Record<string, unknown>>[],
+): Effect.Effect<ReadonlyArray<Workflow>, WorkflowsRepositoryError> =>
+  Effect.forEach(rows, decodeWorkflow)
 
-const uniqueName = (draft: WorkflowDraft): UniqueViolationError =>
-  new UniqueViolationError({
-    sqlState: "23505",
-    message: `duplicate workflow name ${JSON.stringify(draft.name)} in project ${draft.projectId}`,
-    constraint: "workflows_project_name_key",
-  })
+const duplicateError = (constraint: string, message: string): UniqueViolationError =>
+  new UniqueViolationError({ sqlState: "23505", message, constraint })
 
-const duplicateId = (draft: WorkflowDraft): UniqueViolationError =>
-  new UniqueViolationError({
-    sqlState: "23505",
-    message: `duplicate workflow id ${draft.id}`,
-    constraint: "workflows_pkey",
-  })
-
-const asWorkflow = (draft: WorkflowDraft, graph: GraphTemplate): Workflow => ({
-  id: draft.id,
-  projectId: draft.projectId,
-  name: draft.name,
-  graph,
-  createdAt: draft.createdAt,
-  updatedAt: draft.updatedAt,
-})
-
-const nameTaken = (
-  store: ReadonlyMap<string, Workflow>,
-  draft: WorkflowDraft,
-  exceptId: string,
-): boolean =>
-  [...store.values()].some(
+const nameTaken = (input: {
+  readonly store: ReadonlyMap<string, Workflow>
+  readonly projectId: ProjectId
+  readonly name: string
+  readonly exceptId: string
+}): boolean =>
+  [...input.store.values()].some(
     (workflow) =>
-      workflow.projectId === draft.projectId &&
-      workflow.name === draft.name &&
-      workflow.id !== exceptId,
+      workflow.projectId === input.projectId &&
+      workflow.name === input.name &&
+      workflow.id !== input.exceptId,
   )
 
 const memoryInsert =
   (store: Map<string, Workflow>) =>
   (draft: WorkflowDraft): Effect.Effect<void, WorkflowsRepositoryError> =>
-    Effect.flatMap(
-      decodedGraph(draft.graph),
-      (graph): Effect.Effect<void, WorkflowsRepositoryError> => {
-        if (store.has(draft.id)) {
-          return Effect.fail(duplicateId(draft))
-        }
+    Effect.gen(function* () {
+      const prepared = yield* prepareDraft(draft, draft.createdAt)
+      const named = { ...draft, name: prepared.name }
 
-        if (nameTaken(store, draft, draft.id)) {
-          return Effect.fail(uniqueName(draft))
-        }
+      if (store.has(named.id)) {
+        return yield* duplicateError("workflows_pkey", `duplicate workflow id ${named.id}`)
+      }
 
-        return Effect.sync(() => void store.set(draft.id, asWorkflow(draft, graph)))
-      },
-    )
+      if (nameTaken({ store, projectId: named.projectId, name: named.name, exceptId: named.id })) {
+        return yield* duplicateError(
+          "workflows_project_name_key",
+          `duplicate workflow name ${JSON.stringify(named.name)} in project ${named.projectId}`,
+        )
+      }
+
+      return yield* Effect.sync(() => void store.set(named.id, { ...named, graph: prepared.typed }))
+    })
 
 const memoryUpdate =
   (store: Map<string, Workflow>) =>
   (draft: WorkflowDraft): Effect.Effect<void, WorkflowsRepositoryError> =>
-    Effect.flatMap(
-      decodedGraph(draft.graph),
-      (graph): Effect.Effect<void, WorkflowsRepositoryError> => {
-        if (!store.has(draft.id)) {
-          return Effect.fail(new RowNotFoundError({ table: "workflows" }))
-        }
+    Effect.gen(function* () {
+      const existing = store.get(draft.id)
 
-        if (nameTaken(store, draft, draft.id)) {
-          return Effect.fail(uniqueName(draft))
-        }
+      if (existing === undefined) {
+        return yield* new RowNotFoundError({ table: "workflows" })
+      }
 
-        return Effect.sync(() => void store.set(draft.id, asWorkflow(draft, graph)))
-      },
-    )
+      const prepared = yield* prepareDraft(draft, existing.createdAt)
+      // SQL UPDATE never changes project_id: uniqueness uses the stored project.
+      const named = { ...draft, name: prepared.name, projectId: existing.projectId }
+
+      if (nameTaken({ store, projectId: named.projectId, name: named.name, exceptId: named.id })) {
+        return yield* duplicateError(
+          "workflows_project_name_key",
+          `duplicate workflow name ${JSON.stringify(named.name)} in project ${named.projectId}`,
+        )
+      }
+
+      return yield* Effect.sync(
+        () =>
+          void store.set(named.id, {
+            ...existing,
+            name: named.name,
+            graph: prepared.typed,
+            updatedAt: named.updatedAt,
+          }),
+      )
+    })
 
 const memoryService = Effect.gen(function* () {
   const store = yield* Effect.sync(() => new Map<string, Workflow>())
@@ -230,9 +265,10 @@ export class WorkflowsRepository extends Context.Service<
 
       const insert = Effect.fn("WorkflowsRepository.insert")((draft: WorkflowDraft) =>
         Effect.gen(function* () {
-          const graph = yield* encodedGraph(draft.graph)
+          const prepared = yield* prepareDraft(draft, draft.createdAt)
+          const record = insertRecord({ ...draft, name: prepared.name }, prepared.canonical)
 
-          yield* sql`INSERT INTO workflows ${sql.insert(insertRecord(draft, graph))}`.pipe(
+          yield* sql`INSERT INTO workflows ${sql.insert(record)}`.pipe(
             Effect.asVoid,
             Effect.mapError(mapSqlError),
           )
@@ -266,15 +302,20 @@ export class WorkflowsRepository extends Context.Service<
 
       const update = Effect.fn("WorkflowsRepository.update")((draft: WorkflowDraft) =>
         Effect.gen(function* () {
-          const graph = yield* encodedGraph(draft.graph)
+          // SQL UPDATE ignores draft.createdAt/projectId: the stored row's
+          // created_at is the timestamp baseline, enforced by the DB CHECK and
+          // mapped back to the same typed input error.
+          const prepared = yield* prepareDraft(draft)
           const updatedAt = DateTime.formatIso(draft.updatedAt)
+          const name = prepared.name
+          const graph = prepared.canonical
 
           const rows = yield* sql`
             UPDATE workflows
-            SET name = ${draft.name}, graph = ${graph}, updated_at = ${updatedAt}
+            SET name = ${name}, graph = ${graph}, updated_at = ${updatedAt}
             WHERE id = ${draft.id}
             RETURNING id
-          `.pipe(Effect.mapError(mapSqlError))
+          `.pipe(Effect.mapError(mapSqlError), Effect.mapError(mapWorkflowSqlError))
 
           yield* requireRow(rows, "workflows")
         }),
@@ -292,6 +333,7 @@ export class WorkflowsRepository extends Context.Service<
   )
 
   /** In-memory implementation: mirrors ordering, primary-key and per-project
-   *  name uniqueness. The FK/cascade and JSONB storage stay database facts. */
+   *  name uniqueness, canonical graph values and the input validations. The
+   *  FK/cascade and JSONB storage stay database facts. */
   static readonly layerMemory = Layer.effect(WorkflowsRepository, memoryService)
 }

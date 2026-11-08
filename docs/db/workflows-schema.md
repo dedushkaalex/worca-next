@@ -29,13 +29,16 @@ duplicate the contract vocabulary in DDL, drift on every graph-field change and
 still need a JSON escape hatch for config. JSONB keeps the **validated** document
 in one column and lets the contract stay the single source.
 
-The repository is the validation boundary: on write it decodes via
+The repository is the **shape** boundary: on write it decodes via
 `GraphTemplateSchema` and stores `encodeWorkflowTemplate`'s canonical JSON (sorted
 `sessions` keys, `undefined` dropped, node/wire order untouched); a malformed
-document is the typed `InvalidWorkflowGraphError` (never a throw inside SQL
-encoding). On read the row schema decodes the JSONB back into `GraphTemplate`;
-a shape violation is the mapped `UnexpectedSqlError` (`decodeRowEffect`), not a
-fiber defect.
+document is the typed `InvalidWorkflowInputError(kind: "graph")` (never a throw
+inside SQL encoding). Semantic validation (`validateGraph`: cycles, reachability,
+config rules) is the application's/validator's job and runs before a save — the
+DB stores any shape-valid template; T3.4 wires the 422 path. On read the row
+schema decodes the JSONB back into `GraphTemplate` and re-canonicalises it, so
+both layers return the same canonical document; a shape violation is the mapped
+`UnexpectedSqlError` (`decodeRowEffect`), not a fiber defect.
 
 ## Constraints
 
@@ -52,8 +55,17 @@ fiber defect.
   the DB rejects it (`23505`). Names are not globally unique: two projects may
   both have a "release" workflow.
 - `created_at`/`updated_at` `NOT NULL`: every row has both instants.
-- No length/CHECK constraints on `name`: the API/domain boundary owns the label
-  rules, the same split as `runs.prompt` (`TEXT NOT NULL` only).
+- `workflows_name_not_empty` — `CHECK (name <> '')`: the row schema's
+  `NonEmptyString` is enforced on write by the repository (typed
+  `InvalidWorkflowInputError(kind: "name")`) and this CHECK is the DB backstop,
+  so the repository cannot write a row its own read schema rejects. Label length
+  and format stay the API/domain rules (the same split as `runs.prompt`).
+- `workflows_times_ordered` — `CHECK (updated_at >= created_at)`: a row never
+  claims to have been modified before it existed. The repository validates the
+  input order pre-write (insert vs its `created_at`, update vs the stored row's
+  `created_at`) and maps a DB CHECK failure back to the same typed `kind:
+  "times"` error; monotonicity relative to the previous `updated_at` (If-Match /
+  CAS) is T3.4's work, not a DB invariant here.
 
 ## Index
 
@@ -62,9 +74,12 @@ fiber defect.
 The only list path is per-project newest-first with an id tie-break:
 `WHERE project_id = $1 ORDER BY created_at DESC, id::text COLLATE "C" DESC`.
 The equality on `project_id` plus the `created_at` ordering is the index prefix
-(a btree scans backwards for `DESC`), and `id` is the third column so the
-tie-break sort stays local to one `created_at` value; the `text COLLATE "C"`
-expression itself is a small in-memory sort. The unique constraint's index
+(a btree scans backwards for `DESC`). The `id` tie-break is expressed as
+`id::text COLLATE "C"` (uuid vs text ordering), so it cannot be read from the
+index column itself: it is a small sort localized to one `created_at` value by
+the prefix, not an index-ordered column. The unique constraint's index serves
+`(project_id, name)` lookups (the future "by name" endpoint); there is no global
+`created_at` list, so no second index. The unique constraint's index
 serves `(project_id, name)` lookups (the future "by name" endpoint); there is no
 global `created_at` list, so no second index. Like `0003`/`0004`, `CREATE INDEX`
 is not `CONCURRENTLY`: migrations run at startup against the local, single-user,
@@ -72,18 +87,21 @@ bounded table (see the `0003` note).
 
 ## Repository contract (`WorkflowsRepository`)
 
-- `insert(draft)` / `update(draft)` — validate + canonicalise the graph (typed
-  `InvalidWorkflowGraphError`), write the canonical JSONB. `update` sets
-  `name`/`graph`/`updated_at` and fails with `RowNotFoundError` if the id is
-  missing (unlike `delete`, which is idempotent).
+- `insert(draft)` / `update(draft)` — validate name/times/graph (typed
+  `InvalidWorkflowInputError` with `kind`), write the canonical JSONB. `update`
+  changes only `name`/`graph`/`updated_at` (identity columns `created_at`/
+  `project_id` stay; a draft carrying different values cannot move or re-date the
+  row) and fails with `RowNotFoundError` if the id is missing (unlike `delete`,
+  which is idempotent).
 - `findById` — `Option.none` when missing (absence is a normal outcome).
 - `listByProject(projectId)` — the ordering contract above.
 - Error channel: `MappedSqlError` (T2.5 helpers: FK `23503`, unique `23505`, row
   decode → `UnexpectedSqlError`), plus `RowNotFoundError` and
   `InvalidWorkflowGraphError`.
 - `layerMemory` mirrors the ordering, primary-key and per-project name
-  uniqueness contracts for HTTP/CLI tests; the FK/cascade and JSONB storage stay
-  database facts (integration tests cover them on PGlite).
+  uniqueness contracts, the same write validations and the canonical graph for
+  HTTP/CLI tests; the FK/cascade and JSONB storage stay database facts
+  (integration tests cover them on PGlite).
 
 ## Migration history
 

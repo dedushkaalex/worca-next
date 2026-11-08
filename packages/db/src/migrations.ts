@@ -106,19 +106,11 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
   "0005_create_workflows": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
-    // Workflows are project-scoped content: a workflow has no meaning outside its
-    // project (the legacy registry keyed them under the project), so the FK is
-    // ON DELETE CASCADE — deleting a project deletes its workflows in one step
-    // instead of leaving orphans or requiring a two-step API dance. The id is a
-    // UUID like the project id; `graph` is the validated GraphTemplate in its
-    // canonical JSON form (normalizeWorkflowTemplate), stored as JSONB so the
-    // whole validated document round-trips (unknown config/session keys kept)
-    // without a per-node relational schema that would drift from the contract.
-    //
-    // `name` is unique per project, not globally: it identifies a workflow
-    // inside its project (the API lists by project), and two projects may reuse
-    // "release". A duplicate name in one project is an ambiguity the product
-    // cannot resolve (the legacy UI picks by name), so the DB enforces it.
+    // Project-scoped content: a workflow has no meaning outside its project, so
+    // the FK cascades (no orphans, one-step delete). `graph` is the validated
+    // GraphTemplate in canonical JSON (JSONB; see docs/db/workflows-schema.md for
+    // the JSONB-vs-relational rationale). `name` is unique per project, not
+    // globally: it identifies the graph inside its project.
     yield* sql`
       CREATE TABLE IF NOT EXISTS workflows (
         id UUID PRIMARY KEY,
@@ -129,16 +121,15 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
         updated_at TIMESTAMPTZ NOT NULL,
         CONSTRAINT workflows_project_id_fkey
           FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
-        CONSTRAINT workflows_project_name_key UNIQUE (project_id, name)
+        CONSTRAINT workflows_project_name_key UNIQUE (project_id, name),
+        CONSTRAINT workflows_name_not_empty CHECK (name <> ''),
+        CONSTRAINT workflows_times_ordered CHECK (updated_at >= created_at)
       )
     `
 
-    // The list path is per-project newest-first with an id tie-break
-    // (`WHERE project_id = $1 ORDER BY created_at DESC, id::text COLLATE "C"
-    // DESC`): equality + created_at DESC is the index prefix (btree scans
-    // backwards), and `id` is the third column so the tie-break stays local to
-    // one created_at value (the text COLLATE expression itself still sorts).
-    // Same startup/small-table assumption as 0003/0004: plain CREATE INDEX.
+    // Per-project newest-first list with an id tie-break: the (project_id,
+    // created_at) prefix serves the filter+order, id keeps the tie-break local.
+    // Plain CREATE INDEX: same startup/small-table assumption as 0003/0004.
     yield* sql`
       CREATE INDEX IF NOT EXISTS workflows_project_created_id_idx
       ON workflows (project_id, created_at, id)

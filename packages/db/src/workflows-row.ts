@@ -4,13 +4,13 @@ import {
   ProjectIdSchema,
   type GraphTemplate,
 } from "@worca-next/contracts"
-import { Schema } from "effect"
-import type { DateTime } from "effect"
+import { DateTime, Schema } from "effect"
+import { insertRecordOf } from "./rows.ts"
 
 /** A workflow id has the same UUID shape as a project id. The branded contract
- *  id is promoted to `@worca-next/contracts` with the T3.4 HTTP surface; until
- *  then the DB row keeps the brand so a workflow id cannot be confused with a
- *  project id at the repository boundary. */
+ *  id is promoted to `@worca-next/contracts` with the T3.4 HTTP surface (TODO
+ *  recorded there); until then the DB row keeps the brand so a workflow id
+ *  cannot be confused with a project id at the repository boundary. */
 export const WorkflowIdSchema = Schema.String.pipe(
   Schema.check(Schema.isPattern(PROJECT_ID_RE)),
   Schema.brand("WorkflowId"),
@@ -29,7 +29,7 @@ export const WORKFLOW_FIELDS = {
 } as const
 
 /** Explicit timestamp columns (`satisfies` keeps every entry a real field key):
- *  no `*_at` naming heuristic, a future non-timestamp `*_at` cannot be
+ *  no `*_at` naming heuristic, so a future non-timestamp `*_at` cannot be
  *  misprojected. */
 export const WORKFLOW_TIMESTAMP_COLUMNS = [
   "created_at",
@@ -42,8 +42,8 @@ export class WorkflowRow extends Schema.Class<WorkflowRow, { readonly brand: uni
   "WorkflowRow",
 )(WORKFLOW_FIELDS) {}
 
-/** The domain-facing workflow: unlike the row, `graph` is the typed, canonical
- *  `GraphTemplate` and timestamps are `DateTime.Utc`. */
+/** The domain-facing workflow: `graph` is the typed `GraphTemplate`, timestamps
+ *  are `DateTime.Utc`. */
 export interface Workflow {
   readonly id: WorkflowId
   readonly projectId: typeof ProjectIdSchema.Type
@@ -64,3 +64,37 @@ export interface WorkflowDraft {
   readonly createdAt: DateTime.Utc
   readonly updatedAt: DateTime.Utc
 }
+
+type WorkflowColumn = keyof typeof WORKFLOW_FIELDS
+
+const isWorkflowColumn = (value: string): value is WorkflowColumn => value in WORKFLOW_FIELDS
+
+const valueOf = (column: WorkflowColumn, draft: WorkflowDraft, graph: unknown): unknown => {
+  switch (column) {
+    case "id":
+      return draft.id
+    case "project_id":
+      return draft.projectId
+    case "name":
+      return draft.name
+    case "graph":
+      return graph
+    case "created_at":
+      return DateTime.formatIso(draft.createdAt)
+    case "updated_at":
+      return DateTime.formatIso(draft.updatedAt)
+    default: {
+      const exhausted: never = column
+
+      return exhausted
+    }
+  }
+}
+
+/** One bound value per row-schema column; `sql.insert` derives the column list
+ *  and placeholders from this record, so schema and statement cannot drift. The
+ *  caller passes already-validated name/graph/timestamps. */
+export const insertRecord = (draft: WorkflowDraft, graph: unknown): Record<string, unknown> =>
+  insertRecordOf(WORKFLOW_FIELDS, (column) =>
+    isWorkflowColumn(column) ? valueOf(column, draft, graph) : undefined,
+  )

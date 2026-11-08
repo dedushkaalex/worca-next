@@ -223,6 +223,12 @@ V17 session-settings перенесён в T1.4 (sessions).
 `UnexpectedSqlError`, `Option` для отсутствия, `RowNotFoundError` на update,
 идемпотентный delete; тесты fresh/upgrade миграций, real-graph round-trip,
 констрейнты, ordering SQL+memory; док — `docs/db/workflows-schema.md`.
+Двухосевые review + BE-advisors закрыли: валидацию `name` на записи
+(`InvalidWorkflowInputError.kind`), паритет памяти в `update` (identity-колонки
+не меняются, уникальность по сохранённому проекту), канонический граф на чтении
+обоих слоёв, `CHECK (name <> '')` и `CHECK (updated_at >= created_at)`,
+тесты memory-контракта; follow-up: `WorkflowId` → contracts и семантический
+`validateGraph`/CAS — в T3.4 (TICKETS выше).
 
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
 `RowNotFoundError`), `columnList` для SELECT и `sql.insert(record)` для INSERT
@@ -269,7 +275,7 @@ newest-first; других индексов нет — нет query path), CHECK
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done** |
-| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **in progress** |
+| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **in review** |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
@@ -295,7 +301,7 @@ findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 фай
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
-| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
+| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |

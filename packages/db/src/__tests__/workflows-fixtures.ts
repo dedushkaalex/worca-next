@@ -7,7 +7,12 @@ import {
 } from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
 import { DateTime, Option, Schema } from "effect"
-import type { Workflow, WorkflowDraft, WorkflowId } from "../workflows-row.ts"
+import {
+  WorkflowIdSchema,
+  type Workflow,
+  type WorkflowDraft,
+  type WorkflowId,
+} from "../workflows-row.ts"
 
 export const at = (iso: string): DateTime.Utc =>
   Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
@@ -15,9 +20,8 @@ export const at = (iso: string): DateTime.Utc =>
 export const fixedProjectId = (value: string): ProjectId =>
   Schema.decodeSync(ProjectIdSchema)(value)
 
-const WORKFLOW_ID = Schema.String.pipe(Schema.brand("WorkflowId"))
-
-export const fixedWorkflowId = (value: string): WorkflowId => Schema.decodeSync(WORKFLOW_ID)(value)
+export const fixedWorkflowId = (value: string): WorkflowId =>
+  Schema.decodeSync(WorkflowIdSchema)(value)
 
 export const randomWorkflowId = (): WorkflowId => fixedWorkflowId(crypto.randomUUID())
 

@@ -1,9 +1,9 @@
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { PgliteLive } from "../client.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { ForeignKeyViolationError, RowNotFoundError, UniqueViolationError } from "../rows.ts"
-import { InvalidWorkflowGraphError, WorkflowsRepository } from "../workflows-repository.ts"
+import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
 import {
   at,
   draftOf,
@@ -78,7 +78,11 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
       })
       const failure = yield* Effect.flip(workflows.insert(invalid))
 
-      assert.isTrue(failure instanceof InvalidWorkflowGraphError)
+      assert.isTrue(failure instanceof InvalidWorkflowInputError)
+
+      if (failure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(failure.kind, "graph")
+      }
     }),
   )
 
@@ -185,6 +189,116 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
     }),
   )
 
+  it.effect("rejects an invalid graph on update", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectsRepository
+      const workflows = yield* WorkflowsRepository
+      const project = freshProject()
+      const id = randomWorkflowId()
+      const createdAt = at("2026-03-01T00:00:00.000Z")
+      const valid = draftOf({
+        id,
+        projectId: project.id,
+        name: "valid",
+        graph: template,
+        createdAt,
+      })
+
+      yield* projects.insert(project)
+      yield* workflows.insert(valid)
+
+      const invalid = draftOf({
+        id,
+        projectId: project.id,
+        name: "valid",
+        graph: { version: 2, nodes: "not-an-array", wires: [] },
+        createdAt,
+      })
+      const failure = yield* Effect.flip(workflows.update(invalid))
+
+      assert.isTrue(failure instanceof InvalidWorkflowInputError)
+
+      if (failure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(failure.kind, "graph")
+      }
+    }),
+  )
+
+  it.effect("rejects an empty name before the write (insert and update)", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectsRepository
+      const workflows = yield* WorkflowsRepository
+      const project = freshProject()
+      const id = randomWorkflowId()
+      const createdAt = at("2026-03-01T00:00:00.000Z")
+      const emptyInsert = draftOf({
+        id,
+        projectId: project.id,
+        name: "",
+        graph: template,
+        createdAt,
+      })
+
+      yield* projects.insert(project)
+
+      const insertFailure = yield* Effect.flip(workflows.insert(emptyInsert))
+
+      assert.isTrue(insertFailure instanceof InvalidWorkflowInputError)
+
+      if (insertFailure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(insertFailure.kind, "name")
+      }
+
+      assert.isTrue(Option.isNone(yield* workflows.findById(id)))
+
+      const valid = draftOf({ id, projectId: project.id, name: "ok", graph: template, createdAt })
+
+      yield* workflows.insert(valid)
+
+      const emptyUpdate = draftOf({
+        id,
+        projectId: project.id,
+        name: "",
+        graph: template,
+        createdAt,
+      })
+      const updateFailure = yield* Effect.flip(workflows.update(emptyUpdate))
+
+      assert.isTrue(updateFailure instanceof InvalidWorkflowInputError)
+
+      if (updateFailure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(updateFailure.kind, "name")
+      }
+    }),
+  )
+
+  it.effect("rejects updated_at earlier than created_at (typed, both write paths)", () =>
+    Effect.gen(function* () {
+      const projects = yield* ProjectsRepository
+      const workflows = yield* WorkflowsRepository
+      const project = freshProject()
+      const createdAt = at("2026-03-02T00:00:00.000Z")
+      const backwards = draftOf({
+        id: randomWorkflowId(),
+        projectId: project.id,
+        name: "backwards",
+        graph: template,
+        createdAt,
+        updatedAt: at("2026-03-01T00:00:00.000Z"),
+      })
+
+      yield* projects.insert(project)
+
+      const insertFailure = yield* Effect.flip(workflows.insert(backwards))
+
+      assert.isTrue(insertFailure instanceof InvalidWorkflowInputError)
+
+      if (insertFailure instanceof InvalidWorkflowInputError) {
+        assert.strictEqual(insertFailure.kind, "times")
+      }
+    }),
+  )
+
   it.effect("deletes idempotently and cascades from the project", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectsRepository
@@ -220,7 +334,6 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
       yield* projects.delete(project.id)
 
       assert.isTrue(Option.isNone(yield* workflows.findById(secondId)))
-      assert.strictEqual(DateTime.toEpochMillis(createdAt), DateTime.toEpochMillis(createdAt))
     }),
   )
 })
