@@ -91,6 +91,20 @@ const undeclaredOrSource = g(
   ],
 )
 
+/** Genuine heterogeneity across DECLARED source ports still yields V12. */
+const declaredHetero = g(
+  [
+    orNode("n_or"),
+    { id: "n_md", kind: "agent", key: "md", x: 300, y: 0 },
+    { id: "n_json", kind: "agent", key: "json", x: 300, y: 0 },
+  ],
+  [
+    ...valid.wires,
+    wire("w3", "n_md", "out", "n_or", "in1"),
+    wire("w4", "n_json", "out", "n_or", "in2"),
+  ],
+)
+
 /** Baseline `!n.key`: an empty key on a keyed kind is V3. */
 const emptyKey = { ...valid, nodes: [task, { ...agent, key: "" }, end] }
 
@@ -108,6 +122,12 @@ const typeFixtures = [
     ...BASE_PORTS,
     n_or1: OR,
     n_or2: OR,
+  }),
+  fx("V12 heterogeneous declared or inputs", declaredHetero, {
+    ...BASE_PORTS,
+    n_or: OR,
+    n_md: ports([], [out("out", "md")]),
+    n_json: ports([], [out("out", "json")]),
   }),
   fx("V5 undeclared or output into an or", undeclaredOrSource, {
     ...BASE_PORTS,

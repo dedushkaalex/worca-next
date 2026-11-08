@@ -114,9 +114,6 @@ export const arityIssues = (input: {
   readonly entries: Readonly<Record<string, PortsResolution>>
   readonly wiredKeys?: ReadonlySet<string>
   readonly wires?: readonly GraphWire[]
-  /** Defaults to the declared-port liveness of `nodes`/`wires`/`entries`, so a
-   *  fixture without an explicit list still exercises the V12 narrowing. */
-  readonly liveWires?: readonly GraphWire[]
 }): Issue[] =>
   collect((add) => {
     const portsOf = lookup(input.entries)
@@ -128,7 +125,7 @@ export const arityIssues = (input: {
         nodes: input.nodes,
         portsOf,
         wiredInputs: input.wiredKeys ?? new Set<string>(),
-        liveWires: input.liveWires ?? liveWiresOf(nodeById, wires, portsOf),
+        liveWires: liveWiresOf(nodeById, wires, portsOf),
         wires,
         limits: DEFAULT_LIMITS,
       },

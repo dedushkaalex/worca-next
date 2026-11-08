@@ -1,7 +1,6 @@
 import { OUTPUT_WHEN, type GraphNode, type GraphWire, type PortType } from "@worca-next/contracts"
 import { sourceTypeContext, wireSourceType, type SourceTypeContext } from "./type-resolution.ts"
 import {
-  findPort,
   resolvedPorts,
   type AddIssue,
   type PortsResolution,
@@ -53,7 +52,6 @@ const checkGateInputs = (
 const checkOrHomogeneity = (
   input: {
     node: GraphNode
-    ports: PortsResolution
     liveWires: readonly GraphWire[]
     context: SourceTypeContext
   },
@@ -61,12 +59,10 @@ const checkOrHomogeneity = (
 ): void => {
   const typed: { readonly wireId: string; readonly type: PortType }[] = []
 
+  // `liveWires` already guarantees declared ports on both ends, so no extra
+  // input-port guard is needed here.
   for (const wire of input.liveWires) {
     if (wire.to.node !== input.node.id) {
-      continue
-    }
-
-    if (findPort(input.ports.inputs, wire.to.port) === undefined) {
       continue
     }
 
@@ -128,7 +124,7 @@ export const checkFlowArity = (
     checkGateInputs({ node, ports, wiredInputs: input.wiredInputs }, add)
 
     if (node.kind === "or") {
-      checkOrHomogeneity({ node, ports, liveWires: input.liveWires, context }, add)
+      checkOrHomogeneity({ node, liveWires: input.liveWires, context }, add)
     }
   }
 }
