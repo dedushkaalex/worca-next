@@ -25,7 +25,7 @@ packages/contracts  Effect Schema: API, events, file formats, ids, errors
 packages/domain     pure domain: graph validation, run entity/policy
 packages/db         Postgres/PGlite layers, migrations, repositories
 packages/parity     old-vs-new comparators (graph differential works)
-packages/engines    claude/codex/copilot/cursor adapters + mock (planned, P4)
+packages/engines    EngineAdapter port + deterministic mock (T5.1); real adapters T5.2/T5.4
 ```
 
 ## Read first
