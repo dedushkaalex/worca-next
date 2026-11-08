@@ -13,6 +13,7 @@ import {
 } from "../rows.ts"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
+import { RUN_FIELDS } from "../runs-row.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
 
 const DbTestLayer = RunsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
@@ -88,15 +89,8 @@ const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
 
 const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
 
-const ROW_COLUMNS = [
-  "id",
-  "prompt",
-  "status",
-  "created_at",
-  "started_at",
-  "finished_at",
-  "updated_at",
-] as const
+/** Derived from the row schema, so a new RUN_FIELDS column is covered too. */
+const ROW_COLUMNS: readonly string[] = Object.keys(RUN_FIELDS)
 
 const valuesByColumn = (row: Readonly<Record<string, unknown>>, columns: readonly string[]) =>
   columns.map((column) => row[column])
@@ -252,6 +246,7 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
         // and the generated INSERT share one key order).
         const values = valuesByColumn(row, ROW_COLUMNS)
 
+        assert.strictEqual(values.length, ROW_COLUMNS.length)
         assert.deepStrictEqual(values.slice(0, 3), [run.id, run.prompt, run.status])
         assert.deepStrictEqual(values.slice(4, 6), [null, null])
         assert.strictEqual(millisValue(values[3]), DateTime.toEpochMillis(run.createdAt))
