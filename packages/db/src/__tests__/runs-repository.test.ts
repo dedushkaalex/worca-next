@@ -92,11 +92,42 @@ const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
 /** Derived from the row schema, so a new RUN_FIELDS column is covered too. */
 const ROW_COLUMNS: readonly string[] = Object.keys(RUN_FIELDS)
 
-const valuesByColumn = (row: Readonly<Record<string, unknown>>, columns: readonly string[]) =>
-  columns.map((column) => row[column])
-
 const millisValue = (value: unknown): number =>
   value instanceof Date ? value.getTime() : Date.parse(String(value))
+
+const isTimestampColumn = (column: string): boolean =>
+  column === "created_at" || column === "updated_at"
+
+/** The comparable form of a raw column value: timestamps as epoch millis. */
+const comparable = (column: string, value: unknown): unknown =>
+  isTimestampColumn(column) && value !== null && value !== undefined ? millisValue(value) : value
+
+/** The expected raw value for one row-schema column of an inserted run. */
+const expectedRunColumn = (column: string, run: Run): unknown => {
+  switch (column) {
+    case "id":
+      return run.id
+    case "prompt":
+      return run.prompt
+    case "status":
+      return run.status
+    case "created_at":
+      return DateTime.toEpochMillis(run.createdAt)
+    case "started_at":
+      return null
+    case "finished_at":
+      return null
+    case "updated_at":
+      return DateTime.toEpochMillis(run.updatedAt)
+    default:
+      return undefined
+  }
+}
+
+const realizedColumnsOf = (
+  row: Readonly<Record<string, unknown>>,
+  columns: readonly string[],
+): readonly string[] => columns.filter((column) => Object.hasOwn(row, column))
 
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
@@ -244,16 +275,15 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
         // bound to the wrong field) surfaces here instead of corrupting a row.
         // A pure RUN_FIELDS reorder cannot mispair by construction (the record
         // and the generated INSERT share one key order).
-        const values = valuesByColumn(row, ROW_COLUMNS)
+        assert.deepStrictEqual(realizedColumnsOf(row, ROW_COLUMNS), [...ROW_COLUMNS])
 
-        assert.strictEqual(values.length, ROW_COLUMNS.length)
-        assert.deepStrictEqual(values.slice(0, 3), [run.id, run.prompt, run.status])
-        assert.deepStrictEqual(values.slice(4, 6), [null, null])
-        assert.strictEqual(millisValue(values[3]), DateTime.toEpochMillis(run.createdAt))
-        assert.strictEqual(
-          values[6] === null ? 0 : millisValue(values[6]),
-          DateTime.toEpochMillis(run.updatedAt),
-        )
+        for (const column of ROW_COLUMNS) {
+          assert.deepStrictEqual(
+            comparable(column, row[column]),
+            expectedRunColumn(column, run),
+            `column ${column}`,
+          )
+        }
       }
     }),
   )
