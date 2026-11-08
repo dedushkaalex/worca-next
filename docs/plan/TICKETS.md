@@ -97,7 +97,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
-| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **in progress** |
+| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **in review (PR #13)** |
 | T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
