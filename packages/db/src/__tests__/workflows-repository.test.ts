@@ -225,6 +225,12 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
       if (failure instanceof InvalidWorkflowInputError) {
         assert.strictEqual(failure.kind, "graph")
       }
+
+      // The rejection happens before the write: the stored graph is intact.
+      const unchanged = getOrThrow(yield* workflows.findById(id))
+
+      assert.strictEqual(unchanged.name, "valid")
+      assert.deepStrictEqual(unchanged.graph, normalizedTemplate())
     }),
   )
 

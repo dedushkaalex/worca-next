@@ -59,6 +59,7 @@ const assertWorkflowSchema = (sql: SqlClient.SqlClient): Effect.Effect<void> =>
       yield* sql`
         SELECT indexname FROM pg_indexes
         WHERE schemaname = 'public' AND tablename = 'workflows'
+        ORDER BY indexname
       `,
     )
 
