@@ -1,10 +1,21 @@
-import { RunNotFound } from "@worca-next/contracts"
+import { RunNotFound, type RunDto } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { newRun } from "@worca-next/domain"
+import { newRun, type Run } from "@worca-next/domain"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { toApiError } from "./api/errors.ts"
 import { Api } from "./api/index.ts"
+
+/** The DTO the API publishes: the domain entity minus anything storage-only. */
+const toRunDto = (run: Run): RunDto => ({
+  id: run.id,
+  prompt: run.prompt,
+  status: run.status,
+  createdAt: run.createdAt,
+  updatedAt: run.updatedAt,
+  ...(run.startedAt === undefined ? {} : { startedAt: run.startedAt }),
+  ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
+})
 
 const asDefect = <A, E>(effect: Effect.Effect<A, E>): Effect.Effect<A> =>
   effect.pipe(
@@ -29,6 +40,7 @@ export const RunsHandlers = HttpApiBuilder.group(
         asDefect(
           Effect.sync(() => newRun(payload.prompt)).pipe(
             Effect.tap((run) => repository.insert(run)),
+            Effect.map(toRunDto),
           ),
         ),
       getById: ({ params }) =>
@@ -36,8 +48,10 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.flatMap((found) =>
             Effect.fromOption(found, () => toApiError(new RunNotFound({ id: params.id }))),
           ),
+          Effect.map(toRunDto),
         ),
-      list: () => asDefect(repository.list),
+      list: () =>
+        asDefect(repository.list).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
     })
   }),
 )

@@ -9,6 +9,7 @@ import { RunRow } from "./runs-row.ts"
 const isoProjection = (column: string): string =>
   `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
 
+// Hand-copied until T2.5's columnList derives it from the row schema.
 const RUN_COLUMNS = `id, prompt, status,
   ${isoProjection("created_at")},
   ${isoProjection("started_at")},
@@ -26,7 +27,7 @@ const decodeRow = (row: unknown): Run => {
     prompt: decoded.prompt,
     status: decoded.status,
     createdAt: decoded.created_at,
-    updatedAt: decoded.updated_at ?? decoded.created_at,
+    updatedAt: decoded.updated_at,
     ...(decoded.started_at === undefined || decoded.started_at === null
       ? {}
       : { startedAt: decoded.started_at }),

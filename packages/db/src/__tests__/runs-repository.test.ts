@@ -1,10 +1,11 @@
-import { RUN_STATUSES, type RunStatus, type RunTransitionError } from "@worca-next/contracts"
-import { newRun, transitionRun, type Run, type RunEvent } from "@worca-next/domain"
+import { RUN_STATUSES, type RunEvent, type RunStatus } from "@worca-next/contracts"
+import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
-import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
+import { rejectionOf } from "./sql-error-fixtures.ts"
 
 const DbTestLayer = RunsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
 
@@ -60,14 +61,20 @@ const runInStatus = (status: RunStatus): Effect.Effect<Run, RunTransitionError> 
     return run
   })
 
+const statusesOfRuns = (runs: readonly Run[]): readonly string[] => runs.map((run) => run.status)
+
+const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()
+
 layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
   it.effect("round-trips every lifecycle status and its timestamps", () =>
     Effect.gen(function* () {
       const repository = yield* RunsRepository
+      const inserted = new Map<string, Run>()
 
       for (const status of RUN_STATUSES) {
         const run = yield* runInStatus(status)
         yield* repository.insert(run)
+        inserted.set(status, run)
 
         const found = Option.getOrThrow(yield* repository.findById(run.id))
 
@@ -77,6 +84,8 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
           DateTime.toEpochMillis(found.updatedAt),
           DateTime.toEpochMillis(run.updatedAt),
         )
+        assert.strictEqual(found.startedAt !== undefined, run.startedAt !== undefined)
+        assert.strictEqual(found.finishedAt !== undefined, run.finishedAt !== undefined)
 
         if (run.startedAt !== undefined) {
           assert.strictEqual(
@@ -93,8 +102,15 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
         }
       }
 
+      const cancelled = inserted.get("cancelled")
+
+      assert.isDefined(cancelled)
+      assert.isUndefined(cancelled?.startedAt)
+      assert.isUndefined(cancelled?.finishedAt)
+
       const all = yield* repository.list
-      assert.strictEqual(all.length, RUN_STATUSES.length)
+
+      assert.deepStrictEqual(sortedStatuses(statusesOfRuns(all)), sortedStatuses(RUN_STATUSES))
     }),
   )
 
@@ -103,14 +119,18 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       const sql = yield* SqlClient.SqlClient
 
       for (const legacy of ["queued", "running"]) {
-        const inserted = yield* Effect.exit(
+        const rejected = yield* Effect.flip(
           sql`
-            INSERT INTO runs (id, prompt, status, created_at)
-            VALUES (${crypto.randomUUID()}, 'legacy', ${legacy}, now())
+            INSERT INTO runs (id, prompt, status, created_at, updated_at)
+            VALUES (${crypto.randomUUID()}, 'legacy', ${legacy}, now(), now())
           `,
         )
 
-        assert.isTrue(Exit.isFailure(inserted))
+        assert.deepStrictEqual(rejectionOf(rejected), {
+          code: "23514",
+          constraint: "runs_status_check",
+          column: undefined,
+        })
       }
     }),
   )

@@ -1,40 +1,49 @@
 import {
+  RUN_EVENTS,
   RUN_STATUSES,
-  RunTransitionError,
+  RunEventSchema,
+  RunStatusSchema,
+  type RunEvent,
   type RunStatus,
-  type RunTransitionReason,
 } from "@worca-next/contracts"
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Schema } from "effect"
 import { Run } from "./run.ts"
 
-/** The lifecycle events: engine progress, person actions and terminal outcomes. */
-export const RUN_EVENTS = Object.freeze([
-  "start",
-  "progress",
-  "ask",
-  "answer",
-  "pause",
-  "resume",
-  "interrupt",
-  "finish",
-  "fail",
-  "cancel",
-] as const)
-export type RunEvent = (typeof RUN_EVENTS)[number]
+export { RUN_EVENTS, type RunEvent }
 
-const EVENTS: ReadonlySet<string> = new Set(RUN_EVENTS)
-const STATUSES: ReadonlySet<string> = new Set(RUN_STATUSES)
+/** Why a lifecycle transition was refused (never thrown: the domain returns it
+ *  in the Effect error channel). */
+export const RUN_TRANSITION_REASONS = Object.freeze(["forbidden", "timestamp"] as const)
+export type RunTransitionReason = (typeof RUN_TRANSITION_REASONS)[number]
+
+export class RunTransitionError extends Schema.TaggedError<
+  RunTransitionError,
+  { readonly brand: unique symbol }
+>()("RunTransitionError", {
+  status: RunStatusSchema,
+  event: RunEventSchema,
+  reason: Schema.Literals(RUN_TRANSITION_REASONS),
+}) {}
 
 /** Statuses a run can never leave (terminal immutability). */
-export const TERMINAL_STATUSES: ReadonlySet<string> = new Set(["done", "failed", "cancelled"])
+export const TERMINAL_STATUSES: ReadonlySet<RunStatus> = new Set<RunStatus>([
+  "done",
+  "failed",
+  "cancelled",
+])
 /** Statuses in which the engine runs or waits on the person mid-run. */
-export const LIVE_STATUSES: ReadonlySet<string> = new Set(["starting", "working", "needs-you"])
+export const LIVE_STATUSES: ReadonlySet<RunStatus> = new Set<RunStatus>([
+  "starting",
+  "working",
+  "needs-you",
+])
 
 type TransitionRow = Readonly<Partial<Record<RunEvent, RunStatus>>>
 
-/** The static lifecycle table: from-status → event → next status. Deltas from the
- *  baseline: the presentation-only `ready`/`stopped` words are not stored, and
- *  `done`/`failed`/`cancelled` accept no event (terminal immutability). */
+/** The static lifecycle table: from-status → event → next status. The
+ *  presentation-only `ready`/`stopped` words are not stored, and
+ *  `done`/`failed`/`cancelled` accept no event (terminal immutability). The
+ *  in-repo copy of this matrix is `docs/domain/run-lifecycle.md`. */
 export const TRANSITION_TABLE: Readonly<Record<RunStatus, TransitionRow>> = Object.freeze({
   waiting: Object.freeze({ start: "starting", cancel: "cancelled" }),
   starting: Object.freeze({
@@ -81,44 +90,47 @@ const NEXT_STATUS: ReadonlyMap<string, ReadonlyMap<string, RunStatus>> = new Map
 )
 
 /** The status `event` moves `status` to, or undefined when the pair is not allowed. */
-export const nextRunStatus = (status: string, event: string): RunStatus | undefined =>
+export const nextRunStatus = (status: RunStatus, event: RunEvent): RunStatus | undefined =>
   NEXT_STATUS.get(status)?.get(event)
 
-const refusal = (input: {
-  readonly status: string
-  readonly event: string
-}): RunTransitionError => {
-  const reason: RunTransitionReason = STATUSES.has(input.status)
-    ? EVENTS.has(input.event)
-      ? "forbidden"
-      : "unknown-event"
-    : "unknown-status"
-
-  return new RunTransitionError({ status: input.status, event: input.event, reason })
-}
-
-/** A timestamp that has to be stable for the rest of this transition. */
 const toMillis = (value: DateTime.Utc): number => DateTime.toEpochMillis(value)
 
-const timestampIssue = (run: Run, at: DateTime.Utc): boolean => {
-  const floor = run.startedAt ?? run.updatedAt
+/** The monotonic floor: no event may be older than the latest known instant. */
+const floorOf = (run: Run): number => {
+  const instants = [toMillis(run.updatedAt)]
 
-  return toMillis(at) < toMillis(floor)
+  if (run.startedAt !== undefined) {
+    instants.push(toMillis(run.startedAt))
+  }
+
+  if (run.finishedAt !== undefined) {
+    instants.push(toMillis(run.finishedAt))
+  }
+
+  return Math.max(...instants)
 }
 
-const isBookendTarget = (status: RunStatus): boolean =>
-  LIVE_STATUSES.has(status) || status === "paused" || status === "interrupted"
+const terminalBookend = (
+  run: Run,
+  startedAt: DateTime.Utc | undefined,
+  at: DateTime.Utc,
+): DateTime.Utc | undefined =>
+  run.finishedAt === undefined && startedAt !== undefined ? at : run.finishedAt
 
 /** The run after the transition, with monotonic bookends: `startedAt` is set on
- *  first entering a live/parked state, `finishedAt` on a terminal one. */
+ *  first entering a live state, `finishedAt` on a terminal transition of a run
+ *  that had started (a never-started run cancelled from `waiting` has neither). */
 const timedRun = (input: {
   readonly run: Run
   readonly nextStatus: RunStatus
   readonly at: DateTime.Utc
 }): Run => {
   const { run, nextStatus, at } = input
-  const startedAt = run.startedAt ?? (isBookendTarget(nextStatus) ? at : undefined)
-  const finishedAt = TERMINAL_STATUSES.has(nextStatus) ? (run.finishedAt ?? at) : run.finishedAt
+  const startedAt = run.startedAt ?? (LIVE_STATUSES.has(nextStatus) ? at : undefined)
+
+  const finishedAt = TERMINAL_STATUSES.has(nextStatus)
+    ? terminalBookend(run, startedAt, at)
+    : run.finishedAt
 
   return new Run({
     id: run.id,
@@ -132,20 +144,20 @@ const timedRun = (input: {
 }
 
 /** Apply one lifecycle event to a run. The error channel carries a
- *  `RunTransitionError` for an unknown status/event, a forbidden pair, or a
- *  timestamp that goes backwards; nothing is thrown. */
+ *  `RunTransitionError` for a forbidden pair or a timestamp that goes backwards;
+ *  nothing is thrown. */
 export const transitionRun = (
   run: Run,
-  event: string,
+  event: RunEvent,
   at: DateTime.Utc,
 ): Effect.Effect<Run, RunTransitionError> => {
   const nextStatus = nextRunStatus(run.status, event)
 
   if (nextStatus === undefined) {
-    return Effect.fail(refusal({ status: run.status, event }))
+    return Effect.fail(new RunTransitionError({ status: run.status, event, reason: "forbidden" }))
   }
 
-  if (timestampIssue(run, at)) {
+  if (toMillis(at) < floorOf(run)) {
     return Effect.fail(new RunTransitionError({ status: run.status, event, reason: "timestamp" }))
   }
 
