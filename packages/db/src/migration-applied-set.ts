@@ -84,8 +84,8 @@ const isPrefixOrder = (applied: readonly number[]): boolean =>
  * Rule: the applied set must be an EXACT PREFIX of {@link MIGRATION_IDS} in
  * canonical order. Empty (fresh DB) is legal, and any prefix of the code's
  * migrations is legal because the migrator applies ids monotonically — the next
- * startup extends the prefix. Anything else is a divergence that must not be
- * repaired silently by re-running migrations:
+ * startup extends the prefix. Anything else is a divergence: startup must stop
+ * rather than continue on a schema no ordered run produced:
  *
  * - `unknown-id` — an id the code does not have (a database from another build,
  *   or a row inserted by hand);
@@ -146,9 +146,9 @@ export const checkAppliedSet = (
 
 /**
  * Pre-flight check + the real migrator, composed as one startup layer. The check
- * runs FIRST: a tampered tracking table fails startup with `MigrationSetError`
- * instead of letting the migrator "repair" the divergence and continue on an
- * unknown schema.
+ * runs FIRST: a diverged tracking table fails startup with `MigrationSetError`
+ * instead of letting the migrator continue on a schema no ordered run produced
+ * (it compares only the highest applied id, so a hole is never re-run).
  */
 export const checkedMigrations = <X, E, R>(
   migrate: Effect.Effect<X, E, R>,

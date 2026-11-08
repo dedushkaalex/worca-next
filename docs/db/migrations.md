@@ -49,11 +49,12 @@ what `PgliteLive`/`PgLive` use:
 3. only on success run the migrator.
 
 A diverged database **fails startup** with `MigrationSetError` and the migrator
-is never invoked. That is deliberate: the migrator treats a deleted mid id as
-"pending" and would re-run that migration, which can succeed while the earlier
-schema transformation never happened — "repairing" the tracking table over a
-wrong schema. Fail-closed makes the operator resolve the divergence instead
-(restore the tracking table / database from the correct build). No throw:
+is never invoked. That is deliberate: Effect's migrator compares only the
+**highest** applied id, so a hole in the middle is never noticed — nothing is
+re-run and startup would continue on a schema that no ordered run produced
+(deleting the *last* id would re-run only that one). Fail-closed makes the
+operator resolve the divergence instead (restore the tracking table / database
+from the correct build). No throw:
 the typed error travels in the Effect error channel and `pnpm`/server startup
 reports it.
 

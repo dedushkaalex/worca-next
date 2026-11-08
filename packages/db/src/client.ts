@@ -6,7 +6,8 @@ import { migrations } from "./migrations.ts"
 
 /** Local mode: PGlite, in-memory when no data directory is given. Migrations
  *  run behind the applied-set pre-flight: a diverged `effect_sql_migrations`
- *  table fails startup with `MigrationSetError` instead of being repaired. */
+ *  table fails startup with `MigrationSetError` instead of continuing on a
+ *  schema no ordered run produced. */
 export const PgliteLive = (dataDir?: string) =>
   checkedMigrations(PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(migrations) }), {
     table: MIGRATIONS_TABLE,

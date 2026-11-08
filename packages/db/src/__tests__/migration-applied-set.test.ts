@@ -165,7 +165,7 @@ layer(PgliteClient.layer({}))("applied set: unknown tampered row", (test) => {
 })
 
 layer(PgliteClient.layer({}))("applied set: deleted mid row", (test) => {
-  test.effect("fails closed with gap instead of silently re-running the migration", () =>
+  test.effect("fails closed with gap instead of continuing on a non-prefix schema", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
       const id = secondId()
