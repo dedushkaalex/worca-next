@@ -243,6 +243,13 @@ domain policy, `Option` для missing, SQL+memory ordering, memory duplicate id
 `project_config` не потерян: вынесен отдельным проходом (CONTRACTS.md:159 —
 «Схема `settings.json` / `project_config` — отдельный проход»), T2.2 закрывает
 только `projects`.
+PR #25 (squash `843ccd1`, финальный head `d1ffdb8`, merge-гейт — ветка включала
+main `b25c0f7`); CI Sych `deepseek_flash`: ранние итерации —
+`NoBlockingFindingsInScope` / `CompleteForScope`; финальный прогон после
+main-merge — `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`) +
+1 LOW IMPROVEMENT (`id::text COLLATE "C"` tie-break не позволяет `(created_at, id)`
+индексу дать полный порядок — кандидат follow-up polish, не блокирует);
+`pnpm verify` зелёный: **367 тестов / 39 файлов** (root suite; web-тесты отдельно).
 
 **T2.1 — done:** PR #16; схема `runs` финализирована: миграция
 `0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
@@ -257,7 +264,7 @@ newest-first; других индексов нет — нет query path), CHECK
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
-| T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done** |
+| T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
