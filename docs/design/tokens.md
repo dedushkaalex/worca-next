@@ -162,7 +162,7 @@ Base `4px`. Semantic aliases are what components use.
 | `control-gap` | 8px | between a control and its label/icon |
 | `section-gap` | 32px | between page sections |
 
-Scale for the rest: `0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`px.
+Scale for the rest: `0, 2, 4, 8, 10, 12, 16, 20, 24, 32, 40, 48, 64`px (`10px` is the `2.5` step, used by the sm/field `paddingX`).
 
 ## Radius
 
@@ -181,11 +181,11 @@ the explicit tokens above.
 
 | Token | Height | Padding X | Type | Use |
 |---|---|---|---|---|
-| `controlSize.sm` | 28px | 10px | 12px/500 | `btn-sm`, icon buttons, filter chips, row actions |
-| `controlSize.default` | 32px | 12px | 13px/500 | buttons, tabs, dialog actions |
-| `controlSize.lg` | 40px | 16px | 13px/600 | at most one per view (`Start run`) |
+| `controlSize.sm` | 28px | 10px (`space[2.5]`) | 12px/500 | `btn-sm`, icon buttons, filter chips, row actions |
+| `controlSize.default` | 32px | 12px (`space[3]`) | 13px/500 | buttons, tabs, dialog actions |
+| `controlSize.lg` | 40px | 16px (`space[4]`) | 13px/600 | at most one per view (`Start run`) |
 | `controlSize.icon` | pairs with the size | 0 | — | square icon button |
-| `controlSize.field` | 32px | 10px | 13px/400 | input, textarea, select; stays 32px on touch |
+| `controlSize.field` | 32px | 10px (`space[2.5]`) | 13px/400 | input, textarea, select; stays 32px on touch |
 | `controlSize.touch` | 40px | — | — | minimum height of every control on touch screens |
 
 

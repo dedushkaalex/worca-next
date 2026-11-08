@@ -40,7 +40,9 @@ tone, never a `RunStatus`.
 | StatusDot | `status-dot.tsx` | — | status mark on the rail, detail head |
 
 Not in `common/ui` in v1: toast (T6.3), dialog and select wrappers (T6.3), tooltip (T6.2), tabs
-(T6.2 diff/activity), pagination (server-side pagination does not exist — G1).
+(T6.2 diff/activity), pagination (server-side pagination does not exist — G1). Until the toast
+exists, a confirmation is a page-level `role="status"` line (e.g. `New run started.` + `View run`)
+rendered by the page, not by a shared toast primitive.
 
 ## Button
 

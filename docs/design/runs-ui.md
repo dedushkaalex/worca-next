@@ -271,7 +271,7 @@ indicator. The only truthful label is `Updated <time ago>`.
 | Row link (a11y) | `Open run: <first 60 chars of prompt>` |
 | Detail facts | `Status` `Created` `Started` `Finished` `Duration` `Run ID` `Prompt` |
 | Retry | `Retry`; `aria-label="Create a new run with the same prompt"` |
-| Toast after retry | `New run started.` + `View run` |
+| Retry confirmation | `New run started.` + `View run` — a page-level `role="status"` line in v1; the T6.3 toast reuses the words |
 | Time values | `just now`, `2 min ago`, `3h ago`, `Sep 12`, `Sep 12, 2025`; `title` = absolute local date-time |
 | Durations | `48s`, `3m 12s`, `1h 07m`; `—` when unknown |
 | Live announcements | `Run status changed to Needs you.` / `Runs updated.` |
