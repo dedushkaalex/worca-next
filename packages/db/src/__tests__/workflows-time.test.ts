@@ -8,6 +8,7 @@ import {
   draftOf,
   epochOf,
   freshProject,
+  getOrThrow,
   randomWorkflowId,
   template,
 } from "./workflows-fixtures.ts"
@@ -79,7 +80,7 @@ layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
       }
 
       // The rejection happens before the write: the stored row is unchanged.
-      const unchanged = Option.getOrThrow(yield* workflows.findById(id))
+      const unchanged = getOrThrow(yield* workflows.findById(id))
 
       assert.strictEqual(unchanged.name, "ordered")
       assert.strictEqual(epochOf(unchanged.updatedAt), epochOf(valid.updatedAt))

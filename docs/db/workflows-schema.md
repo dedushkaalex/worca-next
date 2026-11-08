@@ -110,5 +110,8 @@ bounded table (see the `0003` note).
 | `0005_create_workflows` | workflows table, FK cascade, per-project unique name, list index |
 
 Fresh `0001→0005` and `0004→0005` upgrade (existing projects preserved) are
-covered by `migrations-workflows.test.ts`; the repository/ordering/constraint
-behaviour by `workflows-repository.test.ts` and `workflows-ordering.test.ts`.
+covered by `migrations-workflows.test.ts`; the repository/constraint behaviour
+by `workflows-repository.test.ts`, the SQL+memory ordering contract by
+`workflows-ordering.test.ts`, the memory-parity claims by
+`workflows-memory.test.ts`, and the time-ordering mapping by
+`workflows-time.test.ts`.
