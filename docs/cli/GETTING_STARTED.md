@@ -42,8 +42,8 @@ and `--api-url=URL` are accepted; trailing slashes are normalized.
 
 - An invalid explicit URL is a **usage error (exit 2) before any request**. The
   base must be an absolute `http(s)` URL **without credentials, query or
-  fragment** (credentials are rejected so no secret can be echoed in an error
-  message; both are redacted in diagnostics anyway):
+  fragment** (all three are rejected, and credentials, query and fragment are all
+  redacted before any value is echoed in an error message):
   `worca: --api-url must be an absolute http(s) URL without credentials, query or fragment, got "…"`.
 - A missing/unreachable/timed-out server is a hard error (exit 1) with the frozen
   message: `worca: no Worca server at <url> (start it first, or set WORCA_API_URL, or pass --api-url)`.

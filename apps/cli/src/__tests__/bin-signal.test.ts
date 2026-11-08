@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { createServer } from "node:net"
 import { fileURLToPath } from "node:url"
 import { assert, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Deferred, Effect, type Scope } from "effect"
 
 const BIN = fileURLToPath(new URL("../../bin/worca.mjs", import.meta.url))
 
@@ -13,57 +13,62 @@ interface ExitResult {
 
 interface SilentServer {
   readonly port: number
+  /** Resolves once the CLI child has connected, i.e. it is past startup. */
+  readonly connected: Deferred.Deferred<void>
 }
 
 /** A TCP server that accepts the connection and never answers: the CLI waits on
- *  its bounded request until the wrapper forwards SIGTERM. */
-const openSilentServer: Effect.Effect<SilentServer> = Effect.callback((resume) => {
-  const server = createServer(() => {
-    // Accept and ignore the connection: the CLI waits until its timeout.
-  })
+ *  its bounded request until the wrapper forwards SIGTERM. The connection event is
+ *  the readiness handshake for the signal test (no fixed-delay sleep). */
+const openSilentServer: Effect.Effect<SilentServer, never, Scope.Scope> = Effect.acquireRelease(
+  Effect.gen(function* () {
+    const connected = Deferred.makeUnsafe<void>()
+    const server = createServer(() => {
+      Deferred.doneUnsafe(connected, Effect.void)
+    })
 
-  server.listen(0, "127.0.0.1", () => {
+    yield* Effect.callback<void>((resume) => {
+      server.listen(0, "127.0.0.1", () => {
+        resume(Effect.void)
+      })
+
+      return Effect.sync(() => {
+        server.close()
+      })
+    })
+
     const address = server.address()
 
     if (address === null || typeof address === "string") {
-      resume(Effect.die("no ephemeral port"))
-      return
+      return yield* Effect.die("no ephemeral port")
     }
 
-    const port = address.port
+    return { port: address.port, connected }
+  }),
+  (server) =>
+    Effect.sync(() => {
+      Deferred.doneUnsafe(server.connected, Effect.void)
+    }),
+)
 
-    resume(Effect.succeed({ port }))
-  })
-
-  return Effect.sync(() => {
-    server.close()
-  })
-})
-
-/** Resolve with the child exit after sending SIGTERM on a fixed delay: the
- *  child spawns quickly and the assertion only needs the signal to arrive after
- *  the wrapper has installed its forwarding listeners. */
-const terminateChild = (child: ChildProcess, delayMs: number): Effect.Effect<ExitResult> =>
+/** Resolve with the child exit after forwarding SIGTERM to the wrapper. */
+const terminateChild = (child: ChildProcess): Effect.Effect<ExitResult> =>
   Effect.callback((resume) => {
     const onExit = (code: number | null, signal: NodeJS.Signals | null): void => {
       resume(Effect.succeed({ code, signal }))
     }
 
     child.on("exit", onExit)
-
-    const timer = setTimeout(() => {
-      child.kill("SIGTERM")
-    }, delayMs)
+    child.kill("SIGTERM")
 
     return Effect.sync(() => {
-      clearTimeout(timer)
       child.off("exit", onExit)
     })
   })
 
 it.live("the bin wrapper forwards SIGTERM so the child exits 143", () =>
   Effect.gen(function* () {
-    const { port } = yield* openSilentServer
+    const { port, connected } = yield* openSilentServer
     const child = spawn(
       process.execPath,
       [BIN, "health", "--api-url", `http://127.0.0.1:${port}`],
@@ -72,7 +77,9 @@ it.live("the bin wrapper forwards SIGTERM so the child exits 143", () =>
       },
     )
 
-    const exited = yield* terminateChild(child, 300)
+    yield* Deferred.await(connected)
+
+    const exited = yield* terminateChild(child)
 
     assert.strictEqual(exited.code, 143)
     assert.isNull(exited.signal)
