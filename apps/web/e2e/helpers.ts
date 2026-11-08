@@ -133,7 +133,7 @@ export const getRuns = async (request: APIRequestContext): Promise<ReadonlyArray
 
 export type SeedRunInput = {
   readonly prompt: string
-  readonly status: string
+  readonly status: RunDto["status"]
   readonly createdAt?: string
   readonly startedAt?: string
   readonly finishedAt?: string

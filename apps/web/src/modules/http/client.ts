@@ -70,13 +70,14 @@ const fetchOrThrow = async (url: string, signal?: AbortSignal): Promise<Response
 type ParsedBody = {
   readonly payload: unknown
   readonly parsed: boolean
+  readonly error?: unknown
 }
 
 const parseBody = async (response: Response): Promise<ParsedBody> => {
   try {
     return { payload: await response.json(), parsed: true }
-  } catch {
-    return { payload: undefined, parsed: false }
+  } catch (cause) {
+    return { payload: undefined, parsed: false, error: cause }
   }
 }
 
@@ -99,7 +100,7 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
   }
 
   if (!body.parsed) {
-    throw new HttpError(response.status, "The response was not valid JSON.")
+    throw new HttpError(response.status, "The response was not valid JSON.", { cause: body.error })
   }
 
   return body.payload

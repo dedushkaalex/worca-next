@@ -1,6 +1,5 @@
 import { DateTime } from "effect"
 import type { RunDto, RunStatus } from "@worca-next/contracts"
-import { MOCK_POLL_WINDOW_MS } from "../network"
 import { buildRunDto } from "./fixtures"
 import { INITIAL_TOGGLES } from "./toggles"
 import type { MockToggles } from "./toggles"
@@ -128,5 +127,5 @@ export const pollRun = (id: string): StoredRun | undefined => {
   const elapsedMs =
     startedAt === undefined ? 0 : DateTime.toEpochMillis(now) - DateTime.toEpochMillis(startedAt)
 
-  return elapsedMs >= MOCK_POLL_WINDOW_MS ? transition(run, "done") : run
+  return elapsedMs >= state.toggles.pollWindowMs ? transition(run, "done") : run
 }

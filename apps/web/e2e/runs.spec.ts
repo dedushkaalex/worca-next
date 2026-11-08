@@ -76,6 +76,8 @@ test("skip link is keyboard reachable", async ({ page }) => {
 test("create → in-progress → done is visible through list polling", async ({ page, request }) => {
   test.skip(IS_REAL_API, "the real backend has no engine-driven progress yet")
 
+  await setMockToggles(request, { pollWindowMs: 300 })
+
   const run = await createRun(request, "Ship the mock API")
 
   await page.goto("/runs")
@@ -85,16 +87,17 @@ test("create → in-progress → done is visible through list polling", async ({
   const working = await getRun(request, run.id)
   expect(working.status).toBe("working")
 
-  // A manual refresh shows the in-progress word; the background list poll then
-  // observes the terminal status without a reload.
+  // A manual refresh shows the in-progress word deterministically; the 500 ms
+  // background poll then observes the terminal status without a reload.
   await page.getByRole("button", { name: "Refresh runs" }).click()
-  await expect(page.getByText("Working", { exact: true })).toBeVisible()
+  await expect(page.getByText("Working", { exact: true })).toBeVisible({ timeout: 5000 })
 
-  await page.waitForTimeout(3200)
+  await page.waitForTimeout(400)
+
   const done = await getRun(request, run.id)
   expect(done.status).toBe("done")
 
-  await expect(page.getByText("Done", { exact: true })).toBeVisible({ timeout: 12_000 })
+  await expect(page.getByText("Done", { exact: true })).toBeVisible({ timeout: 5000 })
 })
 
 test("renders the not-found page for an unknown URL", async ({ page }) => {

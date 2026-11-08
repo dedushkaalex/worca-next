@@ -7,8 +7,14 @@ import { RunStatusMark } from "./RunStatusMark"
 
 const shortId = (id: string): string => id.slice(0, 8)
 
-const runDuration = (run: Run): string =>
-  isTerminalStatus(run.status) ? formatDuration(run.startedAt, run.finishedAt) : "—"
+const durationLabel = (run: Run): string | undefined =>
+  isTerminalStatus(run.status) ? formatDuration(run.startedAt, run.finishedAt) : undefined
+
+const DurationValue = ({ run }: { readonly run: Run }) => {
+  const duration = durationLabel(run)
+
+  return duration ?? <span className="text-muted-foreground">—</span>
+}
 
 const TimeValue = ({ value }: { readonly value: Date | undefined }) =>
   value === undefined ? (
@@ -45,8 +51,7 @@ export const RunRow = ({ run, now }: { readonly run: Run; readonly now: Date }) 
         </Link>
         <span className="mt-0.5 font-mono text-meta text-muted-foreground">{shortId(run.id)}</span>
         <span className="runs-fold-meta mt-0.5 text-meta text-muted-foreground">
-          Started <TimeValue value={run.startedAt} /> · Duration{" "}
-          {formatDuration(run.startedAt, run.finishedAt)}
+          Started <TimeValue value={run.startedAt} /> · Duration <DurationValue run={run} />
         </span>
       </span>
     </TableCell>
@@ -54,11 +59,7 @@ export const RunRow = ({ run, now }: { readonly run: Run; readonly now: Date }) 
       <TimeValue value={run.startedAt} />
     </TableCell>
     <TableCell label="Duration" numeric className="runs-col-duration">
-      {runDuration(run) === "—" ? (
-        <span className="text-muted-foreground">—</span>
-      ) : (
-        runDuration(run)
-      )}
+      <DurationValue run={run} />
     </TableCell>
     <TableCell label="Updated" className="runs-col-updated">
       <time dateTime={run.updatedAt.toISOString()} title={formatAbsoluteTime(run.updatedAt)}>

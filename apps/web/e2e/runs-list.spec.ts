@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test"
-import { resetMock, seedRuns } from "./helpers"
+import { IS_REAL_API, resetMock, seedRuns } from "./helpers"
+import type { SeedRunInput } from "./helpers"
 
-const allStatusRuns = [
+const allStatusRuns: ReadonlyArray<SeedRunInput> = [
   { prompt: "Waiting run", status: "waiting" },
   { prompt: "Starting run", status: "starting" },
   { prompt: "Working run", status: "working" },
@@ -13,7 +14,7 @@ const allStatusRuns = [
   { prompt: "Cancelled run", status: "cancelled" },
 ]
 
-const doneRuns = [
+const doneRuns: ReadonlyArray<SeedRunInput> = [
   {
     prompt: "First finished",
     status: "done",
@@ -36,6 +37,8 @@ test("groups runs into the four urgency sections with all nine status words", as
   page,
   request,
 }) => {
+  test.skip(IS_REAL_API, "seed control is mock-only")
+
   await seedRuns(request, allStatusRuns)
 
   await page.goto("/runs")
@@ -56,6 +59,8 @@ test("groups runs into the four urgency sections with all nine status words", as
 })
 
 test("filters by status through the URL and clears the filter", async ({ page, request }) => {
+  test.skip(IS_REAL_API, "seed control is mock-only")
+
   await seedRuns(request, [
     { prompt: "Login redirect", status: "working" },
     { prompt: "Flaky test", status: "failed" },
@@ -97,6 +102,8 @@ test("searches prompts with a debounce and shows the filtered empty state", asyn
 })
 
 test("sorts a section from a column header and exposes aria-sort", async ({ page, request }) => {
+  test.skip(IS_REAL_API, "seed control is mock-only")
+
   await seedRuns(request, doneRuns)
 
   await page.goto("/runs")
@@ -120,7 +127,9 @@ test("sorts a section from a column header and exposes aria-sort", async ({ page
 })
 
 test("caps a section at 25 rows and expands the rest in place", async ({ page, request }) => {
-  const manyRuns = Array.from({ length: 30 }, (_, index) => ({
+  test.skip(IS_REAL_API, "seed control is mock-only")
+
+  const manyRuns: ReadonlyArray<SeedRunInput> = Array.from({ length: 30 }, (_, index) => ({
     prompt: `Done ${index}`,
     status: "done",
     startedAt: `2026-11-08T10:${String(index).padStart(2, "0")}:00.000Z`,

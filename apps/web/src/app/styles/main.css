@@ -167,10 +167,10 @@
   --color-status-danger-bg: var(--status-danger-bg);
   --color-status-danger-line: var(--status-danger-line);
 
-  --radius-xs: var(--radius-xs);
-  --radius-sm: var(--radius-sm);
-  --radius-md: var(--radius-md);
-  --radius-lg: var(--radius-lg);
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
 
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -367,7 +367,7 @@
     white-space: nowrap;
   }
 
-  .runs-cell-label {
+  .table-cell-label {
     @apply sr-only;
   }
 
@@ -442,15 +442,8 @@
       display: inline;
     }
 
-    .runs-cell-label {
-      position: static;
-      display: inline;
-      width: auto;
-      height: auto;
-      margin: 0 6px 0 0;
-      overflow: visible;
-      clip: auto;
-      white-space: normal;
+    .runs-table td[data-label]::before {
+      content: attr(data-label) " ";
       font-size: 12px;
       color: var(--muted-foreground);
     }

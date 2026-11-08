@@ -37,9 +37,9 @@ export const formatRelativeTime = (value: Date, now: Date = new Date()): string 
 
 /** Compact duration for a finished run: `48s`, `3m 12s`, `1h 07m`; an em dash
  *  when either bookend is missing (live runs never show a duration). */
-export const formatDuration = (startedAt?: Date, finishedAt?: Date): string => {
+export const formatDuration = (startedAt?: Date, finishedAt?: Date): string | undefined => {
   if (startedAt === undefined || finishedAt === undefined) {
-    return "—"
+    return undefined
   }
 
   const elapsed = Math.max(0, finishedAt.getTime() - startedAt.getTime())

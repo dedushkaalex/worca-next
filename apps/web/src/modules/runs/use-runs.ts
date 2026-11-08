@@ -1,5 +1,6 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
+import { Schema } from "effect"
 import { fetchRuns, HttpError } from "@/modules/http"
 import type { Run, RunStatus } from "./run"
 import { isPollingRun } from "./run-list"
@@ -38,6 +39,7 @@ type PollController = {
   lastSuccessAt: number | undefined
   statusByRun: Map<string, RunStatus>
   shouldPoll: (runs: ReadonlyArray<Run>) => boolean
+  intervalMs: number
   mounted: boolean
 }
 
@@ -57,10 +59,15 @@ const createController = (): PollController => ({
   lastSuccessAt: undefined,
   statusByRun: new Map(),
   shouldPoll: (runs) => runs.some((run) => isPollingRun(run)),
+  intervalMs: LIST_POLL_INTERVAL_MS,
   mounted: false,
 })
 
 const toRunsError = (cause: unknown): RunsError => {
+  if (cause instanceof Schema.SchemaError) {
+    return { status: 0, message: "The server returned an unexpected response.", code: "DECODE" }
+  }
+
   if (cause instanceof HttpError) {
     return {
       status: cause.status,
@@ -216,7 +223,7 @@ const runRequest = async (
 
     if (controller.mounted && !attempt.request.signal.aborted) {
       applySuccess(controller, update, { runs: dtos.map((dto) => toRun(dto)), mode: attempt.mode })
-      scheduleNext(controller, update, LIST_POLL_INTERVAL_MS)
+      scheduleNext(controller, update, controller.intervalMs)
     }
   } catch (cause: unknown) {
     if (!attempt.request.signal.aborted && controller.mounted) {
@@ -249,9 +256,11 @@ const requestRuns = async (
  */
 export const useRuns = (options?: {
   readonly shouldPoll?: (runs: ReadonlyArray<Run>) => boolean
+  readonly intervalMs?: number | undefined
 }): {
   readonly state: RunsState
   readonly refresh: () => void
+  readonly ensurePolling: () => void
   readonly isRefreshing: boolean
   readonly announcement: string
 } => {
@@ -267,9 +276,11 @@ export const useRuns = (options?: {
   }
 
   useEffect(() => {
-    getController().shouldPoll =
-      options?.shouldPoll ?? ((runs) => runs.some((run) => isPollingRun(run)))
-  }, [options?.shouldPoll])
+    const controller = getController()
+
+    controller.shouldPoll = options?.shouldPoll ?? ((runs) => runs.some((run) => isPollingRun(run)))
+    controller.intervalMs = options?.intervalMs ?? LIST_POLL_INTERVAL_MS
+  }, [options?.shouldPoll, options?.intervalMs])
 
   useEffect(() => {
     const controller = getController()
@@ -299,7 +310,7 @@ export const useRuns = (options?: {
         return
       }
 
-      scheduleNext(controller, update, LIST_POLL_INTERVAL_MS)
+      scheduleNext(controller, update, controller.intervalMs)
     }
 
     document.addEventListener("visibilitychange", onVisibilityChange)
@@ -316,5 +327,16 @@ export const useRuns = (options?: {
     void requestRuns(getController(), { setState, setIsRefreshing, setAnnouncement }, "manual")
   })
 
-  return { state, refresh, isRefreshing, announcement }
+  /** Re-arms the timer after a filter change makes a live row visible again. */
+  const ensurePolling = useEvent((): void => {
+    const controller = getController()
+
+    if (controller.inFlight || controller.timer !== undefined || !shouldContinue(controller)) {
+      return
+    }
+
+    scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, LIST_POLL_INTERVAL_MS)
+  })
+
+  return { state, refresh, ensurePolling, isRefreshing, announcement }
 }

@@ -33,8 +33,8 @@ describe("formatDuration", () => {
   const after = (ms: number): Date => new Date(start.getTime() + ms)
 
   it("returns an em dash when a bookend is missing", () => {
-    expect(formatDuration(after(1000))).toBe("—")
-    expect(formatDuration(start)).toBe("—")
+    expect(formatDuration(after(1000))).toBeUndefined()
+    expect(formatDuration(start)).toBeUndefined()
   })
 
   it("formats seconds, minutes and hours compactly", () => {

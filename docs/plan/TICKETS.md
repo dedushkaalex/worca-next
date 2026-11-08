@@ -398,12 +398,14 @@ web **32**.
 `app/styles/main.css`; `common/ui`: Badge/StatusDot/Table/Button/Spinner/
 EmptyState/ErrorState/Card по `components.md`; данные только через
 `modules/runs` + `modules/http` (HttpError теперь несёт конверт `code`/`message`).
-Тесты: **72 unit/component (10 файлов)** + **19 Playwright** против mock API
+Тесты: **73 unit/component (10 файлов)** + **19 Playwright** против mock API
 (секции, filter/search/sort, cap, create→working→done, error+keyboard retry).
 Явные пробелы (design G1–G7, без dead UI): server-side list query, PR-derived
 слова, failure reason, cancel/pause/resume, events/diff, push-канал, mock-выбор;
 run detail — отдельная T6.2b; `New run` ведёт на `/runs/new` (форма — T6.3a).
-Theme-generator — follow-up.
+Theme-generator — follow-up. FE-advisor pass 3/3 (7 notes: all fixed —
+waiting sort, error copy/cause, generic table label hook, disabled Button,
+refresh placement, poll interval injection/env).
 
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency

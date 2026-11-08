@@ -81,7 +81,7 @@ export const TableCell = ({
 }: TableCellProps) => (
   <td className={cn(numeric ? "tabular-nums" : "", className)} {...props}>
     {label === undefined ? null : (
-      <span aria-hidden="true" className="runs-cell-label">
+      <span aria-hidden="true" className="table-cell-label">
         {label}
       </span>
     )}

@@ -1,9 +1,7 @@
 import { useEvent } from "@siberiacancode/reactuse"
-import { useState } from "react"
-import { Link } from "react-router-dom"
+import { useEffect, useState } from "react"
 import { Button } from "@/common/ui/button"
-import { buttonVariants } from "@/common/ui/button-variants"
-import { cn } from "@/common/libs/cn"
+import { NewRunLink } from "./NewRunLink"
 import { RunsHeader } from "./RunsHeader"
 import { RunsListState } from "./RunsListState"
 import { RunsToolbar } from "./RunsToolbar"
@@ -12,6 +10,7 @@ import { countRunsByStatus, filterRuns, isPollingRun } from "./run-list"
 import type { RunFilter, RunSectionKey } from "./run-list"
 import type { RunsState } from "./use-runs"
 import { useRuns } from "./use-runs"
+import { getWebEnv } from "@/common/config/env"
 import { useRunsUrlState } from "./use-runs-url-state"
 
 /** Stable reference for the relative-time render before the first snapshot. */
@@ -29,12 +28,6 @@ const listMeta = (state: RunsState, filter: RunFilter) => {
   }
 }
 
-const NewRunLink = () => (
-  <Link to="/runs/new" className={cn(buttonVariants({ variant: "primary" }))}>
-    New run
-  </Link>
-)
-
 /** The whole `/runs` surface: URL-driven filter/search/sort, the four urgency
  *  sections, explicit loading/empty/error/partial states, freshness and
  *  polling. Data comes only from the runs hook (mock or real API). */
@@ -47,8 +40,18 @@ export const RunsView = () => {
     filterRuns(runs, filter).some((run) => isPollingRun(run)),
   )
 
-  const { state, refresh, isRefreshing, announcement } = useRuns({ shouldPoll })
+  const { state, refresh, ensurePolling, isRefreshing, announcement } = useRuns({
+    shouldPoll,
+    ...(getWebEnv().runsPollIntervalMs === undefined
+      ? {}
+      : { intervalMs: getWebEnv().runsPollIntervalMs }),
+  })
+
   const { ready, visibleCount, counts, now } = listMeta(state, filter)
+
+  useEffect(() => {
+    ensurePolling()
+  }, [filter.status, filter.query, sort, ensurePolling])
 
   const expand = (key: RunSectionKey): void => {
     setExpanded((current) => new Set(current).add(key))
@@ -56,12 +59,15 @@ export const RunsView = () => {
 
   return (
     <div className="flex flex-col gap-8">
-      <RunsHeader count={ready === null ? 0 : visibleCount} lastSuccessAt={ready?.lastSuccessAt} />
+      <RunsHeader
+        count={ready === null ? undefined : visibleCount}
+        lastSuccessAt={ready?.lastSuccessAt}
+      />
       <div className="flex flex-col gap-4">
         <RunsToolbar
           status={filter.status}
           query={url.queryInput}
-          counts={counts}
+          counts={ready === null ? undefined : counts}
           hasActiveFilters={filter.status !== null || filter.query !== ""}
           onStatusChange={(status) => {
             url.setStatus(status)

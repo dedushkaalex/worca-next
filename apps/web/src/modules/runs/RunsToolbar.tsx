@@ -10,7 +10,7 @@ import { statusLabel } from "./status"
 export type RunsToolbarProps = {
   readonly status: RunStatus | null
   readonly query: string
-  readonly counts: RunStatusCounts
+  readonly counts: RunStatusCounts | undefined
   readonly hasActiveFilters: boolean
   readonly onStatusChange: (status: RunStatus | null) => void
   readonly onQueryChange: (query: string) => void
@@ -61,11 +61,17 @@ export const RunsToolbar = ({
         className="control h-8 rounded-sm border border-input bg-background px-2.5 text-label text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
       >
         <option value="">All statuses</option>
-        {RUN_STATUSES.map((runStatus) => (
-          <option key={runStatus} value={runStatus}>
-            {statusLabel(runStatus)} ({counts.get(runStatus) ?? 0})
-          </option>
-        ))}
+        {RUN_STATUSES.map((runStatus) => {
+          const count = counts?.get(runStatus) ?? 0
+
+          return (
+            <option key={runStatus} value={runStatus}>
+              {counts === undefined
+                ? statusLabel(runStatus)
+                : `${statusLabel(runStatus)} (${count})`}
+            </option>
+          )
+        })}
       </select>
       {hasActiveFilters ? (
         <Button

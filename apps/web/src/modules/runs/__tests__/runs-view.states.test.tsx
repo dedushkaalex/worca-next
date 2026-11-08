@@ -103,6 +103,50 @@ describe("RunsView states", () => {
     expect(screen.queryByText("Updates paused — retrying…")).toBeNull()
   })
 
+  it("resumes polling after a filter change makes a live row visible again", async () => {
+    fetchRuns.mockResolvedValue([makeRunDto("one", { status: "working" })])
+
+    renderRuns()
+    await flush()
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    await flush()
+
+    expect(fetchRuns).toHaveBeenCalledTimes(2)
+
+    fireEvent.change(screen.getByLabelText("Filter runs by status"), { target: { value: "done" } })
+    await flush()
+
+    // The already-armed timer fires once, then the filtered (non-live) view stops it.
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    await flush()
+    expect(fetchRuns).toHaveBeenCalledTimes(3)
+
+    act(() => {
+      vi.advanceTimersByTime(10_000)
+    })
+    await flush()
+    expect(fetchRuns).toHaveBeenCalledTimes(3)
+
+    const clear = screen.getAllByRole("button", { name: "Clear filters" })[0]
+
+    if (clear === undefined) {
+      throw new Error("expected a Clear filters button")
+    }
+
+    fireEvent.click(clear)
+    await flush()
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    await flush()
+
+    expect(fetchRuns).toHaveBeenCalledTimes(4)
+  })
+
   it("shows the first-run empty state with a New run link and Refresh", async () => {
     fetchRuns.mockResolvedValue([])
 
