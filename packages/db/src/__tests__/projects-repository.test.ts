@@ -6,6 +6,7 @@ import { SqlClient } from "effect/sql"
 import { PgliteLive } from "../client.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { UnexpectedSqlError, UniqueViolationError, type MappedSqlError } from "../rows.ts"
+import { millisOf } from "./sql-error-fixtures.ts"
 
 const DbTestLayer = ProjectsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
 
@@ -23,9 +24,6 @@ const projectOf = (input: {
   readonly workspacePath: string
   readonly createdAt: DateTime.Utc
 }): Project => input
-
-const millisOf = (value: unknown): number =>
-  value instanceof Date ? value.getTime() : Date.parse(String(value))
 
 interface ListableRepository {
   readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
