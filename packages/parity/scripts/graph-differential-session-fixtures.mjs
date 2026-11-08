@@ -1,6 +1,7 @@
-// Differential session fixtures (V25–V30) and the V17/V31 provider branches.
+// Differential session fixtures (V25–V30) plus the V17 session-settings row.
 // Split from graph-differential-fixtures.mjs to stay inside the 300-line cap;
 // the builders are imported from there, so every row is still declared once.
+// The V31 provider rows live in graph-differential-role-review-fixtures.mjs.
 import {
   BLOCKING_OUT,
   BLOCKING_VERDICT,
