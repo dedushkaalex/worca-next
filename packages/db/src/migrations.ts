@@ -103,4 +103,45 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     // enough — no CONCURRENTLY (see the note on 0003).
     yield* sql`CREATE INDEX IF NOT EXISTS projects_created_at_id_idx ON projects (created_at, id)`
   }),
+  "0005_create_workflows": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Workflows are project-scoped content: a workflow has no meaning outside its
+    // project (the legacy registry keyed them under the project), so the FK is
+    // ON DELETE CASCADE — deleting a project deletes its workflows in one step
+    // instead of leaving orphans or requiring a two-step API dance. The id is a
+    // UUID like the project id; `graph` is the validated GraphTemplate in its
+    // canonical JSON form (normalizeWorkflowTemplate), stored as JSONB so the
+    // whole validated document round-trips (unknown config/session keys kept)
+    // without a per-node relational schema that would drift from the contract.
+    //
+    // `name` is unique per project, not globally: it identifies a workflow
+    // inside its project (the API lists by project), and two projects may reuse
+    // "release". A duplicate name in one project is an ambiguity the product
+    // cannot resolve (the legacy UI picks by name), so the DB enforces it.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS workflows (
+        id UUID PRIMARY KEY,
+        project_id UUID NOT NULL,
+        name TEXT NOT NULL,
+        graph JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT workflows_project_id_fkey
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        CONSTRAINT workflows_project_name_key UNIQUE (project_id, name)
+      )
+    `
+
+    // The list path is per-project newest-first with an id tie-break
+    // (`WHERE project_id = $1 ORDER BY created_at DESC, id::text COLLATE "C"
+    // DESC`): equality + created_at DESC is the index prefix (btree scans
+    // backwards), and `id` is the third column so the tie-break stays local to
+    // one created_at value (the text COLLATE expression itself still sorts).
+    // Same startup/small-table assumption as 0003/0004: plain CREATE INDEX.
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS workflows_project_created_id_idx
+      ON workflows (project_id, created_at, id)
+    `
+  }),
 }

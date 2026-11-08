@@ -213,6 +213,17 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
+**T2.3 — in progress:** миграция `0005_create_workflows` — UUID PK,
+`project_id` FK→`projects` `ON DELETE CASCADE`, `name`, канонический
+`GraphTemplate` в JSONB, `created_at`/`updated_at TIMESTAMPTZ`, `UNIQUE
+ (project_id, name)`, индекс `(project_id, created_at, id)` для списка;
+`WorkflowsRepository` (insert/findById/listByProject/update/delete) через
+хелперы T2.5: валидация графа контрактом (типизированный
+`InvalidWorkflowGraphError`), FK `23503`, unique `23505`, row-decode →
+`UnexpectedSqlError`, `Option` для отсутствия, `RowNotFoundError` на update,
+идемпотентный delete; тесты fresh/upgrade миграций, real-graph round-trip,
+констрейнты, ordering SQL+memory; док — `docs/db/workflows-schema.md`.
+
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
 `RowNotFoundError`), `columnList` для SELECT и `sql.insert(record)` для INSERT
 (columns+values из одного источника `RUN_FIELDS`, exhaustive `valueOf`;
@@ -258,7 +269,7 @@ newest-first; других индексов нет — нет query path), CHECK
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done** |
-| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
+| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **in progress** |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
