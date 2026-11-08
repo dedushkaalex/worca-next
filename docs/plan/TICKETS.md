@@ -27,6 +27,20 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.6b — done:** PR #20 (squash `2dc3cc2`); ask-формы: `packages/contracts/src/forms.ts`
+(`AskFormsSchema`, `FormDef`, `ASK_LIMITS` — formsPerAgent/askBlockBytes/
+maxJsonDepth, single-sourced; unknown nested keys preserved), `normalizeAskBlock`
+(baseline-exact: `{forms, dropped}` с per-form `{id, reason}`, никогда не бросает,
+baseline-verbatim reason strings/order) интегрирован в `normalizeAgentMeta`
+(`ask` нормализуется, dropped → warnings); committed agent-meta differential probe
+с ask-фикстурами — **67/67**; реальный CI Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
+`pnpm verify` зелёный, **343 теста / 36 файлов**; merge-гейт — ветка включала
+main `6799d77`. **Follow-up:** accepted BE-advisor note — `PositiveIntSchema`
+теперь принимает любой integer как baseline (например `1e21`), исправлено в
+follow-up PR #24 (squash `583cf20`; parity probe **69/69**, unit + contract-decode
+тесты, итог main — **344 теста / 36 файлов**).
+
 **T1.13 — done:** PR #18 (squash `39e2f84`); parity harness contract (issue #7):
 строка дифференциала может нести `expected { errors?, warnings? }` — замороженный
 code+message (сравниваются code, точный message, payload-поля
@@ -173,7 +187,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
 | T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **done (PR #13)** |
-| T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M · **in review (PR #20)** |
+| T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M · **done (PR #20)** |
 | T1.7 | Контракт script meta v2 (ports/params/runtime), `normalizeScriptMeta` + V4 sidecar-ветки | T1.1 | S · **done (PR #15)** |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S · **done (PR #12)** |
