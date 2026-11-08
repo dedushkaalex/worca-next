@@ -70,12 +70,37 @@ describe("RunsView states", () => {
     await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Could not load runs.")
+    expect(screen.getByRole("alert")).toHaveTextContent("Nothing changed.")
     expect(screen.getByText("INTERNAL")).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: "Try again" }))
     await flush()
 
     expect(screen.getByRole("link", { name: "Open run: Run one" })).toBeInTheDocument()
+  })
+
+  it("keeps the rows and shows the paused banner when a poll fails", async () => {
+    fetchRuns
+      .mockResolvedValueOnce([makeRunDto("one", { status: "working" })])
+      .mockRejectedValueOnce(new HttpError(0, "The server could not be reached"))
+      .mockResolvedValueOnce([makeRunDto("one", { status: "working" })])
+
+    renderRuns()
+    await flush()
+    expect(screen.getByRole("link", { name: "Open run: Run one" })).toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(5000)
+    })
+    await flush()
+
+    expect(screen.getByText("Updates paused — retrying…")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open run: Run one" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry now" }))
+    await flush()
+
+    expect(screen.queryByText("Updates paused — retrying…")).toBeNull()
   })
 
   it("shows the first-run empty state with a New run link and Refresh", async () => {

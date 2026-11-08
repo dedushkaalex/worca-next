@@ -133,10 +133,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
   явные: `loading | error | ready` (плюс empty как `ready` с пустым списком).
 - **Local UI state** — в компоненте, которому он принадлежит (открыто/закрыто,
   черновик поля). Не поднимаем выше без причины.
-- **URL** — источник состояния для фильтров списка (`?status=&q=&sort=`);
-  храним в search params, не в глобальном сторе. Список прогонов поллит 5 s
-  (деталь — 3 s, `docs/design/flows.md`), пауза на скрытой вкладке и backoff
-  3→6→12→30 s; клиент не двигает статусы, только рендерит ответ API.
+- **URL** — источник состояния для фильтров/пагинации, когда они появятся
+  (T6.2+); храним в search params, не в глобальном сторе.
 - Глобальный стор (context/zustand) не вводим, пока данные не нужны
   нескольким несвязанным веткам дерева; тогда решение фиксируется ADR.
 
@@ -163,9 +161,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 - Tailwind 4 + shadcn/ui-примитивы. Утилиты — только семантические
   (`bg-background`, `text-muted-foreground`, `border-border`); сырые hex/oklch
   в компонентах запрещены.
-- Токены — в `src/app/styles/main.css` (`:root` + `.dark` + `@theme inline`),
-  синхронизированы с `docs/design/tokens.json` (единственный источник; генератор
-  файла — follow-up). Новый токен добавляется туда, а не в компонент.
+- Токены — в `src/app/styles/main.css` (`:root` + `@theme inline`); новый
+  токен добавляется туда, а не в компонент.
 - Общие классы склеиваются через `cn` (`common/libs/cn.ts`), не шаблонными
   строками вручную.
 - shadcn-компоненты копируются в `common/ui` и адаптируются под токены; новые

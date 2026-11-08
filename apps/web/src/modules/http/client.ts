@@ -80,14 +80,12 @@ const parseBody = async (response: Response): Promise<ParsedBody> => {
   }
 }
 
-const errorForResponse = (response: Response, body: ParsedBody, path: string): HttpError => {
+const errorForResponse = (response: Response, body: ParsedBody): HttpError => {
   const envelope = body.parsed ? readEnvelope(body.payload) : undefined
 
   return new HttpError(
     response.status,
-    envelope?.message ??
-      envelope?.error ??
-      `Request to ${path} failed with HTTP ${response.status}`,
+    envelope?.error ?? "The request failed.",
     envelope === undefined ? undefined : { code: envelope.code, detail: envelope.message },
   )
 }
@@ -97,11 +95,11 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
   const body = await parseBody(response)
 
   if (!response.ok) {
-    throw errorForResponse(response, body, path)
+    throw errorForResponse(response, body)
   }
 
   if (!body.parsed) {
-    throw new HttpError(response.status, `Response from ${path} is not valid JSON`)
+    throw new HttpError(response.status, "The response was not valid JSON.")
   }
 
   return body.payload

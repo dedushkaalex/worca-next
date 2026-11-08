@@ -1,10 +1,14 @@
 import { Link } from "react-router-dom"
 import { formatAbsoluteTime, formatDuration, formatRelativeTime } from "@/common/libs/time-format"
 import { TableCell, TableRow } from "@/common/ui/table"
+import { isTerminalStatus } from "./run"
 import type { Run } from "./run"
 import { RunStatusMark } from "./RunStatusMark"
 
 const shortId = (id: string): string => id.slice(0, 8)
+
+const runDuration = (run: Run): string =>
+  isTerminalStatus(run.status) ? formatDuration(run.startedAt, run.finishedAt) : "—"
 
 const TimeValue = ({ value }: { readonly value: Date | undefined }) =>
   value === undefined ? (
@@ -20,7 +24,14 @@ const TimeValue = ({ value }: { readonly value: Date | undefined }) =>
 export const RunRow = ({ run, now }: { readonly run: Run; readonly now: Date }) => (
   <TableRow>
     <TableCell label="Status">
-      <RunStatusMark status={run.status} />
+      <span className="flex items-center justify-between gap-2">
+        <RunStatusMark status={run.status} />
+        <span className="runs-updated-stacked">
+          <time dateTime={run.updatedAt.toISOString()} title={formatAbsoluteTime(run.updatedAt)}>
+            {formatRelativeTime(run.updatedAt, now)}
+          </time>
+        </span>
+      </span>
     </TableCell>
     <TableCell label="Run">
       <span className="flex min-w-0 flex-col">
@@ -43,13 +54,13 @@ export const RunRow = ({ run, now }: { readonly run: Run; readonly now: Date }) 
       <TimeValue value={run.startedAt} />
     </TableCell>
     <TableCell label="Duration" numeric className="runs-col-duration">
-      {run.startedAt === undefined || run.finishedAt === undefined ? (
+      {runDuration(run) === "—" ? (
         <span className="text-muted-foreground">—</span>
       ) : (
-        formatDuration(run.startedAt, run.finishedAt)
+        runDuration(run)
       )}
     </TableCell>
-    <TableCell label="Updated">
+    <TableCell label="Updated" className="runs-col-updated">
       <time dateTime={run.updatedAt.toISOString()} title={formatAbsoluteTime(run.updatedAt)}>
         {formatRelativeTime(run.updatedAt, now)}
       </time>

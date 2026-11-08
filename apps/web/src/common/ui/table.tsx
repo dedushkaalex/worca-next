@@ -4,7 +4,7 @@ import { cn } from "@/common/libs/cn"
 export type TableProps = ComponentProps<"table">
 
 export const Table = ({ className, ...props }: TableProps) => (
-  <table className={cn("runs-table", className)} {...props} />
+  <table className={className} {...props} />
 )
 
 export type TableCaptionProps = ComponentProps<"caption">
@@ -46,7 +46,7 @@ export const TableHead = ({
   sortLabel,
   ...props
 }: TableHeadProps) => (
-  <th scope="col" aria-sort={sort} className={cn("runs-table-head", className)} {...props}>
+  <th scope="col" aria-sort={sort} className={className} {...props}>
     {onSort === undefined ? (
       children
     ) : (
@@ -54,7 +54,7 @@ export const TableHead = ({
         type="button"
         aria-label={sortLabel}
         onClick={onSort}
-        className="inline-flex items-center gap-1 text-meta-strong text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+        className="control inline-flex items-center gap-1 text-meta-strong text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         {children}
         <span aria-hidden="true">
@@ -80,7 +80,11 @@ export const TableCell = ({
   ...props
 }: TableCellProps) => (
   <td className={cn(numeric ? "tabular-nums" : "", className)} {...props}>
-    {label === undefined ? null : <span className="runs-cell-label">{label}</span>}
+    {label === undefined ? null : (
+      <span aria-hidden="true" className="runs-cell-label">
+        {label}
+      </span>
+    )}
     {children}
   </td>
 )

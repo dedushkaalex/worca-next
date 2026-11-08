@@ -133,7 +133,7 @@ test("caps a section at 25 rows and expands the rest in place", async ({ page, r
 
   await expect(page.getByRole("link", { name: /^Open run:/u })).toHaveCount(25)
 
-  await page.getByRole("button", { name: "Show 5 more" }).click()
+  await page.getByRole("button", { name: "Show 25 more" }).click()
 
   await expect(page.getByRole("link", { name: /^Open run:/u })).toHaveCount(30)
 })

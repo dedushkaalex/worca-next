@@ -398,7 +398,7 @@ web **32**.
 `app/styles/main.css`; `common/ui`: Badge/StatusDot/Table/Button/Spinner/
 EmptyState/ErrorState/Card по `components.md`; данные только через
 `modules/runs` + `modules/http` (HttpError теперь несёт конверт `code`/`message`).
-Тесты: **71 unit/component (10 файлов)** + **19 Playwright** против mock API
+Тесты: **72 unit/component (10 файлов)** + **19 Playwright** против mock API
 (секции, filter/search/sort, cap, create→working→done, error+keyboard retry).
 Явные пробелы (design G1–G7, без dead UI): server-side list query, PR-derived
 слова, failure reason, cancel/pause/resume, events/diff, push-канал, mock-выбор;

@@ -102,6 +102,7 @@ export const RunsListState = ({
         <ErrorState
           title="Could not load runs."
           description={state.error.message}
+          note="Nothing changed."
           code={state.error.code}
           details={state.error.detail}
           onRetry={onRefresh}

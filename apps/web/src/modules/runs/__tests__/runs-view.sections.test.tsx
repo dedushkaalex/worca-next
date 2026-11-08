@@ -97,9 +97,9 @@ describe("RunsView sections", () => {
     await flush()
 
     expect(screen.getAllByRole("link", { name: /^Open run:/u })).toHaveLength(25)
-    expect(screen.getByRole("button", { name: "Show 5 more" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Show 25 more" })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole("button", { name: "Show 5 more" }))
+    fireEvent.click(screen.getByRole("button", { name: "Show 25 more" }))
 
     expect(screen.getAllByRole("link", { name: /^Open run:/u })).toHaveLength(30)
     expect(screen.queryByRole("button", { name: /Show \d+ more/u })).toBeNull()

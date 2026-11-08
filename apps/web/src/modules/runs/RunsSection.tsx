@@ -39,14 +39,16 @@ type SortableHeadProps = {
   readonly sortKey: RunSortKey
   readonly sort: RunSort | null
   readonly onSort: (key: RunSortKey) => void
+  readonly className?: string
 }
 
-const SortableHead = ({ sortKey, sort, onSort }: SortableHeadProps) => {
+const SortableHead = ({ sortKey, sort, onSort, className }: SortableHeadProps) => {
   const direction = sortDirection(sort, sortKey)
   const nextDirection = sort?.key === sortKey && sort.direction === "desc" ? "asc" : "desc"
 
   return (
     <TableHead
+      className={className}
       sort={direction}
       onSort={() => {
         onSort(sortKey)
@@ -77,15 +79,30 @@ export const RunsSection = ({ section, sort, now, onSort, onExpand }: RunsSectio
         {section.title}{" "}
         <span className="text-meta font-normal text-muted-foreground">· {section.total}</span>
       </h2>
-      <Table>
+      <Table className="runs-table">
         <TableCaption>{`Runs: ${section.title}`}</TableCaption>
         <TableHeader>
           <TableRow>
             <TableHead>Status</TableHead>
             <TableHead>Run</TableHead>
-            <SortableHead sortKey="started" sort={sort} onSort={onSort} />
-            <SortableHead sortKey="duration" sort={sort} onSort={onSort} />
-            <SortableHead sortKey="updated" sort={sort} onSort={onSort} />
+            <SortableHead
+              sortKey="started"
+              sort={sort}
+              onSort={onSort}
+              className="runs-col-started"
+            />
+            <SortableHead
+              sortKey="duration"
+              sort={sort}
+              onSort={onSort}
+              className="runs-col-duration"
+            />
+            <SortableHead
+              sortKey="updated"
+              sort={sort}
+              onSort={onSort}
+              className="runs-col-updated"
+            />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -102,7 +119,7 @@ export const RunsSection = ({ section, sort, now, onSort, onExpand }: RunsSectio
                     onExpand(section.key)
                   }}
                 >
-                  {showMoreLabel(section.hiddenCount)}
+                  {showMoreLabel()}
                 </Button>
               </TableCell>
             </TableRow>

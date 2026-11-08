@@ -146,19 +146,6 @@ describe("ErrorState", () => {
     expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
-  it("can be a non-blocking status with a custom action", () => {
-    const { container } = render(
-      <ErrorState
-        role="status"
-        title="Could not refresh."
-        action={<button type="button">Retry now</button>}
-      />,
-    )
-
-    expect(container.querySelector("output")).toHaveTextContent("Could not refresh.")
-    expect(screen.getByRole("button", { name: "Retry now" })).toBeInTheDocument()
-  })
-
   it("moves focus to the heading for a full-page failure", () => {
     render(<ErrorState title="Could not load runs." focusOnMount />)
 

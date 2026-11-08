@@ -4,10 +4,17 @@ import type { Run, RunStatus } from "./run"
 export const RUN_SECTION_CAP = 25
 
 export type RunSortKey = "started" | "updated" | "duration"
+/** Internal section default only; not addressable through `?sort=`. */
+type SectionSortKey = RunSortKey | "created"
 export type SortDirection = "asc" | "desc"
 
 export type RunSort = {
   readonly key: RunSortKey
+  readonly direction: SortDirection
+}
+
+type SectionSort = {
+  readonly key: SectionSortKey
   readonly direction: SortDirection
 }
 
@@ -23,7 +30,7 @@ type SectionDefinition = {
   readonly key: RunSectionKey
   readonly title: string
   readonly statuses: ReadonlyArray<RunStatus>
-  readonly defaultSort: RunSort
+  readonly defaultSort: SectionSort
 }
 
 /** Fixed section order and default sort (design runs-ui.md §Sections). */
@@ -44,7 +51,7 @@ export const RUN_SECTION_DEFINITIONS: ReadonlyArray<SectionDefinition> = [
     key: "waiting",
     title: "Waiting",
     statuses: ["waiting"],
-    defaultSort: { key: "updated", direction: "asc" },
+    defaultSort: { key: "created", direction: "asc" },
   },
   {
     key: "recent",
@@ -119,7 +126,11 @@ export const countRunsByStatus = (runs: ReadonlyArray<Run>, query: string): RunS
   return counts
 }
 
-const sortValue = (run: Run, key: RunSortKey): number | null => {
+const sortValue = (run: Run, key: SectionSortKey): number | null => {
+  if (key === "created") {
+    return run.createdAt.getTime()
+  }
+
   if (key === "updated") {
     return run.updatedAt.getTime()
   }
@@ -136,7 +147,7 @@ const sortValue = (run: Run, key: RunSortKey): number | null => {
 /** One comparator, stated once: missing values go last in both directions and
  *  ties break by id ascending in both directions (design §Filter/sort). */
 const compareRuns =
-  (sort: RunSort) =>
+  (sort: SectionSort) =>
   (first: Run, second: Run): number => {
     const firstValue = sortValue(first, sort.key)
     const secondValue = sortValue(second, sort.key)
@@ -201,5 +212,6 @@ export const buildRunSections = ({
   return sections
 }
 
-export const showMoreLabel = (hiddenCount: number): string =>
-  hiddenCount === RUN_SECTION_CAP ? "Show 25 more" : `Show ${hiddenCount} more`
+/** The cap row is always literally `Show 25 more`; expanding reveals the
+ *  rest of that section in place (design runs-ui.md §Sections). */
+export const showMoreLabel = (): string => "Show 25 more"

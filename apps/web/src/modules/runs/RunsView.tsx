@@ -56,12 +56,7 @@ export const RunsView = () => {
 
   return (
     <div className="flex flex-col gap-8">
-      <RunsHeader
-        count={ready === null ? 0 : visibleCount}
-        lastSuccessAt={ready?.lastSuccessAt}
-        isRefreshing={isRefreshing}
-        onRefresh={refresh}
-      />
+      <RunsHeader count={ready === null ? 0 : visibleCount} lastSuccessAt={ready?.lastSuccessAt} />
       <div className="flex flex-col gap-4">
         <RunsToolbar
           status={filter.status}
@@ -77,21 +72,25 @@ export const RunsView = () => {
           onClear={() => {
             url.clear()
           }}
+          isRefreshing={isRefreshing}
+          onRefresh={refresh}
         />
-        {ready?.sync === "paused" ? (
-          <output className="flex items-center gap-3 text-meta text-muted-foreground">
-            <span>Updates paused — retrying…</span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                refresh()
-              }}
-            >
-              Retry now
-            </Button>
-          </output>
-        ) : null}
+        <div className="min-h-6">
+          {ready?.sync === "paused" ? (
+            <output className="flex items-center gap-3 text-meta text-muted-foreground">
+              <span>Updates paused — retrying…</span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  refresh()
+                }}
+              >
+                Retry now
+              </Button>
+            </output>
+          ) : null}
+        </div>
         <p aria-live="polite" className="sr-only">
           {announcement}
         </p>

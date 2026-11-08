@@ -90,7 +90,7 @@ describe("fetchRuns", () => {
 
     await expect(failure).rejects.toMatchObject({
       status: 502,
-      message: "Request to /runs failed with HTTP 502",
+      message: "The request failed.",
       code: undefined,
     })
   })

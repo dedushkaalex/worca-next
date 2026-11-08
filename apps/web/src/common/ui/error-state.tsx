@@ -6,6 +6,8 @@ export type ErrorStateProps = {
   /** What failed, in words (`Could not load runs.`). */
   readonly title: string
   readonly description?: string
+  /** One short sentence after the reason, e.g. `Nothing changed.` */
+  readonly note?: string
   /** Envelope `code`, shown only inside the Details disclosure. */
   readonly code?: string | undefined
   /** Envelope `message`, shown only inside the Details disclosure. */
@@ -67,6 +69,7 @@ const ErrorDetails = ({ code, details }: ErrorDetailsProps) => {
 export const ErrorState = ({
   title,
   description,
+  note,
   code,
   details,
   onRetry,
@@ -95,6 +98,7 @@ export const ErrorState = ({
       {description === undefined ? null : (
         <p className="text-body text-muted-foreground">{description}</p>
       )}
+      {note === undefined ? null : <p className="text-body text-muted-foreground">{note}</p>}
       <ErrorActions onRetry={onRetry} action={action} />
       <ErrorDetails code={code} details={details} />
     </>

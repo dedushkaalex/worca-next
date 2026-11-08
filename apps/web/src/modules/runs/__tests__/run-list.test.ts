@@ -93,6 +93,30 @@ describe("buildRunSections", () => {
     expect(sections[2]?.runs.map((run) => run.id)).toStrictEqual(["c", "d"])
   })
 
+  it("sorts waiting by createdAt oldest first by default", () => {
+    const waiting = [
+      makeRun({
+        id: "newer",
+        status: "waiting",
+        createdAt: new Date("2026-11-08T11:00:00Z"),
+        updatedAt: new Date("2026-11-08T09:00:00Z"),
+      }),
+      makeRun({
+        id: "older",
+        status: "waiting",
+        createdAt: new Date("2026-11-08T09:00:00Z"),
+        updatedAt: new Date("2026-11-08T12:00:00Z"),
+      }),
+    ]
+    const sections = buildRunSections({
+      runs: waiting,
+      filter: { status: null, query: "" },
+      sort: null,
+    })
+
+    expect(sections[0]?.runs.map((run) => run.id)).toStrictEqual(["older", "newer"])
+  })
+
   it("sorts needs-you oldest first and running newest first by default", () => {
     const needsYou = [
       makeRun({ id: "old", status: "needs-you", updatedAt: new Date("2026-11-08T09:00:00Z") }),
@@ -175,8 +199,7 @@ describe("buildRunSections", () => {
     expect(expanded[0]?.hiddenCount).toBe(0)
   })
 
-  it("labels the remaining rows truthfully", () => {
-    expect(showMoreLabel(25)).toBe("Show 25 more")
-    expect(showMoreLabel(5)).toBe("Show 5 more")
+  it("labels the cap row with the design copy", () => {
+    expect(showMoreLabel()).toBe("Show 25 more")
   })
 })

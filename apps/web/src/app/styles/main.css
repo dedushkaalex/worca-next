@@ -375,6 +375,16 @@
     display: none;
   }
 
+  .runs-updated-stacked {
+    display: none;
+  }
+
+  @media (pointer: coarse) {
+    .control {
+      min-height: 40px;
+    }
+  }
+
   @media (max-width: 759px) and (min-width: 520px) {
     .runs-col-started,
     .runs-col-duration {
@@ -422,6 +432,14 @@
       white-space: normal;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 2;
+    }
+
+    .runs-col-updated {
+      display: none;
+    }
+
+    .runs-updated-stacked {
+      display: inline;
     }
 
     .runs-cell-label {
