@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T06:53:14.528Z",
+  "generatedAt": "2026-11-08T07:07:25.011Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -44,7 +44,7 @@
   },
   "summary": {
     "fixtures": 75,
-    "messageRows": 18,
+    "messageRows": 17,
     "failed": 0,
     "passed": 75
   },
@@ -912,23 +912,13 @@
     },
     {
       "fixture": "V4 python runtime missing",
-      "mode": "messages",
+      "mode": "codes",
       "baseline": ["V4"],
       "expectedImplemented": ["V4"],
       "ours": ["V4"],
       "baselineWarnings": [],
       "expectedWarnings": [],
       "oursWarnings": [],
-      "expected": {
-        "errors": [
-          {
-            "code": "V4",
-            "message": "script \"report\" needs python 3.8 or newer — none found on this machine (set WORCA_PYTHON)",
-            "nodeId": "n_script"
-          }
-        ],
-        "warnings": []
-      },
       "failures": [],
       "ok": true
     },

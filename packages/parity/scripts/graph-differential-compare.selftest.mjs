@@ -37,6 +37,11 @@ const CONTRACT_CASES = [
   ),
   fail("absent expected still fails on a code difference", row(undefined, [issue()], [])),
   pass(
+    "a null expected keeps the code-set contract",
+    row(null, [issue()], [{ ...issue(), message: "renamed" }]),
+  ),
+  fail("a null expected still fails on a code difference", row(null, [issue()], [])),
+  pass(
     "absent expected ignores unimplemented baseline codes",
     row(undefined, [issue({ code: "V99" })], []),
   ),

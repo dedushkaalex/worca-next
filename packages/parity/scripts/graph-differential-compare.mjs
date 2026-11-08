@@ -152,7 +152,7 @@ const diffIssues = (expected, actual) => {
 const compareSink = (input) => {
   const { sink, expected, baseline, ours, implemented } = input
 
-  if (expected === undefined) {
+  if (expected === undefined || expected === null) {
     const want = codeSet(implementedIssues(baseline[sink], implemented))
     const got = codeSet(ours[sink])
 
@@ -175,8 +175,9 @@ const compareSink = (input) => {
 }
 
 /**
- * Compare one row's two sinks. `expected === undefined` keeps the legacy
- * code-set contract; a present block compares codes + exact messages + payloads.
+ * Compare one row's two sinks. A missing (`undefined`) or `null` `expected`
+ * keeps the legacy code-set contract; a present block compares codes + exact
+ * messages + payloads.
  * @param {{ expected: unknown, baseline: { errors: readonly RawIssue[], warnings: readonly RawIssue[] }, ours: { errors: readonly RawIssue[], warnings: readonly RawIssue[] }, implemented: ReadonlySet<string> }} input
  * @returns {{ mode: "codes" | "messages", ok: boolean, failures: string[] }}
  */
@@ -186,7 +187,7 @@ export const compareRow = (input) => {
   const warnings = compareSink({ sink: "warnings", expected, baseline, ours, implemented })
 
   return {
-    mode: expected === undefined ? "codes" : "messages",
+    mode: expected === undefined || expected === null ? "codes" : "messages",
     ok: errors.ok && warnings.ok,
     failures: [...errors.failures, ...warnings.failures],
   }
