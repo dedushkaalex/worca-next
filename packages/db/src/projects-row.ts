@@ -1,12 +1,12 @@
-import { ProjectIdSchema } from "@worca-next/contracts"
+import { ProjectIdSchema, ProjectNameSchema, WorkspacePathSchema } from "@worca-next/contracts"
 import { Schema } from "effect"
 
 /** The ONE source of the `projects` column set and order: the row schema below
  *  and the repository's SELECT/INSERT column lists both derive from it. */
 export const PROJECT_FIELDS = {
   id: ProjectIdSchema,
-  name: Schema.NonEmptyString,
-  workspace_path: Schema.NonEmptyString,
+  name: ProjectNameSchema,
+  workspace_path: WorkspacePathSchema,
   created_at: Schema.DateTimeUtcFromString,
   updated_at: Schema.DateTimeUtcFromString,
 } as const

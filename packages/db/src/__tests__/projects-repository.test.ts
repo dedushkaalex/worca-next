@@ -1,4 +1,9 @@
-import { ProjectIdSchema, type ProjectId } from "@worca-next/contracts"
+import {
+  PROJECT_NAME_MAX,
+  PROJECT_PATH_MAX,
+  ProjectIdSchema,
+  type ProjectId,
+} from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
@@ -189,6 +194,69 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
     }),
   )
 
+  it.effect("maps a duplicate id to UniqueViolationError (projects_pkey, 23505)", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const project = freshProject("First")
+
+      yield* repository.insert(project)
+
+      const sameId = projectOf({
+        id: project.id,
+        name: "Second",
+        workspacePath: "/work/another",
+        createdAt: at("2026-05-01T00:00:00.000Z"),
+      })
+      const failure = yield* Effect.flip(repository.insert(sameId))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.sqlState, "23505")
+        assert.strictEqual(failure.constraint, "projects_pkey")
+      }
+    }),
+  )
+
+  it.effect("rejects a row that is not the canonical stored form", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const repository = yield* ProjectsRepository
+      const cases: readonly {
+        readonly label: string
+        readonly name: string
+        readonly path: string
+      }[] = [
+        { label: "oversized name", name: "a".repeat(PROJECT_NAME_MAX + 1), path: "/work/bad-name" },
+        { label: "blank name", name: "   ", path: "/work/blank-name" },
+        { label: "relative path", name: "Relative", path: "relative/path" },
+        { label: "traversal path", name: "Traversal", path: "/work/../escape" },
+        {
+          label: "oversized path",
+          name: "Oversized",
+          path: `/${"p".repeat(PROJECT_PATH_MAX)}`,
+        },
+      ]
+
+      for (const { label, name, path } of cases) {
+        const id = fixedId(crypto.randomUUID())
+
+        // Out-of-band write around the domain policy: the table's type/NOT NULL
+        // rules accept it, the stored-form decode must not.
+        yield* sql`
+          INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
+          VALUES (${id}, ${name}, ${path}, now(), now())
+        `
+
+        const failure = yield* Effect.flip(repository.findById(id))
+
+        assert.isTrue(failure instanceof UnexpectedSqlError, label)
+
+        yield* sql`DELETE FROM projects WHERE id = ${id}`
+      }
+    }),
+  )
+
   it.effect("deletes by id and is idempotent", () =>
     Effect.gen(function* () {
       const repository = yield* ProjectsRepository
@@ -218,6 +286,30 @@ layer(ProjectsRepository.layerMemory)("ProjectsRepository (memory)", (it) => {
 
       assert.isTrue(Option.isNone(yield* repository.findById(project.id)))
       yield* repository.delete(project.id)
+    }),
+  )
+
+  it.effect("rejects a duplicate id like the SQL primary key (memory)", () =>
+    Effect.gen(function* () {
+      const repository = yield* ProjectsRepository
+      const project = freshProject("First")
+
+      yield* repository.insert(project)
+
+      const sameId = projectOf({
+        id: project.id,
+        name: "Second",
+        workspacePath: "/work/another",
+        createdAt: at("2026-05-01T00:00:00.000Z"),
+      })
+      const failure = yield* Effect.flip(repository.insert(sameId))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.sqlState, "23505")
+        assert.strictEqual(failure.constraint, "projects_pkey")
+      }
     }),
   )
 

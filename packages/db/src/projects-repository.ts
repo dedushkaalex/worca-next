@@ -1,31 +1,24 @@
 import type { ProjectId } from "@worca-next/contracts"
-import type { Project } from "@worca-next/domain"
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { normalizeWorkspacePath, validateProjectName, type Project } from "@worca-next/domain"
+import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
+import { PROJECT_FIELDS, PROJECT_TIMESTAMP_COLUMNS, ProjectRow } from "./projects-row.ts"
 import {
-  columnList,
+  decodeRowEffect,
+  insertRecordOf,
   mapSqlError,
-  quoteIdentifier,
+  selectColumnsOf,
   UnexpectedSqlError,
+  UniqueViolationError,
   type MappedSqlError,
 } from "./rows.ts"
-import { PROJECT_FIELDS, PROJECT_TIMESTAMP_COLUMNS, ProjectRow } from "./projects-row.ts"
-
-/** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
-const isoProjection = (column: string): string =>
-  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
-
-const TIMESTAMP_COLUMNS: ReadonlySet<string> = new Set(PROJECT_TIMESTAMP_COLUMNS)
-
-const renderColumn = (column: string): string =>
-  TIMESTAMP_COLUMNS.has(column) ? isoProjection(column) : quoteIdentifier(column)
 
 /** Both lists derive from `PROJECT_FIELDS`, so they cannot drift from the row schema. */
-const SELECT_COLUMNS = columnList(PROJECT_FIELDS, renderColumn)
+const SELECT_COLUMNS = selectColumnsOf(PROJECT_FIELDS, new Set(PROJECT_TIMESTAMP_COLUMNS))
 
-/** Newest-first with `id DESC` as the stable tie-break. The id comparison is
- *  code-unit (`<`), matching the SQL `id DESC` for canonical lowercase UUIDs, so
- *  both implementations order ids identically regardless of host/DB locale. */
+/** Newest-first with `id DESC` as the stable tie-break. Canonical UUIDs compare
+ *  identically as code-unit text and as `uuid` (`PROJECT_ID_RE` fixes lowercase
+ *  hex), and the SQL uses `id::text COLLATE "C"` for the same reason. */
 const newestFirst = (left: Project, right: Project): number => {
   const delta = DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt)
 
@@ -65,47 +58,53 @@ const valueOf = (column: ProjectColumn, project: Project): unknown => {
   }
 }
 
-const insertRecord = (project: Project): Record<string, unknown> => {
-  const record: Record<string, unknown> = {}
-
-  for (const column of Object.keys(PROJECT_FIELDS)) {
-    if (isProjectColumn(column)) {
-      record[column] = valueOf(column, project)
-    }
-  }
-
-  return record
-}
-
-/** Project a decoded row onto the domain entity. The branded id is validated by
- *  the row schema itself (`ProjectIdSchema`), so this stays total and cannot die. */
-const toProject = (decoded: ProjectRow): Project => ({
-  id: decoded.id,
-  name: decoded.name,
-  workspacePath: decoded.workspace_path,
-  createdAt: decoded.created_at,
-})
-
-/** Decode through the non-throwing path: a row that violates the shape (only
- *  possible for out-of-band writes, since the DB enforces types/NOT NULL)
- *  becomes a mapped `UnexpectedSqlError` instead of a fiber defect that would
- *  abort the whole list. */
-const decodeRow = (row: unknown): Effect.Effect<Project, UnexpectedSqlError> =>
-  Schema.decodeUnknownEffect(ProjectRow)(row).pipe(
-    Effect.mapError(
-      (error) =>
-        new UnexpectedSqlError({ message: `projects row did not decode: ${error.message}` }),
-    ),
-    Effect.map(toProject),
+const insertRecord = (project: Project): Record<string, unknown> =>
+  insertRecordOf(PROJECT_FIELDS, (column) =>
+    isProjectColumn(column) ? valueOf(column, project) : undefined,
   )
 
-const optionOfRows = (
-  rows: readonly unknown[],
-): Effect.Effect<Option.Option<Project>, MappedSqlError> => {
-  const row = rows[0]
+const unexpected = (field: string, detail: string): UnexpectedSqlError =>
+  new UnexpectedSqlError({
+    message: `projects.${field} is not the canonical stored form: ${detail}`,
+  })
 
-  return row === undefined ? Effect.succeed(Option.none<Project>()) : Effect.asSome(decodeRow(row))
-}
+/** The row must be the canonical stored form, not merely TEXT: the contract
+ *  schemas bound length/non-emptiness, and the domain policy decides what a
+ *  canonical name/path is (trimmed name, absolute forward-slash canonical path).
+ *  A row written out-of-band around the domain fails here as a mapped error. */
+const storedProject = (decoded: ProjectRow): Effect.Effect<Project, MappedSqlError> =>
+  Effect.gen(function* () {
+    const name = yield* validateProjectName(decoded.name).pipe(
+      Effect.mapError((error) => unexpected("name", error.message)),
+    )
+
+    const workspacePath = yield* normalizeWorkspacePath(decoded.workspace_path).pipe(
+      Effect.mapError((error) => unexpected("workspace_path", error.message)),
+    )
+
+    if (name !== decoded.name) {
+      return yield* unexpected("name", `not the trimmed name ${JSON.stringify(decoded.name)}`)
+    }
+
+    if (workspacePath !== decoded.workspace_path) {
+      return yield* unexpected(
+        "workspace_path",
+        `not the canonical path ${JSON.stringify(decoded.workspace_path)}`,
+      )
+    }
+
+    return { id: decoded.id, name, workspacePath, createdAt: decoded.created_at }
+  })
+
+const decodeRow = (row: unknown): Effect.Effect<Project, MappedSqlError> =>
+  Effect.flatMap(decodeRowEffect(ProjectRow, row, "projects"), storedProject)
+
+const duplicateId = (id: ProjectId): UniqueViolationError =>
+  new UniqueViolationError({
+    sqlState: "23505",
+    message: `duplicate project id ${id}`,
+    constraint: "projects_pkey",
+  })
 
 export class ProjectsRepository extends Context.Service<
   ProjectsRepository,
@@ -113,7 +112,8 @@ export class ProjectsRepository extends Context.Service<
     readonly insert: (project: Project) => Effect.Effect<void, MappedSqlError>
     readonly findById: (id: ProjectId) => Effect.Effect<Option.Option<Project>, MappedSqlError>
     readonly list: Effect.Effect<ReadonlyArray<Project>, MappedSqlError>
-    /** Idempotent: deleting a missing project is not an error. */
+    /** Idempotent for a well-formed UUID: deleting a missing project is not an
+     *  error (a malformed id is still a `22P02` `UnexpectedSqlError`). */
     readonly delete: (id: ProjectId) => Effect.Effect<void, MappedSqlError>
   }
 >()("worca-next/db/ProjectsRepository") {
@@ -132,12 +132,18 @@ export class ProjectsRepository extends Context.Service<
       const findById = Effect.fn("ProjectsRepository.findById")((id: ProjectId) =>
         sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects WHERE id = ${id}`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.flatMap(optionOfRows),
+          Effect.flatMap((rows) => {
+            const row = rows[0]
+
+            return row === undefined
+              ? Effect.succeed(Option.none<Project>())
+              : Effect.asSome(decodeRow(row))
+          }),
         ),
       )
 
       const list =
-        sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects ORDER BY created_at DESC, id DESC`.pipe(
+        sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects ORDER BY created_at DESC, id::text COLLATE "C" DESC`.pipe(
           Effect.mapError(mapSqlError),
           Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeRow(row))),
         )
@@ -154,15 +160,19 @@ export class ProjectsRepository extends Context.Service<
   )
 
   /** In-memory implementation: no SQL at all, for HTTP and CLI tests. It mirrors
-   *  the SQL ordering contract; the UNIQUE constraint is a database fact (the
-   *  runs memory layer makes the same trade-off). */
+   *  the SQL ordering and PRIMARY-KEY uniqueness (duplicate id → the same
+   *  `UniqueViolationError` as `projects_pkey`); the `workspace_path` UNIQUE
+   *  constraint stays a database fact. */
   static readonly layerMemory = Layer.effect(
     ProjectsRepository,
     Effect.gen(function* () {
       const store = yield* Effect.sync(() => new Map<string, Project>())
 
       return ProjectsRepository.of({
-        insert: (project) => Effect.sync(() => void store.set(project.id, project)),
+        insert: (project) =>
+          store.has(project.id)
+            ? Effect.fail(duplicateId(project.id))
+            : Effect.sync(() => void store.set(project.id, project)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
         list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
         delete: (id) => Effect.sync(() => void store.delete(id)),

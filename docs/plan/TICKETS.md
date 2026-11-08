@@ -214,6 +214,20 @@ Review-MUSTs и LOW NIT (derive `ROW_COLUMNS`/alignment-теста из `RUN_FIE
 `NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
 `pnpm verify` зелёный, **315 тестов / 35 файлов**.
 
+**T2.2 — done:** миграция `0004_create_projects` — UUID PK, UNIQUE
+`workspace_path` (identity anchor; уникальность name — продуктовое решение
+T3.3), `(created_at, id)` индекс под list-контракт `created_at DESC, id DESC`,
+NOT NULL bookends; `projects-row.ts` — contract `ProjectNameSchema`/
+`WorkspacePathSchema` + explicit timestamp tuple; `projects-repository.ts` —
+insert/findById/list/delete на T2.5-хелперах (`selectColumnsOf`/
+`insertRecordOf`/`decodeRowEffect`, общие с runs), stored-form decode через
+domain policy, `Option` для missing, SQL+memory ordering, memory duplicate id →
+`UniqueViolationError` (`projects_pkey`); тесты fresh 0001→0004 и upgrade
+0003→0004, 23505/23502/22P02; схема — `docs/db/projects-schema.md`.
+`project_config` не потерян: вынесен отдельным проходом (CONTRACTS.md:159 —
+«Схема `settings.json` / `project_config` — отдельный проход»), T2.2 закрывает
+только `projects`.
+
 **T2.1 — done:** PR #16; схема `runs` финализирована: миграция
 `0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
 list по статусу, `runs_created_at_idx` = `(created_at)` для глобального
@@ -227,7 +241,7 @@ newest-first; других индексов нет — нет query path), CHECK
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
-| T2.2 | Схема `projects` + `project_config` + репозиторий | T2.1 | M |
+| T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |

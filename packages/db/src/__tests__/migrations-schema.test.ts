@@ -6,11 +6,11 @@ import { SqlClient } from "effect/sql"
 import type { Row } from "effect/sql/SqlConnection"
 import { migrations } from "../migrations.ts"
 import {
+  beforeProjects,
   indexNamesOf,
   migrationById,
   migrationIdsOf,
   runMigrations,
-  subsetOf,
 } from "./migration-helpers.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
 
@@ -248,9 +248,9 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
 
 const assertUpgradePath = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
-    const first = yield* runMigrations(subsetOf("0001_", "0002_"))
+    const first = yield* runMigrations(beforeProjects())
 
-    assert.deepStrictEqual(migrationIdsOf(first), [1, 2])
+    assert.deepStrictEqual(migrationIdsOf(first), [1, 2, 3])
 
     yield* sql`
       INSERT INTO runs (id, prompt, status, created_at, updated_at)
@@ -259,7 +259,7 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
 
     const second = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(second), [3, 4])
+    assert.deepStrictEqual(migrationIdsOf(second), [4])
 
     const rows = yield* sql`SELECT id, status FROM runs WHERE id = 'r-upgraded'`
 
@@ -291,18 +291,20 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
 const freshDatabaseLayer = PgliteClient.layer({})
 const upgradedDatabaseLayer = PgliteClient.layer({})
 
-layer(freshDatabaseLayer)("runs schema final: fresh install", (it) => {
-  it.effect("applies 0001→0003 and the final column/constraint/index set", () =>
+layer(freshDatabaseLayer)("schema final: fresh install", (it) => {
+  it.effect("applies 0001→0004 and the final column/constraint/index sets", () =>
     Effect.gen(function* () {
       yield* assertFreshSchema(yield* SqlClient.SqlClient)
     }),
   )
 })
 
-layer(upgradedDatabaseLayer)("runs schema final: 0002 upgrade", (it) => {
-  it.effect("keeps 0002 rows, applies 0003, re-asserts the final rules and is idempotent", () =>
-    Effect.gen(function* () {
-      yield* assertUpgradePath(yield* SqlClient.SqlClient)
-    }),
+layer(upgradedDatabaseLayer)("schema final: 0003→0004 upgrade", (it) => {
+  it.effect(
+    "keeps 0001–0003 rows, applies 0004, re-asserts the final rules and is idempotent",
+    () =>
+      Effect.gen(function* () {
+        yield* assertUpgradePath(yield* SqlClient.SqlClient)
+      }),
   )
 })
