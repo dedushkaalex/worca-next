@@ -105,6 +105,50 @@ export const columnList = (
     .map((column) => (render === undefined ? quoteIdentifier(column) : render(column)))
     .join(", ")
 
+/** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
+export const isoTimestampProjection = (column: string): string =>
+  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
+
+/** SELECT list derived from a FIELDS map: timestamp columns become UTC ISO
+ *  strings, every other column stays quoted as-is. */
+export const selectColumnsOf = (
+  fields: Readonly<Record<string, unknown>>,
+  timestampColumns: ReadonlySet<string>,
+): string =>
+  columnList(fields, (column) =>
+    timestampColumns.has(column) ? isoTimestampProjection(column) : quoteIdentifier(column),
+  )
+
+/** INSERT record derived from a FIELDS map: `sql.insert` derives the column
+ *  list and placeholders from this record, so schema and statement cannot drift. */
+export const insertRecordOf = (
+  fields: Readonly<Record<string, unknown>>,
+  valueOf: (column: string) => unknown,
+): Record<string, unknown> => {
+  const record: Record<string, unknown> = {}
+
+  for (const column of Object.keys(fields)) {
+    record[column] = valueOf(column)
+  }
+
+  return record
+}
+
+/** Decode one SQL row through a schema on the non-throwing path. A shape
+ *  violation is a mapped `UnexpectedSqlError`, never a synchronous throw inside
+ *  an `Effect.map` (which would become a fiber defect and abort a whole list). */
+export const decodeRowEffect = <S extends Schema.Constraint>(
+  schema: S,
+  row: unknown,
+  context: string,
+): Effect.Effect<S["Type"], UnexpectedSqlError, S["DecodingServices"]> =>
+  Schema.decodeUnknownEffect(schema)(row).pipe(
+    Effect.mapError(
+      (error) =>
+        new UnexpectedSqlError({ message: `${context} row did not decode: ${error.message}` }),
+    ),
+  )
+
 const detailsOf = (
   failure: SqlFailure,
   sqlState: string,
