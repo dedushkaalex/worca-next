@@ -6,6 +6,7 @@ import {
   at,
   draftOf,
   epochOf,
+  idsOf,
   fixedProjectId,
   getOrThrow,
   normalizedTemplate,
@@ -13,9 +14,6 @@ import {
   randomWorkflowId,
   template,
 } from "./workflows-fixtures.ts"
-
-const workflowIds = (workflows: readonly { readonly id: string }[]): readonly string[] =>
-  workflows.map((workflow) => workflow.id)
 
 const createdAt = at("2026-03-01T00:00:00.000Z")
 const updatedAt = at("2026-03-02T00:00:00.000Z")
@@ -108,7 +106,7 @@ layer(WorkflowsRepository.layerMemory)("WorkflowsRepository (memory)", (it) => {
     }),
   )
 
-  it.effect("rejects invalid graph/name/times identically to SQL", () =>
+  it.effect("rejects invalid graph/name/times on the memory layer", () =>
     Effect.gen(function* () {
       const workflows = yield* WorkflowsRepository
       const projectId = randomProjectId()
@@ -183,8 +181,8 @@ layer(WorkflowsRepository.layerMemory)("WorkflowsRepository (memory)", (it) => {
       const mine = yield* workflows.listByProject(projectId)
       const others = yield* workflows.listByProject(otherId)
 
-      assert.deepStrictEqual(workflowIds(mine), [mineDraft.id])
-      assert.deepStrictEqual(workflowIds(others), [otherDraft.id])
+      assert.deepStrictEqual(idsOf(mine), [mineDraft.id])
+      assert.deepStrictEqual(idsOf(others), [otherDraft.id])
       assert.isTrue(Option.isSome(yield* workflows.findById(mineDraft.id)))
     }),
   )
