@@ -13,6 +13,9 @@ const ours = await import(
 const contracts = await import(
   pathToFileURL(resolve(repoRoot, "packages/contracts/src/agent-meta.ts"))
 )
+const askFixture = await import(
+  pathToFileURL(resolve(repoRoot, "packages/domain/src/graph/__tests__/agent-meta-ask-fixture.ts"))
+)
 
 const out = (patch = {}) => ({ id: "plan", type: "md", filename: "{base}-plan.md", ...patch })
 const meta = (patch = {}) => ({
@@ -27,6 +30,7 @@ const meta = (patch = {}) => ({
 /** The projected field list must cover every modeled key: a newly modeled meta
  *  field that is not compared here fails fast instead of silently diverging. */
 const PROJECTED_META_KEYS = [
+  "ask",
   "key",
   "metaVersion",
   "displayName",
@@ -57,6 +61,7 @@ if (sortedKeys(PROJECTED_KEYS) !== sortedKeys(contracts.AGENT_MODELED_META_KEYS)
  *  preserved verbatim by our normalizer, not normalized, so they are not
  *  compared here). */
 const project = (value) => ({
+  ask: value.ask,
   key: value.key,
   metaVersion: value.metaVersion,
   displayName: value.displayName,
@@ -92,6 +97,20 @@ const project = (value) => ({
 })
 
 const ninePorts = Array.from({ length: 9 }, (_, index) => ({ id: `p${index}`, type: "md" }))
+
+const validForm = askFixture.VALID_FORM
+const nineForms = Object.fromEntries(
+  Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm]),
+)
+const deepNest = (() => {
+  let nested = { x: 1 }
+
+  for (let depth = 0; depth < 300; depth += 1) {
+    nested = { nest: nested }
+  }
+
+  return nested
+})()
 
 const cases = [
   ["non-object meta", "nope"],
@@ -162,6 +181,28 @@ const cases = [
     meta({ outputs: [{ id: "done", type: "void" }], inputs: [{ id: "task", type: "md" }] }),
   ],
   ["placeable false", meta({ placeable: false })],
+  ["ask valid form", meta({ ask: { forms: { pick: validForm } } })],
+  ["ask dropped form", meta({ ask: { forms: { bad: 42 } } })],
+  ["ask mixed forms", meta({ ask: { forms: { bad: 42, pick: validForm } } })],
+  ["ask non-object block", meta({ ask: "nope" })],
+  ["ask too many forms", meta({ ask: { forms: nineForms } })],
+  ["ask depth limit", meta({ ask: { forms: { pick: deepNest } } })],
+  ["ask byte limit", meta({ ask: { forms: { pick: { title: "Ж".repeat(40000) } } } })],
+  ["ask object without forms", meta({ ask: { futureFlag: true } })],
+  ["ask invalid shape", meta({ ask: { forms: { bad: { version: 0, title: "" } } } })],
+  [
+    "ask cap over survivors",
+    meta({
+      ask: {
+        forms: {
+          bad0: 42,
+          bad1: 42,
+          bad2: 42,
+          ...Object.fromEntries(Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm])),
+        },
+      },
+    }),
+  ],
   [
     "deferred keys",
     meta({

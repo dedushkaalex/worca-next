@@ -12,7 +12,9 @@ import {
   type AgentMeta,
   type AgentOutputPort,
   type AgentVerdict,
+  type AskForms,
 } from "@worca-next/contracts"
+import { normalizeAskBlock } from "./agent-meta-ask.ts"
 import {
   portSummary,
   readInputPorts,
@@ -131,10 +133,11 @@ const buildMeta = (
     enums: Enums
     inputs: AgentInputPort[]
     outputs: AgentOutputPort[]
+    ask: AskForms | undefined
   },
   ctx: Ctx,
 ): AgentMeta => {
-  const { raw, key, runner, enums, inputs, outputs } = input
+  const { raw, key, runner, enums, inputs, outputs, ask } = input
 
   const meta: AgentMeta = {
     metaVersion: 2,
@@ -152,6 +155,7 @@ const buildMeta = (
     ...(enums.sideEffect === undefined ? {} : { sideEffect: enums.sideEffect }),
     ...(enums.progressStage === undefined ? {} : { progressStage: enums.progressStage }),
     ...placeableOf(raw),
+    ...(ask === undefined ? {} : { ask }),
   }
 
   // Known-but-deferred baseline keys are preserved verbatim without a warning;
@@ -173,6 +177,45 @@ const buildMeta = (
   return Object.assign(meta, preserved)
 }
 
+/** The ask block's own unknown keys (everything but `forms`), preserved only
+ *  when the block itself is shaped enough for the normalizer to have run. */
+const askExtras = (raw: Raw): Record<string, unknown> => {
+  const extras: Record<string, unknown> = {}
+
+  if (!isObject(raw.ask) || !isObject(raw.ask.forms)) {
+    return extras
+  }
+
+  for (const [name, value] of Object.entries(raw.ask)) {
+    if (name !== "forms") {
+      extras[name] = value
+    }
+  }
+
+  return extras
+}
+
+/** Normalize the `ask` block and warn about every dropped form like the
+ *  baseline (`BAD_ASK_FORM: <agent>/<form>: <reason>`); the meta carries the
+ *  surviving forms only. */
+const readAsk = (raw: Raw, key: string, ctx: Ctx): AskForms | undefined => {
+  const block = normalizeAskBlock(raw.ask)
+
+  for (const dropped of block.dropped) {
+    ctx.warnings.push(
+      `[agent-registry] BAD_ASK_FORM: ${key || "<unkeyed>"}/${dropped.id}: ${dropped.reason}`,
+    )
+  }
+
+  const extras = askExtras(raw)
+
+  if (Object.keys(block.forms).length === 0 && Object.keys(extras).length === 0) {
+    return undefined
+  }
+
+  return { ...extras, forms: block.forms }
+}
+
 const readIdentity = (raw: Raw, ctx: Ctx): string => {
   const key = typeof raw.key === "string" ? raw.key.trim() : ""
 
@@ -191,10 +234,12 @@ const readIdentity = (raw: Raw, ctx: Ctx): string => {
 
 /** Mirror of the baseline `normalizeAgentMeta` for the core v2 surface it
  *  materializes: defaults, baseline-verbatim errors for those fields, the
- *  loop/required coercion warning. Known-but-deferred baseline keys are
- *  preserved verbatim without warning; truly unknown keys are preserved and
- *  warned about. Ask forms, the capability/workspace keys, the `agentFile`
- *  basename rule and non-void output `filename` presence are T1.6b/later. */
+ *  loop/required coercion warning. The `ask` block is normalized (gate-1 shape
+ *  checks; dropped forms warn like the baseline). Known-but-deferred baseline
+ *  keys are preserved verbatim without warning; truly unknown keys are preserved
+ *  and warned about. The capability/workspace keys, the `agentFile` basename
+ *  rule, non-void output `filename` presence and the executable gate-1 checks
+ *  (widget catalog/data dialect/auto-answer) are later tickets. */
 export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   const ctx: Ctx = { errors: [], warnings: [] }
 
@@ -213,7 +258,8 @@ export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   }
 
   const enums = readEnums(raw, ctx)
-  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs }, ctx)
+  const ask = readAsk(raw, key, ctx)
+  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs, ask }, ctx)
 
   return { meta, errors: ctx.errors, warnings: ctx.warnings }
 }
