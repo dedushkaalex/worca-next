@@ -16,6 +16,7 @@ import {
   renderValidation,
   validateWorkflow,
 } from "../graph-validate.ts"
+import { printJson } from "../output.ts"
 
 const validateHandler = (input: {
   readonly file: string
@@ -36,7 +37,7 @@ const validateHandler = (input: {
     })
 
     if (json) {
-      yield* Console.log(JSON.stringify(result))
+      yield* printJson(result)
     } else {
       yield* Console.log(renderValidation(input.file, result))
     }

@@ -35,16 +35,10 @@ export type CancelOutcome =
   | { readonly _tag: "cancel-stuck"; readonly run: RunDto }
   | { readonly _tag: "failed"; readonly error: unknown }
 
-const sleep = (millis: number): Effect.Effect<void> => Effect.sleep(Duration.millis(millis))
+/** Everything except the bounded timeout: the watch actually settled. */
+export type SettledOutcome = Exclude<WatchOutcome, { readonly _tag: "timed-out" }>
 
-const isStaleConflict = (error: unknown): boolean =>
-  typeof error === "object" &&
-  error !== null &&
-  "status" in error &&
-  error.status === 409 &&
-  "message" in error &&
-  typeof error.message === "string" &&
-  error.message.includes("changed while the request was applied")
+const sleep = (millis: number): Effect.Effect<void> => Effect.sleep(Duration.millis(millis))
 
 /** Fetch until the run is terminal; the total wait is bounded (frozen §3.2). The
  *  first snapshot is the create response, so the loop always polls at least once
@@ -124,7 +118,7 @@ export const cancelAndSettle = <R>(input: {
     })
 
     const delivered = yield* input.deps.cancel(input.id).pipe(
-      Effect.catchIf(isStaleConflict, () => retryStale),
+      Effect.catchTag("StaleWriteError", () => retryStale),
       Effect.result,
     )
 
@@ -158,4 +152,50 @@ export const exitCodeForRun = (run: RunDto, interactive: boolean): CliExitCode =
   }
 
   return EXIT_CODES.failure
+}
+
+/** Frozen Ctrl-C/cancel lines (`docs/product/cli-journey.md` §3.4). One copy:
+ *  the command prints them and the tests pin them. */
+export const CANCELLING_RUN = "Cancelling run…"
+
+export const INTERRUPTED_BEFORE_CREATE =
+  "worca: interrupted before the run was created; the outcome is unknown — check: worca runs list"
+
+export const CANCEL_NOT_DELIVERED =
+  "worca: cancel could not be delivered — the run may still be live"
+
+export const cancelStuckLine = (run: RunDto): string =>
+  `worca: cancel delivered, but the run is still ${run.status} after 10 s — check: worca runs show ${run.id}`
+
+/** §3.3 failure line: the status plus the pointer to the detail command. M1's
+ *  `RunDto` has no failure-reason field, so the frozen example's envelope
+ *  parenthetical cannot be filled from a settled poll; envelope failures are
+ *  reported by the API error path instead. */
+export const runFailureLine = (run: RunDto): string =>
+  `worca: run ${run.id} ${run.status} — see: worca runs show ${run.id}`
+
+export interface CancelReport {
+  readonly message: string
+  readonly interruptCode: CliExitCode
+}
+
+/** Map the handshake outcome to its frozen stderr line and interrupt exit code:
+ *  a cancel that could not be delivered is an interrupt (130), a stuck cancel is
+ *  a runtime failure (1), and a run that settled on its own keeps its own code. */
+export const cancelReport = (outcome: CancelOutcome): CancelReport => {
+  if (outcome["_tag"] === "failed") {
+    return { message: CANCEL_NOT_DELIVERED, interruptCode: EXIT_CODES.sigint }
+  }
+
+  if (outcome["_tag"] === "cancel-stuck") {
+    return { message: cancelStuckLine(outcome.run), interruptCode: EXIT_CODES.failure }
+  }
+
+  return {
+    message:
+      outcome.run.status === "done"
+        ? `worca: run ${outcome.run.id} done`
+        : runFailureLine(outcome.run),
+    interruptCode: exitCodeForRun(outcome.run, false),
+  }
 }

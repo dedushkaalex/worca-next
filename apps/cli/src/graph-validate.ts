@@ -1,6 +1,7 @@
 import {
   GraphTemplateSchema,
   KEYED_KINDS,
+  LIMITS,
   type AgentMeta,
   type GraphNode,
   type GraphTemplate,
@@ -10,10 +11,9 @@ import { normalizeAgentMeta, normalizeScriptMeta, validateGraph } from "@worca-n
 import type { PortsFn, PortsResolution, ValidationResult } from "@worca-next/domain"
 import { Effect, FileSystem, Path, Schema, Stdio, Stream } from "effect"
 import { UsageError } from "./errors.ts"
+import { firstLine } from "./render.ts"
 
 const META_SUFFIX = ".meta.json"
-
-const firstLine = (value: string): string => value.split("\n")[0] ?? value
 
 /** JSON.parse without throwing: an unreadable workflow is a usage error naming
  *  the file (`docs/product/cli-journey.md` §6.2). */
@@ -84,9 +84,9 @@ const flowPorts = (node: GraphNode): PortsResolution => {
     }
   }
 
-  // The domain validator's default gate arity (V12 minArity) when a card has no
-  // explicit `config.arity`; the graph contract does not publish the default.
-  const arity = typeof node.config?.arity === "number" ? node.config.arity : 2
+  // V12 leaves a gate at the contract's minimum arity when the card carries no
+  // explicit `config.arity`; the limit itself is contract-owned.
+  const arity = typeof node.config?.arity === "number" ? node.config.arity : LIMITS.minArity
 
   const inputs = Array.from({ length: arity }, (_, index) => ({
     id: `in${index + 1}`,

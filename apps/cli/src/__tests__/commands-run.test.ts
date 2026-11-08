@@ -83,6 +83,23 @@ layer(TestEnv)("worca run", (suite) => {
     }),
   )
 
+  suite.effect("worca run prints the frozen failure line on a failed human run", () =>
+    Effect.gen(function* () {
+      const failed = { ...DONE, status: "failed" }
+      const result = yield* runCase(
+        ["run", "--prompt", "x"],
+        {
+          "/api/runs": { status: 201, body: CREATED },
+          [runPath]: [{ status: 200, body: failed }],
+        },
+        { env },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.failure)
+      assert.include(result.stderr, `worca: run ${RUN_ID} failed — see: worca runs show ${RUN_ID}`)
+    }),
+  )
+
   suite.effect("worca run --mock 422 is exit 1 with no polling", () =>
     Effect.gen(function* () {
       const result = yield* runCase(
@@ -151,6 +168,54 @@ it.live("worca run times out bounded (exit 1, empty JSON stdout)", () =>
     assert.strictEqual(result.code, EXIT_CODES.failure)
     assert.strictEqual(result.stdout, "")
     assert.include(result.stderr, "did not settle within")
+  }).pipe(
+    // eslint-disable-next-line effecttsgo/strict-effect-provide -- standalone live-clock case; the suite layer covers the rest
+    Effect.provide(TestEnv),
+  ),
+)
+
+it.live("Ctrl-C while POST /api/runs is in flight prints the interrupted-before-create line", () =>
+  Effect.gen(function* () {
+    const result = yield* runCase(
+      ["run", "--prompt", "x"],
+      {},
+      { hangRoutes: ["/api/runs"], interruptAfterRequest: "/api/runs", defaultTimeout: true },
+    )
+
+    assert.isTrue(result.interrupted)
+    assert.strictEqual(result.stdout, "")
+    assert.include(
+      result.stderr,
+      "worca: interrupted before the run was created; the outcome is unknown — check: worca runs list",
+    )
+    assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/runs"])
+  }).pipe(
+    // eslint-disable-next-line effecttsgo/strict-effect-provide -- standalone live-clock case; the suite layer covers the rest
+    Effect.provide(TestEnv),
+  ),
+)
+
+it.live("Ctrl-C during the watch performs the cancel handshake and prints its frozen lines", () =>
+  Effect.gen(function* () {
+    const cancelled = { ...DONE, status: "cancelled" }
+    const result = yield* runCase(
+      ["run", "--prompt", "x"],
+      {
+        "/api/runs": { status: 201, body: CREATED },
+        [runPath]: { status: 200, body: WORKING },
+        [`${runPath}/cancel`]: { status: 200, body: cancelled },
+      },
+      {
+        env: { runPollIntervalMillis: 0, runTimeoutMillis: 2_000, runCancelWaitMillis: 100 },
+        interruptAfterRequest: runPath,
+        defaultTimeout: true,
+      },
+    )
+
+    assert.isTrue(result.interrupted)
+    assert.include(result.stderr, "Cancelling run…")
+    assert.include(result.stderr, `worca: run ${RUN_ID} cancelled — see: worca runs show ${RUN_ID}`)
+    assert.include(result.requests, `http://127.0.0.1:4317${runPath}/cancel`)
   }).pipe(
     // eslint-disable-next-line effecttsgo/strict-effect-provide -- standalone live-clock case; the suite layer covers the rest
     Effect.provide(TestEnv),

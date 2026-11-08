@@ -17,6 +17,7 @@ import {
   ContractViolationError,
   ServerResponseError,
   ServerUnreachableError,
+  StaleWriteError,
   type CliApiError,
 } from "./errors.ts"
 
@@ -55,32 +56,51 @@ interface RequestOptions<S extends Schema.Constraint> {
   readonly body?: unknown
 }
 
+/** Both `409 CONFLICT` bodies share the code, so the pinned lost compare-and-set
+ *  retry message is the stable discriminator (`docs/api/RUNS.md`). */
+const STALE_WRITE_MARKER = "changed while the request was applied"
+
+const isStaleWrite = (status: number, message: string | undefined): boolean =>
+  status === 409 && message !== undefined && message.includes(STALE_WRITE_MARKER)
+
+const responseMessage = (
+  input: { apiUrl: string; path: string },
+  response: HttpClientResponse.HttpClientResponse,
+  detail?: string,
+): string =>
+  `server at ${input.apiUrl} returned HTTP ${response.status} for ${input.path}${
+    detail === undefined ? "" : `: ${detail}`
+  }`
+
 /** A non-2xx response as the CLI's typed failure: the server envelope's message
- *  and stable code are preserved when the body decodes (frozen T1.8 envelope). */
+ *  is preserved when the body decodes (frozen T1.8 envelope), and the retryable
+ *  stale write gets its own tag so the cancel handshake never re-parses it. */
 const responseError = (
   input: { apiUrl: string; path: string },
   response: HttpClientResponse.HttpClientResponse,
-): Effect.Effect<ServerResponseError> =>
+): Effect.Effect<ServerResponseError | StaleWriteError> =>
   HttpIncomingMessage.schemaBodyJson(ApiErrorEnvelope)(response).pipe(
-    Effect.map(
-      (envelope) =>
-        new ServerResponseError({
-          apiUrl: input.apiUrl,
-          path: input.path,
-          status: response.status,
-          code: envelope.code,
-          message: `server at ${input.apiUrl} returned HTTP ${response.status} for ${input.path}: ${
-            envelope.message ?? envelope.error
-          }`,
-        }),
-    ),
+    Effect.map((envelope) => {
+      const message = responseMessage(input, response, envelope.message ?? envelope.error)
+
+      const fields = {
+        apiUrl: input.apiUrl,
+        path: input.path,
+        status: response.status,
+        message,
+      }
+
+      return isStaleWrite(response.status, envelope.message)
+        ? new StaleWriteError(fields)
+        : new ServerResponseError(fields)
+    }),
     Effect.orElseSucceed(
       () =>
         new ServerResponseError({
           apiUrl: input.apiUrl,
           path: input.path,
           status: response.status,
-          message: `server at ${input.apiUrl} returned HTTP ${response.status} for ${input.path}`,
+          message: responseMessage(input, response),
         }),
     ),
   )

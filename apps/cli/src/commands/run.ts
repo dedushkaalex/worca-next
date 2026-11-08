@@ -17,14 +17,20 @@ import {
 } from "../flags.ts"
 import { readWorkflowText } from "../graph-validate.ts"
 import { cancelRunApi, createRunApi, fetchRun } from "../http.ts"
+import { printJson } from "../output.ts"
 import { humanDuration, isParkedStatus, runDurationMillis, statusWord } from "../render.ts"
 import {
+  CANCELLING_RUN,
+  INTERRUPTED_BEFORE_CREATE,
   cancelAndSettle,
+  cancelReport,
   exitCodeForRun,
+  runFailureLine,
   watchUntilTerminal,
   type CancelOutcome,
   type RunPolling,
   type RunWatchDeps,
+  type SettledOutcome,
 } from "../run-watch.ts"
 import { setInterruptExitCode } from "../signals.ts"
 import { pollingOptions, requestOptions } from "./options.ts"
@@ -37,8 +43,6 @@ interface RunInput {
   readonly yes: boolean
   readonly nonInteractive: boolean
 }
-
-const printJson = (value: unknown): Effect.Effect<void> => Console.log(JSON.stringify(value))
 
 const taskText = (input: {
   readonly prompt: Option.Option<string>
@@ -113,43 +117,25 @@ const summary = (run: RunDto, statuses: ReadonlyArray<RunStatus>): Effect.Effect
     } else if (isParkedStatus(run.status)) {
       yield* Console.log(`  parked (${run.status}) — resume later`)
     } else {
-      yield* Console.error(`worca: run ${run.id} ${run.status}`)
+      yield* Console.error(runFailureLine(run))
     }
   })
 
-const reportCancel = (
-  input: { readonly id: RunDto["id"] },
-  outcome: CancelOutcome,
-): Effect.Effect<void> => {
-  if (outcome["_tag"] === "failed") {
-    setInterruptExitCode(EXIT_CODES.sigint)
+const reportCancel = (outcome: CancelOutcome): Effect.Effect<void> => {
+  const report = cancelReport(outcome)
 
-    return Console.error(
-      `worca: interrupted and the cancel could not be delivered; the outcome is unknown — check: worca runs show ${input.id}`,
-    )
-  }
+  setInterruptExitCode(report.interruptCode)
 
-  if (outcome["_tag"] === "cancel-stuck") {
-    setInterruptExitCode(EXIT_CODES.failure)
-
-    return Console.error(
-      `worca: cancel delivered, but the run is still ${outcome.run.status} — check: worca runs show ${input.id}`,
-    )
-  }
-
-  setInterruptExitCode(exitCodeForRun(outcome.run, false))
-
-  return Console.error(`worca: run ${outcome.run.id} ${outcome.run.status}`)
+  return Console.error(report.message)
 }
 
 const interrupted = (input: {
   readonly id: RunDto["id"]
   readonly deps: RunWatchDeps<HttpClient.HttpClient>
   readonly polling: RunPolling
-  readonly interactive: boolean
 }): Effect.Effect<void, never, HttpClient.HttpClient> =>
   Effect.gen(function* () {
-    yield* Console.error(`worca: cancelling run ${input.id}`)
+    yield* Console.error(CANCELLING_RUN)
 
     const outcome = yield* cancelAndSettle({
       id: input.id,
@@ -159,8 +145,16 @@ const interrupted = (input: {
       onStatus: () => Effect.void,
     })
 
-    yield* reportCancel(input, outcome)
+    yield* reportCancel(outcome)
   }).pipe(Effect.uninterruptible)
+
+/** Before the id line exists there is nothing to cancel: report the ambiguous
+ *  creation and let the runtime's interrupt mapping exit 130 (§3.4). */
+const interruptedBeforeCreate: Effect.Effect<void> = Effect.gen(function* () {
+  setInterruptExitCode(EXIT_CODES.sigint)
+
+  yield* Console.error(INTERRUPTED_BEFORE_CREATE)
+})
 
 const runSetup = (input: RunInput) =>
   Effect.gen(function* () {
@@ -201,16 +195,12 @@ const timeoutError = (input: {
   })
 
 const settleCode = (input: {
-  readonly outcome: { readonly ["_tag"]: string; readonly run?: RunDto }
+  readonly outcome: SettledOutcome
   readonly json: boolean
   readonly statuses: ReadonlyArray<RunStatus>
   readonly interactive: boolean
 }): Effect.Effect<void, ExitCodeError> =>
   Effect.gen(function* () {
-    if (input.outcome.run === undefined) {
-      return yield* new ExitCodeError({ code: EXIT_CODES.failure })
-    }
-
     if (input.json) {
       yield* printJson(input.outcome.run)
     } else {
@@ -234,7 +224,10 @@ const runHandler = (input: RunInput) =>
       setup.options.apiUrl,
       setup.options.timeoutMillis,
       createInput(setup.prompt, setup.mock),
-    ).pipe(Effect.result)
+    ).pipe(
+      Effect.onInterrupt(() => interruptedBeforeCreate),
+      Effect.result,
+    )
 
     if (created["_tag"] === "Failure") {
       return yield* createError(created.failure)
@@ -253,9 +246,7 @@ const runHandler = (input: RunInput) =>
       Ref.update(statuses, (current) => [...current, next.status]).pipe(Effect.asVoid)
 
     const watched = watchUntilTerminal({ first: run, deps, polling: setup.polling, onStatus }).pipe(
-      Effect.onInterrupt(() =>
-        interrupted({ id: run.id, deps, polling: setup.polling, interactive: setup.interactive }),
-      ),
+      Effect.onInterrupt(() => interrupted({ id: run.id, deps, polling: setup.polling })),
     )
 
     const outcome = yield* watched

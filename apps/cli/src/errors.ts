@@ -37,7 +37,19 @@ export class ServerResponseError extends Schema.TaggedError<
   apiUrl: Schema.String,
   path: Schema.String,
   status: Schema.Finite,
-  code: Schema.optional(Schema.String),
+  message: Schema.String,
+}) {}
+
+/** The one `409 CONFLICT` the cancel handshake retries: a lost compare-and-set,
+ *  detected by its pinned retry message (`docs/api/RUNS.md`). The other `409`
+ *  (illegal transition) stays a `ServerResponseError`. */
+export class StaleWriteError extends Schema.TaggedError<
+  StaleWriteError,
+  { readonly brand: unique symbol }
+>()("StaleWriteError", {
+  apiUrl: Schema.String,
+  path: Schema.String,
+  status: Schema.Finite,
   message: Schema.String,
 }) {}
 
@@ -66,4 +78,5 @@ export type CliApiError =
   | InvalidApiUrlError
   | ServerUnreachableError
   | ServerResponseError
+  | StaleWriteError
   | ContractViolationError

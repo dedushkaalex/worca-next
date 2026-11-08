@@ -28,7 +28,9 @@ export type ExitCode = (typeof EXIT_CODES)[keyof typeof EXIT_CODES]
  *  frozen signal code when the outcome cannot be reported). */
 export type CliExitCode = ExitCode
 
-/** Every code a command handler may return (the signal exits included). */
+/** Every code the CLI process can produce: the four handler codes (0–3) plus
+ *  the signal exits — 130 from the runtime's interrupt mapping and 143 from the
+ *  entry-point SIGTERM handler. No command handler returns 130/143 itself. */
 export const PRODUCED_EXIT_CODES: ReadonlyArray<CliExitCode> = Object.freeze([
   EXIT_CODES.success,
   EXIT_CODES.failure,

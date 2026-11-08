@@ -428,10 +428,15 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 с проверкой последовательности запросов, JSON-only DTO, failed run 1+DTO, mock
 422, usage 2 без запроса, parked 3/0, bounded timeout), фикстуры
 `apps/cli/fixtures/graph/*` (valid/V5/V12/malformed), unit-тесты watch/cancel.
-`pnpm verify` зелёный: **563 теста / 70 файлов** (+ CLI 57, web 121). Реальный
+`pnpm verify` зелёный на review-fix head: **571 тест / 70 файлов** (+ CLI 65,
+web 134). Реальный
 Sych фиксировал MEDIUM (invalid id мог утечь дефектом) и LOW (harness читал
 отсутствующие фикстуры как пустые) — исправлено: id на проводе opaque (без
 decode), harness валит отсутствующий файл; финальный head подтверждается CI.
+Deferred после review-fix раунда (зафиксировано, не реализовано): legacy-alias
+`worca runs <id>` (`cli-journey.md` §1/§5.1) и флаги `--project`/`--tag`,
+которые по §4.1 должны парситься и отклоняться с exit 2 и именем gap
+(G-CLI-6/G-CLI-10) — сейчас это unknown flag (exit 2 без имени gap).
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|

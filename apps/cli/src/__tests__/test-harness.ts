@@ -1,9 +1,12 @@
 import {
   Array as EffectArray,
   Console,
+  Deferred,
   Effect,
+  Fiber,
   FileSystem,
   Layer,
+  Option,
   Path,
   PlatformError,
   Ref,
@@ -20,6 +23,7 @@ import { TestConsole } from "effect/testing"
 import type { CliEnvironmentValue } from "../api-url.ts"
 import { rootCommand } from "../command.ts"
 import { CliEnvironment } from "../environment.ts"
+import { EXIT_CODES } from "../exit-codes.ts"
 import { CliPresenter } from "../presenter.ts"
 import { runCli } from "../run.ts"
 
@@ -78,6 +82,9 @@ export interface CaseOptions {
   readonly stdin?: string
   /** Whether the command sees a TTY (parked-run branch). */
   readonly stdoutIsTerminal?: boolean
+  /** Interrupt the command (Ctrl-C simulation) once this path is requested; the
+   *  request stays unanswered so the interrupt lands in the intended window. */
+  readonly interruptAfterRequest?: string
 }
 
 export const emptyRoutes: Routes = {}
@@ -151,9 +158,15 @@ export const runCase = (
     const requests = yield* Ref.make<ReadonlyArray<string>>([])
     const hits = yield* Ref.make<Readonly<Record<string, number>>>({})
     const hangs = new Set(options.hangRoutes ?? [])
+    const interrupt =
+      options.interruptAfterRequest === undefined ? undefined : yield* Deferred.make<void>()
     const client = HttpClient.make((request, url) =>
       Effect.gen(function* () {
         yield* Ref.update(requests, EffectArray.append(url.toString()))
+
+        if (interrupt !== undefined && options.interruptAfterRequest === url.pathname) {
+          Deferred.doneUnsafe(interrupt, Effect.void)
+        }
 
         if (hangs.has(url.pathname)) {
           return yield* Effect.never
@@ -179,7 +192,7 @@ export const runCase = (
     )
     const testConsole = yield* TestConsole.make
 
-    const code = yield* runCli(rootCommand, args).pipe(
+    const cli = runCli(rootCommand, args).pipe(
       Effect.provideService(HttpClient.HttpClient, client),
       Effect.provideService(Console.Console, testConsole),
       Effect.provideService(CliEnvironment, {
@@ -189,6 +202,17 @@ export const runCase = (
       Effect.provideService(FileSystem.FileSystem, filesService(options.files)),
       Effect.provideService(Stdio.Stdio, stdioService(options)),
     )
+    const completed =
+      interrupt === undefined
+        ? Option.some(yield* cli)
+        : yield* Effect.gen(function* () {
+            const fiber = yield* Effect.forkChild(cli)
+
+            yield* Deferred.await(interrupt)
+            yield* Fiber.interrupt(fiber)
+
+            return Option.none<number>()
+          })
     const stdout = (yield* testConsole.logLines).filter(
       (line): line is string => typeof line === "string",
     )
@@ -197,7 +221,8 @@ export const runCase = (
     )
 
     return {
-      code,
+      code: Option.getOrElse(completed, () => EXIT_CODES.sigint),
+      interrupted: Option.isNone(completed),
       stdout: stdout.join("\n"),
       stderr: stderr.join("\n"),
       requests: yield* Ref.get(requests),

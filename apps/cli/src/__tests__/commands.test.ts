@@ -64,12 +64,23 @@ layer(TestEnv)("worca runs list", (suite) => {
     }),
   )
 
-  suite.effect("empty list prints No runs and exits 0", () =>
+  suite.effect("empty list prints the frozen first-run hint and exits 0", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["runs", "list"], { "/api/runs": { status: 200, body: [] } })
 
       assert.strictEqual(result.code, EXIT_CODES.success)
-      assert.strictEqual(result.stdout, "No runs.")
+      assert.strictEqual(result.stdout, 'No runs yet. Start one with: worca run --prompt "<task>"')
+    }),
+  )
+
+  suite.effect("empty filtered list names the filter and exits 0", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(["runs", "list", "--status", "failed"], {
+        "/api/runs": { status: 200, body: RUNS },
+      })
+
+      assert.strictEqual(result.code, EXIT_CODES.success)
+      assert.strictEqual(result.stdout, "No runs match --status failed.")
     }),
   )
 

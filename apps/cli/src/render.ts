@@ -55,7 +55,8 @@ export const humanDuration = (millis: number): string =>
 export const runDurationMillis = (run: RunDto): number =>
   DateTime.toEpochMillis(run.finishedAt ?? run.updatedAt) - DateTime.toEpochMillis(run.createdAt)
 
-const firstLine = (prompt: string): string => prompt.split("\n")[0] ?? prompt
+/** The first line of a potentially multi-line value (prompts and error text). */
+export const firstLine = (value: string): string => value.split("\n")[0] ?? value
 
 /** One-terminal-cell-safe prompt cell: first line, bounded, ellipsised. */
 export const promptCell = (prompt: string, width = 60): string => {

@@ -5,6 +5,7 @@ import { ExitCodeError, ServerResponseError, UsageError } from "../errors.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
 import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
 import { cancelRunApi, fetchRun, fetchRunsList } from "../http.ts"
+import { printJson } from "../output.ts"
 import { renderRunDetail, renderRunsTable } from "../render.ts"
 import { requestOptions } from "./options.ts"
 
@@ -50,7 +51,12 @@ const selectRuns = (input: {
   return input.limit === undefined ? filtered : filtered.slice(0, input.limit)
 }
 
-const printJson = (value: unknown): Effect.Effect<void> => Console.log(JSON.stringify(value))
+/** The frozen empty-list lines (`docs/product/cli-journey.md` §4.2): an empty
+ *  read is success, and a filter says which filter matched nothing. */
+const emptyListLine = (status: RunStatus | undefined): string =>
+  status === undefined
+    ? 'No runs yet. Start one with: worca run --prompt "<task>"'
+    : `No runs match --status ${status}.`
 
 const noRun = (id: string): Effect.Effect<never, ExitCodeError> =>
   Effect.andThen(
@@ -75,7 +81,7 @@ const listHandler = (input: {
     }
 
     if (bounded.length === 0) {
-      return yield* Console.log("No runs.")
+      return yield* Console.log(emptyListLine(wanted))
     }
 
     const now = yield* DateTime.now

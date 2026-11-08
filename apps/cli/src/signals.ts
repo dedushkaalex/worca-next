@@ -27,10 +27,6 @@ export const setInterruptExitCode = (code: CliExitCode): void => {
   interruptCode = code
 }
 
-export const resetInterruptExitCode = (): void => {
-  interruptCode = undefined
-}
-
 /** Runtime teardown: a Ctrl-C that ran the cancel handshake exits with the
  *  frozen code the handshake established (§3.4); otherwise the default mapping
  *  (interrupt → 130) applies. Commands still never call `process.exit`. */

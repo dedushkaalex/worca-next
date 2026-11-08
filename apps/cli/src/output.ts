@@ -2,6 +2,10 @@ import type { Health, InstanceIdentity } from "@worca-next/contracts"
 import { Console, Effect } from "effect"
 import { CLI_NAME, cliVersion, type VersionReadError } from "./version.ts"
 
+/** The `--json` rule (`docs/product/cli-journey.md` §2.4): exactly one JSON
+ *  document on stdout, never a human line beside it. */
+export const printJson = (value: unknown): Effect.Effect<void> => Console.log(JSON.stringify(value))
+
 /** Human output is one line on stdout; `--json` prints exactly one JSON document
  *  with the contract DTO keys unchanged (`docs/product/cli-journey.md` §2.4).
  *  Everything goes through the Effect `Console` service, so tests capture it. */

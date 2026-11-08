@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs"
 import { assert, layer } from "@effect/vitest"
+import { GraphTemplateSchema } from "@worca-next/contracts"
+import { validateGraph } from "@worca-next/domain"
 import { Effect, Option, Schema } from "effect"
 import { EXIT_CODES } from "../exit-codes.ts"
+import { portsFromMetadata } from "../graph-validate.ts"
 import { parsedJson, runCase, TestEnv } from "./test-harness.ts"
 
 const fixture = (name: string): string =>
@@ -28,6 +31,24 @@ layer(TestEnv)("worca graph validate", (suite) => {
 
       assert.strictEqual(result.code, EXIT_CODES.success)
       assert.strictEqual(result.stdout, "/f/valid.json: ok")
+      assert.deepStrictEqual(result.requests, [])
+    }),
+  )
+
+  suite.effect("--json deep-equals validateGraph for the same fixture (no network)", () =>
+    Effect.gen(function* () {
+      const text = fixture("v12.json")
+      const template = yield* Schema.decodeUnknownEffect(GraphTemplateSchema)(JSON.parse(text))
+      const portsFn = yield* portsFromMetadata({ allowUnplaceable: false }, template.nodes)
+      const expected = validateGraph(template, portsFn, { allowUnplaceable: false })
+      const result = yield* runCase(
+        ["graph", "validate", "/f/v12.json", "--json"],
+        {},
+        { files: { "/f/v12.json": text } },
+      )
+
+      assert.deepStrictEqual(parsedJson(result.stdout), expected)
+      assert.deepStrictEqual(result.requests, [])
     }),
   )
 
