@@ -60,8 +60,9 @@ left `waiting` is first started (`start`) and then failed, so the failure has a
 legal row and the bookends are set; a settled run stays settled (the refusal is
 typed like any other post-settlement event).
 Terminal immutability and the monotonic `updatedAt`/`startedAt`/`finishedAt`
-bookends come from `transitionRun` (see [run-lifecycle.md](./run-lifecycle.md)).
-the `OUTCOME_EVENTS` table in the same module states the terminal row.
+bookends come from `transitionRun` (see [run-lifecycle.md](./run-lifecycle.md)). The
+private `OUTCOME_EVENTS` table in the same module is the single statement of the
+terminal row.
 
 ## Transition ownership
 
@@ -101,10 +102,10 @@ nothing is probed at run start.
 | `error` | absent | scripted transport failure `{ reason, message? }`; the stream fails with `EngineError` before any event |
 
 The script is fixed: `status: starting → status: working → (log, progress)* →
-done`. There is no spawn, no network and no `Date.now`: every wait is
-`Effect.sleep` on the injected `Clock`, so tests drive it with `TestClock` and
-never wait in wall time: each step waits on the injected `Clock`
-(`Effect.sleep` raced with the abort signal by `Effect.timeoutOrElse`).
+done`. There is no spawn, no network and no `Date.now`: every wait is driven by the
+injected `Clock` (`stepDelay`, awaited as the cancel deferred under an
+`Effect.timeoutOrElse`; a zero delay skips the wait entirely), so tests drive it
+with `TestClock` and never wait in wall time.
 `abort(runId)` ends a running session with
 `done`/`cancelled`; aborting an unknown or finished run is a no-op. One run has
 at most one live session: a second `start` for a `runId` that is still running

@@ -70,12 +70,27 @@ layer(MockEngineLive, { buildPerTest: true })("MockEngine default script", (it) 
 })
 
 layer(THREE_STEPS_LAYER, { buildPerTest: true })("MockEngine progress steps", (it) => {
-  it.effect("is deterministic across runs", () =>
+  it.effect("is deterministic across runs and honours the configured step count", () =>
     Effect.gen(function* () {
       const first = yield* collectEvents()
       const second = yield* collectEvents()
+      const progress: EngineEvent[] = []
+      const logs: EngineEvent[] = []
+
+      for (const event of first) {
+        if ("step" in event) {
+          progress.push(event)
+        }
+
+        if ("level" in event) {
+          logs.push(event)
+        }
+      }
 
       assert.deepStrictEqual(first, second)
+      assert.strictEqual(progress.length, 3)
+      assert.strictEqual(logs.length, 3)
+      assert.deepStrictEqual(progress.at(2), { _tag: "progress", step: 3, total: 3 })
     }),
   )
 })
