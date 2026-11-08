@@ -58,11 +58,11 @@ interface AbsolutePath {
 }
 
 type PathCheck =
-  | { readonly ok: true; readonly value: string }
+  | { readonly ok: true; readonly value: string; readonly kind: AbsoluteKind }
   | { readonly ok: false; readonly reason: InvalidProjectPathReason }
 
 const invalid = (reason: InvalidProjectPathReason): PathCheck => ({ ok: false, reason })
-const valid = (value: string): PathCheck => ({ ok: true, value })
+const valid = (value: string, kind: AbsoluteKind): PathCheck => ({ ok: true, value, kind })
 
 const isDot = (component: string): boolean => component === "."
 
@@ -196,7 +196,7 @@ const checkWorkspacePath = (raw: string): PathCheck => {
   const value = canonicalOf(parsed)
   const length = lengthIssue(path, value)
 
-  return length === undefined ? valid(value) : invalid(length)
+  return length === undefined ? valid(value, parsed.kind) : invalid(length)
 }
 
 /** Validate and canonicalize a workspace path. The first failing rule decides
@@ -238,6 +238,11 @@ export const workspaceContains = (root: string, path: string): boolean => {
   }
 
   if (rootCheck.value !== root || pathCheck.value !== path) {
+    return false
+  }
+
+  // Kinds never mix: a POSIX root does not contain a drive/UNC tree.
+  if (rootCheck.kind !== pathCheck.kind) {
     return false
   }
 

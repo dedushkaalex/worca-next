@@ -179,6 +179,7 @@ describe("workspaceContains", () => {
     assert.isFalse(workspaceContains("/work", "/"))
     assert.isFalse(workspaceContains("/work/a", "/work"))
     assert.isFalse(workspaceContains("/", "C:/repo"))
+    assert.isFalse(workspaceContains("/", "//server/share"))
     assert.isFalse(workspaceContains("C:/", "D:/repo"))
     assert.isFalse(workspaceContains("//server/share", "//server/share2"))
   })

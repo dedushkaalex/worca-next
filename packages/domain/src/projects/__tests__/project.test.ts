@@ -107,6 +107,14 @@ describe("newProject", () => {
 
       assert.isTrue(isFailure(longName))
       assert.isTrue(isFailure(longPath))
+
+      if (isFailure(longName) && longName.failure instanceof InvalidProjectNameError) {
+        assert.strictEqual(longName.failure.reason, "too-long")
+      }
+
+      if (isFailure(longPath) && longPath.failure instanceof InvalidProjectPathError) {
+        assert.strictEqual(longPath.failure.reason, "too-long")
+      }
     }),
   )
 })
