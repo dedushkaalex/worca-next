@@ -186,6 +186,31 @@ describe("useRun", () => {
     expect(fetchRun).toHaveBeenCalledTimes(2)
   })
 
+  it("resets to loading when the id changes (no stale run during navigation)", async () => {
+    fetchRun.mockResolvedValueOnce(makeRunDto("one", { status: "failed", prompt: "Old run" }))
+    fetchRun.mockResolvedValueOnce(makeRunDto("two", { status: "waiting", prompt: "New run" }))
+
+    const { result, rerender } = renderHook(({ id }: { id: string }) => useRun(id), {
+      initialProps: { id: ID },
+    })
+
+    await flush()
+    rerender({ id: "run-two" })
+
+    expect(result.current.state.kind).toBe("loading")
+
+    await flush()
+
+    const state = result.current.state
+
+    if (state.kind !== "ready") {
+      throw new Error("expected ready")
+    }
+
+    expect(state.run.title).toBe("New run")
+    expect(result.current.announcement).not.toContain("Run status changed")
+  })
+
   it("applyRun renders the authoritative cancel response", async () => {
     fetchRun.mockResolvedValue(makeRunDto(ID, { status: "working" }))
 

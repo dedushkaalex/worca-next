@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react"
 import { Button } from "@/common/ui/button"
 
-const RESET_MS = 2000
+const RESET_MS = 1200
 
 const CopyIcon = () => (
   <svg
@@ -58,7 +58,7 @@ export const CopyRunId = ({ value }: { readonly value: string }) => {
         }}
       >
         <CopyIcon />
-        Copy
+        <span className="copy-run-id-label">Copy</span>
       </Button>
       <output className="text-caption text-muted-foreground">
         {state === "copied" ? "Copied" : state === "failed" ? "Copy failed" : ""}

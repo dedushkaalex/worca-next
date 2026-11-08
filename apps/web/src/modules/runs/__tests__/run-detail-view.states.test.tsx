@@ -76,6 +76,26 @@ describe("RunDetailView states", () => {
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument()
   })
 
+  it("renders interrupted as Stopped, never the stored word", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "interrupted", prompt: "Stopped run" }))
+
+    renderDetail()
+    await flush()
+
+    expect(screen.getAllByText("Stopped", { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.queryByText("interrupted")).toBeNull()
+    expect(screen.getByText("Stopped before finishing.")).toBeInTheDocument()
+  })
+
+  it("uses the tested headline helper for document.title", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { prompt: `${"x".repeat(140)}\nsecond line` }))
+
+    renderDetail()
+    await flush()
+
+    expect(document.title).toBe(`${"x".repeat(119)}… · Runs · Worca`)
+  })
+
   it("omits absent bookends instead of filling them", async () => {
     fetchRun.mockResolvedValue(
       makeRunDto("one", { status: "cancelled", prompt: "Cancelled early" }),

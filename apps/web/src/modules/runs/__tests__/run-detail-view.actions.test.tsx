@@ -37,6 +37,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   Reflect.deleteProperty(navigator, "clipboard")
 })
 
@@ -58,6 +59,34 @@ describe("RunDetailView actions", () => {
 
     expect(screen.queryByRole("dialog")).toBeNull()
     expect(screen.getByRole("button", { name: "Cancel run" })).toHaveFocus()
+  })
+
+  it("traps Tab inside the dialog and a poll does not close it", async () => {
+    vi.useFakeTimers()
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+
+    const dialog = screen.getByRole("dialog", { name: "Cancel this run?" })
+    const safe = within(dialog).getByRole("button", { name: "Keep running" })
+    const destructive = within(dialog).getByRole("button", { name: "Cancel run" })
+
+    destructive.focus()
+    fireEvent.keyDown(document, { key: "Tab" })
+    expect(safe).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: "Tab", shiftKey: true })
+    expect(destructive).toHaveFocus()
+
+    act(() => {
+      vi.advanceTimersByTime(3000)
+    })
+    await flush()
+
+    expect(screen.getByRole("dialog", { name: "Cancel this run?" })).toBeInTheDocument()
   })
 
   it("renders the authoritative cancelled DTO and stops offering cancel", async () => {
@@ -103,11 +132,12 @@ describe("RunDetailView actions", () => {
     renderDetail()
     await flush()
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create a new run with the same prompt" }))
     await flush()
 
     expect(createRun).toHaveBeenCalledWith({ prompt: "Retry me" })
     expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toHaveFocus()
     expect(screen.getByText("New run started.")).toBeInTheDocument()
     expect(fetchRun).toHaveBeenLastCalledWith("run-0new", expect.anything())
   })
@@ -119,7 +149,7 @@ describe("RunDetailView actions", () => {
     renderDetail()
     await flush()
 
-    fireEvent.click(screen.getByRole("button", { name: "Retry" }))
+    fireEvent.click(screen.getByRole("button", { name: "Create a new run with the same prompt" }))
     await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Could not start the run.")

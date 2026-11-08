@@ -21,6 +21,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <Navigate to={ROUTES.runs} replace /> },
           { path: ROUTES.runs, element: <RunsPage /> },
+          { path: ROUTES.newRun, element: <NotFoundPage /> },
           { path: ROUTES.runDetail, element: <RunDetailPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],

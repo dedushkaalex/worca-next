@@ -1,9 +1,9 @@
 import { useEvent } from "@siberiacancode/reactuse"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
 import type { Run } from "./run"
-import { runDetailHeading } from "./run-detail"
+import { runDetailHeading, runHeadline } from "./run-detail"
 import type { RunDetailState } from "./use-run"
 import { useRun } from "./use-run"
 import { useRunActions } from "./use-run-actions"
@@ -32,7 +32,7 @@ const deriveScreen = (state: RunDetailState): DerivedScreen => {
   return {
     run,
     now: state.kind === "ready" ? state.lastSuccessAt : EPOCH,
-    headline: run === null ? undefined : run.title.split("\n")[0],
+    headline: run === null ? undefined : runHeadline(run.title),
     runLoaded: run !== null,
   }
 }
@@ -54,6 +54,24 @@ export const useRunDetailDocument = (
   }, [runLoaded, headingRef])
 }
 
+/** A 30 s clock so `Updated N ago` keeps aging after polling stops; without it
+ *  a terminal page would keep claiming `just now` forever. */
+const useDetailClock = (fallback: Date): Date => {
+  const [clockNow, setClockNow] = useState<Date | undefined>()
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setClockNow(new Date())
+    }, 30_000)
+
+    return () => {
+      clearInterval(timer)
+    }
+  }, [])
+
+  return clockNow ?? fallback
+}
+
 /** All state, effects and handlers for the detail page; the view is render-only. */
 export const useRunDetailScreen = (id: string) => {
   const location = useLocation()
@@ -64,7 +82,9 @@ export const useRunDetailScreen = (id: string) => {
   const { state, refresh, applyRun, isRefreshing, announcement } = useRun(id)
   const { isCancelling, isRetrying, retryError, cancel, retry } = useRunActions()
 
-  const { run, now, headline, runLoaded } = deriveScreen(state)
+  const derived = deriveScreen(state)
+  const { run, headline, runLoaded } = derived
+  const now = useDetailClock(derived.now)
 
   useRunDetailDocument(headline, runLoaded, h1Ref)
 

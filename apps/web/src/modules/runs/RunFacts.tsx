@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { formatAbsoluteTime } from "@/common/libs/time-format"
 import { CopyRunId } from "./CopyRunId"
 import { runDurationLabel } from "./run-detail"
@@ -6,11 +7,11 @@ import { statusLabel } from "./status"
 
 type Fact = {
   readonly label: string
-  readonly value: React.ReactNode
+  readonly value: ReactNode
 }
 
 const FactRow = ({ label, value }: Fact) => (
-  <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-2 py-1">
+  <div className="run-fact grid grid-cols-[7.5rem_1fr] items-baseline gap-2 py-1">
     <dt className="text-caption text-muted-foreground">{label}</dt>
     <dd className="min-w-0 text-body">{value}</dd>
   </div>
@@ -55,20 +56,22 @@ export const RunFacts = ({ run, now }: { readonly run: Run; readonly now: Date }
           },
         ]),
     ...(duration === undefined ? [] : [{ label: "Duration", value: duration }]),
+    {
+      label: "Run ID",
+      value: (
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="break-all font-mono text-caption">{run.id}</span>
+          <CopyRunId value={run.id} />
+        </span>
+      ),
+    },
   ]
 
   return (
-    <dl className="flex flex-col divide-y divide-border rounded-md border border-border px-4 py-2">
+    <dl className="run-facts divide-y divide-border rounded-md border border-border px-4 py-2">
       {facts.map((fact) => (
         <FactRow key={fact.label} label={fact.label} value={fact.value} />
       ))}
-      <div className="grid grid-cols-[7.5rem_1fr] items-baseline gap-2 py-1">
-        <dt className="text-caption text-muted-foreground">Run ID</dt>
-        <dd className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="break-all font-mono text-caption">{run.id}</span>
-          <CopyRunId value={run.id} />
-        </dd>
-      </div>
     </dl>
   )
 }

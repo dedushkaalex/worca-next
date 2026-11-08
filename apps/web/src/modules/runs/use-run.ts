@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { fetchRun, HttpError } from "@/modules/http"
 import { isTerminalStatus } from "./run"
 import type { Run } from "./run"
+import { isVisible, retryDelayAt, subscribeVisibility } from "./polling"
 import { toRunsError } from "./run-error"
 import type { RunsError } from "./run-error"
 import { statusLabel } from "./status"
@@ -10,7 +11,7 @@ import { toRun } from "./to-run"
 
 /** Detail polling is faster than the list (docs/design/flows.md). */
 export const DETAIL_POLL_INTERVAL_MS = 3000
-export const DETAIL_RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
+export { RETRY_DELAYS_MS as DETAIL_RETRY_DELAYS_MS } from "./polling"
 
 export type RunDetailState =
   | { readonly kind: "loading" }
@@ -64,13 +65,25 @@ const clearTimer = (controller: Controller): void => {
   }
 }
 
-const isVisible = (): boolean => document.visibilityState !== "hidden"
-
 const shouldContinue = (controller: Controller): boolean =>
   controller.mounted &&
   isVisible() &&
   controller.run !== undefined &&
   !isTerminalStatus(controller.run.status)
+
+/** A different id is a different resource: drop timers, snapshot and status so
+ *  the previous run never renders under the new URL. */
+const resetForNewId = (controller: Controller, update: Update): void => {
+  clearTimer(controller)
+  controller.abort?.abort()
+  controller.run = undefined
+  controller.hasData = false
+  controller.lastSuccessAt = undefined
+  controller.retryIndex = 0
+  controller.inFlight = false
+  update.setState({ kind: "loading" })
+  update.setAnnouncement("")
+}
 
 const announcementFor = (previous: Run | undefined, next: Run): string =>
   previous !== undefined && previous.status !== next.status
@@ -126,9 +139,7 @@ const applyFailure = (controller: Controller, update: Update, cause: unknown): v
     return
   }
 
-  const retryDelay =
-    DETAIL_RETRY_DELAYS_MS[Math.min(controller.retryIndex, DETAIL_RETRY_DELAYS_MS.length - 1)] ??
-    30_000
+  const retryDelay = retryDelayAt(controller.retryIndex)
 
   controller.retryIndex += 1
 
@@ -237,6 +248,10 @@ export const useRun = (
     const controller = getController()
     const update = { setState, setIsRefreshing, setAnnouncement }
 
+    if (controller.id !== "" && controller.id !== id) {
+      resetForNewId(controller, update)
+    }
+
     controller.id = id
     controller.mounted = true
     void requestRun(controller, update, "initial")
@@ -265,13 +280,13 @@ export const useRun = (
       scheduleNext(controller, update, controller.intervalMs)
     }
 
-    document.addEventListener("visibilitychange", onVisibilityChange)
+    const unsubscribe = subscribeVisibility(onVisibilityChange)
 
     return () => {
       controller.mounted = false
       clearTimer(controller)
       controller.abort?.abort()
-      document.removeEventListener("visibilitychange", onVisibilityChange)
+      unsubscribe()
     }
   }, [id, getController])
 

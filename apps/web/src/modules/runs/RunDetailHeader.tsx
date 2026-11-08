@@ -3,6 +3,7 @@ import { Link } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
 import { RunDetailHeadActions } from "./RunDetailLoaded"
 import type { Run } from "./run"
+import { runHeadline } from "./run-detail"
 
 export type RunDetailHeaderProps = {
   readonly run: Run | null
@@ -43,7 +44,7 @@ export const RunDetailHeader = ({
       <h1
         ref={headingRef}
         tabIndex={-1}
-        className="max-w-prose text-page text-foreground"
+        className="run-detail-title max-w-prose text-page text-foreground"
         title={run?.title}
       >
         {h1}
@@ -54,5 +55,8 @@ export const RunDetailHeader = ({
       {announcement}
     </p>
     {notice === "" ? null : <output className="text-meta text-muted-foreground">{notice}</output>}
+    {run === null ? null : (
+      <output className="sr-only">{`Run page: ${runHeadline(run.title)}`}</output>
+    )}
   </>
 )

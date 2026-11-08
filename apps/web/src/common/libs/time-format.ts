@@ -11,6 +11,7 @@ const monthDayYear = new Intl.DateTimeFormat("en", {
 })
 
 const absolute = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" })
+const clock = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hour12: false })
 
 /** Relative time in the list/detail copy: `just now`, `2 min ago`, `3h ago`,
  *  then a calendar date (`Sep 12`, `Sep 12, 2025`). Values from the future read
@@ -61,3 +62,6 @@ export const formatDuration = (startedAt?: Date, finishedAt?: Date): string | un
 
 /** Absolute local time for a `<time title>` tooltip. */
 export const formatAbsoluteTime = (value: Date): string => absolute.format(value)
+
+/** Clock time for the quiet `Refreshed at 14:02` meta line. */
+export const formatClockTime = (value: Date): string => clock.format(value)

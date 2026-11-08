@@ -15,6 +15,34 @@ const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
   </output>
 )
 
+type RunActionErrorProps = {
+  readonly title: string
+  readonly message: string
+  readonly actionLabel: string
+  readonly isPending: boolean
+  readonly onAction: () => void
+}
+
+const RunActionError = ({
+  title,
+  message,
+  actionLabel,
+  isPending,
+  onAction,
+}: RunActionErrorProps) => (
+  <div
+    role="alert"
+    className="flex flex-col items-start gap-2 rounded-sm border border-status-danger-line bg-status-danger-bg px-3 py-2"
+  >
+    <p className="text-body-strong text-status-danger-ink">{title}</p>
+    <p className="text-meta text-muted-foreground">{message}</p>
+    <p className="text-meta text-muted-foreground">Nothing changed.</p>
+    <Button variant="secondary" size="sm" onClick={onAction} loading={isPending}>
+      {actionLabel}
+    </Button>
+  </div>
+)
+
 export type RunDetailLoadedProps = {
   readonly run: Run
   readonly now: Date
@@ -63,32 +91,32 @@ export const RunDetailLoaded = ({
         </p>
       </section>
       {retryError === undefined ? null : (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-2 rounded-sm border border-status-danger-line bg-status-danger-bg px-3 py-2"
-        >
-          <p className="text-body-strong text-status-danger-ink">Could not start the run.</p>
-          <p className="text-meta text-muted-foreground">{retryError} Nothing changed.</p>
-          <Button variant="secondary" size="sm" onClick={onRetry} loading={isRetrying}>
-            Try again
-          </Button>
-        </div>
+        <RunActionError
+          title="Could not start the run."
+          message={retryError}
+          actionLabel="Try again"
+          isPending={isRetrying}
+          onAction={onRetry}
+        />
       )}
       {actionError === undefined ? null : (
-        <div
-          role="alert"
-          className="flex flex-col items-start gap-2 rounded-sm border border-status-danger-line bg-status-danger-bg px-3 py-2"
-        >
-          <p className="text-body-strong text-status-danger-ink">Could not cancel the run.</p>
-          <p className="text-meta text-muted-foreground">{actionError} Nothing changed.</p>
-          <Button variant="secondary" size="sm" onClick={onCancelRequest} disabled={isCancelling}>
-            Try again
-          </Button>
-        </div>
+        <RunActionError
+          title="Could not cancel the run."
+          message={actionError}
+          actionLabel="Try again"
+          isPending={isCancelling}
+          onAction={onCancelRequest}
+        />
       )}
       {canRetryRun(run.status) ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="primary" onClick={onRetry} loading={isRetrying}>
+          <Button
+            variant="primary"
+            aria-label="Create a new run with the same prompt"
+            title="Create a new run with the same prompt"
+            onClick={onRetry}
+            loading={isRetrying}
+          >
             Retry
           </Button>
         </div>

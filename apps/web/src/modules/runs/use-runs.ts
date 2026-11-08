@@ -4,12 +4,14 @@ import { fetchRuns } from "@/modules/http"
 import type { Run, RunStatus } from "./run"
 import { isPollingRun } from "./run-list"
 import { statusLabel } from "./status"
+import { RETRY_DELAYS_MS, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
 import { toRunsError } from "./run-error"
 import type { RunsError } from "./run-error"
 import { toRun } from "./to-run"
 
 export const LIST_POLL_INTERVAL_MS = 5000
-export const RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
+
+export { RETRY_DELAYS_MS }
 
 export type RunsState =
   | { readonly kind: "loading" }
@@ -63,8 +65,6 @@ const clearTimer = (controller: PollController): void => {
     controller.timer = undefined
   }
 }
-
-const isVisible = (): boolean => document.visibilityState !== "hidden"
 
 const shouldContinue = (controller: PollController): boolean =>
   controller.mounted && isVisible() && controller.shouldPoll(controller.runs)
@@ -135,8 +135,7 @@ const applyFailure = (controller: PollController, update: RunsUpdate, cause: unk
     return
   }
 
-  const retryDelay =
-    RETRY_DELAYS_MS[Math.min(controller.retryIndex, RETRY_DELAYS_MS.length - 1)] ?? 30_000
+  const retryDelay = retryDelayAt(controller.retryIndex)
 
   controller.retryIndex += 1
 
@@ -290,13 +289,13 @@ export const useRuns = (options?: {
       scheduleNext(controller, update, controller.intervalMs)
     }
 
-    document.addEventListener("visibilitychange", onVisibilityChange)
+    const unsubscribe = subscribeVisibility(onVisibilityChange)
 
     return () => {
       controller.mounted = false
       clearTimer(controller)
       controller.abort?.abort()
-      document.removeEventListener("visibilitychange", onVisibilityChange)
+      unsubscribe()
     }
   }, [])
 

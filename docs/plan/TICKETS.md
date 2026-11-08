@@ -463,11 +463,22 @@ error с retry), **Retry** только для `failed` (создаёт НОВЫ
 `POST /api/runs/:id/cancel`, matrix разрешает — dead-button запрещён, поэтому
 действие живое. Mock: `POST /api/__mock/runs` теперь возвращает созданные DTO
 (id для e2e), добавлен `POST /api/runs/:id/cancel` (200 RunDto / 404 / 409) и
-тесты store-переходов. Тесты: **108 unit/component (14 файлов)** + **23
+тесты store-переходов. Тесты: **109 unit/component (14 файлов)** + **23
 Playwright** (list→detail, direct 404, cancel+Esc, retry→new run). Deferred:
 events/logs/diff (G7/G8), answer-affordance для `needs-you` (нет ask-контракта),
 `/runs/new` (T6.3a), toast вместо inline `New run started.` (T6.3), server-side
-detail err-details вне envelope.
+detail err-details вне envelope. Решённые расхождения/дрейф, зафиксированные
+явно: (a) `document.title` — design говорит `<run title> · Runs · Worca`,
+product S2-4 — `Run <id8> · Worca`; выбран design (Lead: design — источник
+визуальных контрактов), но product-вариант записан здесь; (b) `/runs/new` —
+статический route-заглушка с generic `Page not found` (раньше dynamic
+`/runs/:id` ловил `new` и делал fetch + «Run not found»); форма — T6.3a;
+(c) design `runs-ui.md` §Actions и G4 + `flows.md` до сих пор пишут «Cancel …
+not rendered — no endpoint», хотя T3.2 endpoint есть и кнопка теперь живая:
+design-doc должен обновить владелец дизайна (не входит в scope T6.2b);
+(d) shared polling primitives (`polling.ts`: retry ladder, visibility rule,
+timer cleanup) вынесены, но два orchestration-хука (list/detail) остаются —
+полная унификация контроллера записана follow-up риском.
 
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency

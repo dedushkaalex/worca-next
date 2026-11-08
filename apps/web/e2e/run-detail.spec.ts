@@ -68,7 +68,7 @@ test("retries a failed run by creating a new one", async ({ page, request }) => 
   const [failed] = await seedRuns(request, [{ prompt: "Retry me", status: "failed" }])
 
   await page.goto(`/runs/${failed?.id}`)
-  await page.getByRole("button", { name: "Retry" }).click()
+  await page.getByRole("button", { name: "Create a new run with the same prompt" }).click()
 
   await expect(page).toHaveURL(new RegExp(`/runs/(?!${failed?.id})[0-9a-f-]{36}$`, "u"))
   await expect(page.getByText("New run started.")).toBeVisible()

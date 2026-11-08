@@ -8,16 +8,60 @@ export type RunCancelDialogProps = {
   readonly onClose: () => void
 }
 
+/** Only enabled controls inside the dialog participate in the Tab cycle. */
+const focusableIn = (dialog: HTMLDialogElement | null): ReadonlyArray<HTMLElement> => {
+  if (dialog === null) {
+    return []
+  }
+
+  return [
+    ...dialog.querySelectorAll<HTMLElement>(
+      'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+    ),
+  ]
+}
+
+/** Product A11Y-6: the dialog is the only focus trap. Tab wraps at both ends. */
+const trapTab = (event: KeyboardEvent, dialog: HTMLDialogElement | null): void => {
+  const focusable = focusableIn(dialog)
+
+  if (focusable.length === 0) {
+    return
+  }
+
+  const first = focusable.at(0)
+  const last = focusable.at(-1)
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last?.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first?.focus()
+  }
+}
+
 /** Confirmation dialog (product S2-6): Esc closes, the safe choice (`Keep
  *  running`) takes initial focus, and the destructive action states its effect. */
 export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCancelDialogProps) => {
   const safeRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      if (open && event.key === "Escape") {
+      if (!open) {
+        return
+      }
+
+      if (event.key === "Escape") {
         event.preventDefault()
         onClose()
+
+        return
+      }
+
+      if (event.key === "Tab") {
+        trapTab(event, dialogRef.current)
       }
     }
 
@@ -39,6 +83,7 @@ export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCanc
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
       <dialog
+        ref={dialogRef}
         open
         aria-modal="true"
         aria-labelledby="cancel-run-title"
