@@ -6,6 +6,9 @@ repository round-trips. Migrations are id-keyed effects in
 `packages/db/src/migrations.ts`; `0001`/`0002` are frozen history, `0003` is the
 final operational shape.
 
+The applied-set invariant (exact-prefix, fail-closed startup check) is
+documented in [migrations.md](./migrations.md).
+
 ## Columns
 
 | column | type | null | meaning |
