@@ -110,7 +110,7 @@ worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
 | `--prompt <text>` | the task; required unless `--file` | yes |
 | `--file <path\|->` | read the task from a file (or stdin with `-`); exactly one of `--prompt`/`--file` | yes |
 | `--mock` | select the deterministic mock engine by sending `mock: true`. Frozen D5: T5.1's executor honours it; until that round-trip is real the API answers the typed `422`, and the CLI prints the envelope's message and exits `1` (a server capability rejection, not a usage error) | yes (T5.1 + T3.2, D5) |
-| `--engine <id>` | engine id; only `mock` accepted in M1; anything else exits `2` with "engine <id> is not available in this milestone" | yes |
+| `--engine <id>` | engine id; only `mock` is accepted in M1 and it is an **alias of `--mock`** — it sets `mock: true` in the create body (no accepted-and-ignored flag). Anything else exits `2` with "engine <id> is not available in this milestone" | yes |
 | `--json` | final `RunDto` on stdout | yes |
 | `--yes`, `--non-interactive` | accepted for parity; M1 has no interactive questions, and a parked run under this flag exits `3` | yes |
 | `--workflow <path\|name>` | pick a workflow template | gap G-CLI-4 (T3.4) |
@@ -121,13 +121,17 @@ worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
 | `--no-wait` | print the id and return immediately | not M1 (foreground only; see D-CLI-3) |
 
 `--prompt` with an empty/whitespace-only value is a usage error (`2`): the contract's
-`NonEmptyString` after trimming is checked client-side before any request.
+`NonEmptyString` after trimming is checked client-side before any request. The same
+non-empty-after-trim check applies to the text read from `--file` or stdin (an empty
+file/stdin is a usage error, `2`); the `prompt` sent is the entered text **unchanged** —
+the CLI does not silently trim user content.
 
 ### 3.2 Behaviour
 
 1. Validate flags (one prompt source, no unknown flags) — exit `2` on failure.
-2. `POST /api/runs` with `{ prompt }` (plus `mock: true` when `--mock` was given; the
-   server's typed `422` for an unsupported mock is a hard error — exit `1`, no retry).
+2. `POST /api/runs` with `{ prompt }` (plus `mock: true` when `--mock` **or**
+   `--engine mock` was given; the server's typed `422` for an unsupported mock is a hard
+   error — exit `1`, no retry).
 3. Print the created run: human mode `Run <full id> created` — the CLI always prints the
    full id so every later command (`show`, `stop`) accepts what was printed (no short-id
    shorthand exists in the CLI). `--json` prints nothing yet.
@@ -189,10 +193,12 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   `worca: cancel delivered, but the run is still <status> after 10 s — check: worca runs show <id>`
   and exit `1` (the command cannot report a terminal outcome; the exit does not claim the
   run is cancelled).
-- **Interrupt before the run id is known** (Ctrl-C/SIGTERM while `POST /api/runs` is in
-  flight, or before the first poll): no run id exists to cancel, so print
+- **Interrupt while `POST /api/runs` is still in flight** (the id has not been printed yet):
+  there is no run id to cancel, so print
   `worca: interrupted before the run was created; the outcome is unknown — check: worca runs list`
-  and exit `130` (SIGINT) / `143` (SIGTERM). Never retry automatically.
+  and exit `130` (SIGINT) / `143` (SIGTERM). Never retry automatically. Once the
+  `Run <full id> created` line has been printed, every interrupt takes the cancel
+  handshake above (the id is known; do not claim the run may not exist).
 - SIGTERM: same cancel attempt, exit `143`.
 - **Divergence from legacy** (`1st Ctrl-C = pause, 2nd = stop`): M1 has no pause endpoint.
   Recorded for the parity corpus (T4.6) and revisited with G5/G-CLI-9.
@@ -225,9 +231,13 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   exits `1` without claiming cancellation.
 - [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
   status.
-- [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight, then the
-  "interrupted before the run was created; the outcome is unknown" line is printed, no
-  cancel request is attempted (no id), and the exit is `130`.
+- [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight (before the
+  id is printed), then the "interrupted before the run was created; the outcome is unknown"
+  line is printed, no cancel request is attempted (no id), and the exit is `130`; an
+  interrupt after the id line takes the cancel handshake, not this branch.
+- [ ] **AC-RUN-11** `--engine mock` produces exactly the same create body as `--mock`
+  (`mock: true`) — asserted on the captured request; any other `--engine` value exits `2`
+  with no request.
 
 ## 4. `worca runs list` — see runs
 
@@ -242,7 +252,7 @@ worca runs list [--status <status>] [--json] [--api-url <url>]
 | `--status <s>` | exact status filter, case-insensitive; one of the nine `RUN_STATUSES` | yes (client-side; server query is T3.8) |
 | `--json` | `RunDto[]` exactly as `GET /api/runs` returns | yes |
 | `--api-url <url>` | the server to talk to (global, §2.3) | yes |
-| `--project <name>`, `--tag <tag>` | legacy filters | gap G-CLI-6/G-CLI-10 (need fields/API, T3.3/T3.8) — parse and reject with exit `2` naming the gap |
+| `--project <name>`, `--tag <tag>` | legacy filters | gaps G-CLI-6 (project: T3.3/T3.8) and G-CLI-10 (tags: candidate T3.11) — parse and reject with exit `2` naming the gap |
 
 Bare `worca runs` lists (legacy parity). `worca runs list --help` and `worca runs help`
 print usage and exit `0`.
@@ -488,7 +498,7 @@ then D-CLI-2 (manual start, actionable failure) is the accepted M1 behaviour.
 | acceptance | contract / shape | endpoint / command | ticket |
 |---|---|---|---|
 | AC-RUN-1, AC-RUN-2 | `CreateRunInput`, `RunDto` | `POST /api/runs`, `GET /api/runs/:id` | T4.3, T3.2 |
-| AC-RUN-3, AC-RUN-9 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
+| AC-RUN-3, AC-RUN-9, AC-RUN-11 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
 | AC-RUN-4…AC-RUN-8, AC-RUN-10, AC-ENV-1 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs`, `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
 | AC-LIST-1…AC-LIST-8 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
 | AC-SHOW-1…AC-SHOW-5 | `RunDto`, `404` envelope | `GET /api/runs/:id` | T4.2, T3.2 |
