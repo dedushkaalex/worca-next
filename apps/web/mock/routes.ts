@@ -162,8 +162,13 @@ const TOGGLES: RestRequestConfig = {
         try {
           const next = parseTogglesInput(request.body)
 
-          // An empty/misspelled body must not look like an applied toggle.
-          return Object.keys(next).length === 0 ? null : setToggles(next)
+          // An empty/misspelled body, or a delay that cannot be applied, must
+          // not look like an applied toggle.
+          if (Object.keys(next).length === 0) {
+            return null
+          }
+
+          return next.runsDelayMs !== undefined && next.runsDelayMs < 0 ? null : setToggles(next)
         } catch {
           return null
         }

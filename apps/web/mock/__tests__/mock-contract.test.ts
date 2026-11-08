@@ -31,7 +31,7 @@ const decodeRun = Schema.decodeUnknownSync(Schema.toCodecJson(RunDtoSchema))
 const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
 const decodeIdentity = Schema.decodeUnknownSync(Schema.toCodecJson(InstanceIdentitySchema))
-const decodeError = Schema.decodeUnknownSync(ApiErrorEnvelope)
+const decodeError = Schema.decodeUnknownSync(Schema.toCodecJson(ApiErrorEnvelope))
 
 const runFixture = (status: RunDto["status"] = "waiting"): RunDto =>
   buildRunDto({
@@ -64,6 +64,24 @@ describe("mock API payloads satisfy @worca-next/contracts", () => {
     expect(decoded.prompt).toBe("Fix the flaky test")
     expect(decoded.status).toBe("working")
     expect(DateTime.formatIso(decoded.createdAt)).toBe("2026-11-08T10:00:00.000Z")
+  })
+
+  it("decodes a finished run payload with its lifecycle bookends", () => {
+    const startedAt = DateTime.makeUnsafe("2026-11-08T10:00:05.000Z")
+    const finishedAt = DateTime.makeUnsafe("2026-11-08T10:00:10.000Z")
+    const dto = buildRunDto({ prompt: "Done run", status: "done", startedAt, finishedAt })
+
+    const decoded = decodeRun(wireRun(dto))
+
+    const started = decoded.startedAt
+    const finished = decoded.finishedAt
+
+    expect(started === undefined ? undefined : DateTime.formatIso(started)).toBe(
+      "2026-11-08T10:00:05.000Z",
+    )
+    expect(finished === undefined ? undefined : DateTime.formatIso(finished)).toBe(
+      "2026-11-08T10:00:10.000Z",
+    )
   })
 
   it("decodes the runs list payload", () => {

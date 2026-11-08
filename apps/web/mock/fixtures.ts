@@ -27,7 +27,7 @@ const encodeRun = Schema.encodeSync(Schema.toCodecJson(RunDtoSchema))
 const encodeRuns = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const encodeHealth = Schema.encodeSync(Schema.toCodecJson(HealthSchema))
 const encodeIdentity = Schema.encodeSync(Schema.toCodecJson(InstanceIdentitySchema))
-const encodeError = Schema.encodeSync(ApiErrorEnvelope)
+const encodeError = Schema.encodeSync(Schema.toCodecJson(ApiErrorEnvelope))
 
 /** Contract-backed in-memory value of the health probe. */
 export const MOCK_HEALTH: Health = { ok: true, service: MOCK_SERVICE }
@@ -44,6 +44,8 @@ export type BuildRunInput = {
   readonly status?: RunStatus
   readonly createdAt?: DateTime.Utc
   readonly updatedAt?: DateTime.Utc
+  readonly startedAt?: DateTime.Utc
+  readonly finishedAt?: DateTime.Utc
 }
 
 /** Builds a contract-typed run DTO; the wire encoder below produces the ISO
@@ -53,12 +55,16 @@ export const buildRunDto = ({
   status = "waiting",
   createdAt = DateTime.makeUnsafe(new Date()),
   updatedAt = createdAt,
+  startedAt,
+  finishedAt,
 }: BuildRunInput): RunDto => ({
   id: decodeRunId(crypto.randomUUID()),
   prompt,
   status,
   createdAt,
   updatedAt,
+  ...(startedAt === undefined ? {} : { startedAt }),
+  ...(finishedAt === undefined ? {} : { finishedAt }),
 })
 
 export const errorBody = (code: ApiErrorCode, error: string, message?: string): ApiErrorBody =>

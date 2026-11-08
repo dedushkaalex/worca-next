@@ -329,7 +329,7 @@ Playwright поднимает Vite + mock API (`webServer` массив), e2e х
 `VITE_API_BASE_URL` (mock-код не в бандле, lint-запрет + arch-фикстура),
 **14 smoke-сценариев** включают list states и create→in-progress→done (list-poll
 завершает started-run); `E2E_TARGET=real` переключает на реальный backend без
-правок селекторов (полная real-приёмка — после T3.2/T5). Unit: **31
+правок селекторов (полная real-приёмка — после T3.2/T5). Unit: **32
 тестов/6 файлов** (включая store state machine). Политика и switch-over —
 `docs/standards/TESTING.md`. Two-axis review (2 оси) + FE-advisor pass (3/3, 9
 notes: все исправлены). Явные пробелы: cancel/events/paging (нет контракта —
