@@ -286,6 +286,12 @@ describe("normalizeAgentMeta ask integration", () => {
     expect(result.droppedForms).toEqual([{ id: "bad", reason: "a form is an object" }])
   })
 
+  it("omits ask for an empty forms block", () => {
+    const { meta: result } = normalizeAgentMeta(meta({ ask: { forms: {} } }))
+
+    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
+  })
+
   it("warns with the <unkeyed> prefix for an unkeyed agent", () => {
     const { warnings } = normalizeAgentMeta({
       ...meta(),
