@@ -1,0 +1,100 @@
+# Workflows API (T3.4)
+
+Project-scoped workflow documents: the graph CRUD surface, the semantic
+validator and its structured 422. Built on the T3.1 foundation
+(`x-request-id`, one `http.error` per non-2xx, T1.8 envelope) and the T2.3
+`workflows` schema (`docs/db/workflows-schema.md`). Wire types live in
+`packages/contracts/src/workflow.ts`; the graph contract is
+`packages/contracts/src/graph.ts`; graph rules are `docs/graph/` + the domain
+`validateGraph` (V1–V31, `packages/domain/src/graph/validation.ts`).
+
+## Endpoints
+
+| method + path | success | failures |
+|---|---|---|
+| `POST /api/projects/:projectId/workflows` | **201** `WorkflowDto` | **400** payload decode; **404** project; **409** duplicate name in project; **422** invalid graph/issues |
+| `GET /api/projects/:projectId/workflows` | **200** `WorkflowDto[]`, newest-first (`created_at DESC`, `id` tie-break) | **400** malformed project id; **404** project |
+| `GET /api/workflows/:id` | **200** `WorkflowDto` | **400** malformed id; **404** |
+| `PATCH /api/workflows/:id` | **200** `WorkflowDto` | **400** payload/params decode; **404**; **409** duplicate name or stale `expectedUpdatedAt`; **422** invalid graph |
+| `DELETE /api/workflows/:id` | **204** (idempotent) | **400** malformed id |
+| `POST /api/workflows/validate` | **200** `{ok, errors, warnings}` | **400** payload decode |
+
+`WorkflowDto`: `{id, projectId, name, graph, createdAt, updatedAt}`. Graph
+documents are stored/returned in their **canonical JSON** form (sorted `sessions`
+keys, unknown settings keys kept — V17 warns, never strips).
+
+### PATCH / optimistic concurrency (CAS)
+
+PATCH requires `expectedUpdatedAt` (the `updatedAt` the client last saw) and
+performs a compare-and-set on the row: if another writer changed the workflow in
+between, the update is **409** with
+`workflow '<id>' changed while the request was applied — retry` and **nothing is
+written**. `name` and/or `graph` may be patched; omitted fields keep their stored
+value. This is T3.4's CAS; the DB schema is unchanged (T2.3's
+`workflows_times_ordered` CHECK still backs `updated_at >= created_at`).
+
+## Graph validation and the 422 envelope
+
+Create/PATCH decode the graph with `GraphTemplateSchema`, then run the domain
+`validateGraph`. **Invalid graphs are never persisted** (the write happens only
+after the validator is clean). The 422 body is the T1.8 envelope extended with
+the structured issues:
+
+```json
+{
+  "error": "unprocessable",
+  "message": "workflow graph is invalid",
+  "code": "UNPROCESSABLE",
+  "issues": [
+    { "code": "V5", "message": "wire 'w1' starts at unknown node 'n_missing'", "wireId": "w1" },
+    { "code": "V12", "message": "or node 'n_or' needs an integer arity between 2 and 8 (got 1)", "nodeId": "n_or" }
+  ]
+}
+```
+
+`issues[]` mirrors the domain `Issue`: `code`, `message`, and optional
+`nodeId`/`wireId`/`wireIds`/`portId`/`sessionId`/`incomplete`. Messages are
+single-line and truncated (≤240 chars); no stack, schema internals or raw client
+control characters reach the envelope or the logs. Error codes are the validator
+rules (`V1`–`V31`); `GRAPH_SHAPE` is the one code produced by the contract-decode
+gate when the document is not a `GraphTemplate` at all.
+
+`POST /api/workflows/validate` is the persistence-free twin: it returns the same
+validator output as **200** `{ok, errors, warnings}` (warnings included) so the
+composer can lint a draft before saving.
+
+### Registry seam (V4/V10 and friends)
+
+`validateGraph` accepts an optional `portsFn` (the engine/script registry's port
+resolution). The HTTP surface has no registry yet, so it runs every rule that
+does not need resolved sidecars: structural rules, flow-card arity (V12), cycles
+where liveness is decidable without ports, and all config/session rules. Rules
+that need port resolution (e.g. V4 sidecar checks and cycles whose liveness
+depends on declared ports — V10) are exercised through the application seam
+(`inspectGraph(graph, portsFn)`, covered by `workflows-v10.test.ts`) and will be
+enabled on the HTTP path when the engine registry lands (T5.x). The 422 shape is
+already forward-compatible: it is the same `issues[]`.
+
+## Other errors
+
+- **409 duplicate name** (`workflows_project_name_key`): a workflow name is
+  unique **inside its project**; two projects may both have "release".
+- **404 project** for a workflow id under an unknown project (create/list); a
+  missing workflow is 404 on get/patch.
+- **DELETE** is idempotent (204 also when absent), like projects; deleting the
+  project cascades its workflows (`ON DELETE CASCADE`).
+- Storage failures are logged (with cause) and answered as the bare
+  `{error:"internal error", code:"INTERNAL"}` 500.
+
+## Tests
+
+- `apps/server/src/__tests__/workflows.test.ts` — route-level CRUD, list order,
+  V5/V12/GRAPH_SHAPE 422 with issues and no persistence, validate endpoint,
+  duplicate 409, CAS rename + stale 409, PATCH invalid graph leaves the row,
+  missing project/workflow 404, idempotent delete, 400 wire errors, request id.
+- `apps/server/src/__tests__/workflows-v10.test.ts` — V10 through the
+  application validator with a ports-registry stub.
+- `packages/db/src/__tests__/workflows-*.test.ts` — T2.3 repository suite:
+  canonical graph round-trip, ordering, uniqueness, timestamps.
+- `apps/server/src/__tests__/projects-cascade.test.ts` — project delete FK
+  cascade (the workflow rows are project-scoped content).
