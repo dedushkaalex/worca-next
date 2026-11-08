@@ -110,7 +110,7 @@ Exit of Wave 3: M1 CLI demo; CI can gate a workflow then start a mock run.
 | **T3.5** | WS live-events contract + replay tests; web swaps polling for events | R2/R3 live observation; enables progress/logs later | T3.2 | M |
 | **T6.8** | runs-surface a11y/keyboard acceptance suite (Playwright + RTL) | makes the DoD a gate rather than a review opinion; cheap once the pages exist | T6.2a/b | S |
 | **T4.5** | CLI golden tests: stdout JSON, exit codes, side effects | freezes `cli-journey.md`; prerequisite for parity | T4.3, T4.7 | M |
-| **T3.9** (proposed) | persisted lifecycle events + `GET /api/runs/:id/events` | timeline/steps (R3 depth); needs the event-persistence decision | T3.2 | M |
+| **T3.9** | persisted lifecycle events + `GET /api/runs/:id/events` | timeline/steps (R3 depth); needs the event-persistence decision | T3.2 | M |
 
 Exit of Wave 4: live updates, a11y gates, and a CLI contract test suite.
 
@@ -121,9 +121,11 @@ run (workflow/engine/guardrails), T6.6 settings, T4.4 schedules, T4.6 CLI parity
 T3.7 HTTP parity, T6.4 workflow editor, T6.5 chat, T6.7 visual parity, T5.2–T5.4 real
 engines/guardrails, and **T3.10** — run control endpoints `pause`/`resume`/`answer` (the
 rest of R4; needs T5.1's executor and an ask contract, so it is post-M1 and not one of the
-seven proposed tickets). Also candidate **T4.8** (CLI server lifecycle: discovery/status/
-start hint) — it owns G-CLI-1/G-CLI-2, is outside M1, and is to be evaluated in the
-follow-up docs PR together with the seven proposals.
+seven proposed tickets). The **rest of the T4.2 umbrella** (`worca logs`, `worca stop`,
+`pause`, `resume`; gaps G-CLI-9/G-CLI-13) is post-M1 and lands in Wave 5 after the T3.10
+control endpoints. Also candidate **T4.8** (CLI server lifecycle: discovery/status/start
+hint) — it owns G-CLI-1/G-CLI-2, is outside M1, and is to be evaluated in the follow-up
+docs PR together with the seven proposals.
 
 ## 3. Why this order (the short version)
 

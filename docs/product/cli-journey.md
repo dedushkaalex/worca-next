@@ -23,13 +23,16 @@ binary name and the CLI contract in `docs/modernization/CONTRACTS.md` §1).
 | `worca --help` / `worca help` | M1 | T4.1 |
 | `worca run --prompt …` | M1 | T4.3 + T3.2 + T5.1 |
 | `worca runs list` | M1 | T4.2 + T3.2 |
-| `worca runs show <id>` (alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
+| `worca runs` (bare — legacy parity: same as `list`) | M1 | T4.2 + T3.2 |
+| `worca runs show <id>` (legacy alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
+| `worca runs help` (also `worca runs --help`) | M1 | T4.2 |
 | `worca graph validate <file>` | M1 (new; proposed T4.7) | domain validator; T4.1 |
 | `worca logs/stop/pause/resume` | Epic 4, after M1 (cancel in M1 is the web action only) | T4.2 (control endpoints) |
 | `worca schedule`, `plugin`, `marketplace`, `models`, `workflow`, `script`, … | later epics | per TICKETS |
 
 Anything not in the table above must fail with exit `2` and a message naming the missing
-ticket — never a silent no-op and never a fake success.
+ticket — never a silent no-op and never a fake success. Per-command `help`/`--help` is
+always accepted and exits `0` (§2.1); it is not a missing command.
 
 ## 2. Global CLI contract
 
@@ -181,6 +184,10 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   `worca: cancel could not be delivered — the run may still be live` and exit `130`
   (the person interrupted; the outcome is unknown, and a retry is `worca runs show` plus the
   web cancel action).
+- **Interrupt before the run id is known** (Ctrl-C/SIGTERM while `POST /api/runs` is in
+  flight, or before the first poll): no run id exists to cancel, so print
+  `worca: interrupted before the run was created; the outcome is unknown — check: worca runs list`
+  and exit `130` (SIGINT) / `143` (SIGTERM). Never retry automatically.
 - SIGTERM: same cancel attempt, exit `143`.
 - **Divergence from legacy** (`1st Ctrl-C = pause, 2nd = stop`): M1 has no pause endpoint.
   Recorded for the parity corpus (T4.6) and revisited with G5/G-CLI-9.
@@ -211,6 +218,9 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   cannot be delivered, exits `130` with the "outcome unknown" message.
 - [ ] **AC-RUN-8** A run that parks non-interactively exits `3` and prints the parked
   status.
+- [ ] **AC-RUN-10** Given Ctrl-C while the create request is still in flight, then the
+  "interrupted before the run was created; the outcome is unknown" line is printed, no
+  cancel request is attempted (no id), and the exit is `130`.
 
 ## 4. `worca runs list` — see runs
 
@@ -444,7 +454,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-7 | `--title` is not in `CreateRunInput`/`RunDto` | not accepted in M1 | T3.2 contract |
 | G-CLI-8 | no idempotency key on `POST /api/runs` | create is at-most-once in the CLI, ambiguous failure is reported, not retried | T3.2 |
 | G-CLI-9 | no pause/resume/answer verbs | Ctrl-C cancels; legacy pause behaviour returns with G5 | T4.2 + control endpoints |
-| G-CLI-10 | `--tag` needs run tags | exit `2`; not in M1 | later |
+| G-CLI-10 | `--tag` needs run tags/labels | exit `2`; not in M1 | **candidate T3.11** (run tags/labels) — to be evaluated in the follow-up docs PR |
 | G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
 | G-CLI-13 | no CLI cancel (`worca stop`) in M1 | M1 cancel is the web action (`/runs/:id`); `worca stop` lands with the rest of T4.2 after M1 | T4.2 |
@@ -472,7 +482,7 @@ then D-CLI-2 (manual start, actionable failure) is the accepted M1 behaviour.
 |---|---|---|---|
 | AC-RUN-1, AC-RUN-2 | `CreateRunInput`, `RunDto` | `POST /api/runs`, `GET /api/runs/:id` | T4.3, T3.2 |
 | AC-RUN-3, AC-RUN-9 | `RunDto`, `ApiErrorEnvelope` (incl. typed `422`, D5) | same | T4.3, T3.2, T5.1 |
-| AC-RUN-4, AC-RUN-5, AC-RUN-6, AC-RUN-7, AC-RUN-8 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
+| AC-RUN-4…AC-RUN-8, AC-RUN-10, AC-ENV-1 | usage/exit-code table; `WORCA_API_URL`/`--api-url` | client-side; `POST /api/runs`, `POST /api/runs/:id/cancel` (T3.2) | T4.3, T4.1 |
 | AC-LIST-1…AC-LIST-8 | `RunDto[]` (newest-first, `created_at DESC, id DESC`) | `GET /api/runs` | T4.2, T3.2 |
 | AC-SHOW-1…AC-SHOW-5 | `RunDto`, `404` envelope | `GET /api/runs/:id` | T4.2, T3.2 |
 | AC-VAL-1…AC-VAL-7 | `GraphTemplate`, `ValidationResult`, `Issue` | `validateGraph` (in-process; no endpoint) | T4.7 |
