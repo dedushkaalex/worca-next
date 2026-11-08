@@ -38,7 +38,7 @@ V4 sidecar-ветки (`configPortsMissing`/`configPortsInvalid`/python
 `runtimeMissing`) -> T1.7. Реальный Sych `deepseek_flash`:
 `NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none (3 advisory
 NIT исправлены: `8fe5cf5`, `592936c`, `ef686a9`; локально semantic/lint tool-cache
-read-only — CI sych-джоб перезапускает со своим кэшем); **218 тестов / 23 файла**. Ветка слита с main
+read-only — CI sych-джоб перезапускает со своим кэшем); **221 тест / 23 файла**. Ветка слита с main
 (`51ceee0`, T1.5).
 
 **T1.5 — done:** PR #10 (squash `8451b60`); контракт workflow-шаблона v2:
