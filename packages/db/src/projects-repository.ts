@@ -2,7 +2,13 @@ import { ProjectIdSchema, type ProjectId } from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { columnList, mapSqlError, quoteIdentifier, type MappedSqlError } from "./rows.ts"
+import {
+  columnList,
+  mapSqlError,
+  quoteIdentifier,
+  UnexpectedSqlError,
+  type MappedSqlError,
+} from "./rows.ts"
 import { PROJECT_FIELDS, PROJECT_TIMESTAMP_COLUMNS, ProjectRow } from "./projects-row.ts"
 
 /** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
@@ -71,15 +77,33 @@ const insertRecord = (project: Project): Record<string, unknown> => {
   return record
 }
 
-const decodeRow = (row: unknown): Project => {
-  const decoded = Schema.decodeUnknownSync(ProjectRow)(row)
+/** Project a decoded row onto the domain entity (the uuid string is branded). */
+const toProject = (decoded: ProjectRow): Project => ({
+  id: Schema.decodeSync(ProjectIdSchema)(decoded.id),
+  name: decoded.name,
+  workspacePath: decoded.workspace_path,
+  createdAt: decoded.created_at,
+})
 
-  return {
-    id: Schema.decodeSync(ProjectIdSchema)(decoded.id),
-    name: decoded.name,
-    workspacePath: decoded.workspace_path,
-    createdAt: decoded.created_at,
-  }
+/** Decode through the non-throwing path: a row that violates the shape (only
+ *  possible for out-of-band writes, since the DB enforces types/NOT NULL)
+ *  becomes a mapped `UnexpectedSqlError` instead of a fiber defect that would
+ *  abort the whole list. */
+const decodeRow = (row: unknown): Effect.Effect<Project, UnexpectedSqlError> =>
+  Schema.decodeUnknownEffect(ProjectRow)(row).pipe(
+    Effect.mapError(
+      (error) =>
+        new UnexpectedSqlError({ message: `projects row did not decode: ${error.message}` }),
+    ),
+    Effect.map(toProject),
+  )
+
+const optionOfRows = (
+  rows: readonly unknown[],
+): Effect.Effect<Option.Option<Project>, MappedSqlError> => {
+  const row = rows[0]
+
+  return row === undefined ? Effect.succeed(Option.none<Project>()) : Effect.asSome(decodeRow(row))
 }
 
 export class ProjectsRepository extends Context.Service<
@@ -107,14 +131,14 @@ export class ProjectsRepository extends Context.Service<
       const findById = Effect.fn("ProjectsRepository.findById")((id: ProjectId) =>
         sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects WHERE id = ${id}`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.map((rows) => Option.map(Option.fromUndefinedOr(rows[0]), decodeRow)),
+          Effect.flatMap(optionOfRows),
         ),
       )
 
       const list =
         sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM projects ORDER BY created_at DESC, id DESC`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.map((rows) => rows.map((row) => decodeRow(row))),
+          Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeRow(row))),
         )
 
       const remove = Effect.fn("ProjectsRepository.delete")((id: ProjectId) =>

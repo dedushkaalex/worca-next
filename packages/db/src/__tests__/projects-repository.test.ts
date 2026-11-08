@@ -5,7 +5,7 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { PgliteLive } from "../client.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
-import { UniqueViolationError, type MappedSqlError } from "../rows.ts"
+import { UnexpectedSqlError, UniqueViolationError, type MappedSqlError } from "../rows.ts"
 
 const DbTestLayer = ProjectsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
 
@@ -131,7 +131,9 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
     Effect.gen(function* () {
       const repository = yield* ProjectsRepository
 
-      assert.isTrue(Option.isNone(yield* repository.findById(OLD_ID)))
+      const neverInserted = fixedId(crypto.randomUUID())
+
+      assert.isTrue(Option.isNone(yield* repository.findById(neverInserted)))
     }),
   )
 
@@ -162,6 +164,30 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
         assert.strictEqual(failure.sqlState, "23505")
         assert.strictEqual(failure.constraint, "projects_workspace_path_key")
       }
+    }),
+  )
+
+  it.effect("maps a shape-violating row to UnexpectedSqlError instead of a defect", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const repository = yield* ProjectsRepository
+      const project = freshProject("Shape")
+      const badId = fixedId(crypto.randomUUID())
+
+      // An out-of-band write bypassing the domain policy: the DB type/NOT NULL
+      // rules allow it, the row schema's NonEmptyString does not.
+      yield* sql`
+        INSERT INTO projects (id, name, workspace_path, created_at, updated_at)
+        VALUES (${badId}, '', ${project.workspacePath}, now(), now())
+      `
+
+      const single = yield* Effect.flip(repository.findById(badId))
+      const all = yield* Effect.flip(repository.list)
+
+      assert.isTrue(single instanceof UnexpectedSqlError)
+      assert.isTrue(all instanceof UnexpectedSqlError)
+
+      yield* sql`DELETE FROM projects WHERE id = ${badId}`
     }),
   )
 
