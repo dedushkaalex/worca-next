@@ -4,16 +4,12 @@ Three end-to-end flows for the Runs surfaces. Every step maps to an existing end
 `RunDto` fields only; nothing here assumes a backend capability that is not in
 `packages/contracts/src/run.ts`. Gaps are named, not papered over. IA: [runs-ui.md](./runs-ui.md).
 
-Lifecycle truth ([run-lifecycle.md](../domain/run-lifecycle.md)): the client **never** moves a run;
-it only renders the status the API returns. The transition table belongs to the domain, not to the UI.
-
-```
-waiting ──start──▶ starting ──progress──▶ working ──finish──▶ done
-   │                   │                    │ ├──ask────▶ needs-you ──answer──▶ working
-   │                   ├──pause──▶ paused ──┴──resume──▶ working
-   │                   └──interrupt──▶ interrupted ──────▶ working
-   └──cancel──────────▶ cancelled      any live ──fail──▶ failed
-```
+Lifecycle truth: [run-lifecycle.md](../domain/run-lifecycle.md) owns the 9 statuses, the 10 events
+and the transition table — this file does not restate them. The client **never** moves a run; it only
+renders the status the API returns. What matters to the UI: a live status may become `needs-you`,
+`paused` or `interrupted`; any non-terminal status can end in `done`, `failed` or `cancelled`;
+`done`/`failed`/`cancelled` are terminal; `finishedAt` exists only when a run was cancelled or
+finished after it started.
 
 ## Flow A — First run: empty state → create → first progress
 
@@ -87,7 +83,7 @@ same status announces nothing.
 - The only freshness claim is `Updated 12s ago` derived from `updatedAt`, plus a quiet
   `Refreshed at 14:02` in the meta line. No "Live", no pulsing "connected" badge, no fake progress
   bar: `RunDto` has no progress field (G5).
-- Poll failure: keep the last good data, show the banner `Live updates paused — retrying…` +
+- Poll failure: keep the last good data, show the banner `Updates paused — retrying…` +
   `Retry now`, back off 3→6→12→30s, reset on success. Never replace data with an error page while a
   good snapshot exists.
 - Hidden tab: no polling. On return, one refetch if the last success is older than the interval; the

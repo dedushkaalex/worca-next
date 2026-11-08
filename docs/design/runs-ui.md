@@ -134,7 +134,7 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 | Filtered empty | 200 + `[]`, filter/search active | `EmptyState`: `No runs match these filters.` + quiet `Clear filters` (keeps `h1`) |
 | Refreshing with data | poll in flight | nothing changes visually (no spinner over data); a quiet `Updated 12s ago` line next to the count, updated on success |
 | Load error, no data | network/5xx | `ErrorState` (`role="alert"`): `Could not load runs.` + short reason from the envelope's `error` + `Nothing changed.` + `Try again` + quiet `Details` (envelope `code`/`message` only, never a stack) |
-| Poll error, data present | poll fails after a good load | inline `banner`-role line under the toolbar: `Live updates paused — retrying…` + quiet `Retry now`; the rows stay (no alert, no layout shift) |
+| Poll error, data present | poll fails after a good load | inline `banner`-role line under the toolbar: `Updates paused — retrying…` + quiet `Retry now`; the rows stay (no alert, no layout shift) |
 | Forbidden/unexpected | 403/500 | same as load error; message `Could not load runs.` and the envelope code in `Details` |
 
 ### Keyboard and focus
@@ -266,7 +266,7 @@ indicator. The only truthful label is `Updated <time ago>`.
 | Filtered empty | `No runs match these filters.` / `Clear filters` |
 | Loading | `Loading runs…` / `Loading run…` |
 | Refresh | `aria-label="Refresh runs"` / `"Refresh run"` |
-| Poll banner | `Live updates paused — retrying…` / `Retry now` |
+| Poll banner | `Updates paused — retrying…` / `Retry now` |
 | Load error | `Could not load runs.` / `Could not load this run.` + `Nothing changed.` + `Try again` + `Details` |
 | 404 | `Run not found.` / `It may have been deleted, or this link is wrong.` / `Back to runs` |
 | Row link (a11y) | `Open run: <first 60 chars of prompt>` |
