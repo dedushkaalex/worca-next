@@ -4,7 +4,7 @@
 // differential. Compares, for every corpus sidecar:
 //   - the errors array, in order and verbatim;
 //   - the warnings array (baseline `warn` sink vs ours);
-//   - the normalized meta projection (best-effort meta is compared on every case).
+//   - the normalized meta projection (best-effort meta compared structurally on every case).
 import { pathToFileURL } from "node:url"
 import { resolve } from "node:path"
 
@@ -214,7 +214,63 @@ const normalize = (raw) => {
   return { errors: baselineResult.errors, warnings, meta: baselineResult.meta }
 }
 
-const same = (left, right) => JSON.stringify(left) === JSON.stringify(right)
+/** Order-insensitive structural equality: an own key holding `undefined` is
+ *  distinct from an absent key, so a silently dropped optional field fails. */
+const sameList = (left, right) => {
+  if (left.length !== right.length) {
+    return false
+  }
+
+  for (let index = 0; index < left.length; index += 1) {
+    if (!same(left[index], right[index])) {
+      return false
+    }
+  }
+
+  return true
+}
+
+const sameObject = (left, right) => {
+  const leftKeys = Object.keys(left)
+
+  if (leftKeys.length !== Object.keys(right).length) {
+    return false
+  }
+
+  for (const key of leftKeys) {
+    if (!Object.hasOwn(right, key) || !same(left[key], right[key])) {
+      return false
+    }
+  }
+
+  return true
+}
+
+/** Order-insensitive structural equality: an own key holding `undefined` is
+ *  distinct from an absent key, so a silently dropped optional field fails. */
+const same = (left, right) => {
+  if (left === right) {
+    return true
+  }
+
+  if (left === null || right === null) {
+    return false
+  }
+
+  if (typeof left !== "object" || typeof right !== "object") {
+    return false
+  }
+
+  if (Array.isArray(left) !== Array.isArray(right)) {
+    return false
+  }
+
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return sameList(left, right)
+  }
+
+  return sameObject(left, right)
+}
 
 let failed = 0
 

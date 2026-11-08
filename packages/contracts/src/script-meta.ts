@@ -62,8 +62,10 @@ export type ParamType = (typeof PARAM_TYPES)[number]
 
 /** The param types an import shows the user before saving (D18). */
 export const CONFIRM_PARAM_TYPES: readonly string[] = Object.freeze(["command", "code"] as const)
+/** Baseline `MAX_PARAMS`: a card with more params cannot be authored sanely. */
 export const MAX_PARAMS = 16
 
+/** Baseline `DEFAULT_TIMEOUT_MS`: 10 minutes when the sidecar omits one. */
 export const DEFAULT_TIMEOUT_MS = 600000
 /** Baseline `MIN_TIMEOUT_MS`: a sub-second timeout is configuration noise. */
 export const MIN_TIMEOUT_MS = 1000
