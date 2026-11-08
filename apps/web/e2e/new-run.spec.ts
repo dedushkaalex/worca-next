@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { IS_REAL_API, resetMock, setMockToggles } from "./helpers"
+import { E2E_API_BASE_URL } from "../network"
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request)
@@ -57,4 +58,15 @@ test("renders a create API error, preserves the prompt and retries", async ({ pa
   await page.getByRole("button", { name: "Try again" }).click()
 
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/u)
+})
+
+test("the mock API refuses a non-mock create with 422 (frozen D5)", async ({ request }) => {
+  test.skip(IS_REAL_API, "mock API contract check")
+
+  const response = await request.post(`${E2E_API_BASE_URL}/runs`, {
+    data: { prompt: "Real engine run", mock: false },
+  })
+
+  expect(response.status()).toBe(422)
+  await expect(response.json()).resolves.toMatchObject({ code: "UNPROCESSABLE" })
 })
