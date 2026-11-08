@@ -22,7 +22,7 @@ must be able to branch on the code and parse stdout without colours or prompts.
 | `worca runs list` | M1 | T4.2 + T3.2 |
 | `worca runs show <id>` (alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
 | `worca graph validate <file>` | M1 (new; proposed T4.7) | domain validator; T4.1 |
-| `worca logs/stop/pause/resume` | Epic 4, after M1 | T4.2 (control endpoints) |
+| `worca logs/stop/pause/resume` | Epic 4, after M1 (cancel in M1 is the web action only) | T4.2 (control endpoints) |
 | `worca schedule`, `plugin`, `marketplace`, `models`, `workflow`, `script`, … | later epics | per TICKETS |
 
 Anything not in the table above must fail with exit `2` and a message naming the missing
@@ -92,7 +92,7 @@ change later. `worca run` with `--json` keeps the same exit codes.
 ### 3.1 Usage
 
 ```
-worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
+worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
           [--json] [--yes|--non-interactive]
 ```
 
@@ -118,8 +118,9 @@ worca run --prompt "<task>" [--file <path|->] [--mock] [--engine <id>]
 1. Validate flags (one prompt source, no unknown flags) — exit `2` on failure.
 2. `POST /api/runs` with `{ prompt }` (plus `mock: true` when `--mock` was given; the
    server's typed `422` for an unsupported mock is a hard error — exit `1`, no retry).
-3. Print the created run: human mode `Run <short> created` (short = first 8 chars of id);
-   `--json` prints nothing yet.
+3. Print the created run: human mode `Run <full id> created` — the CLI always prints the
+   full id so every later command (`show`, `stop`) accepts what was printed (no short-id
+   shorthand exists in the CLI). `--json` prints nothing yet.
 4. Poll `GET /api/runs/:id` at 1 s; human mode prints a line on every status change
    (`Waiting → Working → Done`); `--json` prints only the final document.
    Ctrl-C performs the cancel handshake (§3.4).
@@ -139,9 +140,9 @@ G-CLI-8). List/detail reads are safe to retry once.
 Human success looks like:
 
 ```
-Run 3f2a91c4 created
+Run 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11 created
   Waiting → Working → Done
-  done in 4.2s · id 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11
+  done in 4.2s
   next: worca runs show 3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11
 ```
 
@@ -220,8 +221,9 @@ print usage and exit `0`.
 
 Fixed columns, ordered newest-first by `createdAt` (the API's order; the CLI may not
 re-sort):
-`ID` (first 8 chars, as in `run`), `STATUS` (status word, padded), `CREATED` (relative
-"3m ago"), `PROMPT` (first line, max 60 chars, ellipsis). Columns are sized from the data;
+`ID` (**full id**, the exact value `show` accepts — never truncated in human mode),
+`STATUS` (status word, padded), `CREATED` (relative "3m ago"), `PROMPT` (first line,
+max 60 chars, ellipsis). Columns are sized from the data;
 colour is applied after padding so alignment is stable without colour.
 
 - Empty and no filters: `No runs yet. Start one with: worca run --prompt "<task>"` — exit
@@ -251,6 +253,8 @@ bookends omitted. Empty → `[]`, exit `0`.
   (no silent ignore).
 - [ ] **AC-LIST-6** Given a server error, stdout is empty (in `--json`), stderr has one
   line, exit `1`.
+- [ ] **AC-LIST-7** The human `ID` column is the full id: passing the printed value to
+  `worca runs show` returns the same run (the triage journey in §7 must work as written).
 
 ## 5. `worca runs show <id>` — inspect one run
 
@@ -421,6 +425,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-10 | `--tag` needs run tags | exit `2`; not in M1 | later |
 | G-CLI-11 | unique-prefix id resolution | full id only in M1 | T4.2 |
 | G-CLI-12 | agent/script metadata directory layout for `graph validate` | flags `--agents`/`--scripts`; default layout is a product decision | T4.7 |
+| G-CLI-13 | no CLI cancel (`worca stop`) in M1 | M1 cancel is the web action (`/runs/:id`); `worca stop` lands with the rest of T4.2 after M1 | T4.2 |
 
 **Frozen decisions (Lead, 2026-11-08):**
 

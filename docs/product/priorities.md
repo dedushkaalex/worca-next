@@ -10,8 +10,9 @@ unit of work**, so a slice that a person can actually use exists as early as pos
 ## 1. Milestone M1 — definition and exit criteria
 
 **M1: one developer, one machine, mock engine only.** From either surface a person can
-start a run, watch it reach a terminal status, see it in a list, open it again, and cancel
-it; the web client and the CLI read the same API and never disagree.
+start a run, watch it reach a terminal status, see it in a list and open it again; cancel is
+the web action in M1 (the CLI `worca stop` verb lands with the rest of T4.2 after M1 — gap
+G-CLI-13). The web client and the CLI read the same API and never disagree.
 
 M1 exit criteria (all demonstrable on `main` in one demo script):
 
@@ -20,13 +21,15 @@ M1 exit criteria (all demonstrable on `main` in one demo script):
    CLI exits `0`, and `GET /api/runs/:id` reports `done`.
 2. `/runs` lists the run with the same id and status; `/runs/:id` shows status and the
    three bookends; `/runs/new` creates a run that appears in the list.
-3. Cancel from the detail page returns `200` + the authoritative `RunDto` (D2) and a
+3. Cancel from the web detail page returns `200` + the authoritative `RunDto` (D2) and a
    second cancel on a settled run answers `409`; a failed run can be retried as a new run.
-   The detail page polls at 3 s while visible (D3).
-4. `worca runs list/show` read the run (`--api-url`/`WORCA_API_URL`, no auto-start;
-   unknown id exits `1`, usage errors `2`); `worca graph validate` gates a workflow file in
-   CI; `--json` shapes and exit codes match `cli-journey.md`. `--mock` is honoured by the
-   mock executor or rejected with the typed `422` — never silently ignored (D5).
+   The detail page polls at 3 s while visible (D3). CLI cancel (`worca stop`) is **not**
+   an M1 exit criterion.
+4. `worca runs list/show` read the run (`--api-url`/`WORCA_API_URL`, no
+   auto-start; unknown id exits `1`, usage errors `2`; the printed id is the full id
+   `show` accepts); `worca graph validate` gates a workflow file in CI; `--json` shapes and
+   exit codes match `cli-journey.md`. `--mock` is honoured by the mock executor or rejected
+   with the typed `422` — never silently ignored (D5).
 5. `docs/product/definition-of-done.md` is satisfied per ticket (states, a11y, tests,
    docs, no invented fields).
 6. **Not required for M1:** real engines, guardrails, workflow editor, chat, settings,
@@ -73,7 +76,7 @@ its exit criteria).
 | ID | What | Why now | Deps | Size |
 |---|---|---|---|---|
 | **T5.1** | engine adapter interface + deterministic mock; **the mock executor honours `CreateRunInput.mock`** (D5) | **the missing half of the walking skeleton**: without an executor every created run stays `waiting`, so R1/R2/R5 cannot be demonstrated at all | T1.9 | M |
-| **T3.2** | runs endpoints: create/get/list/cancel (`200`+`RunDto` / `409`, D2), 404/409, **typed `422` for an unsupported `mock` until T5.1 lands (D5)**, same-status-cancel semantics | the only write surface the product has; unblocks UI list/detail, CLI, and the demo | T3.1, T2.1 | M |
+| **T3.2** | runs endpoints: create/get/list/cancel (`200`+`RunDto`; `409` on an illegal transition, D2), 404, **typed `422` for an unsupported `mock` until T5.1 lands (D5)** | the only write surface the product has; unblocks UI list/detail, CLI, and the demo | T3.1, T2.1 | M |
 | **T4.1** | CLI skeleton (`effect/cli`): `--version`, `help`, exit `0/1/2`, stderr convention | cheap and independent; freezes the contract T4.2/T4.3 build on | T1.8 | S |
 
 Exit of Wave 1: `POST /api/runs` → mock execution → `GET /api/runs/:id` shows `done`;
@@ -85,7 +88,7 @@ Exit of Wave 1: `POST /api/runs` → mock execution → `GET /api/runs/:id` show
 |---|---|---|---|---|
 | **T6.2a** | Runs list page (`/runs`): rows, statuses, loading/empty/error, keyboard/list-keys, polling | first thing a person sees and the cheapest proof the API contract is usable | T6.1, T3.2 | M |
 | **T6.2b** | Run detail page (`/runs/:id`): header, status, bookend timestamps, cancel, retry, 404 state | completes R1/R4/R5/R6 for the web | T6.2a, T3.2 | M |
-| **T6.3a** | New run form (prompt + mock only) | closes the loop; the rest of T6.3 (workflow/engine/guardrails) waits for its contracts | T6.2a, T3.2 | S |
+| **T6.3a** | New run form (prompt + mock only) | closes the loop; the rest of T6.3 (workflow/engine/guardrails) waits for its contracts | T6.2b, T3.2 | S |
 
 Exit of Wave 2: M1 web demo (create → list → detail → cancel/retry) works from the UI.
 

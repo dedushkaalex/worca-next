@@ -9,7 +9,7 @@ A ticket is done when every applicable item below is true **and** its PR contain
 evidence. "Not applicable" is a written sentence in the PR, never a silent omission.
 
 The M1 decisions frozen in `runs-experience.md` §8 and `cli-journey.md` §8 (D1–D5,
-D-CLI-1…3) are binding: a ticket that wants a different answer is a contract-change ticket,
+D-CLI-1…4) are binding: a ticket that wants a different answer is a contract-change ticket,
 not an implementation choice.
 
 ## 1. Functional bar (always)

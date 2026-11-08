@@ -19,7 +19,7 @@ legacy flows `/home/alexxuss/coding/worca-cc` (read-only).
 | R1 | I have a task to hand to a pipeline | start a run from the web or the CLI and know it was accepted | I see the new run's id and `waiting`/`starting` immediately; nothing ambiguous about whether it started | web form + `worca run` |
 | R2 | a run is live | see at a glance whether it is progressing or stuck | status word updates without manual reload, and the page never shows a stale state as if it were live | polling; live WS is T3.5 |
 | R3 | a run is live | inspect what the run is doing | prompt, status, times; logs/step activity are a known gap (G7/G8) | detail (partial) |
-| R4 | a run is live or parked | stop it, so it does not consume work or money | one confirmed action, a new status, and the old run never resurrects | `cancel` |
+| R4 | a run is live or parked | stop it, so it does not consume work or money | one confirmed action, a new status, and the old run never resurrects | web `cancel` (CLI `worca stop` after M1) |
 | R5 | a run finished | confirm the outcome and find the run again later | terminal status, finish time, stable id and URL | list + detail |
 | R6 | a run failed | retry the same task | a **new** run with the same prompt; the failed run stays as evidence | "Retry" = create new run |
 | R7 | I work in a terminal | script the same operations and read results from JSON | stable `--json` shapes and documented exit codes | `run`, `runs list`, `runs show`, `graph validate` |
