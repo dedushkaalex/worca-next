@@ -72,7 +72,14 @@ const promptsOf = (runs: readonly Run[]): readonly string[] => runs.map((run) =>
 const newestFirst = (left: number, right: number): number => right - left
 
 const orderedPrompts = (runs: readonly Run[]): readonly string[] =>
-  promptsOf(runs.filter((run) => run.prompt.startsWith("order-")))
+  promptsOf(
+    runs.filter((run) => run.prompt.startsWith("order-") && !run.prompt.startsWith("order-tie-")),
+  )
+
+const descendingIds = (left: string, right: string): number => right.localeCompare(left)
+
+const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
+  runs.filter((run) => run.prompt.startsWith("order-tie-")).map((run) => run.id)
 
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
@@ -91,11 +98,22 @@ const assertOrderingContract = (repository: ListableRepository): Effect.Effect<v
       yield* repository.insert(run)
     }
 
+    const tieWhen = at("2030-01-01T00:03:00.000Z")
+    const tieA = newRun("order-tie-a", { now: tieWhen })
+    const tieB = newRun("order-tie-b", { now: tieWhen })
+
+    for (const run of [tieA, tieB]) {
+      yield* repository.insert(run)
+    }
+
     const listed = yield* repository.list
     const millis = createdMillisOf(listed)
+    const tiedIds = tiedIdsOf(listed)
 
     assert.deepStrictEqual(millis, [...millis].toSorted(newestFirst))
     assert.deepStrictEqual(orderedPrompts(listed), ["order-newest", "order-middle", "order-oldest"])
+    // Same created_at: `id DESC` breaks the tie on both implementations.
+    assert.deepStrictEqual(tiedIds, [...tiedIds].toSorted(descendingIds))
   })
 
 const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()

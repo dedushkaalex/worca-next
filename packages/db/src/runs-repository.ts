@@ -16,12 +16,12 @@ const RUN_COLUMNS = `id, prompt, status,
   ${isoProjection("finished_at")},
   ${isoProjection("updated_at")}`
 
-/** Newest-first, id as the stable tie-break: the same contract as the SQL
- *  `ORDER BY created_at DESC`; used by the in-memory implementation. */
+/** Newest-first with `id DESC` as the stable tie-break — the same contract as
+ *  the SQL list query (`ORDER BY created_at DESC, id DESC`). */
 const newestFirst = (left: Run, right: Run): number => {
   const delta = DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt)
 
-  return delta === 0 ? left.id.localeCompare(right.id) : delta
+  return delta === 0 ? right.id.localeCompare(left.id) : delta
 }
 
 const isoOrNull = (value: DateTime.Utc | undefined): string | null =>
@@ -80,7 +80,7 @@ export class RunsRepository extends Context.Service<
 
       const list = Effect.gen(function* () {
         const rows =
-          yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs ORDER BY created_at DESC`
+          yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs ORDER BY created_at DESC, id DESC`
 
         return rows.map((row) => decodeRow(row))
       })
