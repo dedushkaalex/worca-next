@@ -75,6 +75,7 @@ const cases = [
     }),
   ],
   ["bad key", meta({ key: "1bad" })],
+  ["unknown key", meta({ futureKey: { nested: true } })],
   ["padded key", meta({ key: "  planner  " })],
   ["missing key", meta({ key: "" })],
   ["bad version", meta({ metaVersion: 1 })],
@@ -142,18 +143,32 @@ const cases = [
   ],
 ]
 
+/** Our unknown-key warning is an extension: the baseline silently ignores
+ *  unknown top-level keys, we warn and preserve them. Every other warning must
+ *  match verbatim. */
+const WARNING_EXTENSION = new Set(["unknown key"])
+
 let failures = 0
 
 for (const [name, raw] of cases) {
-  const baselineResult = baseline.normalizeAgentMeta(structuredClone(raw), { warn: () => {} })
+  const baselineWarnings = []
+  const baselineResult = baseline.normalizeAgentMeta(structuredClone(raw), {
+    warn: (message) => baselineWarnings.push(message),
+  })
   const oursResult = ours.normalizeAgentMeta(structuredClone(raw))
   const errorsOk = JSON.stringify(baselineResult.errors) === JSON.stringify(oursResult.errors)
+
+  const warningsOk = WARNING_EXTENSION.has(name)
+    ? JSON.stringify(baselineWarnings) === "[]" &&
+      JSON.stringify(oursResult.warnings) ===
+        JSON.stringify(['unknown meta key "futureKey" — preserved and ignored'])
+    : JSON.stringify(baselineWarnings) === JSON.stringify(oursResult.warnings)
   const metaOk =
     baselineResult.meta === null || oursResult.meta === null
       ? baselineResult.meta === oursResult.meta
       : JSON.stringify(project(baselineResult.meta)) === JSON.stringify(project(oursResult.meta))
 
-  if (errorsOk && metaOk) {
+  if (errorsOk && metaOk && warningsOk) {
     console.log("PASS", name)
     continue
   }
@@ -166,6 +181,11 @@ for (const [name, raw] of cases) {
     console.log("  errors ours:    ", JSON.stringify(oursResult.errors))
   }
 
+  if (!warningsOk) {
+    console.log("  warnings baseline:", JSON.stringify(baselineWarnings))
+    console.log("  warnings ours:    ", JSON.stringify(oursResult.warnings))
+  }
+
   if (!metaOk) {
     const baselineMeta = baselineResult.meta === null ? null : project(baselineResult.meta)
     const oursMeta = oursResult.meta === null ? null : project(oursResult.meta)
@@ -173,23 +193,6 @@ for (const [name, raw] of cases) {
     console.log("  meta baseline:", JSON.stringify(baselineMeta))
     console.log("  meta ours:    ", JSON.stringify(oursMeta))
   }
-}
-
-const loopWarnings = []
-baseline.normalizeAgentMeta(meta({ inputs: [{ id: "back", type: "md", loop: true }] }), {
-  warn: (message) => loopWarnings.push(message),
-})
-const oursWarnings = ours.normalizeAgentMeta(
-  meta({ inputs: [{ id: "back", type: "md", loop: true }] }),
-).warnings
-
-if (JSON.stringify(loopWarnings) === JSON.stringify(oursWarnings)) {
-  console.log("PASS loop warning")
-} else {
-  failures += 1
-  console.log("FAIL loop warning")
-  console.log("  baseline:", loopWarnings)
-  console.log("  ours:    ", oursWarnings)
 }
 
 console.log(

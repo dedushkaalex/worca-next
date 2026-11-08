@@ -152,7 +152,17 @@ export const AgentOutputPortsSchema = Schema.Array(AgentOutputPortSchema).pipe(
   Schema.check(AgentPortIdsUnique),
 )
 
-export const AgentVerdictSchema = Schema.Struct({ filename: Schema.String })
+/** The verdict filename is a plain basename (baseline `readVerdict`). */
+const AgentVerdictFilenameSchema = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter(
+      (filename: string) =>
+        filename.trim() !== "" && !/[\\/]/u.test(filename) && !filename.includes(".."),
+    ),
+  ),
+)
+
+export const AgentVerdictSchema = Schema.Struct({ filename: AgentVerdictFilenameSchema })
 
 /** The core fields; the exported schema adds the preserved-unknown record rest. */
 const AgentMetaFields = Schema.Struct({

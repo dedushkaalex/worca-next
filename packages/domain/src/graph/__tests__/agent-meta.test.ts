@@ -97,6 +97,7 @@ describe("normalizeAgentMeta", () => {
   })
 
   it("checks identity, the runner type and its implied requirements", () => {
+    expect(normalizeAgentMeta("nope").meta).toBeNull()
     expect(errorsOf({ key: "" })).toEqual(["key is required"])
     expect(errorsOf({ key: "1bad" })).toEqual(['key "1bad" is not a valid agent key'])
     expect(errorsOf({ metaVersion: 1 })).toEqual(["sidecar requires metaVersion 2"])
@@ -119,9 +120,6 @@ describe("normalizeAgentMeta", () => {
         outputs: [{ id: "state", type: "json" }],
       }),
     ).toEqual([])
-  })
-
-  it("checks order, verdict, sideEffect and progressStage", () => {
     expect(errorsOf({ order: "nope" })).toEqual(["order must be a number"])
     expect(normalizeAgentMeta(meta({ order: "5" })).meta?.order).toBe(5)
     expect(errorsOf({ verdict: "v.md" })).toEqual(["verdict must be an object with a filename"])
@@ -321,6 +319,7 @@ describe("normalizeAgentMeta unknown keys and the contract", () => {
 
     expect(() => decode({ ...base, inputs: [{ id: "x", type: "any" }] })).toThrow()
     expect(() => decode({ ...base, inputs: [{ id: "await", type: "md" }] })).toThrow()
+    expect(() => decode({ ...base, verdict: { filename: "../v.md" } })).toThrow()
     expect(() => decode({ ...base, inputs: [{ id: "x", type: "md", as: "answers" }] })).toThrow()
     expect(() => decode({ ...base, inputs: [{ id: "x", type: "void", as: "file" }] })).toThrow()
     expect(() =>
