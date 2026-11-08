@@ -42,6 +42,17 @@ graph differential **73/73** (4 V4 script-строки), `pnpm verify` зелё�
 (extraFiles-void, partial platform map, array-port message, best-effort meta,
 vocabulary reuse, barrel export, nested schemas, probe wiring) — см. PR.
 
+**T1.10 — done:** PR #14 (squash `ebe9414`); project/workspace контракты
+(`ProjectDtoSchema`, bounded input schema, `*Error`-суффиксы, code-point длины
+в shared schema/политике) + доменные политики/сущность `Project` и `newProject`
+(Effect, инъекционные id/clock; без fs/DB/env): fail-closed kind-aware
+`workspaceContains` с POSIX/UNC/drive-разделением, Win32 trailing dot/space +
+device-path refusal, `//` → UNC vs `///` правило, harmless `.` разрешён,
+bidi/format controls запрещены, description дропнут;
+`docs/domain/project-policy.md`; реальный CI Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
+**274 теста / 30 файлов** (измерено на merged main).
+
 **T1.6a — done:** PR #13 (squash `adca40c`); контракт agent meta v2 (core):
 `AgentMetaSchema` (key/label/description/placeable/verdict/domain/color/
 runnerType/sideEffects/progress/order; порты md/json/void без `any`;
@@ -142,7 +153,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.7 | Контракт script meta v2 (ports/params/runtime), `normalizeScriptMeta` + V4 sidecar-ветки | T1.1 | S · **done (PR #15)** |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S · **done (PR #12)** |
-| T1.10 | Project/workspace контракты + доменные политики | T1.1 | M |
+| T1.10 | Project/workspace контракты + доменные политики | T1.1 | M · **done (PR #14)** |
 | T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
