@@ -5,8 +5,18 @@ import { SqlClient } from "effect/sql"
 import type { SqlError } from "effect/sql/SqlError"
 import { RunRow } from "./runs-row.ts"
 
+/** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
+const isoProjection = (column: string): string =>
+  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
+
 const RUN_COLUMNS = `id, prompt, status,
-  to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at`
+  ${isoProjection("created_at")},
+  ${isoProjection("started_at")},
+  ${isoProjection("finished_at")},
+  ${isoProjection("updated_at")}`
+
+const isoOrNull = (value: DateTime.Utc | undefined): string | null =>
+  value === undefined ? null : DateTime.formatIso(value)
 
 const decodeRow = (row: unknown): Run => {
   const decoded = Schema.decodeUnknownSync(RunRow)(row)
@@ -16,6 +26,13 @@ const decodeRow = (row: unknown): Run => {
     prompt: decoded.prompt,
     status: decoded.status,
     createdAt: decoded.created_at,
+    updatedAt: decoded.updated_at ?? decoded.created_at,
+    ...(decoded.started_at === undefined || decoded.started_at === null
+      ? {}
+      : { startedAt: decoded.started_at }),
+    ...(decoded.finished_at === undefined || decoded.finished_at === null
+      ? {}
+      : { finishedAt: decoded.finished_at }),
   })
 }
 
@@ -34,8 +51,12 @@ export class RunsRepository extends Context.Service<
 
       const insert = Effect.fn("RunsRepository.insert")((run: Run) =>
         sql`
-          INSERT INTO runs (id, prompt, status, created_at)
-          VALUES (${run.id}, ${run.prompt}, ${run.status}, ${DateTime.formatIso(run.createdAt)})
+          INSERT INTO runs (id, prompt, status, created_at, started_at, finished_at, updated_at)
+          VALUES (
+            ${run.id}, ${run.prompt}, ${run.status},
+            ${DateTime.formatIso(run.createdAt)}, ${isoOrNull(run.startedAt)},
+            ${isoOrNull(run.finishedAt)}, ${DateTime.formatIso(run.updatedAt)}
+          )
         `.pipe(Effect.asVoid),
       )
 

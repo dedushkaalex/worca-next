@@ -135,10 +135,11 @@ layer(TestLayer)("worca-next API", (test) => {
     return Effect.gen(function* () {
       const client = yield* ApiClient
       const created = yield* client.runs.create({ payload: { prompt: "Add /search" } })
-      assert.strictEqual(created.status, "queued")
+      assert.strictEqual(created.status, "waiting")
 
       const fetched = yield* client.runs.getById({ params: { id: created.id } })
       assert.strictEqual(fetched.prompt, "Add /search")
+      assert.strictEqual(fetched.status, "waiting")
 
       const missing = yield* Effect.flip(client.runs.getById({ params: { id: missingId } }))
       assert.isTrue("code" in missing && missing.code === "NOT_FOUND")
