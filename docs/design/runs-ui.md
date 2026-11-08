@@ -1,7 +1,8 @@
 # Runs UI — information architecture
 
 Scope: the two Runs surfaces of the Worca web client — **Runs list** (`/runs`) and **Run detail**
-(`/runs/:runId`). Design only (task-49); implementation is T6.1/T6.2. Tokens: [tokens.md](./tokens.md).
+(`/runs/:runId`). Design only (task-49); implementation is T6.1 (shell, list scaffolding),
+T6.2 (list + detail) and T6.3 (New run form). Tokens: [tokens.md](./tokens.md).
 Flows: [flows.md](./flows.md). Components: [components.md](./components.md).
 
 Everything on these screens comes from `RunDto` (`packages/contracts/src/run.ts`):
@@ -66,7 +67,7 @@ Rule: a run takes the full page; there is no list-plus-preview split. URL query 
 | # | Column | Source | ≥760px | 520–759 | <520 (stacked) |
 |---|---|---|---|---|---|
 | 1 | Status | `status` | dot + word, 13px | same | first line, word + time right |
-| 2 | Run | `prompt` line 1 (≤120 code points, ellipsis, full text in `title`), short id in mono 12px `muted-foreground` under it | visible | visible | title, then meta (`Started`, `Duration`) |
+| 2 | Run | `prompt` first line, **one line**, ellipsis after ≤120 code points; full text in `title` and on the detail page; short id in mono 12px `muted-foreground` under it | visible | visible | title allowed **2 lines** then ellipsis; meta (`Started`, `Duration`) under it |
 | 3 | Started | `startedAt` | relative time, `—` when absent | in Run meta | in Run meta |
 | 4 | Duration | `finishedAt − startedAt` | compact (`48s`, `3m 12s`, `1h 07m`), `—` for live runs | in Run meta | in Run meta |
 | 5 | Updated | `updatedAt` | relative time | visible | in the status line, right-aligned |
@@ -91,8 +92,10 @@ Rule: a run takes the full page; there is no list-plus-preview split. URL query 
 - Each section is a `<section aria-labelledby>` holding its own `<table>` with a screen-reader
   caption (`Runs: Needs you`). The status column stays in every section (it distinguishes
   `Starting` from `Working`, `Paused` from `Stopped`).
-- A section longer than 25 rows shows its newest 25 and one quiet row `Show 25 more` that expands
-  the rest **in place**; the page never paginates and never scrolls sideways.
+- A section longer than 25 rows renders the **first 25 rows in that section's own sort order**
+  (newest-first in `Running`/`Recent`, oldest-first in `Needs you`/`Waiting`), then one quiet row
+  `Show 25 more` that expands the rest **in place**; the page never paginates and never scrolls
+  sideways. The cap never re-sorts a section — it only limits how many of its rows are drawn.
 
 ### Filter, sort, search (all client-side in v1)
 
@@ -107,6 +110,9 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 - Sort control: derived from the clicked column header, `?sort=` one of `started-asc|started-desc|
   updated-asc|updated-desc|duration-asc|duration-desc`. Default: the section order above.
   Sorting is within the current section only; section order never changes.
+- Rows with no value for the sorted column (no `startedAt`, no duration) sort **after** rows that
+  have one, in **both** directions, tie-broken by `updatedAt` desc, so `asc` and `desc` are exact
+  reverses of each other and a shared URL always restores the same order.
 - `Clear filters` appears only when a filter/search is active.
 - **v1 limitation (explicit):** filtering, sorting and the 25-row cap are **client-side only**.
   `GET /api/runs` takes no query parameters and returns the full array, so nothing here may be
@@ -150,7 +156,7 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 | ≥760px | 5 columns; breadcrumb with separators; toolbar on one line |
 | 520–759px | 3 columns (Status, Run, Updated); `Started`/`Duration` fold into the Run meta line; page head action keeps its label |
 | <520px | table becomes one stacked block per row (cells keep `data-label`, header row is visually hidden but present for AT); meta wraps under the title, time stays on the right of the status line |
-| any | never horizontal scroll; a long prompt is 2 lines then ellipsis with the full text in `title` and in the detail page |
+| any | never horizontal scroll; the table cell keeps the prompt on **one** line, the stacked (<520px) title wraps to **two** lines then ellipsis; the full text is always in `title` and on the detail page |
 
 ### Accessibility requirements
 

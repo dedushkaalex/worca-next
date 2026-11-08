@@ -116,7 +116,8 @@ Five tones, and **only** these five may be coloured. A tone has four slots: `sol
 | `danger` | `#E76A5A` / `#B23F33` / `#FBE3E0` / `#EBBAB3` | `#F08C7E` / `#F08C7E` / `#34201D` / `#5A3230` |
 
 `live` is lemon and `attention` is orange on purpose: at 8px, side by side, running and needs-you
-must read as two colours (legacy rule kept).
+must read as two colours (legacy rule kept). `solid` is a dot/bar fill only — it is never a text
+background at small sizes; tinted text uses `bg` + `ink`.
 
 ### Run statuses and tone mapping
 
@@ -174,8 +175,10 @@ No 700. Sentence case everywhere, no uppercase kickers.
 
 | Role | Size / line-height | Weight | Use |
 |---|---|---|---|
-| `caption` | 11px / 1.5 | 400 | chips, counts, tab badges |
-| `meta` | 12px / 1.5 | 400 | meta lines, table headers, help, status detail |
+| `caption` | 11px / 1.5 | 400 | counts in tab badges, hints |
+| `caption-strong` | 11px / 1.5 | 500 | chips, badges, status words in list rows |
+| `meta` | 12px / 1.5 | 400 | meta lines, help, status detail, time values |
+| `meta-strong` | 12px / 1.5 | 600 | table headers, section sub-heads |
 | `body` | 13px / 1.5 | 400 | rows, fields, buttons, tabs, prompts |
 | `body-strong` | 13px / 1.5 | 600 | a row title that must lead |
 | `heading` | 15px / 1.25 | 600 | section head, status word in a card head, figures |
@@ -241,13 +244,16 @@ Measured 2026-11-08 from `tokens.json`. Re-measure whenever a value moves; a fai
 | `success.ink` on `background` | 4.5 | 5.30 | 10.50 |
 | `danger.ink` on `background` | 4.5 | 5.75 | 7.67 |
 | `input` on `field` (control boundary) | 3.0 | 3.77 | 3.60 |
+| `destructive-foreground` on `destructive` | 4.5 | 5.75 | 7.67 |
 | `ring` on `background` (focus indicator) | 3.0 | 17.72 | 15.74 |
 
 Notes and deliberate deviations from the legacy stylesheet:
 
-1. **`destructive-foreground` (white) on a solid `destructive` fill is 3.18:1** — only legal for
-   large text. Small destructive buttons therefore use a tinted style (`bg-status-danger-bg` +
-   `text-status-danger-ink`) or a bordered quiet style, never white-on-red at 13px.
+1. **`destructive-foreground` on `destructive` passes AA at every size** (5.75:1 light, 7.67:1
+   dark), so a solid destructive button is legal. The 3.18:1 figure belongs to a *different* pair —
+   white text on `status-danger-solid` (`#E76A5A`, the dot colour) — which is exactly why that token
+   is only a dot/bar fill: its glyph is `status-danger-ink` (5.57:1 light; `#141416` on the dark
+   solid is 7.67:1), never white text.
 2. **`input` is stronger than the legacy quiet border** (`#E2E2E6`, 1.29:1). WCAG 1.4.11 requires
    the control boundary to reach 3:1, so the new UI takes `#7C7C84` / `#75757D`. This is a visible
    change from legacy and must be accepted in the T6.7 parity baseline.

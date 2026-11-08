@@ -64,8 +64,10 @@ Accessibility contract
   **must** carry `aria-label` (`Copy run ID`, `Refresh runs`) and a `title` with the same words.
 - Focus: 2px `ring`, `ring-offset-2`; never removed. Keyboard: `Enter` and `Space` activate.
 - `loading` is the only busy signal: no page spinner, no toast for progress.
-- `destructive` uses a tinted style (`bg-status-danger-bg text-status-danger-ink`) or an outlined
-  quiet style. **White on solid red is only legal at `lg` — 3.18:1** ([tokens.md](./tokens.md)).
+- `destructive` may be a solid `bg-destructive text-destructive-foreground` button — that pair is
+  AA at every size (5.75:1 light, 7.67:1 dark) — or a quiet tinted style
+  (`bg-status-danger-bg text-status-danger-ink`). The 3.18:1 restriction is about
+  `status-danger-solid`, which is a dot fill and never a text background ([tokens.md](./tokens.md)).
 - A button that cannot do anything right now is not rendered (dead/disabled buttons are forbidden,
   e.g. no `Cancel` for a run — G4).
 
@@ -97,14 +99,14 @@ Accessibility contract
 |---|---|---|---|
 | `variant` | tone union | `neutral` | maps 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink border-status-<tone>-line` |
 | `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-solid`; the **word stays** |
-| `count` | boolean | `false` | tabular numerals, `caption` type |
+| `count` | boolean | `false` | tabular numerals, `caption` token (11px/400) |
 | `asChild` | boolean | `false` | only for a Badge acting as a link (rare) |
 
-- 18px tall, 11px/500, radius `xs` 4px, filled tint, no border by default (`outline` adds
+- 18px tall, `caption-strong` (11px/500), radius `xs` 4px, filled tint, no border by default (`outline` adds
   `status-<tone>-line`). Sentence case, never uppercase.
 - Colour never carries meaning alone: the label is always present. A badge whose tone is the only
   difference between two states is a bug.
-- Status labels are the 9 from [runs-ui.md](./tokens.md#run-statuses-and-tone-mapping); a badge never
+- Status labels are the 9 from [tokens.md](./tokens.md#run-statuses-and-tone-mapping); a badge never
   renders a raw enum (`needs-you` → `Needs you`, `interrupted` → `Stopped`).
 
 ## Card
@@ -182,7 +184,7 @@ Accessibility contract
 | Piece | Contract |
 |---|---|
 | `Table` | semantic `<table>`; `w-full`, `border-collapse`; **no outer border**, no card box; `caption` is `sr-only` unless the section head is not adjacent |
-| `TableHead` | `<th scope="col">`, 12px/600 `muted-foreground`, left aligned, `border-b border-border`, `white-space: nowrap` |
+| `TableHead` | `<th scope="col">`, `meta-strong` (12px/600) `muted-foreground`, left aligned, `border-b border-border`, `white-space: nowrap` |
 | `TableHead sortable` | wraps a `<button>` with the column name and a direction icon; `aria-sort` on the `<th>` (`ascending`/`descending`/`none`); the button's `aria-label` is `Sort by Updated, newest first` |
 | `TableRow` | `border-b border-border`, `hover:bg-hover`, focus ring inset `-2px`; one row = one link, see below |
 | `TableCell` | 13px, `padding: 8px 12px 8px 0`; numeric cells `tabular-nums`; first cell keeps the rail mark |
