@@ -45,7 +45,7 @@ type AbsoluteKind = "posix" | "drive" | "unc"
 
 interface AbsolutePath {
   readonly kind: AbsoluteKind
-  /** The leading token: the drive (`C:`) or the UNC host, empty for POSIX. */
+  /** The leading token: the drive (`C:`), the UNC host/share, or `/` for POSIX. */
   readonly head: string
   readonly segments: readonly string[]
 }
