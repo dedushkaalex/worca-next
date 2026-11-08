@@ -158,9 +158,16 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
+**T2.1 — in progress:** схема `runs` финализирована: миграция
+`0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
+list по статусу, `runs_created_at_idx` = `(created_at)` для глобального
+newest-first; других индексов нет — нет query path), CHECK 1:1 с 9 статусами
+контракта, все timestamps `TIMESTAMPTZ`, `updated_at NOT NULL`; fresh + upgrade-
+from-0002 тесты и `pg_indexes`/CHECK-отказы; схема — `docs/db/runs-schema.md`.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S |
+| T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **in progress** |
 | T2.2 | Схема `projects` + `project_config` + репозиторий | T2.1 | M |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |

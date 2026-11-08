@@ -63,6 +63,13 @@ const runInStatus = (status: RunStatus): Effect.Effect<Run, RunTransitionError> 
 
 const statusesOfRuns = (runs: readonly Run[]): readonly string[] => runs.map((run) => run.status)
 
+const createdMillisOf = (runs: readonly Run[]): readonly number[] =>
+  runs.map((run) => DateTime.toEpochMillis(run.createdAt))
+
+const promptsOf = (runs: readonly Run[]): readonly string[] => runs.map((run) => run.prompt)
+
+const newestFirst = (left: number, right: number): number => right - left
+
 const sortedStatuses = (statuses: Iterable<string>): readonly string[] => [...statuses].toSorted()
 
 layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
@@ -111,6 +118,28 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
       const all = yield* repository.list
 
       assert.deepStrictEqual(sortedStatuses(statusesOfRuns(all)), sortedStatuses(RUN_STATUSES))
+    }),
+  )
+
+  it.effect("lists newest-first by created_at", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const L0 = at("2026-11-08T03:00:00.000Z")
+      const L1 = at("2026-11-08T03:01:00.000Z")
+      const L2 = at("2026-11-08T03:02:00.000Z")
+      const first = newRun("oldest", { now: L0 })
+      const middle = newRun("middle", { now: L1 })
+      const newest = newRun("newest", { now: L2 })
+
+      for (const run of [middle, newest, first]) {
+        yield* repository.insert(run)
+      }
+
+      const listed = yield* repository.list
+      const createdMillis = createdMillisOf(listed)
+
+      assert.deepStrictEqual(createdMillis, [...createdMillis].toSorted(newestFirst))
+      assert.deepStrictEqual(promptsOf(listed).slice(0, 3), ["newest", "middle", "oldest"])
     }),
   )
 

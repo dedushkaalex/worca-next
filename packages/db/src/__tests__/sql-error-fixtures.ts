@@ -37,3 +37,12 @@ export const millisOf = (value: unknown): number => {
 
 export const statusesOf = (rows: readonly Row[]): readonly unknown[] =>
   rows.map((row) => row["status"])
+
+/** Numeric ids of the migrations a `Migrator.run` report says it applied. */
+export const migrationIdsOf = (
+  applied: ReadonlyArray<readonly [id: number, name: string]>,
+): readonly number[] => applied.map(([id]) => id)
+
+/** The index names of one table from `pg_indexes`, sorted for stable asserts. */
+export const indexNamesOf = (rows: readonly Row[]): readonly string[] =>
+  rows.map((row) => String(row["indexname"])).toSorted()

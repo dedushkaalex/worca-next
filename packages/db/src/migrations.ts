@@ -50,4 +50,20 @@ export const migrations: Record<string, Effect.Effect<void, unknown, SqlClient.S
       )
     `
   }),
+  "0003_runs_indexes": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Listing paths (see docs/db/runs-schema.md):
+    //   - per-status listing (?status=, T3.2) is equality on `status` plus
+    //     newest-first `created_at`; the leading equality column makes the
+    //     composite the only index that serves that filter+order, and a btree
+    //     scans backwards for DESC without a second index;
+    //   - the unfiltered list (`RunsRepository.list`) orders by `created_at`
+    //     alone, which the composite cannot serve (status leads it), so it gets
+    //     its own index.
+    // No index on updated_at/started_at/finished_at: there is no query path for
+    // them yet; add one with the query that needs it, not speculatively.
+    yield* sql`CREATE INDEX IF NOT EXISTS runs_status_created_at_idx ON runs (status, created_at)`
+    yield* sql`CREATE INDEX IF NOT EXISTS runs_created_at_idx ON runs (created_at)`
+  }),
 }

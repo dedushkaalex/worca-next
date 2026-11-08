@@ -1,0 +1,71 @@
+# `runs` schema (final, after migration 0003)
+
+The one persisted run row: the nine-status lifecycle from
+`@worca-next/contracts` (`RUN_STATUSES`) plus the four bookend timestamps the
+repository round-trips. Migrations are id-keyed effects in
+`packages/db/src/migrations.ts`; `0001`/`0002` are frozen history, `0003` is the
+final operational shape.
+
+## Columns
+
+| column | type | null | meaning |
+|---|---|---|---|
+| `id` | `TEXT` | NO | branded run id (UUID string), primary key |
+| `prompt` | `TEXT` | NO | the authored prompt (non-empty validated at the API/contract boundary) |
+| `status` | `TEXT` | NO | one of the nine `RUN_STATUSES` (CHECK below) |
+| `created_at` | `TIMESTAMPTZ` | NO | row creation, set by the caller (domain `now`) |
+| `started_at` | `TIMESTAMPTZ` | YES | first entry into a live state; NULL for `waiting` and a run cancelled straight from it |
+| `finished_at` | `TIMESTAMPTZ` | YES | terminal transition of a started run; NULL until then |
+| `updated_at` | `TIMESTAMPTZ` | NO | last transition instant (backfilled from `created_at` for legacy rows) |
+
+All timestamps are `TIMESTAMPTZ`; the repository projects them to UTC ISO
+strings with `to_char(... AT TIME ZONE 'UTC', …)` so the wire shape never depends
+on the server time zone.
+
+## Constraints
+
+- `runs_pkey` — `PRIMARY KEY (id)`.
+- `runs_status_check` — `CHECK (status IN ('waiting','starting','working',
+  'needs-you','paused','interrupted','done','failed','cancelled'))`. Migration
+  `0002` replaced the retired four-value check; a retired status (`queued`,
+  `running`) or an unknown one is rejected with SQLSTATE `23514` naming this
+  constraint (tested in `migrations-schema.test.ts` and the repository suite).
+- `updated_at NOT NULL` — every row has a transition instant; an insert without
+  it fails with `23502` on `updated_at`.
+- `started_at`/`finished_at` are intentionally nullable: `waiting` rows have no
+  start, and only a started run has an end (see `docs/domain/run-lifecycle.md`).
+
+Deliberately NOT a DB constraint: `prompt <> ''` — the API/contract boundary
+(`CreateRunInputSchema` / `Schema.NonEmptyString`) owns message validation; the
+row check would only duplicate it and break legacy fixtures.
+
+## Indexes (migration `0003_runs_indexes`)
+
+| index | columns | serves |
+|---|---|---|
+| `runs_status_created_at_idx` | `(status, created_at)` | per-status listing (`GET /runs?status=…`, T3.2): equality on the leading `status`, then newest-first `created_at`. One btree also serves `ORDER BY created_at DESC` backwards, so no second index for the filtered path. |
+| `runs_created_at_idx` | `(created_at)` | the unfiltered list (`RunsRepository.list`, `ORDER BY created_at DESC`). The composite cannot serve it: `status` leads that index, so the planner cannot use it for a global time order. |
+
+No index on `updated_at`, `started_at` or `finished_at`: there is no query path
+for them yet. Add an index together with the query that needs it (resume sweeps,
+analytics) rather than speculatively — each index costs writes and vacuum.
+
+Both indexes use the default btree and `CREATE INDEX IF NOT EXISTS`, so
+`0003` is idempotent on PGlite and PostgreSQL alike; they are created on a fresh
+database and on top of an existing `0002` one (both covered by
+`migrations-schema.test.ts`).
+
+## Query paths
+
+- `RunsRepository.findById` — primary-key lookup (no new index needed).
+- `RunsRepository.list` — `ORDER BY created_at DESC` → `runs_created_at_idx`.
+- T3.2's `GET /runs` list will filter `status` and order `created_at DESC` →
+  `runs_status_created_at_idx`.
+
+## Migration history
+
+| migration | what it does |
+|---|---|
+| `0001_create_runs` | table, four-status check, `created_at TIMESTAMPTZ NOT NULL` |
+| `0002_run_lifecycle` | drops the old check, rewrites `queued`→`waiting` / `running`→`working`, adds the three bookend columns, backfills them, `updated_at SET NOT NULL`, adds the nine-status check |
+| `0003_runs_indexes` | adds `runs_status_created_at_idx` and `runs_created_at_idx` (idempotent) |
