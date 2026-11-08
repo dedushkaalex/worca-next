@@ -568,7 +568,7 @@ error (envelope `message`) + фокус на поле; `422` → actionable engi
 ведут на реальную форму (404-заглушка удалена). Mock: `POST /api/runs`
 поддерживает `mock: true` (создаёт waiting), `mock: false` → `422
 UNPROCESSABLE` (как реальный сервер после T5.1b-1), новый mock-контрол
-`createErrorCode` для e2e-ошибки. Тесты: 133 unit/component (15 файлов) +
+`createErrorCode` для e2e-ошибки. Тесты: 133 unit/component (16 файлов) +
 **28 Playwright** (list→new→create(mock)→detail Working→Done, пустой submit,
 API error + retry). Расхождения/дрейф: design/flow A рисует форму как dialog, а
 маршрут T6.3a — страница `/runs/new` (выбран page, как в задаче и product S3);
