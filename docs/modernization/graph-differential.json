@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T06:41:49.250Z",
+  "generatedAt": "2026-11-08T06:42:59.899Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,10 +43,10 @@
     ]
   },
   "summary": {
-    "fixtures": 73,
+    "fixtures": 75,
     "messageRows": 18,
     "failed": 0,
-    "passed": 73
+    "passed": 75
   },
   "rows": [
     {
@@ -826,6 +826,30 @@
         "errors": [],
         "warnings": []
       },
+      "failures": [],
+      "ok": true
+    },
+    {
+      "fixture": "V12 heterogeneous declared or inputs",
+      "mode": "codes",
+      "baseline": ["V12"],
+      "expectedImplemented": ["V12"],
+      "ours": ["V12"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "failures": [],
+      "ok": true
+    },
+    {
+      "fixture": "V5 undeclared or output into an or",
+      "mode": "codes",
+      "baseline": ["V5", "V7"],
+      "expectedImplemented": ["V5", "V7"],
+      "ours": ["V5", "V7"],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
       "failures": [],
       "ok": true
     },

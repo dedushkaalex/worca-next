@@ -27,6 +27,16 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.12 — done:** PR #17 (squash `20cdfc8`); V12 or-homogeneity теперь
+считается только по declared-port live wires: невалидный граф (V5) больше не
+даёт V12, как в baseline; genuine declared heterogeneity по-прежнему
+срабатывает — добавлен validateGraph-level wiring-тест (V5 template → нет V12;
+declared heterogeneity → V12); удалён мёртвый knob/guard; новая parity-строка
+V12-heterogeneous, graph differential **75/75**. Реальный CI Sych
+`deepseek_flash`: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; **297 тестов / 33 файла**. Закрывает остаток issue #6
+(V12 invalid-graph edge).
+
 **T1.7 — done:** PR #15; полный контракт script meta v2 в `contracts`
 (`ScriptMetaSchema` — normalized-контракт по образцу `AgentMetaSchema`, словари
 переиспользованы из `agent-meta`/`graph`, `PlatformValue` — partial map, вложенные
@@ -155,6 +165,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S · **done (PR #12)** |
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M · **done (PR #14)** |
 | T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
+| T1.12 | Валидатор: V12 or-homogeneity только на declared-port live wires (issue #6 residual) + фикстуры | T1.11 | S · **done (PR #17)** |
 | T1.13 | Parity: опциональный `expected` code+message на строку дифференциала (issue #7) + самопроверка компаратора | T1.11 | S · **in review (PR #18)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
