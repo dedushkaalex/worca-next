@@ -27,6 +27,18 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.6a — done:** PR #13 (squash `adca40c`); контракт agent meta v2 (core):
+`AgentMetaSchema` (key/label/description/placeable/verdict/domain/color/
+runnerType/sideEffects/progress/order; порты md/json/void без `any`;
+required/loop/expands; input `as` file|answers|fix-review|worktree, `worktree`
+только на void; output `when`/`stores`; reserved `await`; ≤8 портов, unique ids)
++ `normalizeAgentMeta` (defaults, unknown keys preserved+warned, errors/warnings;
+нормализатор разбит на `agent-meta.ts`/`agent-meta-ports.ts` под 300-line gate);
+committed differential probe `agent-meta-differential.mjs` **49/49**; реальный CI
+Sych `deepseek_flash`: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; **251 тест / 27 файлов**. Ask-формы (`normalizeAskBlock`)
+вынесены в T1.6b.
+
 **T1.9 — done:** PR #12 (squash `ac6ebdf`); lifecycle `RunStatus` (9 состояний:
 waiting/starting/working/needs-you/paused/interrupted/done/failed/cancelled;
 legacy queued/running ретайрены миграцией 0002: drop-CHECK → rewrite → new
@@ -110,7 +122,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.4b | Домен: V22 (script config: params/mock/timeout/paramsPort) + фикстуры | T1.4a | M · **done (PR #5)** |
 | T1.4c | Сессии: V25–V30 + V17 session-settings + V31 provider-`secondOpinion` branch + фикстуры | T1.4b | L · **done (PR #9)** |
 | T1.5 | Контракт workflow-шаблона v2: сериализация, normalize, round-trip тесты | T1.1 | S · **done (PR #10)** |
-| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **in progress** |
+| T1.6a | Контракт agent meta v2: порты/identity + нормализатор + валидация | T1.1 | M · **done (PR #13)** |
 | T1.6b | Контракт agent meta: ask-формы (`normalizeAskBlock`) + лимиты | T1.6a | M |
 | T1.7 | Контракт script meta (ports/params/runtime) + валидация | T1.1 | S |
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
