@@ -88,9 +88,12 @@ layer(THREE_STEPS_LAYER, { buildPerTest: true })("MockEngine progress steps", (i
       }
 
       assert.deepStrictEqual(first, second)
-      assert.strictEqual(progress.length, 3)
       assert.strictEqual(logs.length, 3)
-      assert.deepStrictEqual(progress.at(2), { _tag: "progress", step: 3, total: 3 })
+      assert.deepStrictEqual(progress, [
+        { _tag: "progress", step: 1, total: 3 },
+        { _tag: "progress", step: 2, total: 3 },
+        { _tag: "progress", step: 3, total: 3 },
+      ])
     }),
   )
 })
@@ -100,11 +103,10 @@ layer(FAILED_LAYER, { buildPerTest: true })("MockEngine failed outcome", (it) =>
     Effect.gen(function* () {
       const events = yield* collectEvents()
 
-      assert.deepStrictEqual(events.at(-1), {
-        _tag: "done",
-        outcome: "failed",
-        message: "scripted boom",
-      })
+      assert.deepStrictEqual(events, [
+        ...EXPECTED_SCRIPT.slice(0, -1),
+        { _tag: "done", outcome: "failed", message: "scripted boom" },
+      ])
     }),
   )
 })
@@ -114,7 +116,10 @@ layer(CANCELLED_LAYER, { buildPerTest: true })("MockEngine cancelled outcome", (
     Effect.gen(function* () {
       const events = yield* collectEvents()
 
-      assert.deepStrictEqual(events.at(-1), { _tag: "done", outcome: "cancelled" })
+      assert.deepStrictEqual(events, [
+        ...EXPECTED_SCRIPT.slice(0, -1),
+        { _tag: "done", outcome: "cancelled" },
+      ])
     }),
   )
 })

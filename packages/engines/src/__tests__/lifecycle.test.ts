@@ -1,4 +1,4 @@
-import { EngineError, RunIdSchema, type EngineEvent, type RunEvent } from "@worca-next/contracts"
+import { RunIdSchema, type EngineEvent, type RunEvent } from "@worca-next/contracts"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
@@ -19,9 +19,6 @@ const T2 = at("2026-11-08T00:02:00.000Z")
 const T3 = at("2026-11-08T00:03:00.000Z")
 
 const waiting = (): Run => newRun("Do the work", { id: RUN_ID, now: T0 })
-const spawnFailure = (): EngineError =>
-  new EngineError({ runId: RUN_ID, reason: "spawn-failed", message: "cli not found" })
-
 const reasonOf = (result: Result<Run, RunTransitionError>): string | undefined =>
   isFailure(result) ? result.failure.reason : undefined
 
@@ -169,7 +166,7 @@ describe("applyEngineEvent", () => {
 describe("applyEngineFailure", () => {
   it.effect("starts a waiting run before failing it, so the failure has a legal row", () =>
     Effect.gen(function* () {
-      const failed = yield* applyEngineFailure(waiting(), spawnFailure(), T1)
+      const failed = yield* applyEngineFailure(waiting(), T1)
 
       assert.strictEqual(failed.status, "failed")
       assert.deepStrictEqual(failed.startedAt, T1)
@@ -183,7 +180,7 @@ describe("applyEngineFailure", () => {
         { event: { _tag: "status", status: "starting" }, at: T1 },
         { event: { _tag: "status", status: "working" }, at: T2 },
       ])
-      const failed = yield* applyEngineFailure(live, spawnFailure(), T3)
+      const failed = yield* applyEngineFailure(live, T3)
 
       assert.strictEqual(failed.status, "failed")
       assert.deepStrictEqual(failed.startedAt, T1)
@@ -198,7 +195,7 @@ describe("applyEngineFailure", () => {
         { _tag: "done", outcome: "cancelled" },
         T1,
       )
-      const result = yield* Effect.result(applyEngineFailure(cancelled, spawnFailure(), T2))
+      const result = yield* Effect.result(applyEngineFailure(cancelled, T2))
 
       assert.strictEqual(reasonOf(result), "forbidden")
     }),

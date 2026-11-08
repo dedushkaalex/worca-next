@@ -1,4 +1,4 @@
-import type { EngineError, EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
+import type { EngineEvent, EngineOutcome, RunEvent } from "@worca-next/contracts"
 import { transitionRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { Effect, type DateTime } from "effect"
 
@@ -55,10 +55,11 @@ export const applyEngineEvent = (
 /** Apply an engine failure (spawn/protocol/non-zero-exit) to a run: a run that
  *  never left `waiting` is first started (`start`) so the failure has a legal
  *  `fail` row; every live run fails directly. A terminal run stays terminal
- *  (`RunTransitionError`), exactly like any other post-settlement event. */
+ *  (`RunTransitionError`), exactly like any other post-settlement event. The
+ *  `EngineError` reason stays in the caller's error channel; M1 does not persist
+ *  failure text on the run (event persistence is T3.9). */
 export const applyEngineFailure = (
   run: Run,
-  error: EngineError,
   at: DateTime.Utc,
 ): Effect.Effect<Run, RunTransitionError> =>
   Effect.gen(function* () {

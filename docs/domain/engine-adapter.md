@@ -49,16 +49,18 @@ cannot move a run illegally:
 | `working` | `progress` | `progress` | `working` |
 | `working` | `done: done` | `finish` | `done` |
 | `working` | `done: failed` | `fail` | `failed` |
-| `waiting` | `done: cancelled` | `cancel` | `cancelled` |
+| `waiting` or any live status | `done: cancelled` | `cancel` | `cancelled` |
 | any | `log`, `artifact` | — | unchanged |
 
 Refusals are typed, not thrown: an out-of-table pair fails `RunTransitionError`
 (`reason: "forbidden"`), a stale timestamp fails with `reason: "timestamp"`.
-`applyEngineFailure(run, error, at)` maps a session failure
+`applyEngineFailure(run, at)` maps a session failure
 (`spawn-failed`/`non-zero-exit`/`protocol`) onto the same table: a run that never
 left `waiting` is first started (`start`) and then failed, so the failure has a
 legal row and the bookends are set; a settled run stays settled (the refusal is
-typed like any other post-settlement event).
+typed like any other post-settlement event). The failure text is not persisted on
+the run in M1 — the executor keeps the typed `EngineError` (run-event persistence
+is T3.9).
 Terminal immutability and the monotonic `updatedAt`/`startedAt`/`finishedAt`
 bookends come from `transitionRun` (see [run-lifecycle.md](./run-lifecycle.md)). The
 private `OUTCOME_EVENTS` table in the same module is the single statement of the
