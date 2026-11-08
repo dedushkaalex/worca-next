@@ -114,6 +114,12 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
       normalized({ outputs: [{ id: "await", type: "md", filename: "a.md" }] }),
     )
     expect(Option.isNone(reservedOutput)).toBe(true)
+
+    const shortTimeout = decodeOption(normalized({ timeoutMs: 0 }))
+    expect(Option.isNone(shortTimeout)).toBe(true)
+
+    const longTimeout = decodeOption(normalized({ timeoutMs: 90000000 }))
+    expect(Option.isNone(longTimeout)).toBe(true)
   })
 
   it("rejects values the normalizer would never materialize", () => {
