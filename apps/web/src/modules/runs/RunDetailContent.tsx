@@ -49,6 +49,7 @@ export const RunDetailContent = ({
         cancelRef={cancelRef}
         onCancelRequest={onCancelRequest}
         onRetry={onRetry}
+        onRefresh={onRefresh}
       />
     )}
   </div>

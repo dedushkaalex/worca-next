@@ -66,9 +66,9 @@ export const runDetailHeading = (
   run: Run | null,
   state: "not-found" | "ready" | "other",
 ): string => {
-  if (state === "not-found") {
-    return "Run not found."
+  if (state === "not-found" || run === null) {
+    return "Run"
   }
 
-  return run === null ? "Run" : runHeadline(run.title)
+  return runHeadline(run.title)
 }

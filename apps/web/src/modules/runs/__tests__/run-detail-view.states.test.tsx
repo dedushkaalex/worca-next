@@ -95,7 +95,8 @@ describe("RunDetailView states", () => {
     renderDetail()
     await flush()
 
-    expect(screen.getByRole("heading", { level: 1, name: "Run not found." })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { level: 1, name: "Run" })).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "Run not found." })).toBeInTheDocument()
     expect(screen.getByText("It may have been deleted, or this link is wrong.")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Back to runs" })).toHaveAttribute("href", "/runs")
   })
@@ -132,5 +133,10 @@ describe("RunDetailView states", () => {
 
     expect(screen.getByText("Updates paused — retrying…")).toBeInTheDocument()
     expect(screen.getByRole("heading", { level: 1, name: "Still here" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry now" }))
+    await flush()
+
+    expect(fetchRun).toHaveBeenCalledTimes(3)
   })
 })

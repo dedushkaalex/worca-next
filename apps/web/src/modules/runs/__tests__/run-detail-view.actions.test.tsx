@@ -127,6 +127,22 @@ describe("RunDetailView actions", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Retry me" })).toBeInTheDocument()
   })
 
+  it("keeps the dialog outcome message and allows retry on a cancel network error", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    cancelRun.mockRejectedValueOnce(new HttpError(0, "The server could not be reached"))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+    await flush()
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not cancel the run.")
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Cancel run" })).toBeEnabled()
+  })
+
   it("copies the full run id and confirms it", async () => {
     fetchRun.mockResolvedValue(makeRunDto("one", { status: "done", prompt: "Copy me" }))
 

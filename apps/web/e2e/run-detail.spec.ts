@@ -30,7 +30,7 @@ test("opens a run from the list and goes back", async ({ page, request }) => {
 test("renders the not-found state for an unknown id", async ({ page }) => {
   await page.goto("/runs/does-not-exist")
 
-  await expect(page.getByRole("heading", { level: 1, name: "Run not found." })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Run not found." })).toBeVisible()
   await expect(page.getByText("It may have been deleted, or this link is wrong.")).toBeVisible()
 
   await page.getByRole("link", { name: "Back to runs" }).click()

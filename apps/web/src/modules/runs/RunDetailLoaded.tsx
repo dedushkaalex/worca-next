@@ -6,6 +6,15 @@ import { RunStatusLine } from "./RunStatusLine"
 import type { Run } from "./run"
 import { canCancelRun, canRetryRun, runDetailNote } from "./run-detail"
 
+const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
+  <output className="flex items-center gap-3 text-meta text-muted-foreground">
+    <span>Updates paused — retrying…</span>
+    <Button variant="ghost" size="sm" onClick={onRefresh}>
+      Retry now
+    </Button>
+  </output>
+)
+
 export type RunDetailLoadedProps = {
   readonly run: Run
   readonly now: Date
@@ -17,6 +26,7 @@ export type RunDetailLoadedProps = {
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
+  readonly onRefresh: () => void
 }
 
 /** Loaded detail body: status line, truthful note, facts `<dl>`, full prompt
@@ -32,6 +42,7 @@ export const RunDetailLoaded = ({
   cancelRef,
   onCancelRequest,
   onRetry,
+  onRefresh,
 }: RunDetailLoadedProps) => {
   const note = runDetailNote(run.status)
 
@@ -41,9 +52,7 @@ export const RunDetailLoaded = ({
         <RunStatusLine run={run} now={now} />
         {note === undefined ? null : <p className="text-meta text-muted-foreground">{note}</p>}
       </div>
-      {paused ? (
-        <output className="text-meta text-muted-foreground">Updates paused — retrying…</output>
-      ) : null}
+      {paused ? <RunPausedBanner onRefresh={onRefresh} /> : null}
       <RunFacts run={run} now={now} />
       <section aria-labelledby="run-prompt-heading" className="flex flex-col gap-2">
         <h2 id="run-prompt-heading" className="text-heading text-foreground">
