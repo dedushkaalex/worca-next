@@ -60,7 +60,7 @@ migration `0003` for the general rule).
 |---|---|---|
 | `insert(project)` | `MappedSqlError` | writes one row; `updated_at = created_at` (no update path yet); duplicate path → `UniqueViolationError` (`23505`, `projects_workspace_path_key`) |
 | `findById(id)` | `MappedSqlError` | `Option.none` for a missing row (never `undefined`, never an error); a shape-violating row decodes through the non-throwing path and surfaces as `UnexpectedSqlError`, never a fiber defect |
-| `list` | `MappedSqlError` | newest-first: `created_at DESC, id DESC`; the memory layer sorts with the same comparator |
+| `list` | `MappedSqlError` | newest-first: `created_at DESC, id DESC` (memory layer uses the same comparator); every row is decoded, so one shape-violating row fails the whole listing with `UnexpectedSqlError` (rows are not skipped) |
 | `delete(id)` | `MappedSqlError` | idempotent: deleting a missing project is not an error |
 
 Both implementations (`layer` and `layerMemory`) share the ordering contract;
