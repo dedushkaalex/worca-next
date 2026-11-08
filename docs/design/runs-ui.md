@@ -105,14 +105,17 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 `[ Search runs ]` — matches `prompt` and `id`, case-insensitive, trimmed; 150ms debounce.
 
 - Filter and search apply across sections; count badges follow the filtered set.
-- URL state: `?status=needs-you&q=login&sort=updated-desc`. Invalid values are ignored (fall back to
-  defaults), never an error page.
+- URL state: `?status=needs-you&q=login&sort=updated-desc`. `?status=` takes the **stored status
+  names** (`waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted`, `done`, `failed`,
+  `cancelled`) — never the display labels, so the Stopped filter is `?status=interrupted`. Invalid
+  values are ignored (fall back to defaults), never an error page.
 - Sort control: derived from the clicked column header, `?sort=` one of `started-asc|started-desc|
   updated-asc|updated-desc|duration-asc|duration-desc`. Default: the section order above.
   Sorting is within the current section only; section order never changes.
-- Rows with no value for the sorted column (no `startedAt`, no duration) sort **after** rows that
-  have one, in **both** directions, tie-broken by `updatedAt` desc, so `asc` and `desc` are exact
-  reverses of each other and a shared URL always restores the same order.
+- Rows with no value for the sorted column (no `startedAt`, no duration) always sort **last**, in
+  both directions — the tail is fixed and does not flip. Ties on the compared value break by
+  `updatedAt` desc, then `id` asc. `asc`/`desc` therefore reverse only the compared values; the order
+  for a given URL and data set is deterministic (it is not a strict mirror image).
 - `Clear filters` appears only when a filter/search is active.
 - **v1 limitation (explicit):** filtering, sorting and the 25-row cap are **client-side only**.
   `GET /api/runs` takes no query parameters and returns the full array, so nothing here may be

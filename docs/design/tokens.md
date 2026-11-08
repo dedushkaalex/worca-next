@@ -168,6 +168,15 @@ Scale for the rest: `0, 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64`px.
 `--radius: 8px` is set so shadcn's derived `--radius-sm|md|lg` keep working; Worca components use
 the explicit tokens above.
 
+## Control sizes
+
+| Token | Value | Use |
+|---|---|---|
+| `controlSize.sm` | 28px | `btn-sm`, icon buttons, filter chips, row actions |
+| `controlSize.default` | 32px | buttons, fields, tabs |
+| `controlSize.lg` | 40px | at most one per view (`Start run`) |
+| `controlSize.touch` | 40px | minimum height of every control on touch screens; fields stay 32px |
+
 ## Typography
 
 Family: `Inter` (400/500/600, bundled locally) for UI; `JetBrains Mono` for ids, branches, diffs.

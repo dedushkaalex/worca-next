@@ -73,6 +73,10 @@ the UI lying about freshness. **Entry:** any non-terminal `status`. **Exit:** th
 The status column uses the stored/API names; the UI word for `interrupted` is **Stopped** (Lead
 decision 2026-11-08) — the badge and the status line never print `interrupted`.
 
+Intervals: a **run detail** polls every 3s while its status is non-terminal; the **runs list**
+refreshes every 5s while any visible row is non-terminal (both pause on a hidden tab). Details are
+specified in [runs-ui.md](./runs-ui.md#polling-contract-only-live-mechanism-available).
+
 **Transition rendering:** when a poll returns a different `status`, the word, dot and tone swap with a
 `change` 200ms fade (no slide, no flash of the whole page); the `aria-live="polite"` region says
 `Run status changed to <label>.` It announces **at most once per change** — a repeated poll with the
@@ -138,6 +142,6 @@ no endpoints (G4). The page therefore offers `Refresh`, `Copy run ID`, `New run`
 |---|---|---|
 | R1 | `GET /api/runs` returns every run; client-side filtering degrades near ~500 rows | 25 rows per section, virtualisation deferred; G1 to be fixed by a list query contract before the list is called "done" |
 | R2 | No idempotency key on `POST /api/runs`; a double submit after a timeout can duplicate a run | button disabled while in flight; documented as a backend follow-up |
-| R3 | Polling is the only freshness mechanism; server load scales with open tabs | pause on hidden tab; 3s/5s intervals; stop at terminal |
+| R3 | Polling is the only freshness mechanism; server load scales with open tabs | pause on hidden tab; 3s detail / 5s list intervals as defined above; stop at terminal |
 | R4 | `Retry` after a long time may not reproduce the failure (prompt unchanged, environment moved) | the UI says `New run started.`, never "retrying the same run"; both rows remain in history |
 | R5 | `failed` has no reason to show | C2 states the limitation; `Details` shows only the envelope code |

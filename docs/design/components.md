@@ -44,8 +44,8 @@ Not in `common/ui` in v1: toast (T6.3), dialog and select wrappers (T6.3), toolt
 
 ## Button
 
-`variant`: `primary` (default) · `secondary` · `outline` · `ghost` · `destructive` · `link`.
-`size`: `sm` (28px) · `default` (32px) · `lg` (40px) · `icon` (28/32/40 square).
+`variant`: `secondary` (default) · `primary` · `outline` · `ghost` · `destructive` · `link`.
+`size`: `sm` (28px) · `default` (32px) · `lg` (40px) · `icon` (28/32/40 square) — the values are `controlSize` tokens in [tokens.json](./tokens.json).
 `tone`: `default` · `danger`.
 
 | Prop | Type | Default | Contract |
@@ -97,7 +97,7 @@ Accessibility contract
 
 | Prop | Type | Default | Contract |
 |---|---|---|---|
-| `variant` | tone union | `neutral` | maps 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink border-status-<tone>-line` |
+| `variant` | tone union | `neutral` | fill/ink map 1:1 to `bg-status-<tone>-bg text-status-<tone>-ink`; the `status-<tone>-line` border is added only by the `outline` variant |
 | `dot` | boolean | `false` | optional leading 6px dot in `status-<tone>-solid`; the **word stays** |
 | `count` | boolean | `false` | tabular numerals, `caption` token (11px/400) |
 | `asChild` | boolean | `false` | only for a Badge acting as a link (rare) |
