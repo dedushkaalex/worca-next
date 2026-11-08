@@ -1,3 +1,4 @@
+import { normalizeWorkflowTemplate } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option } from "effect"
 import { PgliteLive } from "../client.ts"
@@ -173,7 +174,10 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
       const found = getOrThrow(yield* workflows.findById(id))
 
       assert.strictEqual(found.name, "new")
-      assert.strictEqual(found.graph.name, "renamed")
+      assert.deepStrictEqual(
+        found.graph,
+        normalizeWorkflowTemplate({ ...template, name: "renamed" }),
+      )
       assert.strictEqual(epochOf(found.updatedAt), epochOf(updatedAt))
 
       const missingDraft = draftOf({

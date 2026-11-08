@@ -3,7 +3,14 @@ import { Effect, Layer, Option } from "effect"
 import { PgliteLive } from "../client.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
-import { at, draftOf, freshProject, randomWorkflowId, template } from "./workflows-fixtures.ts"
+import {
+  at,
+  draftOf,
+  epochOf,
+  freshProject,
+  randomWorkflowId,
+  template,
+} from "./workflows-fixtures.ts"
 
 const DbTestLayer = Layer.mergeAll(WorkflowsRepository.layer, ProjectsRepository.layer).pipe(
   Layer.provideMerge(PgliteLive()),
@@ -70,6 +77,12 @@ layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
       if (updateFailure instanceof InvalidWorkflowInputError) {
         assert.strictEqual(updateFailure.kind, "times")
       }
+
+      // The rejection happens before the write: the stored row is unchanged.
+      const unchanged = Option.getOrThrow(yield* workflows.findById(id))
+
+      assert.strictEqual(unchanged.name, "ordered")
+      assert.strictEqual(epochOf(unchanged.updatedAt), epochOf(valid.updatedAt))
     }),
   )
 })
