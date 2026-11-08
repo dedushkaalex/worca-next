@@ -7,9 +7,9 @@ import { migrations } from "./migrations.ts"
  *  per applied migration id. Startup reads it BEFORE the migrator runs. */
 export const MIGRATIONS_TABLE = "effect_sql_migrations"
 
-/** The migrator's own key shape (`<id>_<name>`), exported so tests can hold
- *  the `migrations` record to it. A key outside it is ignored by the migrator. */
-export const MIGRATION_KEY_RE = /^(\d+)_(.+)$/u
+/** The migrator's key shape (`<id>_<name>`); the test suite cross-checks the
+ *  derived ids against the migrator's own loader instead of trusting this copy. */
+const MIGRATION_KEY_RE = /^(\d+)_(.+)$/u
 
 const idOf = (key: string): number | undefined => {
   const match = MIGRATION_KEY_RE.exec(key)
@@ -126,7 +126,12 @@ export const readAppliedIds = (
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 
-    const existing = yield* sql`SELECT 1 AS found WHERE to_regclass(${table}) IS NOT NULL`
+    // Probe with the same compiled identifier the query below reads: PostgreSQL
+    // folds an unquoted `to_regclass` argument to lowercase.
+    const quotedTable = sql`${sql(table)}`.compile(true)[0]
+
+    const existing =
+      yield* sql`SELECT 1 AS found WHERE to_regclass(${quotedTable ?? table}) IS NOT NULL`
 
     if (existing.length === 0) {
       return []

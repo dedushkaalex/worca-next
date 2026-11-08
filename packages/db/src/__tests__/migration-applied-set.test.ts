@@ -5,7 +5,6 @@ import { isFailure, isSuccess } from "effect/Result"
 import { SqlClient } from "effect/sql"
 import {
   MIGRATION_IDS,
-  MIGRATION_KEY_RE,
   MIGRATIONS_TABLE,
   MigrationSetError,
   checkAppliedSet,
@@ -23,6 +22,14 @@ const secondId = (): number => idAt(1)
 
 /** Last canonical id plus one: an id from a build the code does not have. */
 const futureId = (): number => (MIGRATION_IDS.at(-1) ?? 0) + 1
+
+const compareIds = (left: number, right: number): number => left - right
+
+const idsOf = (loaded: ReadonlyArray<readonly [number, string, unknown]>): readonly number[] =>
+  loaded.map(([id]) => id)
+
+const oneBasedIds = (length: number): readonly number[] =>
+  Array.from({ length }, (_, index) => index + 1)
 
 const reasonOf = (applied: readonly number[]): string | undefined => {
   const result = planAppliedSet(applied)
@@ -65,28 +72,19 @@ const checkFailure = Effect.gen(function* () {
 })
 
 describe("MIGRATION_IDS", () => {
-  it("is the numerically sorted, unique id set of the migrations record", () => {
-    const keys = Object.keys(migrations)
+  it.effect("matches the migrator's own loader order", () =>
+    Effect.gen(function* () {
+      const loaded = yield* PgliteMigrator.fromRecord(migrations)
 
-    assert.strictEqual(MIGRATION_IDS.length, keys.length)
-    assert.deepStrictEqual(
-      MIGRATION_IDS,
-      [...MIGRATION_IDS].toSorted((left, right) => left - right),
-    )
-    assert.strictEqual(new Set(MIGRATION_IDS).size, MIGRATION_IDS.length)
-
-    for (const key of keys) {
-      assert.match(key, MIGRATION_KEY_RE)
-    }
-
-    // Ids are the migrator's order; a dropped key would shorten this list and
-    // make a correctly migrated database look like an `unknown-id` divergence.
-    assert.isAtLeast(MIGRATION_IDS.length, 4)
-    assert.deepStrictEqual(
-      MIGRATION_IDS,
-      Array.from({ length: MIGRATION_IDS.length }, (_, index) => index + 1),
-    )
-  })
+      // The executable parser is the oracle: a key it drops would make a
+      // correctly migrated database look like an `unknown-id` divergence.
+      assert.deepStrictEqual(MIGRATION_IDS, idsOf(loaded))
+      assert.deepStrictEqual(MIGRATION_IDS, [...MIGRATION_IDS].toSorted(compareIds))
+      assert.strictEqual(new Set(MIGRATION_IDS).size, MIGRATION_IDS.length)
+      assert.isAtLeast(MIGRATION_IDS.length, 4)
+      assert.deepStrictEqual(MIGRATION_IDS, oneBasedIds(MIGRATION_IDS.length))
+    }),
+  )
 })
 
 describe("planAppliedSet", () => {
@@ -195,6 +193,30 @@ layer(PgliteClient.layer({}))("applied set: custom tracking table", (test) => {
       // table is the one that proves the applied set matches.
       assert.deepStrictEqual(yield* checkAppliedSet(), [])
       assert.deepStrictEqual(yield* checkAppliedSet(custom), MIGRATION_IDS)
+    }),
+  )
+})
+
+layer(PgliteClient.layer({}))("applied set: quoted tracking table", (test) => {
+  test.effect("finds a mixed-case table by its created identifier", () =>
+    Effect.gen(function* () {
+      const custom = "MyMigrations"
+
+      yield* PgliteMigrator.run({
+        loader: PgliteMigrator.fromRecord(migrations),
+        table: custom,
+      }).pipe(Effect.orDie)
+
+      assert.deepStrictEqual(yield* checkAppliedSet(custom), MIGRATION_IDS)
+
+      // The table was found (not treated as absent): a real gap is reported.
+      const sql = yield* SqlClient.SqlClient
+
+      yield* sql`DELETE FROM ${sql(custom)} WHERE migration_id = ${idAt(0)}`
+
+      const exit = yield* Effect.exit(checkAppliedSet(custom))
+
+      assert.isTrue(Exit.isFailure(exit))
     }),
   )
 })
