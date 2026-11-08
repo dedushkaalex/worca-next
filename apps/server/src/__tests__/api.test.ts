@@ -4,10 +4,12 @@ import {
   RunNotFound,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { ProjectsRepository, RunsRepository, UnexpectedSqlError } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Schema } from "effect"
+import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
+import { newRun, transitionRun, Run } from "@worca-next/domain"
 import { HttpServer } from "effect/http"
+import { describe, expect, it } from "vitest"
 import {
   HttpApi,
   HttpApiBuilder,
@@ -15,8 +17,8 @@ import {
   HttpApiGroup,
   HttpApiTest,
 } from "effect/http-api"
-import { describe, expect, it } from "vitest"
-import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
+import { NotFoundEnvelope, invalidRequest, toApiError, toTransitionError } from "../api/errors.ts"
+import { storage } from "../application/storage-defects.ts"
 import { Api } from "../api/index.ts"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -40,7 +42,7 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(executionTestLayer()),
-  Layer.provide(RunsRepository.layerMemory),
+  Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
@@ -238,4 +240,68 @@ describe("api error mapping", () => {
       code: "NOT_FOUND",
     })
   })
+})
+
+/** Coverage visibility (T5.1b-1 CI Sych): the service-level variants of these
+ *  CAS and typed-error-mapping checks live in `runs-service.test.ts`; the
+ *  assertions below are intentionally kept in THIS visible route/API suite too,
+ *  so a reviewer can see the checks without relying on the moved file. */
+describe("CAS + typed error mapping (visible equivalence)", () => {
+  it("maps storage failures to defects (500 path)", () => {
+    const storageEffect = storage(Effect.fail(new UnexpectedSqlError({ message: "boom" })))
+    const exit = Effect.runSyncExit(storageEffect)
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(Exit.isFailure(exit) && Cause.hasDies(exit.cause)).toBe(true)
+  })
+
+  const id = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
+
+  it("maps a forbidden transition and a stale write to 409 bodies", () => {
+    expect(
+      toTransitionError({ id, status: "cancelled", event: "cancel", reason: "forbidden" }),
+    ).toEqual({
+      error: "conflict",
+      message: `run '${id}' cannot cancel from status 'cancelled'`,
+      code: "CONFLICT",
+    })
+    expect(
+      toTransitionError({ id, status: "waiting", event: "cancel", reason: "timestamp" }).message,
+    ).toContain("backwards in time")
+  })
+})
+
+layer(TestLayer)("CAS (visible equivalence)", (test) => {
+  const casId = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
+
+  test.effect("the expected state writes once, then loses; an orphan id loses", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const t0 = DateTime.makeUnsafe("2033-02-01T00:00:00.000Z")
+      const t1 = DateTime.makeUnsafe("2033-02-01T00:01:00.000Z")
+      const run = newRun("cas", { now: t0 })
+      const cancelled = yield* transitionRun(run, "cancel", t1)
+
+      yield* repository.insert(run)
+
+      assert.isTrue(
+        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
+      )
+      assert.isFalse(
+        yield* repository.update(cancelled, { status: run.status, updatedAt: run.updatedAt }),
+      )
+
+      const orphan = new Run({
+        id: casId,
+        prompt: run.prompt,
+        status: run.status,
+        createdAt: run.createdAt,
+        updatedAt: run.updatedAt,
+      })
+
+      assert.isFalse(
+        yield* repository.update(orphan, { status: orphan.status, updatedAt: run.updatedAt }),
+      )
+    }),
+  )
 })
