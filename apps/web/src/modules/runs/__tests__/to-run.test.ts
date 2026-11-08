@@ -2,6 +2,7 @@ import { RunIdSchema } from "@worca-next/contracts"
 import type { RunDto } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { describe, expect, it } from "vitest"
+import { RUN_STATUSES } from "../run"
 import { toRun, toRunStatus } from "../to-run"
 
 const dto: RunDto = {
@@ -26,8 +27,8 @@ describe("toRun", () => {
   })
 
   it("keeps every server status expressible on the client", () => {
-    expect(toRunStatus("waiting")).toBe("waiting")
-    expect(toRunStatus("done")).toBe("done")
-    expect(toRunStatus("cancelled")).toBe("cancelled")
+    for (const status of RUN_STATUSES) {
+      expect(toRunStatus(status)).toBe(status)
+    }
   })
 })

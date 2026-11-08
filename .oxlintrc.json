@@ -276,7 +276,7 @@
               },
               {
                 "group": ["@/app/**", "@/app"],
-                "message": "Only the app layer composes app code; inside app/ use relative imports."
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
               },
               {
                 "group": [
@@ -356,7 +356,7 @@
               },
               {
                 "group": ["@/app/**", "@/app"],
-                "message": "Only the app layer composes app code; inside app/ use relative imports."
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
               },
               {
                 "group": ["@/modules/**", "@/modules"],
@@ -481,7 +481,7 @@
               },
               {
                 "group": ["@/app/**", "@/app"],
-                "message": "Only the app layer composes app code; inside app/ use relative imports."
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
               },
               {
                 "group": ["@/pages/**", "@/pages"],
@@ -550,7 +550,7 @@
               },
               {
                 "group": ["@/app/**", "@/app"],
-                "message": "Only the app layer composes app code; inside app/ use relative imports."
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
               },
               {
                 "group": ["@/pages/**", "@/pages"],
@@ -590,7 +590,7 @@
       }
     },
     {
-      "files": ["apps/web/src/**/__tests__/**/*.{ts,tsx}"],
+      "files": ["apps/web/src/**/__tests__/**/*.{ts,tsx}", "apps/web/src/**/*.test.{ts,tsx}"],
       "rules": {
         "import/no-relative-parent-imports": "off"
       }
