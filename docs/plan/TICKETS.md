@@ -402,6 +402,28 @@ web **32**.
 
 ## Epic 6 — UI
 
+**T6.2a — in review:** реальный `/runs` по `docs/design/runs-ui.md` +
+`docs/product/runs-experience.md` §S1: 4 urgency-секции (`Needs you`/`Running`/
+`Waiting`/`Recent`) с фиксированным порядком и сортировкой, 5 колонок
+(Status/Run/Started/Duration/Updated), все 9 статусов через единый status-map
+(`interrupted` → `Stopped`), client-side фильтр/поиск (150 ms debounce)/сортировка
+и cap 25 строк на секцию, состояния loading/empty/filtered-empty/error/partial
+(poll error banner), freshness «Updated N ago», polling списка 5 s (per
+`flows.md`), пауза на скрытой вкладке, backoff 3→6→12→30 s, `aria-busy`,
+`aria-live` анонсы переходов, нативный табличный tab-order. Токены из
+`docs/design/tokens.json` (light/dark, status-* tones, типографика) в
+`app/styles/main.css`; `common/ui`: Badge/StatusDot/Table/Button/Spinner/
+EmptyState/ErrorState/Card по `components.md`; данные только через
+`modules/runs` + `modules/http` (HttpError теперь несёт конверт `code`/`message`).
+Тесты: **73 unit/component (10 файлов)** + **19 Playwright** против mock API
+(секции, filter/search/sort, cap, create→working→done, error+keyboard retry).
+Явные пробелы (design G1–G7, без dead UI): server-side list query, PR-derived
+слова, failure reason, cancel/pause/resume, events/diff, push-канал, mock-выбор;
+run detail — отдельная T6.2b; `New run` ведёт на `/runs/new` (форма — T6.3a).
+Theme-generator — follow-up. FE-advisor pass 3/3 (7 notes: all fixed —
+waiting sort, error copy/cause, generic table label hook, disabled Button,
+refresh placement, poll interval injection/env).
+
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
@@ -446,7 +468,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
-| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API done (PR #29); run page — остаток** |
+| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API done; list in review; run page — T6.2b** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

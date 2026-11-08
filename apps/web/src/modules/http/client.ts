@@ -1,18 +1,30 @@
-import { HealthSchema, RunDtoSchema } from "@worca-next/contracts"
-import type { Health, RunDto } from "@worca-next/contracts"
+import { ApiErrorEnvelope, HealthSchema, RunDtoSchema } from "@worca-next/contracts"
+import type { ApiErrorBody, Health, RunDto } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { getWebEnv } from "@/common/config/env"
 
 /** A failed HTTP call. `status` is `0` when the request never reached the
- *  server (network error, abort aside). Decode failures surface as the
- *  Effect Schema error, so bad payloads are never silently trusted. */
+ *  server (network error, abort aside). `code`/`detail` come from the contract
+ *  error envelope through the canonical JSON codec; decode failures surface as
+ *  the Effect Schema error, so bad payloads are never silently trusted. */
 export class HttpError extends Error {
   readonly status: number
+  readonly code: string | undefined
+  readonly detail: string | undefined
 
-  constructor(status: number, message: string, options?: ErrorOptions) {
+  constructor(
+    status: number,
+    message: string,
+    options?: ErrorOptions & {
+      readonly code?: string | undefined
+      readonly detail?: string | undefined
+    },
+  ) {
     super(message, options)
     this.name = "HttpError"
     this.status = status
+    this.code = options?.code
+    this.detail = options?.detail
   }
 }
 
@@ -23,16 +35,26 @@ const REQUEST_HEADERS = { accept: "application/json" } as const
  *  `DateTime.Utc` and keeps the decoded value inside the contract type. */
 const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
+const decodeErrorEnvelope = Schema.decodeUnknownSync(Schema.toCodecJson(ApiErrorEnvelope))
 
 const isAbort = (cause: unknown): boolean =>
   cause instanceof DOMException && cause.name === "AbortError"
 
-const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown> => {
-  const url = `${getWebEnv().apiBaseUrl}${path}`
-  let response: Response
+const readEnvelope = (payload: unknown): ApiErrorBody | undefined => {
+  if (payload === undefined) {
+    return undefined
+  }
 
   try {
-    response = await fetch(
+    return decodeErrorEnvelope(payload)
+  } catch {
+    return undefined
+  }
+}
+
+const fetchOrThrow = async (url: string, signal?: AbortSignal): Promise<Response> => {
+  try {
+    return await fetch(
       url,
       signal === undefined ? { headers: REQUEST_HEADERS } : { headers: REQUEST_HEADERS, signal },
     )
@@ -41,18 +63,47 @@ const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown>
       throw cause
     }
 
-    throw new HttpError(0, `Network request to ${path} failed`, { cause })
+    throw new HttpError(0, "The server could not be reached", { cause, code: "NETWORK" })
   }
+}
+
+type ParsedBody = {
+  readonly payload: unknown
+  readonly parsed: boolean
+  readonly error?: unknown
+}
+
+const parseBody = async (response: Response): Promise<ParsedBody> => {
+  try {
+    return { payload: await response.json(), parsed: true }
+  } catch (cause) {
+    return { payload: undefined, parsed: false, error: cause }
+  }
+}
+
+const errorForResponse = (response: Response, body: ParsedBody): HttpError => {
+  const envelope = body.parsed ? readEnvelope(body.payload) : undefined
+
+  return new HttpError(
+    response.status,
+    envelope?.error ?? "The request failed.",
+    envelope === undefined ? undefined : { code: envelope.code, detail: envelope.message },
+  )
+}
+
+const requestJson = async (path: string, signal?: AbortSignal): Promise<unknown> => {
+  const response = await fetchOrThrow(`${getWebEnv().apiBaseUrl}${path}`, signal)
+  const body = await parseBody(response)
 
   if (!response.ok) {
-    throw new HttpError(response.status, `Request to ${path} failed with HTTP ${response.status}`)
+    throw errorForResponse(response, body)
   }
 
-  try {
-    return await response.json()
-  } catch (cause) {
-    throw new HttpError(response.status, `Response from ${path} is not valid JSON`, { cause })
+  if (!body.parsed) {
+    throw new HttpError(response.status, "The response was not valid JSON.", { cause: body.error })
   }
+
+  return body.payload
 }
 
 /** Lists runs. The payload is decoded with the shared contract schema at this

@@ -5,6 +5,8 @@
 interface ImportMetaEnv {
   /** Base URL of the Worca HTTP API, e.g. `/api` or `http://localhost:3000/api`. */
   readonly VITE_API_BASE_URL?: string
+  /** E2E/dev override for the list poll interval (ms); default 5000. */
+  readonly VITE_RUNS_POLL_INTERVAL_MS?: string
 }
 
 interface ImportMeta {
