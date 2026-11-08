@@ -269,6 +269,10 @@ layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
       if (updateFailure instanceof InvalidWorkflowInputError) {
         assert.strictEqual(updateFailure.kind, "name")
       }
+
+      const afterRejectedUpdate = getOrThrow(yield* workflows.findById(id))
+
+      assert.strictEqual(afterRejectedUpdate.name, "ok")
     }),
   )
 
