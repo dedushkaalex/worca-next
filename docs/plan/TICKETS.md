@@ -329,9 +329,17 @@ CI на финальном head: checks 1m33s, web-e2e 1m2s; Sych `deepseek_flas
 
 ## Epic 5 — Движки и guardrails
 
+**T5.1 — done:** PR #31; `EngineAdapter`-порт, детерминированный `MockEngineLive`
+(Clock-driven, без spawn/сети) и маппер `EngineEvent → Run` через
+`transitionRun` (+ failure-маппинг и идемпотентность для уже осевшего run);
+общий contract-suite для любого адаптера; D5-правило выбора (`engineSelectionFor`);
+порт/события/маппинг/матрица/capability/D5: [engine-adapter.md](../domain/engine-adapter.md).
+Реальные адаптеры — T5.2/T5.4; проводка исполнителя (чтение `CreateRunInput.mock`
+и fold стрима) — T3.2/T4.3.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M |
+| T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
 | T5.2 | Claude adapter: spawn, stream-события, resume сессии | T5.1 | L |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → deny/env | T5.1 | M |
 | T5.4 | Codex/Copilot/Cursor адаптеры + capability-матрица | T5.2 | L |
