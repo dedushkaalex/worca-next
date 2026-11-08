@@ -192,7 +192,7 @@ try {
     const diagnostics = lintFixture(writeFixture(testCase))
     const codes = diagnostics.map((diagnostic) => diagnostic.code)
 
-    if (codes.includes("no-restricted-imports")) {
+    if (codes.some((code) => code.includes("no-restricted-imports"))) {
       failures.push(`${testCase.name}: public module API was rejected (${codes.join(", ")})`)
       continue
     }

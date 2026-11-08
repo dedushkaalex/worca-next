@@ -1,4 +1,5 @@
-import { DateTime } from "effect"
+import { RunIdSchema } from "@worca-next/contracts"
+import { DateTime, Schema } from "effect"
 import { cleanup, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -8,7 +9,7 @@ const fetchRuns = vi.hoisted(() => vi.fn())
 
 vi.mock("@/modules/http", () => ({ fetchRuns }))
 
-const RUN_ID = "3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10"
+const RUN_ID = Schema.decodeSync(RunIdSchema)("3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10")
 
 /** Never settles until the caller aborts, so the cleanup path is observable. */
 const abortRejection = (signal?: AbortSignal): Promise<never> =>

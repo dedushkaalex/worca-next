@@ -1,5 +1,6 @@
 import { defineConfig, devices } from "@playwright/test"
 
+// Keep in sync with `server.port` in vite.config.ts (single source is the Vite config).
 const PORT = 5175
 const BASE_URL = `http://127.0.0.1:${PORT}`
 const IS_CI = process.env["CI"] === "true"
