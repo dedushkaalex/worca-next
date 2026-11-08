@@ -16,6 +16,19 @@ const RUN_COLUMNS = `id, prompt, status,
   ${isoProjection("finished_at")},
   ${isoProjection("updated_at")}`
 
+/** Newest-first with `id DESC` as the stable tie-break. The id comparison is
+ *  code-unit (`<`), matching the SQL `id COLLATE "C" DESC` so both
+ *  implementations order ids identically regardless of host/DB locale. */
+const newestFirst = (left: Run, right: Run): number => {
+  const delta = DateTime.toEpochMillis(right.createdAt) - DateTime.toEpochMillis(left.createdAt)
+
+  if (delta !== 0) {
+    return delta
+  }
+
+  return left.id < right.id ? 1 : left.id > right.id ? -1 : 0
+}
+
 const isoOrNull = (value: DateTime.Utc | undefined): string | null =>
   value === undefined ? null : DateTime.formatIso(value)
 
@@ -72,7 +85,7 @@ export class RunsRepository extends Context.Service<
 
       const list = Effect.gen(function* () {
         const rows =
-          yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs ORDER BY created_at DESC`
+          yield* sql`SELECT ${sql.unsafe(RUN_COLUMNS)} FROM runs ORDER BY created_at DESC, id COLLATE "C" DESC`
 
         return rows.map((row) => decodeRow(row))
       })
@@ -90,7 +103,7 @@ export class RunsRepository extends Context.Service<
       return RunsRepository.of({
         insert: (run) => Effect.sync(() => void store.set(run.id, run)),
         findById: (id) => Effect.sync(() => Option.fromUndefinedOr(store.get(id))),
-        list: Effect.sync(() => [...store.values()]),
+        list: Effect.sync(() => [...store.values()].toSorted(newestFirst)),
       })
     }),
   )

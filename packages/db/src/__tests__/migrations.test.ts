@@ -1,28 +1,15 @@
-import { PgliteClient, PgliteMigrator } from "@effect/sql-pglite"
+import { PgliteClient } from "@effect/sql-pglite"
 import { assert, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
 import type { Row } from "effect/sql/SqlConnection"
 import { migrations } from "../migrations.ts"
+import { legacyOnly, migrationIdsOf, runMigrations } from "./migration-helpers.ts"
 import { millisOf, rejectionOf, statusesOf } from "./sql-error-fixtures.ts"
 
 /** The bare client: the test drives the migrator per phase itself, so the
  *  0001-only scope comes from `legacyOnly()`, not from this layer. */
 const LegacyLayer = PgliteClient.layer({})
-
-type MigrationRecord = Record<string, (typeof migrations)[string]>
-
-const legacyOnly = (): MigrationRecord =>
-  Object.fromEntries(Object.entries(migrations).filter(([id]) => id === "0001_create_runs"))
-
-const migrationIds = (
-  applied: ReadonlyArray<readonly [id: number, name: string]>,
-): readonly number[] => applied.map(([id]) => id)
-
-/** The REAL migrator: it owns the tracking table and the applied set, so the
- *  0001 → seed → 0002 sequence is the same code path a deployed upgrade takes. */
-const runMigrations = (record: MigrationRecord) =>
-  PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(record) })
 
 interface BookendFlags {
   readonly started: boolean
@@ -54,7 +41,7 @@ layer(LegacyLayer)("run migrations (PGlite)", (it) => {
 
       const firstApplied = yield* runMigrations(legacyOnly())
 
-      assert.deepStrictEqual(migrationIds(firstApplied), [1])
+      assert.deepStrictEqual(migrationIdsOf(firstApplied), [1])
 
       yield* sql`
         INSERT INTO runs (id, prompt, status, created_at)
@@ -67,7 +54,7 @@ layer(LegacyLayer)("run migrations (PGlite)", (it) => {
 
       const secondApplied = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIds(secondApplied), [2])
+      assert.deepStrictEqual(migrationIdsOf(secondApplied), [2, 3])
 
       const rows = yield* sql`SELECT id, status, created_at, started_at, finished_at, updated_at
         FROM runs ORDER BY id`
