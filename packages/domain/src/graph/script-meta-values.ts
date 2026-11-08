@@ -135,7 +135,8 @@ interface ParamRuleInput {
   readonly err: (message: string) => void
 }
 
-/** Enum params need a non-empty string option list. */
+/** Enum params need a non-empty string option list. Baseline filters non-string /
+ *  blank entries silently and errors only when the FILTERED list is empty. */
 const applyEnumOptions = (input: ParamRuleInput): void => {
   const { entry, param, err } = input
 

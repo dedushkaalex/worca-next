@@ -75,6 +75,8 @@ export const readIdentity = (
     err("sidecar requires metaVersion 2")
   }
 
+  // Baseline `Number(raw.order)` coercion is intentional: "5" => 5, null => 0,
+  // true => 1; only a non-finite COERCED value is `order must be a number`.
   const order = raw.order === undefined ? DEFAULT_ORDER : Number(raw.order)
   const finite = Number.isFinite(order)
 

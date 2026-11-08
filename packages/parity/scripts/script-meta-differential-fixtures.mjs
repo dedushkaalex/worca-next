@@ -102,6 +102,16 @@ const corpus = [
     }),
   ],
   ["array port entry", base({ inputs: [["x"]] })],
+  ["order numeric string (baseline Number coercion)", base({ order: "5" })],
+  ["order null (baseline Number coercion)", base({ order: null })],
+  ["order true (baseline Number coercion)", base({ order: true })],
+  [
+    "enum options with a non-string entry",
+    base({
+      params: [{ id: "flavor", type: "enum", options: ["a", 5] }],
+    }),
+  ],
+
   [
     "mock with failed defaultPorts parse",
     base({

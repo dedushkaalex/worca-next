@@ -17,6 +17,7 @@ import {
   type LimitFacts,
   type RuntimeFacts,
 } from "./script-meta-facts.ts"
+import { trimmed } from "./script-meta-text.ts"
 import { isObject } from "./types.ts"
 
 /** The script sidecar normalizer (baseline `normalizeScriptMeta`): defaults
@@ -121,7 +122,7 @@ const textFields = (
   raw: Record<string, unknown>,
   fallbackDisplayName: string,
 ): Pick<NormalizedScriptMeta, "displayName" | "description" | "color" | "icon" | "domain"> => {
-  const displayName = typeof raw.displayName === "string" ? raw.displayName.trim() : ""
+  const displayName = trimmed(raw.displayName)
 
   return {
     displayName: displayName === "" ? fallbackDisplayName : displayName,
@@ -136,8 +137,8 @@ const textFields = (
  *  errors (baseline contract); the canonical shape is the error-free one. */
 const buildMeta = (input: MetaInput): NormalizedScriptMeta => {
   const { raw, identity, runtime, runtimeFacts, limits, ports, mock } = input
-  const createdBy = typeof raw.createdBy === "string" ? raw.createdBy.trim() : ""
-  const updatedBy = typeof raw.updatedBy === "string" ? raw.updatedBy.trim() : ""
+  const createdBy = trimmed(raw.createdBy)
+  const updatedBy = trimmed(raw.updatedBy)
 
   const base: NormalizedScriptMeta = {
     metaVersion: 2,
