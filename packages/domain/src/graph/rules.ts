@@ -25,8 +25,9 @@ const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
 
 /** Baseline `!n.key`: any FALSY key (missing, empty string, null, 0) is V3's
- *  error, while a truthy non-string key stays "declared" exactly like the baseline. */
-const hasKey = (node: GraphNode): node is GraphNode & { readonly key: string } => Boolean(node.key)
+ *  error, while a truthy non-string key stays "declared" like the baseline. The key
+ *  is only interpolated into a message, never used as a string operand. */
+const hasKey = (node: GraphNode): boolean => Boolean(node.key)
 
 const isGraphNode = (value: unknown): value is GraphNode =>
   isObject(value) &&
@@ -155,7 +156,7 @@ const checkResolved = (
     } else if (!ports.ported) {
       // Baseline hardcodes "agent" here even for a script node: the sidecar
       // migration sentence is the same for both keyed kinds.
-      add("V4", `agent "${node.key}" has no v2 ports — port its sidecar to metaVersion 2`, {
+      add("V4", `agent "${String(node.key)}" has no v2 ports — port its sidecar to metaVersion 2`, {
         nodeId: node.id,
       })
     } else if (ports.meta?.placeable === false && !allowUnplaceable) {
