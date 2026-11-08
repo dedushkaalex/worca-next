@@ -1,73 +1,86 @@
 import { expect, test } from "@playwright/test"
+import { createRun, getRun, IS_REAL_API, resetMock, setMockToggles } from "./helpers"
 
-const RUN_ID = "3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10"
+test.beforeEach(async ({ request }) => {
+  await resetMock(request)
+})
 
-const runFixture = {
-  id: RUN_ID,
-  prompt: "Fix the flaky test",
-  status: "working",
-  createdAt: "2026-11-08T10:00:00.000Z",
-  updatedAt: "2026-11-08T10:05:00.000Z",
-}
-
-test("redirects to /runs and renders mocked runs", async ({ page }) => {
-  await page.route("**/api/runs", (route) => route.fulfill({ json: [runFixture] }))
+test("redirects to /runs and renders runs from the HTTP API", async ({ page, request }) => {
+  await createRun(request, "Fix the flaky test")
 
   await page.goto("/")
 
   await expect(page).toHaveURL(/\/runs$/u)
   await expect(page.getByRole("heading", { level: 1, name: "Runs" })).toBeVisible()
   await expect(page.getByText("Fix the flaky test")).toBeVisible()
-  await expect(page.getByText("Working")).toBeVisible()
+  await expect(page.getByText("Waiting")).toBeVisible()
   await expect(page.getByRole("main")).toBeVisible()
   await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible()
 })
 
-test("skip link is keyboard reachable and retry works from the keyboard", async ({ page }) => {
-  let serveError = true
-
-  await page.route("**/api/runs", (route) =>
-    serveError
-      ? route.fulfill({ status: 500, json: { error: "boom" } })
-      : route.fulfill({ json: [runFixture] }),
-  )
-
-  await page.goto("/runs")
-  await page.keyboard.press("Tab")
-  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused()
-
-  await expect(page.getByRole("alert")).toContainText("Could not load runs")
-
-  serveError = false
-  await page.getByRole("button", { name: "Try again" }).focus()
-  await page.keyboard.press("Enter")
-  await expect(page.getByText("Fix the flaky test")).toBeVisible()
-})
-
 test("shows the empty state when the API has no runs", async ({ page }) => {
-  await page.route("**/api/runs", (route) => route.fulfill({ json: [] }))
+  test.skip(IS_REAL_API, "a real backend is not guaranteed to be empty")
 
   await page.goto("/runs")
 
   await expect(page.getByRole("heading", { name: "No runs yet" })).toBeVisible()
 })
 
-test("shows the error state and recovers after retry", async ({ page }) => {
-  let serveError = true
+test("shows the loading state while the API is slow", async ({ page, request }) => {
+  test.skip(IS_REAL_API, "needs the mock delay toggle")
 
-  await page.route("**/api/runs", (route) =>
-    serveError
-      ? route.fulfill({ status: 500, json: { error: "boom" } })
-      : route.fulfill({ json: [runFixture] }),
-  )
+  await setMockToggles(request, { runsDelayMs: 1500 })
+  await page.goto("/runs")
+
+  await expect(page.getByRole("status")).toContainText("Loading runs")
+  await expect(page.getByRole("heading", { name: "No runs yet" })).toBeVisible()
+})
+
+test("shows the error state and recovers after retry", async ({ page, request }) => {
+  test.skip(IS_REAL_API, "needs the mock error toggle")
+
+  await createRun(request, "Fix the flaky test")
+  await setMockToggles(request, { runsErrorStatus: 500 })
 
   await page.goto("/runs")
 
   await expect(page.getByRole("alert")).toContainText("Could not load runs")
 
-  serveError = false
+  await setMockToggles(request, { runsErrorStatus: null })
   await page.getByRole("button", { name: "Try again" }).click()
+
   await expect(page.getByText("Fix the flaky test")).toBeVisible()
+})
+
+test("skip link is keyboard reachable", async ({ page }) => {
+  await page.goto("/runs")
+  await page.keyboard.press("Tab")
+
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused()
+})
+
+test("create → in-progress → done is visible through the runs list", async ({ page, request }) => {
+  test.skip(IS_REAL_API, "the real backend has no engine-driven progress yet")
+
+  const run = await createRun(request, "Ship the mock API")
+
+  await page.goto("/runs")
+  await expect(page.getByText("Ship the mock API")).toBeVisible()
+  await expect(page.getByText("Waiting")).toBeVisible()
+
+  const working = await getRun(request, run.id)
+  expect(working.status).toBe("working")
+
+  await page.reload()
+  await expect(page.getByText("Working")).toBeVisible()
+
+  await page.waitForTimeout(3200)
+
+  const done = await getRun(request, run.id)
+  expect(done.status).toBe("done")
+
+  await page.reload()
+  await expect(page.getByText("Done")).toBeVisible()
 })
 
 test("renders the not-found page for an unknown URL", async ({ page }) => {

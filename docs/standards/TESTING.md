@@ -1,0 +1,121 @@
+# Testing standard — HTTP boundaries for the web UI
+
+**Статус: ПРИНЯТ вместе с T6.2 (2026-11-08).** Дополняет
+[`FRONTEND_STANDARD.md`](FRONTEND_STANDARD.md) §14 и
+[`CODING_STANDARD.md`](CODING_STANDARD.md) §8: где проходит граница подмены
+HTTP и чем именно мокаем. Правило одно: **подменяем границу, а не внутренности**.
+
+## 1. Три уровня
+
+| Уровень | Инструмент | Где живёт | Что подменяется |
+|---|---|---|---|
+| unit / component | Vitest 5 + Testing Library | `apps/web/src/**/__tests__/` | модуль `@/modules/http` (`vi.mock`) — typed fake |
+| contract guard | Vitest 5 | `apps/web/mock/__tests__/` | ничего: декодируем mock payload'ы схемами `@worca-next/contracts` |
+| e2e | Playwright | `apps/web/e2e/` | сетевой HTTP-слой: `mock-config-server` через `VITE_API_BASE_URL` |
+
+Unit/component тесты не ходят в сеть и не знают про mock-config-server.
+E2E не подменяет `page.route` там, где проверяется реальная HTTP-граница:
+подмена — это сам mock-сервер.
+
+## 2. Unit/component: typed fake на границе модуля
+
+```ts
+const fetchRuns = vi.hoisted(() => vi.fn())
+
+vi.mock("@/modules/http", () => ({ fetchRuns }))
+```
+
+- Мокается **публичный API** `@/modules/http`, не `fetch` и не внутренности
+  хука. `fetch` мокается только в `modules/http/__tests__`.
+- Фикстуры типизированы контрактом (для wire-слоя) или клиентским типом
+  (`Run` для ACL-слоя); `any` запрещён.
+- Проверяем состояния loading / empty / error / data, retry, отмену запроса и
+  guard'ы от устаревших ответов — это быстрые и детерминированные тесты.
+- MSW в проекте **не используется**: для unit-уровня достаточно typed fake,
+  для e2e — mock-сервера. Автору нового MSW-слоя нужно сначала обосновать его
+  в этом документе.
+
+## 3. E2E: `mock-config-server` как HTTP-граница
+
+`apps/web/mock-server.config.ts` поднимает mock API (`mock-config-server` 4.x,
+devDependency) на `http://127.0.0.1:5176`; Vite получает
+`VITE_API_BASE_URL=http://127.0.0.1:5176/api`. Playwright поднимает **оба**
+сервера (`webServer` массив), поэтому `pnpm e2e:web` самодостаточен.
+
+Правила:
+
+- Mock отвечает **только полями контракта** (`RunDto`, `Health`,
+  `InstanceIdentity`, `ApiErrorEnvelope`); никаких «удобных» лишних полей.
+- Payload'ы строятся типизированными builder'ами из `@worca-next/contracts`
+  (`apps/web/mock/fixtures.ts`) и кодируются каноническим JSON-codec'ом.
+- `apps/web/mock/__tests__/mock-contract.test.ts` декодирует каждый
+  отправляемый payload теми же схемами, что и клиент; изменение контракта
+  ломает тест раньше, чем e2e-фикстуру.
+- Состояние stateful: `POST /api/runs` → `GET /api/runs` → `GET /api/runs/:id`;
+  первый poll переводит `waiting → working`, poll после 3 s — `working → done`
+  (окно `MOCK_POLL_WINDOW_MS` в `apps/web/mock/constants.ts`), список отражает
+  переходы.
+- Mock-only control surface (не входит в продуктовый контракт):
+  `POST /api/__mock/reset` — очистить состояние и toggles;
+  `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorStatus? }` для
+  loading/error состояний. Сбрасывается в `test.beforeEach`.
+- Ошибки контракта воспроизводятся явно: `404` (неизвестный run), `409`
+  (`prompt: "conflict"`), `400` (нет `prompt`/невалидное тело), `500` через
+  toggle; тела — `ApiErrorEnvelope`.
+- Mock-код живёт вне `src` (`apps/web/mock/`, `apps/web/mock-server.config.ts`)
+  и **не попадает в прод-бандл**: `src` не импортирует mock (lint
+  `no-restricted-imports`), mock-сервер стартует только dev/e2e-скриптом.
+- Новый endpoint: сначала контракт в `packages/contracts`, затем builder +
+  route + запись в `mock-contract.test.ts`, затем e2e.
+
+## 4. Команды
+
+```sh
+# mock API отдельно (порт 5176)
+pnpm --filter @worca-next/web mock:server     # root: pnpm mock:web
+
+# dev против mock API
+pnpm mock:web
+VITE_API_BASE_URL=http://127.0.0.1:5176/api pnpm dev:web
+
+# e2e (Playwright сам поднимает Vite + mock API)
+pnpm e2e:web
+```
+
+## 5. Switch-over на реальный backend
+
+Мок и реальный сервер реализуют один контракт, поэтому переключение — это
+только база URL, без правок UI и селекторов:
+
+1. Dev: `VITE_API_BASE_URL=http://127.0.0.1:3000/api pnpm dev:web` (мок-сервер
+   не нужен).
+2. E2E: `E2E_TARGET=real E2E_API_BASE_URL=http://127.0.0.1:3000/api pnpm e2e:web`.
+   Playwright в этом режиме не стартует mock-сервер; mock-only сценарии
+   (loading/error toggles, `409`, lifecycle до `done`) помечены `test.skip` с
+   причиной — они снимаются, когда появится engine-driven progress (T5) и
+   сервер начнёт отдавать реальные переходы.
+3. Контрактные проверки остаются те же: `mock-contract.test.ts` +
+   серверные тесты `apps/server/src/__tests__` + Sych/CI.
+4. После переключения e2e против реального backend запускать только на
+   локальном/подконтрольном стенде: тесты создают прогоны.
+
+CI-джоба `web-e2e` всегда работает в mock-режиме (детерминированно, без БД и
+движков).
+
+## 6. Явные пробелы mock API (без dead UI)
+
+Реализованы только контрактные endpoint'ы: `GET /api/health`,
+`GET /api/identity`, `GET /api/runs`, `GET /api/runs/:id`, `POST /api/runs`.
+**Не реализованы** и не используются UI: cancel/pause/resume,
+live-events (WS/SSE), пагинация списка, артефакты/diff. Это осознанные пробелы
+до T3.2/T3.5/T6.2 (run page) — новый UI под них не добавляется, пока нет
+контракта и endpoint'а. При добавлении endpoint'а — см. §3 (контракт → mock →
+contract-test → e2e).
+
+## 7. Чек-лист
+
+- [ ] Unit-тест мокает `@/modules/http`, а не `fetch`.
+- [ ] E2E-сценарий использует mock API, а не `page.route`.
+- [ ] Новый payload добавлен в `mock-contract.test.ts` и декодируется.
+- [ ] Mock-only сценарий помечен `test.skip(IS_REAL_API, …)`.
+- [ ] `pnpm test:web` и `pnpm e2e:web` зелёные; mock-код не импортируется из `src`.

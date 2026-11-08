@@ -1,13 +1,32 @@
 import { defineConfig, devices } from "@playwright/test"
+import { MOCK_API_BASE_URL, MOCK_API_ORIGIN, MOCK_WEB_ORIGIN } from "./mock/constants"
 
-// Keep in sync with `server.port` in vite.config.ts (single source is the Vite config).
-const PORT = 5175
-const BASE_URL = `http://127.0.0.1:${PORT}`
 const IS_CI = process.env["CI"] === "true"
 
-/** UI smoke tests. Every API call is mocked with `page.route`, so the suite
- *  runs without the server; it proves routing, a11y landmarks and the
- *  loading → data/empty/error states of the runs page. */
+/** `E2E_TARGET=real` switches the suite to a running Worca backend without
+ *  touching the specs' selectors: Vite gets a real `VITE_API_BASE_URL` and the
+ *  mock server is not started. Mock-only scenarios skip themselves. */
+const IS_REAL_API = process.env["E2E_TARGET"] === "real"
+const REAL_API_BASE_URL = process.env["E2E_API_BASE_URL"] ?? "http://127.0.0.1:3000/api"
+
+/** UI tests run against the real HTTP boundary: Vite serves the app and talks
+ *  to `mock-config-server` (or, in real mode, to `E2E_API_BASE_URL`) through
+ *  `VITE_API_BASE_URL`. No mock code is imported by the app source. */
+const viteServer = {
+  command: "pnpm exec vite",
+  url: MOCK_WEB_ORIGIN,
+  reuseExistingServer: !IS_CI,
+  timeout: 120_000,
+  env: { VITE_API_BASE_URL: IS_REAL_API ? REAL_API_BASE_URL : MOCK_API_BASE_URL },
+}
+
+const mockServer = {
+  command: "pnpm exec mcs --config mock-server.config.ts",
+  url: `${MOCK_API_ORIGIN}/api/health`,
+  reuseExistingServer: !IS_CI,
+  timeout: 120_000,
+}
+
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
@@ -15,15 +34,10 @@ export default defineConfig({
   reporter: IS_CI ? "github" : "list",
   ...(IS_CI ? { retries: 2, workers: 1 } : {}),
   use: {
-    baseURL: BASE_URL,
+    baseURL: MOCK_WEB_ORIGIN,
     trace: "on-first-retry",
     headless: true,
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
-    command: "pnpm exec vite",
-    url: BASE_URL,
-    reuseExistingServer: !IS_CI,
-    timeout: 120_000,
-  },
+  webServer: IS_REAL_API ? [viteServer] : [viteServer, mockServer],
 })

@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:architecture": "node scripts/check-architecture.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "mock:server": "mcs --config mock-server.config.ts"
   },
   "dependencies": {
     "@siberiacancode/reactuse": "1.0.17",
@@ -35,6 +36,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
     "jsdom": "31.0.0",
+    "mock-config-server": "4.0.3",
     "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.3.6",

@@ -27,7 +27,8 @@
     "build:web": "pnpm --filter @worca-next/web build",
     "typecheck:web": "pnpm --filter @worca-next/web typecheck",
     "test:web": "pnpm --filter @worca-next/web test && pnpm --filter @worca-next/web test:architecture",
-    "e2e:web": "pnpm --filter @worca-next/web e2e"
+    "e2e:web": "pnpm --filter @worca-next/web e2e",
+    "mock:web": "pnpm --filter @worca-next/web mock:server"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",

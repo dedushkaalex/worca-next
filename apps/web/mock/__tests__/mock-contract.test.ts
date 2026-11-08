@@ -1,0 +1,103 @@
+import {
+  API_ERROR_CODES,
+  ApiErrorEnvelope,
+  HealthSchema,
+  InstanceIdentitySchema,
+  RunDtoSchema,
+} from "@worca-next/contracts"
+import type { RunDto } from "@worca-next/contracts"
+import { DateTime, Schema } from "effect"
+import { describe, expect, it } from "vitest"
+import {
+  MOCK_HEALTH,
+  MOCK_IDENTITY,
+  badRequestBody,
+  buildRunDto,
+  conflictBody,
+  internalBody,
+  notFoundBody,
+  wireError,
+  wireHealth,
+  wireIdentity,
+  wireRun,
+  wireRuns,
+} from "../fixtures"
+
+const decodeRun = Schema.decodeUnknownSync(Schema.toCodecJson(RunDtoSchema))
+const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
+const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
+const decodeIdentity = Schema.decodeUnknownSync(Schema.toCodecJson(InstanceIdentitySchema))
+const decodeError = Schema.decodeUnknownSync(ApiErrorEnvelope)
+
+const runFixture = (status: RunDto["status"] = "waiting"): RunDto =>
+  buildRunDto({
+    prompt: "Fix the flaky test",
+    status,
+    createdAt: DateTime.makeUnsafe("2026-11-08T10:00:00.000Z"),
+  })
+
+/** Contract guardrail: every payload the mock API can send must decode with the
+ *  same schemas the web client uses. A contract change therefore fails here
+ *  before it can silently drift into the e2e fixtures. */
+describe("mock API payloads satisfy @worca-next/contracts", () => {
+  it("decodes the health probe", () => {
+    expect(decodeHealth(wireHealth())).toStrictEqual(MOCK_HEALTH)
+  })
+
+  it("decodes the identity probe", () => {
+    const identity = decodeIdentity(wireIdentity())
+
+    expect(identity.service).toBe(MOCK_IDENTITY.service)
+    expect(identity.version).toBe(MOCK_IDENTITY.version)
+    expect(identity.instanceId).toBe(MOCK_IDENTITY.instanceId)
+  })
+
+  it("decodes a single run payload", () => {
+    const dto = runFixture("working")
+    const decoded = decodeRun(wireRun(dto))
+
+    expect(decoded.id).toBe(dto.id)
+    expect(decoded.prompt).toBe("Fix the flaky test")
+    expect(decoded.status).toBe("working")
+    expect(DateTime.formatIso(decoded.createdAt)).toBe("2026-11-08T10:00:00.000Z")
+  })
+
+  it("decodes the runs list payload", () => {
+    const decoded = decodeRuns(wireRuns([runFixture("waiting"), runFixture("done")]))
+
+    expect(decoded.map((run) => run.status)).toStrictEqual(["waiting", "done"])
+  })
+
+  it("decodes every error envelope the mock can return", () => {
+    const bodies = [
+      notFoundBody("3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10"),
+      conflictBody(),
+      badRequestBody("payload did not decode"),
+      internalBody(),
+    ]
+
+    for (const body of bodies) {
+      const decoded = decodeError(wireError(body))
+
+      expect(decoded.error).toBe(body.error)
+      expect(decoded.code).toBe(body.code)
+    }
+
+    const codes = bodies.map((body) => body.code)
+
+    expect(codes).toStrictEqual([
+      API_ERROR_CODES.notFound,
+      API_ERROR_CODES.conflict,
+      API_ERROR_CODES.badRequest,
+      API_ERROR_CODES.internal,
+    ])
+  })
+
+  it("keeps the run statuses aligned with the contract union", () => {
+    for (const status of ["waiting", "starting", "working", "needs-you", "done"] as const) {
+      const decoded = decodeRun(wireRun(runFixture(status)))
+
+      expect(decoded.status).toBe(status)
+    }
+  })
+})

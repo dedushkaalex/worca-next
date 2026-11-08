@@ -1,0 +1,89 @@
+import { DateTime } from "effect"
+import type { RunDto, RunStatus } from "@worca-next/contracts"
+import { MOCK_POLL_WINDOW_MS } from "./constants"
+import { INITIAL_TOGGLES, buildRunDto } from "./fixtures"
+import type { MockToggles } from "./fixtures"
+
+type StoredRun = RunDto
+
+/** Process-local state of the mock API. `mock-config-server` evaluates the
+ *  config module once, so this store survives between requests and gives the
+ *  suite the stateful create → list → in-progress → done behaviour. */
+const state = {
+  runs: new Map<string, StoredRun>(),
+  /** When a poll first observed the run working, per run id. */
+  pollStartedAt: new Map<string, DateTime.Utc>(),
+  toggles: INITIAL_TOGGLES,
+}
+
+export const resetStore = (): void => {
+  state.runs.clear()
+  state.pollStartedAt.clear()
+  state.toggles = INITIAL_TOGGLES
+}
+
+export const getToggles = (): MockToggles => state.toggles
+
+export const setToggles = (next: Partial<MockToggles>): MockToggles => {
+  state.toggles = { ...state.toggles, ...next }
+
+  return state.toggles
+}
+
+/** The mock API keeps `createdAt` ascending so the newest run is first. */
+export const listRuns = (): ReadonlyArray<StoredRun> =>
+  [...state.runs.values()].toSorted(
+    (first, second) =>
+      DateTime.toEpochMillis(second.createdAt) - DateTime.toEpochMillis(first.createdAt),
+  )
+
+export const runById = (id: string): StoredRun | undefined => state.runs.get(id)
+
+export const createRun = (prompt: string): StoredRun => {
+  const run = buildRunDto({ prompt })
+  state.runs.set(run.id, run)
+
+  return run
+}
+
+const transition = (run: StoredRun, status: RunStatus): StoredRun => {
+  const now = DateTime.makeUnsafe(new Date())
+
+  const next: StoredRun = {
+    ...run,
+    status,
+    updatedAt: now,
+    ...(status === "working" ? { startedAt: run.startedAt ?? now } : {}),
+    ...(status === "done" ? { finishedAt: now } : {}),
+  }
+
+  state.runs.set(next.id, next)
+
+  return next
+}
+
+/** Server side of the 3 s polling window: the first poll starts a waiting run,
+ *  polls inside the window keep it `working`, and the first poll after the
+ *  window finishes it. Progress is per run, so unrelated requests cannot
+ *  advance it. */
+export const pollRun = (id: string): StoredRun | undefined => {
+  const run = runById(id)
+
+  if (run === undefined || run.status === "done") {
+    return run
+  }
+
+  if (run.status === "waiting") {
+    state.pollStartedAt.set(id, DateTime.makeUnsafe(new Date()))
+
+    return transition(run, "working")
+  }
+
+  const startedAt = state.pollStartedAt.get(id)
+  const now = DateTime.makeUnsafe(new Date())
+
+  const elapsedMs =
+    startedAt === undefined ? 0 : DateTime.toEpochMillis(now) - DateTime.toEpochMillis(startedAt)
+
+  return elapsedMs >= MOCK_POLL_WINDOW_MS ? transition(run, "done") : run
+}
