@@ -11,7 +11,17 @@ Everything on these screens comes from `RunDto` (`packages/contracts/src/run.ts`
 ```
 
 and from three endpoints only: `GET /api/runs`, `GET /api/runs/:id`, `POST /api/runs`.
-Anything not derivable from those is listed in [Known gaps](#known-gaps-no-backend-invention) — it is **not** invented here.
+Anything not derivable from those is listed in [Known gaps](#known-gaps-deferred-tickets-not-hidden-assumptions) — it is **not** invented here.
+
+## v1 scope and deferred
+
+| In v1 | Deferred (tracked, never assumed) |
+|---|---|
+| Runs list + run detail from `RunDto` only; all 9 status words; empty/loading/error/404; **client-side** filter/search/sort with a 25-row-per-section cap; polling; `Retry` on `failed`; native table keyboard order | server-side list query (G1); run actions cancel/pause/resume (G4); failure reason (G3); events/steps/diff (G5); push channel (G6); derived PR words (G2); roving list focus + multi-select (T6.7 parity); toast/tabs/tooltip primitives (T6.2/T6.3) |
+
+Rule: **a deferred item gets no UI affordance in v1** — no disabled button, no placeholder tab, no
+"coming soon". The list is a client-side cap until G1 exists; the moment a filter or the cap becomes
+server-side it must be wired to a contract, not to a client-side flag.
 
 ## Routes and page inventory
 
@@ -75,12 +85,12 @@ Rule: a run takes the full page; there is no list-plus-preview split. URL query 
 | 1 | `Needs you · N` | `needs-you` | `updatedAt` **asc** (longest ask first) |
 | 2 | `Running · N` | `starting`, `working` | `updatedAt` desc |
 | 3 | `Waiting · N` | `waiting` | `createdAt` asc |
-| 4 | `Recent · N` | `paused`, `interrupted`, `done`, `failed`, `cancelled` | `updatedAt` desc |
+| 4 | `Recent · N` | `paused`, `interrupted` (UI word **Stopped**), `done`, `failed`, `cancelled` | `updatedAt` desc |
 
 - A section with no rows is **not drawn**. A filtered-out section is not drawn either.
 - Each section is a `<section aria-labelledby>` holding its own `<table>` with a screen-reader
   caption (`Runs: Needs you`). The status column stays in every section (it distinguishes
-  `Starting` from `Working`, `Paused` from `Interrupted`).
+  `Starting` from `Working`, `Paused` from `Stopped`).
 - A section longer than 25 rows shows its newest 25 and one quiet row `Show 25 more` that expands
   the rest **in place**; the page never paginates and never scrolls sideways.
 
@@ -98,9 +108,13 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
   updated-asc|updated-desc|duration-asc|duration-desc`. Default: the section order above.
   Sorting is within the current section only; section order never changes.
 - `Clear filters` appears only when a filter/search is active.
-- **Why client-side:** `GET /api/runs` takes no query parameters and returns the full array. Server
-  filtering, sorting and pagination need a contract change — see [Known gaps](#known-gaps-no-backend-invention). Above
-  ~500 runs this becomes a performance risk (risk R1 in [flows.md](./flows.md)).
+- **v1 limitation (explicit):** filtering, sorting and the 25-row cap are **client-side only**.
+  `GET /api/runs` takes no query parameters and returns the full array, so nothing here may be
+  described or built as "server-paged". Server filtering/sorting/pagination need the G1 contract
+  ([Known gaps](#known-gaps-deferred-tickets-not-hidden-assumptions)); above ~500 runs this is risk R1 in
+  [flows.md](./flows.md).
+- **No dead controls:** a filter option, sort or paging control exists only when it works with the
+  data in hand; none is rendered disabled as a placeholder.
 
 ### States
 
@@ -116,8 +130,10 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
 
 ### Keyboard and focus
 
-- Row navigation is native: one link per row, `Tab` walks the rows, `Enter` opens. No roving
-  tabindex in v1 (deliberate deviation from the legacy list-keys model — see [Open questions](#open-questions-for-the-lead)).
+- Row navigation is **native**: one link per row, `Tab` walks the rows, `Enter` opens. No roving
+  tabindex and no ⌘/Shift row selection in v1 — decided 2026-11-08; the legacy roving-focus list
+  model is a **deferred parity item for T6.7**, to be added as one shared list hook if parity
+  requires it.
 - `Tab` order: top bar → page head primary → toolbar (status select → search) → sortable headers →
   row links → `Show 25 more`.
 - Sorting by keyboard: header button toggles asc/desc; `aria-sort` announces the state.
@@ -176,7 +192,7 @@ Toolbar is one sentence plus the search field, not a row of filter buttons:
   (`—` while live), `Run ID` (full UUID in mono, 12px, wrapping, with a 28px `Copy` button).
 - Prompt is shown in full (wrapped, `white-space: pre-wrap`), never truncated on the detail page.
 - No tabs in v1: the only part is **Overview**. `Changes`/diff and `Activity` need artifact/event
-  contracts that do not exist yet ([Known gaps](#known-gaps-no-backend-invention)).
+  contracts that do not exist yet ([Known gaps](#known-gaps-deferred-tickets-not-hidden-assumptions)).
 
 ### Actions
 
@@ -255,26 +271,29 @@ indicator. The only truthful label is `Updated <time ago>`.
 Capitalisation: sentence case, no trailing ellipsis in labels, an em dash `—` for "no value".
 `Run` is the noun for the entity, `New run` for the action; never `Pipeline`, `Job`, `Task`.
 
-## Known gaps (no backend invention)
+## Known gaps (deferred tickets, not hidden assumptions)
 
-| # | Gap | Consequence for this design | Unblocked by |
+Each gap below is a **deferred ticket target**, not an assumption baked into the UI. "No ticket yet"
+means exactly that: it must be cut before the surface can be called complete.
+
+| # | Gap | Consequence in v1 | Deferred to |
 |---|---|---|---|
-| G1 | `GET /api/runs` has no `limit`/`cursor`/`status`/`q`/`sort` params | filtering/sorting/pagination are client-side; a hard cap of 25 rendered rows per section | list query contract (T3.x) |
-| G2 | Derived words `ready`/`stopped`/`in-review`/`merged` need PR data absent from `RunDto` | the UI shows only the 9 stored statuses; no ship/merge language | PR/artifact fields on `RunDto` |
-| G3 | `RunDto` carries no failure reason or message | `failed` shows the generic word + `Retry`; `Details` cannot explain the failure | `error`/`failureReason` field |
-| G4 | No cancel/pause/resume/stop endpoints | those buttons are not rendered (dead buttons are forbidden) | run action endpoints (T3.2+) |
-| G5 | No run events/steps/logs/diff endpoints | detail is Overview only; no timeline, no diff tab | events/artifacts contract (T6.2/T6.4) |
-| G6 | No push channel (WS/SSE) | polling only, with the intervals above | streaming contract |
-| G7 | `CreateRunInput.mock` is not a user-facing choice | not surfaced in the v1 UI | product decision (T6.3) |
+| G1 | `GET /api/runs` has no `limit`/`cursor`/`status`/`q`/`sort` params | filtering/sorting/paging are client-side; 25 rendered rows per section (hard cap) | **new ticket**: list query contract, Epic 3 — no ticket yet |
+| G2 | Derived words `ready`/`stopped`/`in-review`/`merged` need PR data absent from `RunDto` | only the 9 stored statuses are shown; no ship/merge language | PR/artifact fields on `RunDto`; parity scope of T6.4/T6.7 — no ticket yet. Note: `stopped` is now the UI word for `interrupted`, so a returning derived word needs a different label |
+| G3 | `RunDto` carries no failure reason or message | `failed` shows the generic word + `Retry`; `Details` cannot explain the failure | **new contract ticket** (`error`/`failureReason` field) — no ticket yet |
+| G4 | No cancel/pause/resume/stop endpoints | those buttons are not rendered (dead controls forbidden) | run action endpoints, Epic 3 (T3.2+) — no ticket yet |
+| G5 | No run events/steps/logs/diff endpoints | detail is Overview only; no timeline, no diff tab | events/artifacts contract (T6.2 diff, T6.4) — no ticket yet |
+| G6 | No push channel (WS/SSE) | polling only, with the intervals above | evaluated post-v1; streaming contract — no ticket yet |
+| G7 | `CreateRunInput.mock` is not a user-facing choice | not surfaced in v1 | product decision in T6.3 |
 
-## Open questions for the Lead
+## Decisions (Lead, 2026-11-08)
 
-1. **Roving list focus.** Legacy ships a roving-focus Runs list (one Tab stop, ↑/↓/J/K). This spec
-   keeps native table semantics (one link per row) for AA by default. If T6.7 parity demands the
-   legacy keyboard model, adopt it later as one shared list hook — decide before T6.2 closes.
-2. **Input border.** AA-compliant control borders are visibly stronger than legacy
-   ([tokens.md](./tokens.md#contrast-wcag-22-aa-measured), note 2). Accept for parity baseline?
-3. **`interrupted` wording.** Legacy said `Stopped`; this spec says `Interrupted` to match the stored
-   status. Confirm the user-facing word.
-4. **Section count cap.** 25 rows per section is a guess; if `GET /api/runs` approaches ~500 rows,
-   G1 becomes blocking rather than cosmetic.
+| # | Question | Decision | Consequence in these docs |
+|---|---|---|---|
+| 1 | Roving list focus vs native table order | **native table order in v1**; roving focus + ⌘/Shift selection deferred to T6.7 parity | [Keyboard and focus](#keyboard-and-focus) states it; no selection code or UI in v1 |
+| 2 | AA input borders vs legacy quiet border | **AA borders accepted** (`#7C7C84` / `#75757D`); visual deviation from legacy `#E2E2E6` is intentional | [tokens.md](./tokens.md#contrast-wcag-22-aa-measured), notes 2 |
+| 3 | User-facing word for `interrupted` | **`Stopped` in the UI**; stored/API name stays `interrupted` | status map in [tokens.md](./tokens.md#run-statuses-and-tone-mapping); microcopy and flows use `Stopped` |
+| 4 | 25-row cap + client-side filtering | **accepted for v1**, stated as a client-side cap until G1 | [v1 scope](#v1-scope-and-deferred) and [Filter, sort, search](#filter-sort-search-all-client-side-in-v1) |
+
+Still open, not blocking v1: the 25-row figure is a judgement call; if `GET /api/runs` approaches
+~500 rows, G1 stops being cosmetic. Revisit when the list query contract is cut.

@@ -105,7 +105,7 @@ Accessibility contract
 - Colour never carries meaning alone: the label is always present. A badge whose tone is the only
   difference between two states is a bug.
 - Status labels are the 9 from [runs-ui.md](./tokens.md#run-statuses-and-tone-mapping); a badge never
-  renders a raw enum (`needs-you` → `Needs you`).
+  renders a raw enum (`needs-you` → `Needs you`, `interrupted` → `Stopped`).
 
 ## Card
 

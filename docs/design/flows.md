@@ -65,10 +65,13 @@ the UI lying about freshness. **Entry:** any non-terminal `status`. **Exit:** th
 | `working` | live, pulse | `Working` + `Started <time>` + `Duration —` | `Running` | 3s |
 | `needs-you` | attention `?` | `Needs you` + note `This run is waiting for an answer.` | `Needs you` (oldest first) | 3s |
 | `paused` | filled neutral | `Paused` + note `Paused.` | `Recent` | 3s |
-| `interrupted` | filled neutral | `Interrupted` + note `Stopped before finishing.` | `Recent` | 3s |
+| `interrupted` | filled neutral | `Stopped` + note `Stopped before finishing.` | `Recent` | 3s |
 | `done` | success | `Done` + `Finished <time>` + `Duration` | `Recent` | **stopped** |
 | `failed` | danger `!` | see [Flow C](#flow-c--run-failed-error--retry) | `Recent` | **stopped** |
 | `cancelled` | hollow neutral | `Cancelled` + `Finished <time>` (`—` when cancelled before it started) | `Recent` | **stopped** |
+
+The status column uses the stored/API names; the UI word for `interrupted` is **Stopped** (Lead
+decision 2026-11-08) — the badge and the status line never print `interrupted`.
 
 **Transition rendering:** when a poll returns a different `status`, the word, dot and tone swap with a
 `change` 200ms fade (no slide, no flash of the whole page); the `aria-live="polite"` region says

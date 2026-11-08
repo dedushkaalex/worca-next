@@ -127,15 +127,18 @@ must read as two colours (legacy rule kept).
 | `working` | Working | `live` | filled | yes | — |
 | `needs-you` | Needs you | `attention` | symbol | no | `?` |
 | `paused` | Paused | `neutral` | filled | no | — |
-| `interrupted` | Interrupted | `neutral` | filled | no | — |
+| `interrupted` | Stopped | `neutral` | filled | no | — |
 | `done` | Done | `success` | filled | no | — |
 | `failed` | Failed | `danger` | symbol | no | `!` |
 | `cancelled` | Cancelled | `neutral` | hollow | no | — |
 
+The UI word for `interrupted` is **Stopped**; the stored/API name stays `interrupted` (Lead decision
+2026-11-08). The status map is the only place the two names meet.
+
 Rule: a status word is text in the tone's `ink` on the page, never in `solid`; `solid` is for the
 dot and the progress bar. The three neutral statuses stay apart by word and dot style — never by a
 new colour. Derived presentation words (`ready`, `stopped`, `in-review`, `merged`) are **not** in
-this table: they need PR data that `RunDto` does not carry (see [runs-ui.md](./runs-ui.md#known-gaps-no-backend-invention)).
+this table: they need PR data that `RunDto` does not carry (see [runs-ui.md](./runs-ui.md#known-gaps-deferred-tickets-not-hidden-assumptions)).
 
 ## Spacing
 
