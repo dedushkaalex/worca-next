@@ -561,7 +561,7 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
-**T6.3a — in review:** `/runs/new` по `docs/product/runs-experience.md` §S3 +
+**T6.3a — done (PR #40, squash `6b2743c`, final head `500f669`):** `/runs/new` по `docs/product/runs-experience.md` §S3 +
 `docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
 обязательным полем `What should the run do?` (`Textarea`, visible label,
 `(required)`, `spellCheck=false`, счётчик символов — лимит не выдуман, контракт
@@ -591,6 +591,10 @@ T5.1b-1 она есть, поэтому селектор показан; compone
 `spellcheck=true` для prompt, product S3-7 требует off — выбран S3-7 (safety).
 Deferred: real-engine selection (T5.2), workflow/engine/guardrails controls
 (T3.4/T5.3), attachments/advanced options, toast (T6.3).
+Merge-гейт — ветка включала main `3a53db3`; CI на финальном head: checks 2m9s, web-e2e 58s;
+Sych `deepseek_flash` — `NoBlockingFindingsInScope` / `CompleteForScope` (Findings: 1 LOW NIT:
+omitted-flag 422 case asserts only status, not error code — follow-up polish; gaps none).
+Тесты: web **134 / 16**, **29 Playwright**.
 
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
@@ -637,7 +641,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **minimal T6.3a in review; rest deferred** |
+| T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
