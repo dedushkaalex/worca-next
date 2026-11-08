@@ -27,6 +27,20 @@
 
 ## Epic 1 — Contracts и домен
 
+**T1.11 — done:** PR #11; V8 or-resolution через общий резолвер типов (V8/V12):
+валидный `or.out (any) -> md` больше не даёт false-positive V8 (baseline-clean,
+включая chained-or); message-parity V3 (пустой `key` + `expected one of`),
+V4 (`agent "..." has no v2 ports` для обоих keyed kinds), V7 (суффикс fan-in +
+issue на каждый лишний wire), V8 (payload `(from.port -> to.port)`); parity
+**69/69** (4 фикстуры в `graph-differential-type-fixtures.mjs`: clean or,
+chained or, V8-gated `or resolved json -> md`, V3 empty key);
+V4 sidecar-ветки (`configPortsMissing`/`configPortsInvalid`/python
+`runtimeMissing`) -> T1.7. Реальный Sych `deepseek_flash`:
+`NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none — все
+advisory NIT итераций исправлены; локально semantic/lint tool-cache read-only —
+CI sych-джоб перезапускает со своим кэшем; **221 тест / 23 файла**. Ветка слита с main
+(`51ceee0`, T1.5).
+
 **T1.5 — done:** PR #10 (squash `8451b60`); контракт workflow-шаблона v2:
 `GraphTemplate.sessions` (sparse map) + `SessionSettingsSchema` +
 `normalizeWorkflowTemplate`/`encodeWorkflowTemplate` (детерминированная
@@ -88,6 +102,7 @@ V17 session-settings перенесён в T1.4 (sessions).
 | T1.8 | Error envelope `{error,message?,code?}`: `ApiError` в contracts, маппинг 400/403/404/409 | — | M · **done (PR #8); 403/409 producers → T3.1/T3.2** |
 | T1.9 | Run domain: переходы статусов, инварианты, тесты | T1.8 | S |
 | T1.10 | Project/workspace контракты + доменные политики | T1.1 | M |
+| T1.11 | Валидатор: V8 or-resolution через общий резолвер типов (V8/V12) + message-parity V3/V4/V7/V8 (issue #6) + фикстуры | T1.4c | M · **done (PR #11)** |
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
