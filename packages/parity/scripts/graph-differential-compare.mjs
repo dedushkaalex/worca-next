@@ -41,7 +41,7 @@ export const normalizeIssue = (issue) => {
     wireId: source.wireId ?? null,
     portId: source.portId ?? null,
     wireIds: Array.isArray(source.wireIds)
-      ? [...source.wireIds].map((value) => `${value}`).toSorted()
+      ? [...new Set(source.wireIds.map((value) => `${value}`))].toSorted()
       : null,
     incomplete: source.incomplete === true,
     sessionId: source.sessionId ?? null,
@@ -61,9 +61,6 @@ export const normalizeIssues = (issues) =>
 
       return left < right ? -1 : left > right ? 1 : 0
     })
-
-export const sameIssues = (left, right) =>
-  JSON.stringify(normalizeIssues(left)) === JSON.stringify(normalizeIssues(right))
 
 const codeSet = (issues) =>
   [...new Set((Array.isArray(issues) ? issues : []).map((issue) => issue?.code))]
@@ -151,7 +148,7 @@ export const compareRow = (input) => {
 }
 
 // ── Self-test: the comparator is a gate, so its own contract is testable. ──
-const caseOf = (name, ok, detail = "") => ({ name, ok, detail })
+const caseOf = (name, ok) => ({ name, ok })
 /** Runs one row through the comparator; returns the pass boolean itself. */
 const row = (expected, baselineIssues, oursIssues) =>
   compareRow({
@@ -167,6 +164,9 @@ const issue = (extra = {}) => ({
   ...extra,
 })
 const wire = { code: "V8", message: "wire 'w1' type mismatch: json -> md", wireId: "w1" }
+/** Runs the comparator over explicit two-sink inputs. */
+const sinkRow = (expected, baseline, ours) =>
+  compareRow({ expected, baseline, ours, implemented: new Set(["V3", "V8"]) }).ok
 
 /** The comparator contract cases (module-level so the runner stays small). */
 const SELF_TEST_CASES = [
@@ -243,6 +243,46 @@ const SELF_TEST_CASES = [
       { errors: [issue({ sessionId: "s_aaaaaaa1" })] },
       [issue({ sessionId: "s_aaaaaaa1" })],
       [issue({ sessionId: null })],
+    ),
+  ),
+  caseOf(
+    "duplicate issues are significant on both sides",
+    row({ errors: [issue(), issue()] }, [issue(), issue()], [issue(), issue()]),
+  ),
+  caseOf(
+    "a duplicate-only frequency difference fails",
+    !row({ errors: [issue()] }, [issue(), issue()], [issue(), issue()]),
+  ),
+  caseOf(
+    "wireIds duplicate occurrences collapse to a set",
+    row(
+      { errors: [issue({ wireIds: ["w1", "w1", "w2"] })] },
+      [issue({ wireIds: ["w1", "w2"] })],
+      [issue({ wireIds: ["w1", "w2"] })],
+    ),
+  ),
+  caseOf(
+    "a warnings message mismatch fails",
+    !sinkRow(
+      { warnings: [issue()] },
+      { errors: [], warnings: [issue()] },
+      { errors: [], warnings: [{ ...issue(), message: "renamed" }] },
+    ),
+  ),
+  caseOf(
+    "warnings drift from the frozen expected fails",
+    !sinkRow(
+      { warnings: [issue()] },
+      { errors: [], warnings: [{ ...issue(), message: "old" }] },
+      { errors: [], warnings: [issue()] },
+    ),
+  ),
+  caseOf(
+    "warnings in the right sink pass",
+    sinkRow(
+      { warnings: [issue()] },
+      { errors: [], warnings: [issue()] },
+      { errors: [], warnings: [issue()] },
     ),
   ),
 ]
