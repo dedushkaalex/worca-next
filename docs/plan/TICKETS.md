@@ -291,7 +291,7 @@ data) и 404; единственный `modules/http` с Effect-Schema-деко�
 токены, a11y, тесты); enforcement в `.oxlintrc.json` (react/jsx-a11y + FEOD
 `no-restricted-imports`, `import/no-relative-parent-imports`, запрет `fetch` вне
 `modules/http`) с fixture-доказательством `test:architecture`; root-скрипты
-`dev:web/build:web/typecheck:web/test:web/e2e:web`, CI-шаги; **16
+`dev:web/build:web/typecheck:web/test:web/e2e:web`, CI-шаги; **17
 unit/component-тестов (4 файла) + 5 Playwright smoke, CI-джоба `web-e2e`**. Follow-up:
 `@o-feod/oxlint-structure-plugin`, type-aware rules, `@worca-next/contracts/types`.
 

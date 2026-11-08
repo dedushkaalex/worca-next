@@ -19,7 +19,7 @@ export const router = createBrowserRouter([
         errorElement: <AppErrorPage />,
         children: [
           { index: true, element: <Navigate to={ROUTES.runs} replace /> },
-          { path: "runs", element: <RunsPage /> },
+          { path: ROUTES.runs, element: <RunsPage /> },
           { path: "*", element: <NotFoundPage /> },
         ],
       },

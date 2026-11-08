@@ -1,4 +1,4 @@
-import { isRouteErrorResponse, useRouteError } from "react-router-dom"
+import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
 import { Button } from "@/common/ui/button"
 import { ErrorState } from "@/common/ui/error-state"
@@ -16,6 +16,7 @@ const describeError = (error: unknown): string => {
  *  (header, navigation, skip link) stays in place. */
 export const AppErrorPage = () => {
   const error = useRouteError()
+  const navigate = useNavigate()
 
   return (
     <ErrorState
@@ -25,7 +26,7 @@ export const AppErrorPage = () => {
       action={
         <Button
           onClick={() => {
-            window.location.assign(ROUTES.runs)
+            void navigate(ROUTES.runs)
           }}
         >
           Back to runs

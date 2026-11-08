@@ -12,6 +12,7 @@ export default mergeConfig(
       setupFiles: ["./vitest.setup.ts"],
       include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
       restoreMocks: true,
+      env: { TZ: "UTC" },
     },
   }),
 )
