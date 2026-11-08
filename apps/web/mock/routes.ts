@@ -1,9 +1,15 @@
-import { CreateRunInputSchema, RUN_STATUSES } from "@worca-next/contracts"
-import type { CreateRunInput } from "@worca-next/contracts"
+import {
+  CreateRunInputSchema,
+  RUN_STATUSES,
+  type CreateRunInput,
+  type RunDto,
+  type RunStatus,
+} from "@worca-next/contracts"
 import { Schema } from "effect"
 import type { RestRequestConfig } from "mock-config-server"
 import {
   badRequestBody,
+  cancelConflictBody,
   conflictBody,
   notFoundBody,
   toggleErrorBody,
@@ -15,7 +21,16 @@ import {
   wireRuns,
 } from "./fixtures"
 import { parseTogglesInput } from "./toggles"
-import { createRun, getToggles, listRuns, pollRun, resetStore, seedRuns, setToggles } from "./store"
+import {
+  cancelRun,
+  createRun,
+  getToggles,
+  listRuns,
+  pollRun,
+  resetStore,
+  seedRuns,
+  setToggles,
+} from "./store"
 
 const decodeCreateRunInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
 
@@ -98,6 +113,59 @@ const RUN_BY_ID: RestRequestConfig = {
           setStatusCode(404)
 
           return wireError(notFoundBody(runIdOf(request.params)))
+        },
+      },
+    },
+  ],
+}
+
+/** Cancel route (frozen D2): 200 + authoritative RunDto, 404 unknown,
+ *  409 for an illegal transition. The client never gets a silent 204. */
+type CancelResultLike = {
+  readonly ok: boolean
+  readonly run?: RunDto
+  readonly reason?: "missing" | "conflict"
+  readonly status?: string
+}
+
+const isCancelResult = (value: unknown): value is CancelResultLike =>
+  typeof value === "object" && value !== null && "ok" in value
+
+const isRunStatus = (value: string): value is RunStatus =>
+  RUN_STATUSES.some((status) => status === value)
+
+const CANCEL_RUN: RestRequestConfig = {
+  method: "post",
+  path: "/runs/:id/cancel",
+  routes: [
+    {
+      data: (request) => cancelRun(runIdOf(request.params)),
+      interceptors: {
+        response: (data, { request, setStatusCode }) => {
+          if (!isCancelResult(data)) {
+            setStatusCode(500)
+
+            return wireError(badRequestBody("mock cancel failure"))
+          }
+
+          if (data.ok && data.run !== undefined) {
+            return wireRun(data.run)
+          }
+
+          if (data.reason === "missing") {
+            setStatusCode(404)
+
+            return wireError(notFoundBody(runIdOf(request.params)))
+          }
+
+          setStatusCode(409)
+
+          return wireError(
+            cancelConflictBody(
+              runIdOf(request.params),
+              data.status !== undefined && isRunStatus(data.status) ? data.status : "done",
+            ),
+          )
         },
       },
     },
@@ -232,6 +300,7 @@ export const MOCK_REST_CONFIGS: ReadonlyArray<RestRequestConfig> = [
   LIST_RUNS,
   RUN_BY_ID,
   CREATE_RUN,
+  CANCEL_RUN,
   SEED_RUNS,
   RESET,
   TOGGLES,

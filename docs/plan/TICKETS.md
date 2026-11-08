@@ -485,6 +485,57 @@ MEDIUM TEST-INTEGRITY item (перемещённый/удалённый test-ф�
 `LIMIT_REACHED`-ограничения видимости) — также артефакт ревью-бюджета, не
 код-дефект. Run detail — отдельная T6.2b (deferred).
 
+**T6.2b — done (PR #36, squash `7f13b52`, final head `3e23b48`):** `/runs/:id` по `docs/design/runs-ui.md` (Run detail) +
+`docs/product/runs-experience.md` §S2: breadcrumb `Runs / <id8>`, один `h1`
+(первая строка prompt, ≤120 code points), status line (mark + слово; `interrupted`
+→ `Stopped`) с `Updated N ago`, facts `<dl>` (Status/Created/Started/Finished/
+Duration/Run ID с Copy), полный prompt (`white-space: pre-wrap`), state notes
+(`Waiting to start.`/`This run is waiting for an answer.`/`Stopped before
+finishing.`/`This run failed.`), loading (тихая строка после 300 ms, `aria-busy`),
+404 (`Run not found.` + Back to runs), load error (`Could not load this run.` +
+reason + `Nothing changed.` + Try again + Details), partial (poll error →
+`Updates paused — retrying…`, данные остаются), 3 s polling с паузой на скрытой
+вкладке и backoff 3→6→12→30 s, переход в terminal останавливает таймер и
+анонсируется `aria-live`. Действия только из frozen matrix: **Cancel** для
+`waiting|starting|working|needs-you|paused|interrupted` (confirm-диалог, Esc,
+initial focus на безопасном выборе; `200` рендерит authoritative DTO; `409` →
+nota «This run already finished.» + refetch; `404` → not-found; network → inline
+error с retry), **Retry** только для `failed` (создаёт НОВЫЙ run через
+`POST /api/runs {prompt}`, навигация на новый id + `New run started.`; старый
+не мутируется), **Copy run ID**, **Refresh**, `New run` (форма — T6.3a).
+Расхождения design↔product AC, где выбраны AC: отсутствующие bookends
+**опускаются** (S2-1), Duration считается по S2-2 (finished−started / now−started
+живого / now−created у waiting; у cancelled-from-waiting отсутствует); дизайн
+рисовал `—`/`—` — в TICKETS фиксируем, что AC — источник истины. Cancel
+рендерится, хотя design G4 писал «no endpoint»: T3.2 добавил
+`POST /api/runs/:id/cancel`, matrix разрешает — dead-button запрещён, поэтому
+действие живое. Mock: `POST /api/__mock/runs` теперь возвращает созданные DTO
+(id для e2e), добавлен `POST /api/runs/:id/cancel` (200 RunDto / 404 / 409) и
+тесты store-переходов. Тесты: **121 unit/component (14 файлов)** + **23
+Playwright** (list→detail, direct 404, cancel+Esc, retry→new run). Deferred:
+events/logs/diff (G7/G8), answer-affordance для `needs-you` (нет ask-контракта),
+`/runs/new` (T6.3a), toast вместо inline `New run started.` (T6.3), server-side
+detail err-details вне envelope. Решённые расхождения/дрейф, зафиксированные
+явно: (a) `document.title` — design говорит `<run title> · Runs · Worca`,
+product S2-4 — `Run <id8> · Worca`; выбран literal AC `Run <id8> · Worca`
+(AC — источник приёмки), design-вариант записан здесь; (b) `/runs/new` —
+статический route-заглушка с generic `Page not found` (раньше dynamic
+`/runs/:id` ловил `new` и делал fetch + «Run not found»); форма — T6.3a;
+(c) design `runs-ui.md` §Actions и G4 + `flows.md` до сих пор пишут «Cancel …
+not rendered — no endpoint», хотя T3.2 endpoint есть и кнопка теперь живая:
+design-doc должен обновить владелец дизайна (не входит в scope T6.2b);
+(d) shared polling primitives (`polling.ts`: retry ladder, visibility rule,
+timer cleanup) вынесены, но два orchestration-хука (list/detail) остаются —
+полная унификация контроллера записана follow-up риском.
+CI на финальном head: checks 1m26s, web-e2e 1m5s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` / `LIMIT_REACHED`, **findings empty** (no
+MEDIUM/LOW/DEFECT; gaps tool-only EFFECT-01/02 `MODEL_UNKNOWN` + budget), so
+merge-гейт чистый; merge-гейт — ветка включала main `718e76a`. Teardown-LOW
+(abort + clear controller refs) и isRefreshing-id-change LOW исправлены и
+покрыты тестами (web **121/14**). Deferred: events/logs/diff (G7/G8),
+needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
+вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
+
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
@@ -529,7 +580,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
-| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list done (PR #29/#33); run page — T6.2b** |
+| T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

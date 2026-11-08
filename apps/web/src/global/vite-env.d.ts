@@ -7,6 +7,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   /** E2E/dev override for the list poll interval (ms); default 5000. */
   readonly VITE_RUNS_POLL_INTERVAL_MS?: string
+  /** E2E/dev override for the detail poll interval (ms); default 3000. */
+  readonly VITE_RUN_DETAIL_POLL_INTERVAL_MS?: string
 }
 
 interface ImportMeta {

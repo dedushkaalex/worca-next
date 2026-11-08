@@ -16,7 +16,11 @@ const viteServer = {
   // this config starts the server itself.
   reuseExistingServer: false,
   timeout: 120_000,
-  env: { VITE_API_BASE_URL: E2E_API_BASE_URL, VITE_RUNS_POLL_INTERVAL_MS: "500" },
+  env: {
+    VITE_API_BASE_URL: E2E_API_BASE_URL,
+    VITE_RUNS_POLL_INTERVAL_MS: "500",
+    VITE_RUN_DETAIL_POLL_INTERVAL_MS: "500",
+  },
 }
 
 const mockServer = {

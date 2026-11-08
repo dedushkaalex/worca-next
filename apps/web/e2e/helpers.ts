@@ -140,13 +140,13 @@ export type SeedRunInput = {
 }
 
 /** Seeds runs through the mock-only control endpoint (statuses + timestamps
- *  for sections, sorting and the cap). */
+ *  for sections, sorting and the cap) and returns the seeded wire runs. */
 export const seedRuns = async (
   request: APIRequestContext,
   runs: ReadonlyArray<SeedRunInput>,
-): Promise<void> => {
+): Promise<ReadonlyArray<WireRun>> => {
   if (IS_REAL_API) {
-    return
+    return []
   }
 
   const response = await request.post(MOCK_CONTROL_SEED, { data: { runs } })
@@ -154,4 +154,22 @@ export const seedRuns = async (
   if (!response.ok()) {
     throw new Error(`seed runs failed: ${response.status()}`)
   }
+
+  const payload: unknown = await response.json()
+
+  if (!Array.isArray(payload)) {
+    throw new TypeError("seed runs: response was not an array")
+  }
+
+  const seededRuns: WireRun[] = []
+
+  for (const [index, item] of payload.entries()) {
+    if (!isWireRun(item)) {
+      throw new TypeError(`seed runs: response entry ${index} is not a run`)
+    }
+
+    seededRuns.push(item)
+  }
+
+  return seededRuns
 }
