@@ -277,6 +277,8 @@ layer(DbTestLayer)("ProjectsRepository (PGlite)", (it) => {
       }[] = [
         { label: "oversized name", name: "a".repeat(PROJECT_NAME_MAX + 1), path: "/work/bad-name" },
         { label: "blank name", name: "   ", path: "/work/blank-name" },
+        { label: "non-canonical name", name: " Padded ", path: "/work/padded" },
+        { label: "non-canonical path", name: "Canonical", path: "/work/trailing/" },
         { label: "relative path", name: "Relative", path: "relative/path" },
         { label: "traversal path", name: "Traversal", path: "/work/../escape" },
         {

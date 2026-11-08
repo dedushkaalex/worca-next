@@ -68,6 +68,17 @@ const unexpected = (field: string, detail: string): UnexpectedSqlError =>
     message: `projects.${field} is not the canonical stored form: ${detail}`,
   })
 
+/** A non-canonical stored value is a typed failure, so it travels the same
+ *  error channel as the schema/policy rejections (never a defect). */
+const ensureCanonical = (
+  field: string,
+  canonical: string,
+  stored: string,
+): Effect.Effect<void, UnexpectedSqlError> =>
+  canonical === stored
+    ? Effect.void
+    : Effect.fail(unexpected(field, `not the canonical stored form ${JSON.stringify(stored)}`))
+
 /** The row must be the canonical stored form, not merely TEXT: the contract
  *  schemas bound length/non-emptiness, and the domain policy decides what a
  *  canonical name/path is (trimmed name, absolute forward-slash canonical path).
@@ -82,16 +93,8 @@ const storedProject = (decoded: ProjectRow): Effect.Effect<Project, MappedSqlErr
       Effect.mapError((error) => unexpected("workspace_path", error.message)),
     )
 
-    if (name !== decoded.name) {
-      return yield* unexpected("name", `not the trimmed name ${JSON.stringify(decoded.name)}`)
-    }
-
-    if (workspacePath !== decoded.workspace_path) {
-      return yield* unexpected(
-        "workspace_path",
-        `not the canonical path ${JSON.stringify(decoded.workspace_path)}`,
-      )
-    }
+    yield* ensureCanonical("name", name, decoded.name)
+    yield* ensureCanonical("workspace_path", workspacePath, decoded.workspace_path)
 
     return { id: decoded.id, name, workspacePath, createdAt: decoded.created_at }
   })
