@@ -116,7 +116,8 @@ runner/     орекстратор: поднять старый/новый, пр
 - `graph-differential-fixtures.mjs` — базовые строки (V1–V24, V31) и `BASE_PORTS`;
   builder'ы экспортируются отсюда, `IMPLEMENTED` покрывает V1–V31;
 - `graph-differential-session-fixtures.mjs` — сессии V25–V30;
-- `graph-differential-role-review-fixtures.mjs` — провайдерские V31-`secondOpinion`.
+- `graph-differential-role-review-fixtures.mjs` — провайдерские V31-`secondOpinion`;
+- `graph-differential-type-fixtures.mjs` — V3 пустой `key` и V8 `or.out(any)`-строки.
 
 Раннер конкатенирует все списки, поэтому ни одна строка не фильтруется молча.
 Новая строка идёт в корпус своего тикета; новый тикет добавляет свой модуль
