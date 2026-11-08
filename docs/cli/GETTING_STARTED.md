@@ -81,7 +81,7 @@ payloads (frozen rule §2.4):
 | 2 | usage error (unknown flag, invalid `--api-url`, no command, unimplemented command) | implemented |
 | 3 | parked run — reserved for `worca run` (T4.3) | declared only; no skeleton command can produce it |
 | 130 | SIGINT (Ctrl-C) | the Node runtime maps SIGINT to an interrupt → 130 |
-| 143 | SIGTERM (supervisor stop) | the CLI installs its own SIGTERM handler that exits 143 (the runtime would otherwise map it to 130, contradicting the frozen table) |
+| 143 | SIGTERM (supervisor stop) | the CLI installs its own SIGTERM handler that exits 143 (the runtime would otherwise map it to 130, contradicting the frozen table); the `bin/worca.mjs` launcher forwards SIGTERM/SIGINT to the TypeScript child, so this also holds for the installed bin (covered by a child-process test) |
 
 `effect/cli` owns parse-time reporting: the CLI installs a presenter that sends
 help documents to stdout and concise parse/validation errors to stderr, mapped to
@@ -101,4 +101,6 @@ trailing-slash normalization, empty `WORCA_API_URL`, `--flag=value`,
 unreachable / timeout / invalid-URL-before-request / credential redaction /
 unknown-flag / no-command / stub-command / non-2xx / contract failures, stdout
 emptiness on JSON usage errors, and the frozen exit-code table.
-`apps/cli/src/__tests__/signals.test.ts` pins the SIGTERM → 143 wiring.
+`apps/cli/src/__tests__/signals.test.ts` pins the SIGTERM → 143 wiring;
+`apps/cli/src/__tests__/bin-signal.test.ts` spawns the real bin against a silent
+local TCP server and asserts the wrapper forwards SIGTERM so the process exits 143.
