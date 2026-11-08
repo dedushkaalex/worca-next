@@ -71,6 +71,19 @@ separate and also required. Delegation depth comes from the DSH host setting
 `subagent.maxDepth` (Plugins → Subagent → Limits, default 1 → set 2), so a
 teammate at depth 1 can spawn its two depth-2 reviewers.
 
+## Review advisors (FE + BE, advisory)
+
+After `review-change` is addressed and before Sych, run the advisor pass from
+`.dsh/skills/review-advisors` over the completed diff: three frontend advisors
+for `apps/web` changes and three backend advisors for `packages/*` +
+`apps/server` changes (six if both). Each advisor is one fresh read-only
+subagent with its prompt file; model role `advisor` (deepseek-v4.1-flash,
+high). Advisors return at most 3 evidence-backed notes (location → rule + basis
+→ violation/cost → minimal fix) or `NO_FINDINGS`; they never block a merge and
+never request a general refactor. Record the pass in the PR body; the Lead
+turns accepted notes into follow-up tickets. Prior art and roster:
+`docs/review/ADVISORS.md`.
+
 ## Before writing Effect code
 
 This repository uses the Effect TypeScript library.
