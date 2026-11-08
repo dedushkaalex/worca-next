@@ -60,6 +60,16 @@ const COMMON_MODULE_IMPORT_CASE = `import { RunsView } from "@/modules/runs"
 export const view = RunsView
 `
 
+const MOCK_SERVER_IMPORT_CASE = `import { startMockServer } from "mock-config-server"
+
+export const start = startMockServer
+`
+
+const MOCK_RELATIVE_IMPORT_CASE = `import { MOCK_REST_CONFIGS } from "../../../mock/routes"
+
+export const configs = MOCK_REST_CONFIGS
+`
+
 const FETCH_OUTSIDE_HTTP_CASE = `export const load = async (): Promise<unknown> => fetch("/api/runs")
 `
 
@@ -114,6 +124,18 @@ const FAILING_CASES = [
     dir: "common/libs",
     file: "module-import.ts",
     source: COMMON_MODULE_IMPORT_CASE,
+    expected: ["no-restricted-imports"],
+  },
+  {
+    name: "app source importing the mock server",
+    file: "mock-server-import.ts",
+    source: MOCK_SERVER_IMPORT_CASE,
+    expected: ["no-restricted-imports"],
+  },
+  {
+    name: "app source importing a mock module relatively",
+    file: "mock-relative-import.ts",
+    source: MOCK_RELATIVE_IMPORT_CASE,
     expected: ["no-restricted-imports"],
   },
 ]

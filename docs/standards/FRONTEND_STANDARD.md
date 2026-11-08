@@ -235,9 +235,12 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 - HTTP мокается на границе модуля (`vi.mock("@/modules/http")`), не через
   подмену `fetch` в компонентных тестах; сам `modules/http` тестируется
   отдельно с моком глобального `fetch`.
-- Playwright (`e2e/`): один-два smoke-сценария на маршрут, API замокан
-  `page.route`; проверяем заголовки, landmarks, переходы, состояния. CI-джоба
-  `web-e2e` ставит Chromium и гоняет `pnpm e2e:web`.
+- Playwright (`e2e/`): smoke-сценарии на маршрут против
+  `mock-config-server` через `VITE_API_BASE_URL` (не `page.route`); проверяем
+  заголовки, landmarks, переходы, состояния loading/empty/error/data и
+  create→in-progress→done. CI-джоба `web-e2e` ставит Chromium и гоняет
+  `pnpm e2e:web`. Политика границ — [`TESTING.md`](TESTING.md): typed fake для
+  unit, mock-сервер для e2e, contract guard для payload'ов.
 - `pnpm test:web` дополнительно прогоняет `test:architecture`: фикстуры
   доказывают, что линтер реально ловит `function C()`, `FC`, глубокий импорт,
   `../`, `fetch` вне `modules/http`.

@@ -10,7 +10,7 @@ export default mergeConfig(
     test: {
       environment: "jsdom",
       setupFiles: ["./vitest.setup.ts"],
-      include: ["src/**/__tests__/**/*.test.{ts,tsx}"],
+      include: ["src/**/__tests__/**/*.test.{ts,tsx}", "mock/**/__tests__/**/*.test.ts"],
       restoreMocks: true,
       env: { TZ: "UTC" },
     },
