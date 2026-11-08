@@ -103,4 +103,37 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
     // enough — no CONCURRENTLY (see the note on 0003).
     yield* sql`CREATE INDEX IF NOT EXISTS projects_created_at_id_idx ON projects (created_at, id)`
   }),
+  "0005_create_workflows": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Project-scoped content: a workflow has no meaning outside its project, so
+    // the FK cascades (no orphans, one-step delete). `graph` is the validated
+    // GraphTemplate in canonical JSON (JSONB; see docs/db/workflows-schema.md for
+    // the JSONB-vs-relational rationale). `name` is unique per project, not
+    // globally: it identifies the graph inside its project.
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS workflows (
+        id UUID PRIMARY KEY,
+        project_id UUID NOT NULL,
+        name TEXT NOT NULL,
+        graph JSONB NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT workflows_project_id_fkey
+          FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+        CONSTRAINT workflows_project_name_key UNIQUE (project_id, name),
+        CONSTRAINT workflows_name_not_empty CHECK (name <> ''),
+        CONSTRAINT workflows_times_ordered CHECK (updated_at >= created_at)
+      )
+    `
+
+    // Per-project newest-first list with an id tie-break: (project_id,
+    // created_at, id) makes the whole ORDER BY index-ordered (canonical ids are
+    // lowercase UUIDs, so uuid order == code-unit order). Plain CREATE INDEX:
+    // same startup/small-table assumption as 0003/0004.
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS workflows_project_created_id_idx
+      ON workflows (project_id, created_at, id)
+    `
+  }),
 }

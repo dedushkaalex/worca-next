@@ -6,22 +6,33 @@ import {
   OPAQUE_ID_RULE,
   apiError,
   type ApiErrorBody,
+  type ApiErrorBodyWithCode,
   type ApiErrorCode,
   type ApiErrorStatus,
+  type RunEvent,
+  type RunId,
   type RunNotFound,
+  type RunStatus,
 } from "@worca-next/contracts"
 import { Cause, Clock, Effect, Option, Schema } from "effect"
 import { HttpRouter, HttpServerError, HttpServerRequest, HttpServerResponse } from "effect/http"
 import { HttpApiError, HttpApiSchema } from "effect/http-api"
 import { RequestId, RequestStartedAt } from "./request-id.ts"
 
-/** One status-annotated envelope schema per documented failure class. */
-export const BadRequestEnvelope = ApiErrorEnvelope.pipe(
-  HttpApiSchema.status(API_ERROR_STATUS_BY_CODE[API_ERROR_CODES.badRequest]),
-)
-export const NotFoundEnvelope = ApiErrorEnvelope.pipe(
-  HttpApiSchema.status(API_ERROR_STATUS_BY_CODE[API_ERROR_CODES.notFound]),
-)
+/** One status-annotated envelope schema per documented failure class. The code
+ *  is narrowed to the class's literal so an error channel that unions several
+ *  envelopes encodes each failure with ITS status (the union picks the member
+ *  whose required code matches). */
+const envelopeFor = (code: ApiErrorCode) =>
+  ApiErrorEnvelope.pipe(
+    Schema.fieldsAssign({ code: Schema.Literal(code) }),
+    HttpApiSchema.status(API_ERROR_STATUS_BY_CODE[code]),
+  )
+
+export const BadRequestEnvelope = envelopeFor(API_ERROR_CODES.badRequest)
+export const NotFoundEnvelope = envelopeFor(API_ERROR_CODES.notFound)
+export const ConflictEnvelope = envelopeFor(API_ERROR_CODES.conflict)
+export const UnprocessableEnvelope = envelopeFor(API_ERROR_CODES.unprocessable)
 
 interface ApiFailure {
   readonly status: ApiErrorStatus
@@ -29,12 +40,40 @@ interface ApiFailure {
 }
 
 /** A 400 from a request decode failure: only the decode slot, never schema internals. */
-export const invalidRequest = (message: string): ApiErrorBody =>
+export const invalidRequest = (message: string): ApiErrorBodyWithCode =>
   apiError(API_ERROR_CODES.badRequest, "invalid request", message)
 
 /** The ONE mapping from a domain failure to the API envelope: RunNotFound → 404. */
-export const toApiError = (error: RunNotFound): ApiErrorBody =>
+export const toApiError = (error: RunNotFound): ApiErrorBodyWithCode =>
   apiError(API_ERROR_CODES.notFound, "not found", `run '${error.id}' not found`)
+
+/** A refused lifecycle transition → 409. The message names only the status,
+ *  event and reason class the client can act on, never internal state. */
+export const toTransitionError = (input: {
+  readonly id: RunId
+  readonly status: RunStatus
+  readonly event: RunEvent
+  readonly reason: "forbidden" | "timestamp"
+}): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    input.reason === "timestamp"
+      ? `run '${input.id}' cannot ${input.event}: the transition moves backwards in time`
+      : `run '${input.id}' cannot ${input.event} from status '${input.status}'`,
+  )
+
+/** The compare-and-set lost to another writer → 409 (retry with fresh state). */
+export const staleRunWrite = (id: RunId): ApiErrorBodyWithCode =>
+  apiError(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `run '${id}' changed while the request was applied — retry`,
+  )
+
+/** A request the server understood but will not honour yet → 422. */
+export const unprocessable = (message: string): ApiErrorBodyWithCode =>
+  apiError(API_ERROR_CODES.unprocessable, "unprocessable", message)
 
 const encodeEnvelope = Schema.encodeSync(ApiErrorEnvelope)
 
@@ -50,7 +89,7 @@ export const statusOfErrorCode = (code: ApiErrorCode | undefined): ApiErrorStatu
 
 /** The 400 body for a malformed `x-request-id` (one builder, used by the
  *  middleware and asserted by the tests). */
-export const invalidRequestIdBody = (): ApiErrorBody =>
+export const invalidRequestIdBody = (): ApiErrorBodyWithCode =>
   apiError(API_ERROR_CODES.badRequest, "invalid request", `x-request-id must be ${OPAQUE_ID_RULE}`)
 
 /** URL path without the query string, for access/error logs. */

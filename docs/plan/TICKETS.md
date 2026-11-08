@@ -213,6 +213,27 @@ V17 session-settings перенесён в T1.4 (sessions).
 
 ## Epic 2 — Данные (PGlite + Postgres)
 
+**T2.3 — done (PR #30, squash `fd04934`, final head `5d6e80c`):** миграция `0005_create_workflows` — UUID PK,
+`project_id` FK→`projects` `ON DELETE CASCADE`, `name`, канонический
+`GraphTemplate` в JSONB, `created_at`/`updated_at TIMESTAMPTZ`, `UNIQUE
+ (project_id, name)`, индекс `(project_id, created_at, id)` для списка;
+`WorkflowsRepository` (insert/findById/listByProject/update/delete) через
+хелперы T2.5: валидация графа контрактом (типизированный
+`InvalidWorkflowInputError`), FK `23503`, unique `23505`, row-decode →
+`UnexpectedSqlError`, `Option` для отсутствия, `RowNotFoundError` на update,
+идемпотентный delete; тесты fresh/upgrade миграций, real-graph round-trip,
+констрейнты, ordering SQL+memory; док — `docs/db/workflows-schema.md`.
+Двухосевые review + BE-advisors закрыли: валидацию `name` на записи
+(`InvalidWorkflowInputError.kind`), паритет памяти в `update` (identity-колонки
+не меняются, уникальность по сохранённому проекту), канонический граф на чтении
+обоих слоёв, `CHECK (name <> '')` и `CHECK (updated_at >= created_at)`,
+тесты memory-контракта; follow-up: `WorkflowId` → contracts и семантический
+`validateGraph`/CAS — в T3.4 (TICKETS выше). После main-merge (`ea4ed19`) CI на
+финальном head: checks 1m37s, web-e2e 58s; Sych `deepseek_flash` —
+`NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN` /
+`RETRIES_EXHAUSTED`, **Findings: none**); `pnpm verify` зелёный, **443 теста /
+50 файлов**. Two-axis + BE-advisors (3/3) закрыты.
+
 **T2.5 — done:** PR #19; `packages/db/src/rows.ts` — `requireRow` (типизированный
 `RowNotFoundError`), `columnList` для SELECT и `sql.insert(record)` для INSERT
 (columns+values из одного источника `RUN_FIELDS`, exhaustive `valueOf`;
@@ -265,7 +286,7 @@ newest-first; других индексов нет — нет query path), CHECK
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
 | T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
-| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
+| T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M · **done (PR #30)** |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S |
@@ -286,12 +307,23 @@ self-review (review-change, 2 субагента) — findings закрыты; �
 `deepseek_flash` / CI Sych: `NoBlockingFindingsInScope` / `CompleteForScope`,
 findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 файлов**.
 
+**T3.2 — done:** PR #27 (squash `ff15e51`, финальный head `678982d`, merge-гейт —
+ветка включала main `69dbf5f`); Runs endpoints (create/get/list/cancel) с
+типизированными 404/409/422, замороженные D5-422 / D2-200+409 семантики,
+CAS-персистентность, application-layer; UNPROCESSABLE-ripple в web-mock
+фикстурах закрыт (exhaustive `ERROR_BODY_BY_CODE`); тесты + док
+`docs/api/RUNS.md`. Two-axis + 3 BE-advisors зафиксированы. CI на финальном head:
+checks 1m21s, web-e2e 57s; Sych `deepseek_flash` — `NoBlockingFindingsInScope` /
+`CompleteForScope` (2 advisory NIT: §4 cancel-row doc, finishedAt fallback
+ordering — non-blocking). `pnpm verify` зелёный: **457 тестов / 51 файл**
+(merged main).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
-| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
+| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **done (PR #27)** |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
-| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
+| T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |

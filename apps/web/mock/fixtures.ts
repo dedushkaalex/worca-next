@@ -82,12 +82,16 @@ export const badRequestBody = (message: string): ApiErrorBody =>
 export const internalBody = (): ApiErrorBody =>
   errorBody(API_ERROR_CODES.internal, "internal error")
 
+export const unprocessableBody = (message: string): ApiErrorBody =>
+  errorBody(API_ERROR_CODES.unprocessable, "unprocessable", message)
+
 /** One envelope body per stable error code (status comes from the contract map). */
 const ERROR_BODY_BY_CODE: Readonly<Record<ApiErrorCode, () => ApiErrorBody>> = {
   [API_ERROR_CODES.badRequest]: () => badRequestBody("mock toggle"),
   [API_ERROR_CODES.forbidden]: () => errorBody(API_ERROR_CODES.forbidden, "forbidden"),
   [API_ERROR_CODES.notFound]: () => errorBody(API_ERROR_CODES.notFound, "not found"),
   [API_ERROR_CODES.conflict]: () => conflictBody(),
+  [API_ERROR_CODES.unprocessable]: () => unprocessableBody("mock toggle"),
   [API_ERROR_CODES.internal]: () => internalBody(),
 }
 
