@@ -120,12 +120,14 @@ runner/     орекстратор: поднять старый/новый, пр
 - `graph-differential-type-fixtures.mjs` — V3 пустой `key` и V8 `or.out(any)`-строки;
 - `graph-differential-script-fixtures.mjs` — V4 script sidecar-строки.
 
-`script-meta-differential.mjs` — отдельный корпус sidecar-меты (errors/warnings/meta).
+`script-meta-differential.mjs` — отдельный корпус sidecar-меты (errors/warnings/meta);
+сами кейсы — в `script-meta-differential-fixtures.mjs` (тот же 300-строчный лимит).
 
 Оба дифференциала — **локальные гейты** (`pnpm parity:graph`, `pnpm parity:script-meta`),
-как graph differential: CI их не запускает (CI гоняет `pnpm verify`); отчёт graph
-пишется в `docs/modernization/graph-differential.json`, script-meta печатает итог
-в stdout и завершается ненулевым кодом на расхождении.
+как graph differential: CI их не запускает (CI гоняет `pnpm verify`). Оба раннера
+завершаются кодом 0 только при полном совпадении и кодом 1 на любом расхождении;
+graph пишет отчёт в `docs/modernization/graph-differential.json`, script-meta
+печатает итог в stdout.
 
 Раннер конкатенирует все списки, поэтому ни одна строка не фильтруется молча.
 Новая строка идёт в корпус своего тикета; новый тикет добавляет свой модуль

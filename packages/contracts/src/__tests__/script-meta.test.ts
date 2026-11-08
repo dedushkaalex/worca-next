@@ -115,6 +115,11 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
     )
     expect(Option.isNone(reservedOutput)).toBe(true)
 
+    const voidStore = decodeOption(
+      normalized({ outputs: [{ id: "v", type: "void", store: "run" }] }),
+    )
+    expect(Option.isNone(voidStore)).toBe(true)
+
     const shortTimeout = decodeOption(normalized({ timeoutMs: 0 }))
     expect(Option.isNone(shortTimeout)).toBe(true)
 

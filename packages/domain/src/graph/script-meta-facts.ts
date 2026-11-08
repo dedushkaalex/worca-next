@@ -26,7 +26,6 @@ import { readExitCodes, readParams, readPlatformValue } from "./script-meta-valu
  *  shell exit codes, extra files and the mock shape. Every problem is a verbatim
  *  sentence in the error callback; nothing throws. */
 
-/** Baseline `readExtraFiles` cap: at most 8 extra-file entries per output port. */
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)
 
@@ -266,7 +265,8 @@ const readExtraFileEntry = (
   return { kind, glob }
 }
 
-/** Optional `extraFiles: [{ kind, glob }]` on a NON-void output port. */
+/** Optional `extraFiles: [{ kind, glob }]` on a NON-void output port. Baseline
+ *  `readExtraFiles` caps the list at `MAX_EXTRA_FILES` (8) entries. */
 export const readExtraFiles = (input: {
   readonly raw: unknown
   readonly portId: string

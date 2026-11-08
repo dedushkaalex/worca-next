@@ -33,7 +33,7 @@
 строки сохраняют unknown keys), `normalizeScriptMeta` (baseline-exact: defaults,
 best-effort meta и на ошибочных sidecar, baseline-verbatim sentences, warnings),
 V4-ветки `configPortsMissing`/`configPortsInvalid`/python `runtimeMissing`
-(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **56/56**
+(`v4-rules.ts`, baseline-verbatim). Evidence: script-meta differential **57/57**
 корпусных sidecar (errors + warnings + meta, включая error-кейсы; `await` — port-only reserved),
 graph differential **73/73** (4 V4 script-строки), `pnpm verify` зелёный,
 **294 теста / 33 файла**; schema-тесты — в `packages/contracts/src/__tests__`; probes —

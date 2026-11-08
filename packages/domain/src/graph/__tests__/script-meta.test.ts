@@ -139,8 +139,8 @@ describe("normalizeScriptMeta: valid sidecars", () => {
       "[agent-registry] inputs.seed: loop:true forces required:false (a loop receiver is never a barrier)",
     ])
     expect(
-      normalizeScriptMeta(base({ inputs: [{ id: "seed", type: "md", loop: true }] })).meta
-        ?.inputs?.[0]?.required,
+      metaOf(base({ inputs: [{ id: "seed", type: "md", loop: true }] })).meta?.inputs?.[0]
+        ?.required,
     ).toBe(false)
   })
 })

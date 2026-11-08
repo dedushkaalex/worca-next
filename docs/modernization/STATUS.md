@@ -120,7 +120,7 @@ walking skeleton, затем пилот PROVEN.
   rows, `graph-differential-script-fixtures.mjs` for the V4 script sidecar rows)
   because of the 300-line scripts cap; the runner concatenates all five lists.
   Script sidecars have their own probe: `script-meta-differential.mjs` compares
-  baseline `script-meta.mjs` errors/warnings/normalized meta over a 56-sidecar
+  baseline `script-meta.mjs` errors/warnings/normalized meta over a 57-sidecar
   corpus (best-effort meta compared on error cases too).
   The clean side is a consolidated clean graph plus targeted clean rows
   (V17 task/agent/session config, V18 two task inputs, V19 blocking→End,
