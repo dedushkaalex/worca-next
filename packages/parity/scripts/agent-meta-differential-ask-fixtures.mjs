@@ -38,6 +38,7 @@ export const ASK_CASES = (meta) => {
       "ask huge integer version",
       meta({ ask: { forms: { pick: { ...VALID_FORM, version: 1e21 } } } }),
     ],
+    ["ask fractional version", meta({ ask: { forms: { pick: { ...VALID_FORM, version: 1.5 } } } })],
     ["ask with core meta error", meta({ key: "BAD KEY", ask: { forms: { bad: 42 } } })],
     ["ask dropped form", meta({ ask: { forms: { bad: 42 } } })],
     ["ask mixed forms", meta({ ask: { forms: { bad: 42, pick: VALID_FORM } } })],

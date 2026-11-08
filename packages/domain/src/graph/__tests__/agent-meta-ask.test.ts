@@ -170,6 +170,7 @@ describe("normalizeAskBlock per-form gate", () => {
 
   it("reports the remaining shape reasons individually", () => {
     const cases: Array<[Record<string, unknown>, string]> = [
+      [{ ...validForm, version: 1.5 }, 'version: "version" is a positive integer'],
       [{ ...validForm, data: "no" }, 'data: "data" is an object schema'],
       [{ ...validForm, answer: [] }, 'answer: "answer" is an object schema'],
       [{ ...validForm, layout: [] }, 'layout: "layout" is a non-empty list'],
@@ -344,6 +345,7 @@ describe("ask block contract", () => {
     const decode = Schema.decodeUnknownSync(FormDefSchema)
 
     expect(() => decode({ ...validForm, version: 0 })).toThrow()
+    expect(() => decode({ ...validForm, version: 1.5 })).toThrow()
     expect(() => decode({ ...validForm, title: "" })).toThrow()
     expect(() => decode({ ...validForm, surface: "cli" })).toThrow()
     expect(() => decode({ ...validForm, data: "no" })).toThrow()
