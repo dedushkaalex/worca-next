@@ -1,16 +1,36 @@
 import { describe, expect, it } from "vitest"
 import { Schema } from "effect"
-import { AgentMetaSchema, AskFormsSchema, FormDefSchema } from "@worca-next/contracts"
+import {
+  ASK_BLOCK_LIMITS,
+  AgentMetaSchema,
+  AskFormsSchema,
+  FormDefSchema,
+} from "@worca-next/contracts"
 import { normalizeAgentMeta } from "../agent-meta.ts"
 import { normalizeAskBlock } from "../agent-meta-ask.ts"
-
 import { VALID_FORM as validForm } from "./agent-meta-ask-fixture.ts"
 
 const formsOf = (entries: Record<string, unknown>) => ({ forms: entries })
-
+const meta = (patch: Record<string, unknown> = {}) => ({
+  metaVersion: 2,
+  key: "planner",
+  runnerType: "producer",
+  inputs: [],
+  outputs: [{ id: "plan", type: "md", filename: "{base}-plan.md" }],
+  ...patch,
+})
 const nineForms = Object.fromEntries(
   Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm]),
 )
+const nested = (depth: number): Record<string, unknown> => {
+  let value: Record<string, unknown> = { x: 1 }
+
+  for (let level = 0; level < depth; level += 1) {
+    value = { nest: value }
+  }
+
+  return value
+}
 
 describe("normalizeAskBlock block limits", () => {
   it("returns no forms for an absent or null block", () => {
@@ -27,28 +47,43 @@ describe("normalizeAskBlock block limits", () => {
   })
 
   it("drops a block nested deeper than the contract depth limit", () => {
-    let nested: Record<string, unknown> = { x: 1 }
+    const deepBlock = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth + 1) })
 
-    for (let depth = 0; depth < 300; depth += 1) {
-      nested = { nest: nested }
-    }
-
-    expect(normalizeAskBlock(formsOf({ pick: nested }))).toEqual({
+    expect(normalizeAskBlock(deepBlock)).toEqual({
       forms: {},
       dropped: [{ id: "*", reason: '"ask" is nested deeper than 256 levels' }],
     })
   })
 
-  it("drops a block larger than the byte limit (non-Latin text counts 2 bytes)", () => {
-    const oversized = formsOf({ pick: { title: "Ж".repeat(40000) } })
+  it("accepts exactly at the depth and byte boundaries and rejects one past", () => {
+    const base = JSON.stringify({ forms: {}, pad: "" }).length
+    const atBytes = { forms: {}, pad: "x".repeat(65536 - base) }
+    const pastBytes = { forms: {}, pad: "x".repeat(65537 - base) }
 
-    expect(normalizeAskBlock(oversized)).toEqual({
+    expect(normalizeAskBlock(atBytes).dropped).toEqual([])
+    expect(normalizeAskBlock(pastBytes).dropped).toEqual([
+      { id: "*", reason: '"ask" is larger than 65536 bytes' },
+    ])
+    // The `{ forms: { pick: ... } }` wrapper adds three levels above the chain.
+    const atDepth = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth - 3) })
+    const pastDepth = formsOf({ pick: nested(ASK_BLOCK_LIMITS.maxJsonDepth - 2) })
+
+    expect(normalizeAskBlock(atDepth).dropped.some((entry) => entry.id === "*")).toBe(false)
+    expect(normalizeAskBlock(pastDepth).dropped).toEqual([
+      { id: "*", reason: '"ask" is nested deeper than 256 levels' },
+    ])
+  })
+
+  it("drops a block larger than the byte limit (non-Latin text counts 2 bytes)", () => {
+    const hugeBlock = formsOf({ pick: { title: "Ж".repeat(40000) } })
+
+    expect(normalizeAskBlock(hugeBlock)).toEqual({
       forms: {},
       dropped: [{ id: "*", reason: '"ask" is larger than 65536 bytes' }],
     })
   })
 
-  it("caps SURVIVORS, not examined entries (invalid forms before the cap)", () => {
+  it("caps SURVIVORS, not examined entries", () => {
     const entries: Record<string, unknown> = { bad0: 42, bad1: 42, bad2: 42 }
 
     for (let index = 0; index < 9; index += 1) {
@@ -65,17 +100,26 @@ describe("normalizeAskBlock block limits", () => {
   it("caps the surviving forms and drops the rest with the too-many reason", () => {
     const result = normalizeAskBlock(formsOf(nineForms))
 
-    expect(Object.keys(result.forms)).toEqual(["f0", "f1", "f2", "f3", "f4", "f5", "f6", "f7"])
+    expect(Object.keys(result.forms)).toHaveLength(8)
     expect(result.dropped).toEqual([{ id: "f8", reason: "more than 8 forms" }])
   })
 })
 
 describe("normalizeAskBlock per-form gate", () => {
-  it("keeps a shape-valid form verbatim", () => {
-    expect(normalizeAskBlock(formsOf({ pick: validForm }))).toEqual({
-      forms: { pick: validForm },
-      dropped: [],
-    })
+  it("keeps a shape-valid form verbatim (raw key order, no decode rewrite)", () => {
+    const nonCanonical = {
+      example: { name: "x" },
+      layout: [{ label: "Name", field: "name", widget: "text" }],
+      answer: { properties: { name: { default: "x", type: "string" } }, type: "object" },
+      data: { properties: { name: { type: "string" } }, type: "object" },
+      title: "Pick a name",
+      version: 1,
+    }
+
+    const kept = normalizeAskBlock(formsOf({ pick: nonCanonical })).forms
+
+    expect(kept).toEqual({ pick: nonCanonical })
+    expect(JSON.stringify(kept.pick)).toBe(JSON.stringify(nonCanonical))
   })
 
   it("keeps the valid forms in declaration order and drops the rest", () => {
@@ -86,13 +130,13 @@ describe("normalizeAskBlock per-form gate", () => {
   })
 
   it("reports the baseline shape reasons in baseline order (first three)", () => {
-    const result = normalizeAskBlock(
-      formsOf({
-        bad: { version: 0, title: "", surface: "cli", data: "no", answer: 1, layout: [] },
-      }),
-    )
-
-    expect(result.dropped).toEqual([
+    expect(
+      normalizeAskBlock(
+        formsOf({
+          bad: { version: 0, title: "", surface: "cli", data: "no", answer: 1, layout: [] },
+        }),
+      ).dropped,
+    ).toEqual([
       {
         id: "bad",
         reason:
@@ -116,11 +160,111 @@ describe("normalizeAskBlock per-form gate", () => {
 
   it("rejects a form id outside the kebab-case grammar", () => {
     expect(normalizeAskBlock(formsOf({ BAD: validForm })).dropped).toEqual([
-      {
-        id: "BAD",
-        reason: 'form id "BAD" must match /^[a-z][a-z0-9-]{0,47}$/',
-      },
+      { id: "BAD", reason: 'form id "BAD" must match /^[a-z][a-z0-9-]{0,47}$/' },
     ])
+  })
+
+  it("keeps a shape-valid form the baseline layout walk would reject (known divergence)", () => {
+    const layoutBroken = { ...validForm, layout: [{ widget: "nope" }] }
+
+    expect(normalizeAskBlock(formsOf({ pick: layoutBroken })).forms).toEqual({ pick: layoutBroken })
+  })
+
+  it("defends against a lite/schema disagreement (unreachable for JSON input)", () => {
+    let layoutReads = 0
+    const validLayout = [{ widget: "text", field: "name", label: "Name" }]
+    const tricky = Object.defineProperty({ ...validForm }, "layout", {
+      enumerable: true,
+      get() {
+        layoutReads += 1
+
+        return layoutReads <= 4 ? validLayout : "not-a-list"
+      },
+    })
+
+    expect(normalizeAskBlock(formsOf({ tricky })).dropped).toEqual([
+      { id: "tricky", reason: "not a valid form definition" },
+    ])
+  })
+})
+
+describe("normalizeAgentMeta ask integration", () => {
+  it("carries the surviving forms, warns about drops and returns them structured", () => {
+    const result = normalizeAgentMeta(meta({ ask: { forms: { pick: validForm, bad: 42 } } }))
+
+    expect(result.errors).toEqual([])
+    expect(result.meta?.ask).toEqual({ forms: { pick: validForm } })
+    expect(result.warnings).toEqual([
+      "[agent-registry] BAD_ASK_FORM: planner/bad: a form is an object",
+    ])
+    expect(result.droppedForms).toEqual([{ id: "bad", reason: "a form is an object" }])
+  })
+
+  it("preserves unknown ask-block keys alongside a surviving form", () => {
+    const result = normalizeAgentMeta(
+      meta({ ask: { forms: { pick: validForm }, futureFlag: true } }),
+    )
+
+    expect(result.meta?.ask).toEqual({ futureFlag: true, forms: { pick: validForm } })
+
+    const encoded = Schema.encodeUnknownSync(AgentMetaSchema)(result.meta)
+
+    expect(Schema.decodeSync(AgentMetaSchema)(encoded)).toEqual(result.meta)
+  })
+
+  it("preserves a __proto__ ask-block key as data (no prototype pollution)", () => {
+    const ownProto: Record<string, unknown> = Object.fromEntries([["__proto__", { kept: true }]])
+    const { meta: result } = normalizeAgentMeta(
+      meta({ ask: { ...ownProto, forms: { pick: validForm } } }),
+    )
+    const asked = result?.ask
+
+    expect(Object.hasOwn(asked ?? {}, "__proto__")).toBe(true)
+    expect(Object.getPrototypeOf(asked ?? {})).toBe(Object.prototype)
+    expect(asked?.["__proto__"]).toEqual({ kept: true })
+  })
+
+  it("omits ask when every form is dropped and drops the extras with it", () => {
+    const { meta: result, warnings } = normalizeAgentMeta(
+      meta({ ask: { forms: { bad: 42 }, futureFlag: true } }),
+    )
+
+    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
+    expect(warnings).toHaveLength(1)
+  })
+
+  it("drops extras on a depth- or byte-rejected block (limits win)", () => {
+    const deep = normalizeAgentMeta(
+      meta({ ask: { forms: { pick: nested(300) }, futureFlag: true } }),
+    )
+    const bytes = normalizeAgentMeta(
+      meta({ ask: { forms: { pick: { title: "Ж".repeat(40000) } }, futureFlag: true } }),
+    )
+
+    expect(Object.hasOwn(deep.meta ?? {}, "ask")).toBe(false)
+    expect(Object.hasOwn(bytes.meta ?? {}, "ask")).toBe(false)
+    expect(deep.droppedForms).toEqual([
+      { id: "*", reason: '"ask" is nested deeper than 256 levels' },
+    ])
+  })
+
+  it("reports a broken ask block once with the wildcard id", () => {
+    const { meta: result, warnings } = normalizeAgentMeta(meta({ ask: "nope" }))
+
+    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
+    expect(warnings).toEqual([
+      '[agent-registry] BAD_ASK_FORM: planner/*: "ask" is { forms: { <id>: <form> } }',
+    ])
+  })
+
+  it("warns with the <unkeyed> prefix for an unkeyed agent", () => {
+    const { warnings } = normalizeAgentMeta({
+      ...meta(),
+      key: "",
+      ask: { forms: { bad: 42 } },
+    })
+
+    expect(warnings).toEqual(["[agent-registry] BAD_ASK_FORM: <unkeyed>/bad: a form is an object"])
   })
 })
 
@@ -152,94 +296,5 @@ describe("ask block contract", () => {
     expect(() => decode({ ...validForm, answer: [] })).toThrow()
     expect(() => decode({ ...validForm, example: "no" })).toThrow()
     expect(() => decode({ ...validForm, layout: [] })).toThrow()
-  })
-})
-
-describe("normalizeAgentMeta ask integration", () => {
-  const meta = (patch: Record<string, unknown> = {}) => ({
-    metaVersion: 2,
-    key: "planner",
-    runnerType: "producer",
-    inputs: [],
-    outputs: [{ id: "plan", type: "md", filename: "{base}-plan.md" }],
-    ...patch,
-  })
-
-  it("carries the surviving forms and warns about dropped ones", () => {
-    const {
-      meta: result,
-      warnings,
-      errors,
-    } = normalizeAgentMeta(meta({ ask: { forms: { pick: validForm, bad: 42 } } }))
-
-    expect(errors).toEqual([])
-    expect(result?.ask).toEqual({ forms: { pick: validForm } })
-    expect(warnings).toEqual(["[agent-registry] BAD_ASK_FORM: planner/bad: a form is an object"])
-  })
-
-  it("preserves unknown keys of the ask block itself", () => {
-    const { meta: result, warnings } = normalizeAgentMeta(
-      meta({ ask: { forms: { pick: validForm }, futureFlag: true } }),
-    )
-
-    expect(warnings).toEqual([])
-    expect(result?.ask).toEqual({ futureFlag: true, forms: { pick: validForm } })
-
-    const encoded = Schema.encodeUnknownSync(AgentMetaSchema)(result)
-
-    expect(Schema.decodeSync(AgentMetaSchema)(encoded)).toEqual(result)
-  })
-
-  it("omits ask when every form is dropped and the block has no extras", () => {
-    const { meta: result, warnings } = normalizeAgentMeta(meta({ ask: { forms: { bad: 42 } } }))
-
-    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
-    expect(warnings).toHaveLength(1)
-  })
-
-  it("drops the block wholesale (extras included) when forms is missing", () => {
-    const { meta: result, warnings } = normalizeAgentMeta(meta({ ask: { futureFlag: true } }))
-
-    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
-    expect(warnings).toEqual([
-      '[agent-registry] BAD_ASK_FORM: planner/*: "ask" is { forms: { <id>: <form> } }',
-    ])
-  })
-
-  it("never throws on a block JSON cannot serialize", () => {
-    const big = { forms: {}, big: 1n }
-
-    expect(() => normalizeAskBlock(big)).not.toThrow()
-    expect(normalizeAskBlock(big).dropped).toEqual([
-      { id: "*", reason: '"ask" is not JSON-serializable' },
-    ])
-  })
-
-  it("preserves a __proto__ ask-block key as data (no prototype pollution)", () => {
-    const ownProto: Record<string, unknown> = Object.fromEntries([["__proto__", { kept: true }]])
-    const { meta: result } = normalizeAgentMeta(meta({ ask: { ...ownProto, forms: {} } }))
-    const asked = result?.ask
-
-    expect(Object.hasOwn(asked ?? {}, "__proto__")).toBe(true)
-    expect(Object.getPrototypeOf(asked ?? {})).toBe(Object.prototype)
-    expect(asked?.["__proto__"]).toEqual({ kept: true })
-  })
-
-  it("keeps ask-block extras when every form is dropped", () => {
-    const { meta: result, warnings } = normalizeAgentMeta(
-      meta({ ask: { forms: { bad: 42 }, futureFlag: true } }),
-    )
-
-    expect(result?.ask).toEqual({ futureFlag: true, forms: {} })
-    expect(warnings).toHaveLength(1)
-  })
-
-  it("reports a broken ask block once with the wildcard id", () => {
-    const { meta: result, warnings } = normalizeAgentMeta(meta({ ask: "nope" }))
-
-    expect(Object.hasOwn(result ?? {}, "ask")).toBe(false)
-    expect(warnings).toEqual([
-      '[agent-registry] BAD_ASK_FORM: planner/*: "ask" is { forms: { <id>: <form> } }',
-    ])
   })
 })

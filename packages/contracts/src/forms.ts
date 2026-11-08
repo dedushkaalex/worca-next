@@ -13,9 +13,12 @@ export const FORM_SURFACES = ["any", "web"] as const
 /** Baseline `MAX_TITLE`: the form title is one line, 1–120 UTF-16 units. */
 export const FORM_TITLE_MAX = 120
 
-/** The block limits `normalizeAskBlock` enforces (byte/depth limits guard the
- *  stack and the stored ask, so they are contract data, not magic numbers). */
-export const ASK_LIMITS = Object.freeze({
+/** The SIDECAR-BLOCK limits `normalizeAskBlock` enforces (byte/depth limits guard
+ *  the stack and the stored ask, so they are contract data, not magic numbers).
+ *  The baseline `catalog.mjs` ASK_LIMITS also carries per-ASK runtime limits
+ *  (`filesPerAsk`, `fileBytes`, `askBytes`, `dataBytes`); those belong to the
+ *  ask-UI/runtime tickets and live there, not in this sidecar contract. */
+export const ASK_BLOCK_LIMITS = Object.freeze({
   formsPerAgent: 8,
   askBlockBytes: 65536,
   maxJsonDepth: 256,

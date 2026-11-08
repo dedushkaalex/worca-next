@@ -102,15 +102,20 @@ const validForm = askFixture.VALID_FORM
 const nineForms = Object.fromEntries(
   Array.from({ length: 9 }, (_, index) => [`f${index}`, validForm]),
 )
-const deepNest = (() => {
+const nestTo = (depth) => {
   let nested = { x: 1 }
 
-  for (let depth = 0; depth < 300; depth += 1) {
+  for (let level = 0; level < depth; level += 1) {
     nested = { nest: nested }
   }
 
   return nested
-})()
+}
+/** The block wrapper (`{forms:{pick:...}}`) adds three levels above the chain:
+ *  nestTo(253) reaches exactly `ASK_BLOCK_LIMITS.maxJsonDepth` (256), one more
+ *  level is over the limit. */
+const deepAtLimit = nestTo(253)
+const deepPastLimit = nestTo(254)
 
 const cases = [
   ["non-object meta", "nope"],
@@ -181,14 +186,29 @@ const cases = [
     meta({ outputs: [{ id: "done", type: "void" }], inputs: [{ id: "task", type: "md" }] }),
   ],
   ["placeable false", meta({ placeable: false })],
+  ["bad identity", meta({ key: "BAD KEY", metaVersion: 1 })],
   ["ask valid form", meta({ ask: { forms: { pick: validForm } } })],
   ["ask dropped form", meta({ ask: { forms: { bad: 42 } } })],
   ["ask mixed forms", meta({ ask: { forms: { bad: 42, pick: validForm } } })],
   ["ask non-object block", meta({ ask: "nope" })],
   ["ask too many forms", meta({ ask: { forms: nineForms } })],
-  ["ask depth limit", meta({ ask: { forms: { pick: deepNest } } })],
+  ["ask depth at limit", meta({ ask: { forms: { pick: deepAtLimit } } })],
+  ["ask depth one past limit", meta({ ask: { forms: { pick: deepPastLimit } } })],
   ["ask byte limit", meta({ ask: { forms: { pick: { title: "Ж".repeat(40000) } } } })],
   ["ask object without forms", meta({ ask: { futureFlag: true } })],
+  [
+    "ask depth limit with extras",
+    meta({ ask: { forms: { pick: deepPastLimit }, futureFlag: true } }),
+  ],
+  ["ask empty forms block", meta({ ask: { forms: {} } })],
+  [
+    "ask extras with surviving form (known divergence)",
+    meta({ ask: { forms: { pick: validForm }, futureFlag: true } }),
+  ],
+  [
+    "ask layout-invalid form (known divergence)",
+    meta({ ask: { forms: { pick: { ...validForm, layout: [{ widget: "nope" }] } } } }),
+  ],
   ["ask invalid shape", meta({ ask: { forms: { bad: { version: 0, title: "" } } } })],
   [
     "ask cap over survivors",
@@ -224,6 +244,34 @@ const WARNING_EXTENSION = new Map([
   ["unknown key", ['unknown meta key "futureKey" — preserved and ignored']],
 ])
 
+/** Intentional, documented divergences from the baseline instead of silently
+ *  passing them: the per-form gate is SHAPE-only (the layout walk, schema
+ *  dialect and auto-answer checks are later tickets), and unknown ask-block
+ *  keys are preserved (T1.6b) where the baseline strips them. Each checker
+ *  asserts BOTH sides explicitly, so a change on either side fails the run. */
+const KNOWN_DIVERGENCE = new Map([
+  [
+    "ask layout-invalid form (known divergence)",
+    ({ baselineResult, oursResult, baselineWarnings }) => {
+      const drop = baselineWarnings.find((warning) => warning.includes("planner/pick: layout#1:"))
+
+      return (
+        baselineResult.meta?.ask === undefined &&
+        drop !== undefined &&
+        String(drop).includes("not in the catalog") &&
+        oursResult.meta?.ask?.forms?.pick !== undefined
+      )
+    },
+  ],
+  [
+    "ask extras with surviving form (known divergence)",
+    ({ baselineResult, oursResult }) =>
+      JSON.stringify(baselineResult.meta?.ask) === JSON.stringify({ forms: { pick: validForm } }) &&
+      JSON.stringify(oursResult.meta?.ask) ===
+        JSON.stringify({ futureFlag: true, forms: { pick: validForm } }),
+  ],
+])
+
 let failures = 0
 
 for (const [name, raw] of cases) {
@@ -245,9 +293,18 @@ for (const [name, raw] of cases) {
     baselineResult.meta === null || oursResult.meta === null
       ? baselineResult.meta === oursResult.meta
       : JSON.stringify(project(baselineResult.meta)) === JSON.stringify(project(oursResult.meta))
+  const divergence = KNOWN_DIVERGENCE.get(name)
+  const knownOk =
+    divergence === undefined
+      ? undefined
+      : divergence({ baselineResult, oursResult, baselineWarnings })
+  // The error lists are always compared; a registered divergence only replaces
+  // the meta/warning comparison, never the error gate.
+  const ok =
+    divergence === undefined ? errorsOk && metaOk && warningsOk : errorsOk && knownOk === true
 
-  if (errorsOk && metaOk && warningsOk) {
-    console.log("PASS", name)
+  if (ok) {
+    console.log(divergence === undefined ? "PASS" : "PASS (known divergence)", name)
     continue
   }
 

@@ -14,7 +14,7 @@ import {
   type AgentVerdict,
   type AskForms,
 } from "@worca-next/contracts"
-import { normalizeAskBlock } from "./agent-meta-ask.ts"
+import { normalizeAskBlock, type DroppedAskForm } from "./agent-meta-ask.ts"
 import {
   portSummary,
   readInputPorts,
@@ -33,6 +33,9 @@ export type AgentMetaNormalizeResult = {
   readonly meta: AgentMeta | null
   readonly errors: string[]
   readonly warnings: string[]
+  /** The structured `ask` drop channel: the same entries the warnings compose,
+   *  so a consumer (registry/store) never has to parse warning text. */
+  readonly droppedForms: readonly DroppedAskForm[]
 }
 
 /** The first `values` member equal to `value`, or `undefined` — narrows an
@@ -178,7 +181,8 @@ const buildMeta = (
 }
 
 /** The ask block's own unknown keys (everything but `forms`), preserved only
- *  when the block itself is shaped enough for the normalizer to have run. */
+ *  alongside at least one surviving form — the baseline omits `ask` entirely
+ *  when every form is rejected, and a depth/byte-rejected block keeps nothing. */
 const askExtras = (raw: Raw): Record<string, unknown> => {
   if (!isObject(raw.ask) || !isObject(raw.ask.forms)) {
     return {}
@@ -192,7 +196,11 @@ const askExtras = (raw: Raw): Record<string, unknown> => {
 /** Normalize the `ask` block and warn about every dropped form like the
  *  baseline (`BAD_ASK_FORM: <agent>/<form>: <reason>`); the meta carries the
  *  surviving forms only. */
-const readAsk = (raw: Raw, key: string, ctx: Ctx): AskForms | undefined => {
+const readAsk = (
+  raw: Raw,
+  key: string,
+  ctx: Ctx,
+): { readonly ask: AskForms | undefined; readonly dropped: readonly DroppedAskForm[] } => {
   const block = normalizeAskBlock(raw.ask)
 
   for (const dropped of block.dropped) {
@@ -201,13 +209,10 @@ const readAsk = (raw: Raw, key: string, ctx: Ctx): AskForms | undefined => {
     )
   }
 
-  const extras = askExtras(raw)
+  const ask =
+    Object.keys(block.forms).length === 0 ? undefined : { ...askExtras(raw), forms: block.forms }
 
-  if (Object.keys(block.forms).length === 0 && Object.keys(extras).length === 0) {
-    return undefined
-  }
-
-  return { ...extras, forms: block.forms }
+  return { ask, dropped: block.dropped }
 }
 
 const readIdentity = (raw: Raw, ctx: Ctx): string => {
@@ -228,8 +233,9 @@ const readIdentity = (raw: Raw, ctx: Ctx): string => {
 
 /** Mirror of the baseline `normalizeAgentMeta` for the core v2 surface it
  *  materializes: defaults, baseline-verbatim errors for those fields, the
- *  loop/required coercion warning. The `ask` block is normalized (gate-1 shape
- *  checks; dropped forms warn like the baseline). Known-but-deferred baseline
+ *  loop/required coercion warning. The `ask` block is normalized for the SHAPE
+ *  gate only (layout walk/dialect/auto-answer are later tickets); dropped forms
+ *  warn like the baseline and are also returned structured. Known-but-deferred baseline
  *  keys are preserved verbatim without warning; truly unknown keys are preserved
  *  and warned about. The capability/workspace keys, the `agentFile` basename
  *  rule, non-void output `filename` presence and the executable gate-1 checks
@@ -238,7 +244,12 @@ export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   const ctx: Ctx = { errors: [], warnings: [] }
 
   if (!isObject(raw)) {
-    return { meta: null, errors: ["meta must be an object"], warnings: ctx.warnings }
+    return {
+      meta: null,
+      errors: ["meta must be an object"],
+      warnings: ctx.warnings,
+      droppedForms: [],
+    }
   }
 
   const key = readIdentity(raw, ctx)
@@ -252,8 +263,8 @@ export const normalizeAgentMeta = (raw: unknown): AgentMetaNormalizeResult => {
   }
 
   const enums = readEnums(raw, ctx)
-  const ask = readAsk(raw, key, ctx)
-  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs, ask }, ctx)
+  const asked = readAsk(raw, key, ctx)
+  const meta = buildMeta({ raw, key, runner, enums, inputs, outputs, ask: asked.ask }, ctx)
 
-  return { meta, errors: ctx.errors, warnings: ctx.warnings }
+  return { meta, errors: ctx.errors, warnings: ctx.warnings, droppedForms: asked.dropped }
 }

@@ -1,6 +1,6 @@
-import { Option, Schema } from "effect"
+import { Schema } from "effect"
 import {
-  ASK_LIMITS,
+  ASK_BLOCK_LIMITS,
   FORM_ID_RE,
   FORM_SURFACES,
   FORM_TITLE_MAX,
@@ -26,7 +26,7 @@ interface FormIssue {
   readonly message: string
 }
 
-const decodeForm = Schema.decodeUnknownOption(FormDefSchema)
+const isFormDef = Schema.is(FormDefSchema)
 
 const emptyResult = (): NormalizeAskBlockResult => ({ forms: {}, dropped: [] })
 
@@ -141,8 +141,8 @@ const nestsDeeperThan = (value: unknown, max: number): boolean => {
 }
 
 const blockLimitIssue = (raw: Record<string, unknown>): string | undefined => {
-  if (nestsDeeperThan(raw, ASK_LIMITS.maxJsonDepth)) {
-    return `"ask" is nested deeper than ${ASK_LIMITS.maxJsonDepth} levels`
+  if (nestsDeeperThan(raw, ASK_BLOCK_LIMITS.maxJsonDepth)) {
+    return `"ask" is nested deeper than ${ASK_BLOCK_LIMITS.maxJsonDepth} levels`
   }
 
   let bytes: number
@@ -153,8 +153,8 @@ const blockLimitIssue = (raw: Record<string, unknown>): string | undefined => {
     return '"ask" is not JSON-serializable'
   }
 
-  return bytes > ASK_LIMITS.askBlockBytes
-    ? `"ask" is larger than ${ASK_LIMITS.askBlockBytes} bytes`
+  return bytes > ASK_BLOCK_LIMITS.askBlockBytes
+    ? `"ask" is larger than ${ASK_BLOCK_LIMITS.askBlockBytes} bytes`
     : undefined
 }
 
@@ -168,11 +168,9 @@ const validatedForm = (
     return { dropped: { id, reason: reasonOf(issues) } }
   }
 
-  const decoded = decodeForm(def)
-
-  return Option.isSome(decoded)
-    ? { form: decoded.value }
-    : { dropped: { id, reason: "not a valid form definition" } }
+  // The lite gate above is the baseline reason source; this schema guard is the
+  // type-safe way to keep the RAW definition (no decode, so no key rewriting).
+  return isFormDef(def) ? { form: def } : { dropped: { id, reason: "not a valid form definition" } }
 }
 
 const readForms = (table: Record<string, unknown>): NormalizeAskBlockResult => {
@@ -180,8 +178,8 @@ const readForms = (table: Record<string, unknown>): NormalizeAskBlockResult => {
   const dropped: DroppedAskForm[] = []
 
   for (const [id, def] of Object.entries(table)) {
-    if (Object.keys(forms).length >= ASK_LIMITS.formsPerAgent) {
-      dropped.push({ id, reason: `more than ${ASK_LIMITS.formsPerAgent} forms` })
+    if (Object.keys(forms).length >= ASK_BLOCK_LIMITS.formsPerAgent) {
+      dropped.push({ id, reason: `more than ${ASK_BLOCK_LIMITS.formsPerAgent} forms` })
 
       continue
     }
@@ -203,7 +201,10 @@ const readForms = (table: Record<string, unknown>): NormalizeAskBlockResult => {
 /** The sidecar `ask` block → the forms gate 1 accepted plus the ones it did not,
  *  in declaration order. Never throws: a broken block costs the agent its forms,
  *  never the agent. Block limits are checked in the baseline order (shape, depth,
- *  bytes) before per-form validation. */
+ *  bytes) before per-form validation. The per-form gate here is the SHAPE part
+ *  of baseline gate 1; the layout walk, schema dialect and auto-answer checks are
+ *  declared out of scope for this ticket (see the parity probe's divergence
+ *  table) and accepted forms are kept RAW. */
 export const normalizeAskBlock = (raw?: unknown): NormalizeAskBlockResult => {
   if (raw === undefined || raw === null) {
     return emptyResult()
