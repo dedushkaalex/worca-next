@@ -104,8 +104,9 @@ Utility names that follow: `bg-background`, `text-muted-foreground`, `border-bor
 
 ## Status tones
 
-Five tones, and **only** these five may be coloured. A tone has four slots: `solid` (dot, bar),
-`ink` (text and glyph), `bg` (tinted chip), `line` (tinted border).
+Five tones, and **only** these five may be coloured. A tone has four slots: `solid` (decorative
+bar/large mark — never a dot, glyph or text), `ink` (text, dot fill, symbol fill), `bg` (tinted chip),
+`line` (tinted border).
 
 | Tone | Light solid / ink / bg / line | Dark solid / ink / bg / line |
 |---|---|---|
@@ -116,8 +117,8 @@ Five tones, and **only** these five may be coloured. A tone has four slots: `sol
 | `danger` | `#E76A5A` / `#B23F33` / `#FBE3E0` / `#EBBAB3` | `#F08C7E` / `#F08C7E` / `#34201D` / `#5A3230` |
 
 `live` is lemon and `attention` is orange on purpose: at 8px, side by side, running and needs-you
-must read as two colours (legacy rule kept). `solid` is a dot/bar fill only — it is never a text
-background at small sizes; tinted text uses `bg` + `ink`.
+must read as two colours (legacy rule kept). `solid` is a bar/large-mark fill only — never a dot,
+glyph or text background; text and dots use `ink`, tinted chips use `bg` + `ink`.
 
 **Dot and symbol fill (one rule, all tones):** an 8px dot is filled with the tone's `ink` — 5.30:1
 to 7.40:1 on the light page and 7.67:1 to 12.79:1 on the dark, so every dot clears 3:1 without a
