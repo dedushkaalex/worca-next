@@ -250,9 +250,22 @@ newest-first; других индексов нет — нет query path), CHECK
 
 ## Epic 3 — HTTP API
 
+**T3.1 — done:** PR #21 (squash `a3221b8`); фундамент API: контракт `InstanceIdentity` +
+`GET /api/identity` (instanceId брендирован общим `OPAQUE_ID_PATTERN`, стабилен
+на процесс), request-id middleware (эхо без trim / минт / 400 на битый id,
+заголовок на каждом ответе включая 500-дефект, `RequestId`+`RequestStartedAt`
+в контексте), структурные Effect-логи `http.request`/`http.error`
+(метод/путь/статус/длительность/request-id; `errorCode` из конверта; без
+внутренностей), конверт T1.8 без изменений; один composition root
+`ApiFoundationLayer`; тесты echo/mint/reject, identity, поля логов через
+capture-logger, конверт; док — `docs/api/FOUNDATION.md`. Двухосевое
+self-review (review-change, 2 субагента) — findings закрыты; реальный Sych
+`deepseek_flash` / CI Sych: `NoBlockingFindingsInScope` / `CompleteForScope`,
+findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 файлов**.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M |
+| T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты | T3.2, T2.3 | M |
