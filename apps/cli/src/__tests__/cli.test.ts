@@ -63,6 +63,15 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
     }),
   )
 
+  suite.effect("uses the production request timeout when the environment omits it", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(["health"], { "/api/health": HEALTH }, { defaultTimeout: true })
+
+      assert.strictEqual(result.code, EXIT_CODES.success)
+      assert.strictEqual(result.stdout, "ok worca-next at http://127.0.0.1:4317")
+    }),
+  )
+
   suite.effect("`health --json` prints the contract DTO unchanged", () =>
     Effect.gen(function* () {
       const result = yield* runCase(["health", "--json"], { "/api/health": HEALTH })

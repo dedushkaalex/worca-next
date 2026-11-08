@@ -28,7 +28,9 @@ export type CliExitCode =
   | typeof EXIT_CODES.failure
   | typeof EXIT_CODES.usage
 
-/** The codes this skeleton produces; 3/130/143 are declared-only for now. */
+/** The codes `runCli` itself can return. 143 is produced by the SIGTERM handler
+ *  (outside runCli), 130 by the runtime's SIGINT interrupt, and 3 remains
+ *  declared-only until `worca run` lands (T4.3). */
 export const PRODUCED_EXIT_CODES: ReadonlyArray<CliExitCode> = Object.freeze([
   EXIT_CODES.success,
   EXIT_CODES.failure,

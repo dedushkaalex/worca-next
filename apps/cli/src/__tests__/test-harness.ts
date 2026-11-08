@@ -63,6 +63,8 @@ export interface CaseOptions {
   readonly env?: CliEnvironmentValue
   /** Paths whose mock request never answers (timeout test). */
   readonly hangRoutes?: ReadonlyArray<string>
+  /** Leave `requestTimeoutMillis` unset so commands use the production default. */
+  readonly defaultTimeout?: boolean
 }
 
 export const emptyRoutes: Routes = {}
@@ -118,7 +120,7 @@ export const runCase = (
       Effect.provideService(HttpClient.HttpClient, client),
       Effect.provideService(Console.Console, testConsole),
       Effect.provideService(CliEnvironment, {
-        requestTimeoutMillis: TEST_TIMEOUT_MILLIS,
+        ...(options.defaultTimeout === true ? {} : { requestTimeoutMillis: TEST_TIMEOUT_MILLIS }),
         ...options.env,
       }),
     )
