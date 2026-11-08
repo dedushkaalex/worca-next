@@ -99,9 +99,9 @@ const readInputFlags = (
   raw: Raw,
   ctx: Ctx,
 ): { readonly as: AgentInputPort["as"] | undefined; readonly expands: boolean } => {
-  const expands = raw.expands === true && head.type === "json"
+  const expands = Boolean(raw.expands) && head.type === "json"
 
-  if (raw.expands === true && head.type !== "json") {
+  if (Boolean(raw.expands) && head.type !== "json") {
     ctx.errors.push(`inputs.${head.id}: expands is only legal on json inputs`)
   }
 
@@ -131,8 +131,8 @@ const readInputFlags = (
 }
 
 const readLoop = (raw: Raw, id: string, ctx: Ctx): { loop: boolean; required: boolean } => {
-  const loop = raw.loop === true
-  const required = raw.required === undefined ? true : raw.required === true
+  const loop = Boolean(raw.loop)
+  const required = raw.required === undefined ? true : Boolean(raw.required)
 
   if (loop && required) {
     ctx.warnings.push(

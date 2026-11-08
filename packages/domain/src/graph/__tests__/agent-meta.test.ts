@@ -249,6 +249,17 @@ describe("normalizeAgentMeta port rules", () => {
     ])
   })
 
+  it("coerces non-boolean flags by truthiness, like the baseline", () => {
+    const { meta: result, warnings } = normalizeAgentMeta(
+      meta({ inputs: [{ id: "x", type: "md", required: "true", loop: "no" }] }),
+    )
+
+    expect(warnings).toHaveLength(1)
+    expect(result?.inputs).toEqual([
+      { id: "x", type: "md", required: false, as: "file", loop: true },
+    ])
+  })
+
   it("validates output when and store", () => {
     expect(errorsOf({ outputs: [{ id: "plan", type: "md", when: "sometimes" }] })).toEqual([
       "outputs.plan: when must be one of always, blocking, clean",
@@ -261,6 +272,9 @@ describe("normalizeAgentMeta port rules", () => {
     ])
     expect(errorsOf({ outputs: [{ id: "plan", type: "void", when: "clean" }] })).toEqual([
       'outputs.plan: when "clean" requires the agent to declare verdict: { filename }',
+    ])
+    expect(errorsOf({ outputs: [{ id: "done", type: "void", store: "run" }] })).toEqual([
+      "outputs.done: void ports carry no filename or store",
     ])
   })
 })
