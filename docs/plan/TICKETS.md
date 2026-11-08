@@ -307,10 +307,21 @@ self-review (review-change, 2 субагента) — findings закрыты; �
 `deepseek_flash` / CI Sych: `NoBlockingFindingsInScope` / `CompleteForScope`,
 findings/gaps none; `pnpm verify` зелёный, **356 тестов / 38 файлов**.
 
+**T3.2 — done:** PR #27 (squash `ff15e51`, финальный head `678982d`, merge-гейт —
+ветка включала main `69dbf5f`); Runs endpoints (create/get/list/cancel) с
+типизированными 404/409/422, замороженные D5-422 / D2-200+409 семантики,
+CAS-персистентность, application-layer; UNPROCESSABLE-ripple в web-mock
+фикстурах закрыт (exhaustive `ERROR_BODY_BY_CODE`); тесты + док
+`docs/api/RUNS.md`. Two-axis + 3 BE-advisors зафиксированы. CI на финальном head:
+checks 1m21s, web-e2e 57s; Sych `deepseek_flash` — `NoBlockingFindingsInScope` /
+`CompleteForScope` (2 advisory NIT: §4 cancel-row doc, finishedAt fallback
+ordering — non-blocking). `pnpm verify` зелёный: **457 тестов / 51 файл**
+(merged main).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
-| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **in review** |
+| T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **done (PR #27)** |
 | T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
