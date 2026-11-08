@@ -10,14 +10,13 @@ import {
   type ScriptParam,
   type ScriptPlatformValue,
 } from "@worca-next/contracts"
+import { trimmed } from "./script-meta-text.ts"
 import { isObject } from "./types.ts"
 
 /** Script sidecar VALUE readers (baseline `script-meta.mjs` plus the agent-meta
  *  readers it reuses): per-platform values, param declarations, exit codes and
  *  the verdict slot. Every problem is a verbatim sentence in the error callback;
  *  nothing throws. */
-
-const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
 const CODE_LANGUAGE_VALUES: readonly string[] = CODE_LANGUAGES
 const PARAM_TYPE_VALUES: readonly string[] = PARAM_TYPES

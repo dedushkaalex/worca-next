@@ -10,6 +10,7 @@ import {
   type ScriptPortType,
 } from "@worca-next/contracts"
 import { readExtraFiles } from "./script-meta-facts.ts"
+import { nonEmpty, trimmed } from "./script-meta-text.ts"
 import { isObject } from "./types.ts"
 
 /** Script port readers (the baseline's agent-meta readers with the script
@@ -33,11 +34,6 @@ const isOutputWhen = (value: unknown): value is OutputWhen =>
 
 const isOutputStore = (value: unknown): value is OutputStore =>
   typeof value === "string" && STORE_VALUES.includes(value)
-
-const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
-
-const nonEmpty = (value: unknown): string =>
-  typeof value === "string" && value.trim() !== "" ? value.trim() : ""
 
 interface PortHead {
   readonly id: string

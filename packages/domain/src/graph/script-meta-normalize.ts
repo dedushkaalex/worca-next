@@ -95,6 +95,8 @@ const colorField = (raw: Record<string, unknown>): ScriptColor =>
 const domainField = (raw: Record<string, unknown>): string =>
   typeof raw.domain === "string" && SCRIPT_DOMAIN_RE.test(raw.domain) ? raw.domain : "general"
 
+/** Baseline `raw.placeable !== undefined && !raw.placeable`: any falsy value
+ *  (false, 0, "", null) materializes `placeable: false`, exactly like the oracle. */
 const placeableField = (raw: Record<string, unknown>): { readonly placeable?: false } =>
   raw.placeable !== undefined && !raw.placeable ? { placeable: false } : {}
 

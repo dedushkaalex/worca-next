@@ -15,6 +15,7 @@ import {
   type ScriptRuntime,
   type ScriptVerdict,
 } from "@worca-next/contracts"
+import { trimmed } from "./script-meta-text.ts"
 import { isObject } from "./types.ts"
 import { readExitCodes, readParams, readPlatformValue } from "./script-meta-values.ts"
 
@@ -26,8 +27,6 @@ import { readExitCodes, readParams, readPlatformValue } from "./script-meta-valu
 const MAX_EXTRA_FILES = 8
 const EXTRA_GLOB_RE = /^(?=[^/]*[A-Za-z0-9_-])[A-Za-z0-9_.-]+\/[A-Za-z0-9_.*-]+$/u
 const EXTRA_KIND_RE = /^[a-z][a-z0-9-]{0,31}$/u
-
-const trimmed = (value: unknown): string => (typeof value === "string" ? value.trim() : "")
 
 const isInteger = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value)

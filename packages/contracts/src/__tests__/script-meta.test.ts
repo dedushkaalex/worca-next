@@ -75,6 +75,47 @@ describe("ScriptMetaSchema (normalized sidecar contract)", () => {
     })
   })
 
+  it("enforces the port/param limits, uniqueness and reserved ids", () => {
+    const duplicateInputs = decodeOption(
+      normalized({
+        inputs: [
+          { id: "a", type: "md" },
+          { id: "a", type: "md" },
+        ],
+      }),
+    )
+    expect(Option.isNone(duplicateInputs)).toBe(true)
+
+    const tooManyInputs = Array.from({ length: 9 }, (_, index) => ({
+      id: `p${index}`,
+      type: "md",
+    }))
+    const manyInputs = decodeOption(normalized({ inputs: tooManyInputs }))
+    expect(Option.isNone(manyInputs)).toBe(true)
+
+    const tooManyParams = Array.from({ length: 17 }, (_, index) => ({
+      id: `p${index}`,
+      type: "string",
+    }))
+    const manyParams = decodeOption(normalized({ params: tooManyParams }))
+    expect(Option.isNone(manyParams)).toBe(true)
+
+    const duplicateParams = decodeOption(
+      normalized({
+        params: [
+          { id: "a", type: "string" },
+          { id: "a", type: "string" },
+        ],
+      }),
+    )
+    expect(Option.isNone(duplicateParams)).toBe(true)
+
+    const reservedOutput = decodeOption(
+      normalized({ outputs: [{ id: "await", type: "md", filename: "a.md" }] }),
+    )
+    expect(Option.isNone(reservedOutput)).toBe(true)
+  })
+
   it("rejects values the normalizer would never materialize", () => {
     const runtime = decodeOption(normalized({ runtime: "ruby" }))
     expect(Option.isNone(runtime)).toBe(true)
