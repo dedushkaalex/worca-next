@@ -3,9 +3,17 @@ import { newRun, transitionRun, type Run, type RunTransitionError } from "@worca
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import type { SqlError } from "effect/sql/SqlError"
+import type { MappedSqlError } from "../rows.ts"
+import {
+  CheckViolationError,
+  mapSqlError,
+  NotNullViolationError,
+  UnexpectedSqlError,
+  UniqueViolationError,
+} from "../rows.ts"
 import { PgliteLive } from "../client.ts"
 import { RunsRepository } from "../runs-repository.ts"
+import { RUN_FIELDS } from "../runs-row.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
 
 const DbTestLayer = RunsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
@@ -81,14 +89,56 @@ const tiedIdsOf = (runs: readonly Run[]): readonly string[] =>
 
 const fixedTieId = (id: string) => Schema.decodeSync(RunIdSchema)(id)
 
+/** Derived from the row schema, so a new RUN_FIELDS column is covered too. */
+const ROW_COLUMNS: readonly string[] = Object.keys(RUN_FIELDS)
+
+const millisValue = (value: unknown): number =>
+  value instanceof Date ? value.getTime() : Date.parse(String(value))
+
+const isTimestampColumn = (column: string): boolean =>
+  column === "created_at" || column === "updated_at"
+
+/** The comparable form of a raw column value: timestamps as epoch millis. */
+const comparable = (column: string, value: unknown): unknown =>
+  isTimestampColumn(column) && value !== null && value !== undefined ? millisValue(value) : value
+
+/** The expected raw value for one row-schema column of an inserted run. */
+const expectedRunColumn = (column: string, run: Run): unknown => {
+  switch (column) {
+    case "id":
+      return run.id
+    case "prompt":
+      return run.prompt
+    case "status":
+      return run.status
+    case "created_at":
+      return DateTime.toEpochMillis(run.createdAt)
+    case "started_at":
+      return null
+    case "finished_at":
+      return null
+    case "updated_at":
+      return DateTime.toEpochMillis(run.updatedAt)
+    default:
+      return undefined
+  }
+}
+
+const realizedColumnsOf = (
+  row: Readonly<Record<string, unknown>>,
+  columns: readonly string[],
+): readonly string[] => columns.filter((column) => Object.hasOwn(row, column))
+
 /** The ordering contract both implementations share: newest-first by
  *  created_at, id tie-break, and a self-contained three-row set. */
 interface ListableRepository {
-  readonly insert: (run: Run) => Effect.Effect<void, SqlError>
-  readonly list: Effect.Effect<ReadonlyArray<Run>, SqlError>
+  readonly insert: (run: Run) => Effect.Effect<void, MappedSqlError>
+  readonly list: Effect.Effect<ReadonlyArray<Run>, MappedSqlError>
 }
 
-const assertOrderingContract = (repository: ListableRepository): Effect.Effect<void, SqlError> =>
+const assertOrderingContract = (
+  repository: ListableRepository,
+): Effect.Effect<void, MappedSqlError> =>
   Effect.gen(function* () {
     const oldest = newRun("order-oldest", { now: at("2030-01-01T00:00:00.000Z") })
     const middle = newRun("order-middle", { now: at("2030-01-01T00:01:00.000Z") })
@@ -171,6 +221,100 @@ layer(DbTestLayer)("RunsRepository (PGlite lifecycle)", (it) => {
   it.effect("lists newest-first by created_at (SQL)", () =>
     Effect.gen(function* () {
       yield* assertOrderingContract(yield* RunsRepository)
+    }),
+  )
+
+  it.effect("maps a duplicate insert to UniqueViolationError (23505)", () =>
+    Effect.gen(function* () {
+      const repository = yield* RunsRepository
+      const run = newRun("duplicate", { now: at("2031-02-01T00:00:00.000Z") })
+
+      yield* repository.insert(run)
+
+      const failure = yield* Effect.flip(repository.insert(run))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+
+      if (failure instanceof UniqueViolationError) {
+        assert.strictEqual(failure.sqlState, "23505")
+        assert.strictEqual(failure.constraint, "runs_pkey")
+      }
+    }),
+  )
+
+  it.effect("maps real PGlite unknown-SQLSTATE failures with the driver message", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const division = sql`SELECT 1/0`.pipe(Effect.mapError(mapSqlError))
+      const failure = yield* Effect.flip(division)
+
+      assert.isTrue(failure instanceof UnexpectedSqlError)
+
+      if (failure instanceof UnexpectedSqlError) {
+        assert.strictEqual(failure.sqlState, "22012")
+        assert.include(failure.message.toLowerCase(), "division by zero")
+      }
+    }),
+  )
+
+  it.effect("keeps every value aligned with its RUN_FIELDS column on insert", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const repository = yield* RunsRepository
+      const run = newRun("aligned", { now: at("2031-03-01T00:00:00.000Z") })
+
+      yield* repository.insert(run)
+
+      const rows = yield* sql`SELECT * FROM runs WHERE id = ${run.id}`
+      const row = rows[0]
+
+      assert.isDefined(row)
+
+      if (row !== undefined) {
+        // Each column is checked BY NAME: a wrong `valueOf` mapping (or a value
+        // bound to the wrong field) surfaces here instead of corrupting a row.
+        // A pure RUN_FIELDS reorder cannot mispair by construction (the record
+        // and the generated INSERT share one key order).
+        assert.deepStrictEqual(realizedColumnsOf(row, ROW_COLUMNS), [...ROW_COLUMNS])
+
+        for (const column of ROW_COLUMNS) {
+          assert.deepStrictEqual(
+            comparable(column, row[column]),
+            expectedRunColumn(column, run),
+            `column ${column}`,
+          )
+        }
+      }
+    }),
+  )
+
+  it.effect("maps CHECK and NOT NULL violations from PGlite", () =>
+    Effect.gen(function* () {
+      const sql = yield* SqlClient.SqlClient
+      const checkInsert = sql`
+        INSERT INTO runs (id, prompt, status, created_at, updated_at)
+        VALUES ('r-check', 'x', 'bogus', now(), now())
+      `.pipe(Effect.mapError(mapSqlError))
+      const checkFailure = yield* Effect.flip(checkInsert)
+
+      assert.isTrue(checkFailure instanceof CheckViolationError)
+
+      if (checkFailure instanceof CheckViolationError) {
+        assert.strictEqual(checkFailure.sqlState, "23514")
+        assert.strictEqual(checkFailure.constraint, "runs_status_check")
+      }
+
+      const notNullInsert = sql`
+        INSERT INTO runs (id, prompt, status, created_at) VALUES ('r-null', 'x', 'waiting', now())
+      `.pipe(Effect.mapError(mapSqlError))
+      const notNullFailure = yield* Effect.flip(notNullInsert)
+
+      assert.isTrue(notNullFailure instanceof NotNullViolationError)
+
+      if (notNullFailure instanceof NotNullViolationError) {
+        assert.strictEqual(notNullFailure.sqlState, "23502")
+        assert.strictEqual(notNullFailure.column, "updated_at")
+      }
     }),
   )
 

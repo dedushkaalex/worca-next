@@ -15,18 +15,23 @@ Every task from `docs/plan/TICKETS.md` is executed **atomically**:
    e.g. `git worktree add ../worca-next-t1.2 -b feat/t1.2-loop-rules origin/main`.
 2. **Work and commit in that worktree.** One ticket = one branch = one PR; do not
    mix tickets in a branch. Keep the change surgical (see below).
-3. **Self-check, then two-axis review, then Sych — in that order.**
+3. **Self-check, then two-axis review, then Sych — in that order. The ticket
+   owner (implementer teammate or the Lead) runs the review; the Lead is not a
+   per-PR reviewer by default.**
    ```sh
    pnpm verify
    # then invoke the `review-change` skill on origin/main...HEAD with the ticket text
    pnpm exec sych review --repo . --base origin/main --head HEAD --models <profile> --format markdown
    ```
-   `review-change` runs the Standards and Spec axes (definition: the skill, one
-   source). Fix every real finding; explain false positives in the PR body.
-   Run Sych **after** the review fixes so its verdict describes the code that
-   actually ships. Address every Sych finding the same way. A configured real
-   profile is required for useful Sych reviews; `--models fake` still proves the
-   harness but leaves obligations `UNKNOWN`.
+   `review-change` runs the Standards and Spec axes as two **fresh subagents**
+   (definition: the skill, one source). Fix every real finding; explain false
+   positives in the PR body. This requires the harness delegation cap
+   `subagent.maxDepth >= 2` (implementer at depth 1 spawns depth-2 reviewers);
+   if your session reports "remaining levels 0", ask the Lead to raise it —
+   do not skip the review. Run Sych **after** the review fixes so its verdict
+   describes the code that actually ships. Address every Sych finding the same
+   way. A configured real profile is required for useful Sych reviews;
+   `--models fake` still proves the harness but leaves obligations `UNKNOWN`.
 4. **Open the pull request** against `main` and put the ticket id, the Sych
    verdict and the open gaps into the description:
    ```sh
@@ -47,7 +52,11 @@ red CI, and never bypass hooks with `--no-verify`.
 ## Review agents (two axes, required)
 
 `review-change` (`.dsh/skills/review-change`) is the review gate before every PR.
-It runs two **fresh** subagents in parallel and reports them separately:
+**Ownership:** the ticket owner runs it (implementer teammate, or the Lead when
+the Lead is the implementer). The Lead does not re-run per-PR two-axis reviews;
+the Lead checks the review evidence and the final diff, and the integrator
+enforces the CI/Sych/head-on-main gates. The two axes run as two **fresh**
+subagents in parallel and are reported separately:
 
 - **Standards** — `docs/standards/CODING_STANDARD.md`, `AGENTS.md`, ADRs. Skips
   what tooling blocks (format, lint, size, imports inside `packages/domain`),
@@ -58,7 +67,9 @@ It runs two **fresh** subagents in parallel and reports them separately:
   scope creep, implemented-but-wrong.
 
 Never merge the two verdicts. Machine gates (`pnpm verify`, Sych, CI) are
-separate and also required.
+separate and also required. Delegation depth comes from the DSH host setting
+`subagent.maxDepth` (Plugins → Subagent → Limits, default 1 → set 2), so a
+teammate at depth 1 can spawn its two depth-2 reviewers.
 
 ## Before writing Effect code
 
