@@ -24,6 +24,6 @@ export default defineConfig({
     command: "pnpm exec vite",
     url: BASE_URL,
     reuseExistingServer: !IS_CI,
-    timeout: 60_000,
+    timeout: 120_000,
   },
 })
