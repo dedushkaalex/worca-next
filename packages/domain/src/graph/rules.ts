@@ -8,6 +8,7 @@ import {
 import { runLoopChecks } from "./loop-checks.ts"
 import { classifyLoops } from "./loops.ts"
 import { runSemanticChecks } from "./semantic-checks.ts"
+import { sourceTypeOf, type SourceTypeContext } from "./type-resolution.ts"
 import {
   findPort,
   isObject,
@@ -22,6 +23,10 @@ export { isObject } from "./types.ts"
 
 const KINDS = new Set<string>(NODE_KINDS)
 const KEYED = new Set<string>(KEYED_KINDS)
+
+/** Baseline `!n.key`: a keyed kind with no key (or an empty one) is V3's error. */
+const hasKey = (node: GraphNode): node is GraphNode & { readonly key: string } =>
+  typeof node.key === "string" && node.key !== ""
 
 const isGraphNode = (value: unknown): value is GraphNode =>
   isObject(value) &&
@@ -107,10 +112,12 @@ const checkIds = (nodes: GraphNode[], add: AddIssue): void => {
 const checkKinds = (nodes: GraphNode[], add: AddIssue): void => {
   for (const node of nodes) {
     if (!KINDS.has(node.kind)) {
-      add("V3", `node '${node.id}' has unknown kind ${JSON.stringify(node.kind)}`, {
-        nodeId: node.id,
-      })
-    } else if (KEYED.has(node.kind) && node.key === undefined) {
+      add(
+        "V3",
+        `node '${node.id}' has unknown kind ${JSON.stringify(node.kind)} — expected one of ${NODE_KINDS.join(", ")}`,
+        { nodeId: node.id },
+      )
+    } else if (KEYED.has(node.kind) && !hasKey(node)) {
       add("V3", `${node.kind} node '${node.id}' must declare a key`, { nodeId: node.id })
     } else if (!KEYED.has(node.kind) && node.key !== undefined) {
       add("V3", `node '${node.id}' of kind '${node.kind}' must not declare a key`, {
@@ -131,7 +138,7 @@ const checkResolved = (
   const { nodes, portsOf, allowUnplaceable } = input
 
   for (const node of nodes) {
-    if (!KEYED.has(node.kind) || node.key === undefined) {
+    if (!KEYED.has(node.kind) || !hasKey(node)) {
       continue
     }
 
@@ -146,7 +153,9 @@ const checkResolved = (
         nodeId: node.id,
       })
     } else if (!ports.ported) {
-      add("V4", `${node.kind} "${node.key}" has no v2 ports — port its sidecar to metaVersion 2`, {
+      // Baseline hardcodes "agent" here even for a script node: the sidecar
+      // migration sentence is the same for both keyed kinds.
+      add("V4", `agent "${node.key}" has no v2 ports — port its sidecar to metaVersion 2`, {
         nodeId: node.id,
       })
     } else if (ports.meta?.placeable === false && !allowUnplaceable) {
@@ -217,26 +226,40 @@ const checkDuplicateWires = (wires: GraphWire[], add: AddIssue): void => {
   }
 }
 
+/** V7: one issue per wire past the first on a given input (baseline's slice(1)). */
 const checkSingleInbound = (wires: GraphWire[], add: AddIssue): void => {
-  const counts = new Map<string, number>()
+  const byInput = new Map<string, GraphWire[]>()
 
   for (const wire of wires) {
     const key = `${wire.to.node}.${wire.to.port}`
-    counts.set(key, (counts.get(key) ?? 0) + 1)
+    const inbound = byInput.get(key) ?? []
+
+    inbound.push(wire)
+    byInput.set(key, inbound)
   }
 
-  for (const [key, count] of counts) {
-    if (count > 1) {
-      add("V7", `input '${key}' already has an inbound wire — every input accepts at most one`)
+  for (const [key, inbound] of byInput) {
+    for (const wire of inbound.slice(1)) {
+      add(
+        "V7",
+        `input '${key}' already has an inbound wire — every input accepts at most one (fan in through an or card)`,
+        { nodeId: wire.to.node, portId: wire.to.port, wireId: wire.id },
+      )
     }
   }
 }
 
 const checkWireTypes = (
-  input: { wires: GraphWire[]; portsOf: (nodeId: string) => PortsResolution | undefined },
+  input: {
+    nodes: readonly GraphNode[]
+    wires: readonly GraphWire[]
+    portsOf: (nodeId: string) => PortsResolution | undefined
+  },
   add: AddIssue,
 ): void => {
-  const { wires, portsOf } = input
+  const { nodes, wires, portsOf } = input
+  const nodesById = new Map(nodes.map((node) => [node.id, node] as const))
+  const context: SourceTypeContext = { nodesById, portsOf, wires }
 
   for (const wire of wires) {
     const inPort = findPort(portsOf(wire.to.node)?.inputs, wire.to.port)
@@ -245,17 +268,24 @@ const checkWireTypes = (
       continue
     }
 
+    const source = nodesById.get(wire.from.node)
     const outPort = findPort(portsOf(wire.from.node)?.outputs, wire.from.port)
 
-    if (outPort === undefined) {
+    if (source === undefined || outPort === undefined) {
       continue
     }
 
-    if (outPort.type !== inPort.type) {
-      add("V8", `wire '${wire.id}' type mismatch: ${outPort.type} -> ${inPort.type}`, {
-        wireId: wire.id,
-      })
+    const sourceType = sourceTypeOf(context, source, outPort)
+
+    if (sourceType === undefined || sourceType === inPort.type) {
+      continue
     }
+
+    add(
+      "V8",
+      `wire '${wire.id}' type mismatch: ${sourceType} -> ${inPort.type} (${wire.from.node}.${wire.from.port} -> ${wire.to.node}.${wire.to.port})`,
+      { wireId: wire.id },
+    )
   }
 }
 
@@ -318,7 +348,7 @@ export const runChecks = (
   checkWireEndpoints({ wires, nodeIds, portsOf }, add)
   checkDuplicateWires(wires, add)
   checkSingleInbound(wires, add)
-  checkWireTypes({ wires, portsOf }, add)
+  checkWireTypes({ nodes, wires, portsOf }, add)
   checkRequiredInputs({ nodes, portsOf, wiredInputs }, add)
   const loops = classifyLoops(nodes, wires, portsOf)
 

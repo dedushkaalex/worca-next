@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T00:17:57.270Z",
+  "generatedAt": "2026-11-08T00:42:45.013Z",
   "baseline": {
     "repo": "worca-cc",
     "head": "0e006ee4d",
@@ -43,9 +43,9 @@
     ]
   },
   "summary": {
-    "fixtures": 65,
+    "fixtures": 67,
     "failed": 0,
-    "passed": 65
+    "passed": 67
   },
   "rows": [
     {
@@ -690,6 +690,26 @@
     },
     {
       "fixture": "clean provider secondOpinion",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V8 or any out into md",
+      "baseline": [],
+      "expectedImplemented": [],
+      "ours": [],
+      "baselineWarnings": [],
+      "expectedWarnings": [],
+      "oursWarnings": [],
+      "ok": true
+    },
+    {
+      "fixture": "clean V8 chained or any out into md",
       "baseline": [],
       "expectedImplemented": [],
       "ours": [],
