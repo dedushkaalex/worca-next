@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { SessionSettingsSchema } from "./session.ts"
 
 /** v2 workflow graph contracts. Mirrors the baseline wire format
  *  (template version 2, kinds, port types) so old graphs stay decodable. */
@@ -64,6 +65,9 @@ export const GraphTemplateSchema = Schema.Struct({
   name: Schema.optional(Schema.String),
   nodes: Schema.Array(GraphNodeSchema),
   wires: Schema.Array(GraphWireSchema),
+  /** The sparse per-session settings map (spec §4): absent means every session
+   *  runs at its defaults; an entry is `template.sessions[sid]`. */
+  sessions: Schema.optional(Schema.Record(Schema.String, SessionSettingsSchema)),
 })
 
 export type NodeKind = Schema.Schema.Type<typeof NodeKindSchema>
@@ -72,6 +76,11 @@ export type Port = Schema.Schema.Type<typeof PortSchema>
 export type GraphNode = Schema.Schema.Type<typeof GraphNodeSchema>
 export type GraphWire = Schema.Schema.Type<typeof GraphWireSchema>
 export type GraphTemplate = Schema.Schema.Type<typeof GraphTemplateSchema>
+
+/** The app-layer name for the v2 workflow contract; the graph module keeps the
+ *  `Graph*` vocabulary the validator uses. */
+export const WorkflowTemplateSchema = GraphTemplateSchema
+export type WorkflowTemplate = GraphTemplate
 
 export const NODE_ID_RE = /^n_[a-z0-9]{1,32}$/u
 export const WIRE_ID_RE = /^w_?[a-z0-9]{1,32}$/u

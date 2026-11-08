@@ -33,6 +33,23 @@ describe("GraphTemplateSchema", () => {
     expect(decoded.wires[0]?.id).toBe("w1")
   })
 
+  it("decodes the sparse sessions map and keeps unknown setting keys", () => {
+    const decoded = Schema.decodeSync(GraphTemplateSchema)({
+      ...valid,
+      sessions: { s_aaaaaaaa: { label: "Pair", futureSetting: { keep: 1 } } },
+    })
+
+    expect(decoded.sessions).toEqual({
+      s_aaaaaaaa: { label: "Pair", futureSetting: { keep: 1 } },
+    })
+  })
+
+  it("rejects a non-object sessions map", () => {
+    expect(() =>
+      Schema.decodeUnknownSync(GraphTemplateSchema)({ ...valid, sessions: ["nope"] }),
+    ).toThrow()
+  })
+
   it("rejects a v1 template", () => {
     expect(() => Schema.decodeUnknownSync(GraphTemplateSchema)({ ...valid, version: 1 })).toThrow()
   })
