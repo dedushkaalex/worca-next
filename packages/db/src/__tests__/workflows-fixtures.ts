@@ -6,7 +6,10 @@ import {
   type ProjectId,
 } from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
-import { DateTime, Option, Schema } from "effect"
+import { DateTime, Layer, Option, Schema } from "effect"
+import { PgliteLive } from "../client.ts"
+import { ProjectsRepository } from "../projects-repository.ts"
+import { WorkflowsRepository } from "../workflows-repository.ts"
 import {
   WorkflowIdSchema,
   type Workflow,
@@ -98,3 +101,10 @@ export const idsOf = (workflows: readonly Workflow[]): readonly string[] =>
 export const getOrThrow = <A>(option: Option.Option<A>): A => Option.getOrThrow(option)
 
 export const epochOf = (value: DateTime.Utc): number => DateTime.toEpochMillis(value)
+
+/** Both repositories on one PGlite instance (the migrated schema the workflow
+ *  tests share): workflows need projects for the FK. */
+export const workflowsDbTestLayer = Layer.mergeAll(
+  WorkflowsRepository.layer,
+  ProjectsRepository.layer,
+).pipe(Layer.provideMerge(PgliteLive()))

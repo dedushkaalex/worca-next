@@ -1,7 +1,6 @@
 import { normalizeWorkflowTemplate } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Option } from "effect"
-import { PgliteLive } from "../client.ts"
+import { Effect, Option } from "effect"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { ForeignKeyViolationError, RowNotFoundError, UniqueViolationError } from "../rows.ts"
 import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
@@ -15,13 +14,10 @@ import {
   randomProjectId,
   randomWorkflowId,
   template,
+  workflowsDbTestLayer,
 } from "./workflows-fixtures.ts"
 
-const DbTestLayer = Layer.mergeAll(WorkflowsRepository.layer, ProjectsRepository.layer).pipe(
-  Layer.provideMerge(PgliteLive()),
-)
-
-layer(DbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
+layer(workflowsDbTestLayer)("WorkflowsRepository (PGlite)", (it) => {
   it.effect("round-trips the graph and every field", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectsRepository

@@ -1,7 +1,6 @@
 import type { ProjectId } from "@worca-next/contracts"
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer } from "effect"
-import { PgliteLive } from "../client.ts"
+import { Effect } from "effect"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { WorkflowsRepository, type WorkflowsRepositoryError } from "../workflows-repository.ts"
 import type { Workflow, WorkflowDraft, WorkflowId } from "../workflows-row.ts"
@@ -14,11 +13,8 @@ import {
   idsOf,
   randomWorkflowId,
   template,
+  workflowsDbTestLayer,
 } from "./workflows-fixtures.ts"
-
-const DbTestLayer = Layer.mergeAll(WorkflowsRepository.layer, ProjectsRepository.layer).pipe(
-  Layer.provideMerge(PgliteLive()),
-)
 
 const PROJECT_ID: ProjectId = fixedProjectId("11111111-1111-4111-8111-111111111111")
 
@@ -82,7 +78,7 @@ const assertOrderingContract = (
     assert.deepStrictEqual(idsOf(yield* repository.listByProject(projectId)), EXPECTED)
   })
 
-layer(DbTestLayer)("WorkflowsRepository ordering (SQL)", (it) => {
+layer(workflowsDbTestLayer)("WorkflowsRepository ordering (SQL)", (it) => {
   it.effect("scopes to the project and orders newest-first with id tie-break", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectsRepository

@@ -1,6 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { Effect, Layer, Option } from "effect"
-import { PgliteLive } from "../client.ts"
+import { Effect, Option } from "effect"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { InvalidWorkflowInputError, WorkflowsRepository } from "../workflows-repository.ts"
 import {
@@ -11,13 +10,10 @@ import {
   getOrThrow,
   randomWorkflowId,
   template,
+  workflowsDbTestLayer,
 } from "./workflows-fixtures.ts"
 
-const DbTestLayer = Layer.mergeAll(WorkflowsRepository.layer, ProjectsRepository.layer).pipe(
-  Layer.provideMerge(PgliteLive()),
-)
-
-layer(DbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
+layer(workflowsDbTestLayer)("WorkflowsRepository time ordering (PGlite)", (it) => {
   it.effect("rejects updated_at earlier than created_at (typed, both write paths)", () =>
     Effect.gen(function* () {
       const projects = yield* ProjectsRepository
