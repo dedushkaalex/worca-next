@@ -75,7 +75,8 @@ mock executor itself never parks). `worca run` with `--json` keeps the same exit
   and exit `1`. M1 does **not** auto-start a server.
 - A `--api-url` that is not an absolute `http(s)` URL is a usage error (exit `2`) before
   any request is made.
-- **AC-ENV-1** `--api-url` overrides `WORCA_API_URL`; the precedence is covered by a test;
+- **AC-ENV-1** `--api-url` overrides `WORCA_API_URL` (precedence covered by a test); a
+  non-absolute `--api-url` exits `2` **before any request** (asserted with a stub client);
   an unreachable URL exits `1` with the actionable message; every API-talking command's
   synopsis and flag table lists the flag.
 - No auth in M1 (`GET /api/identity` exists but no token is required); instance-token
@@ -218,9 +219,9 @@ stdout in `--json` mode — the exit code carries the failure, the DTO carries t
   `RunDto` is still valid on stdout.
 - [ ] **AC-RUN-4** Given no server, then stderr names the URL, stdout is empty, exit `1`,
   and no run was created.
-- [ ] **AC-RUN-5** Given `--prompt ""`, `--prompt` plus `--file`, an unknown flag, or
-  `--engine claude`, then exit `2` with one `worca: …` line and no HTTP request (asserted
-  with a stub client).
+- [ ] **AC-RUN-5** Given `--prompt ""`, an empty/whitespace-only `--file`/stdin, `--prompt`
+  plus `--file`, an unknown flag, or `--engine claude`, then exit `2` with one `worca: …`
+  line and no HTTP request (asserted with a stub client).
 - [ ] **AC-RUN-9** Given `--mock` and an API that answers the typed `422` (mock not
   available yet), then one create request is made with `mock: true`, the message names the
   gap, exit is `1` (not `2`), and no run exists afterwards.
