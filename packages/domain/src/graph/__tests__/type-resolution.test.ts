@@ -41,22 +41,14 @@ const orPorts = (): PortsResolution => spec([], [out("out", "any")])
 describe("sourceTypeOf", () => {
   it("returns the declared type of a non-any output", () => {
     const source = node("n_src", "agent")
-    const ctx = context({
-      nodes: [source],
-      wires: [],
-      table: { n_src: spec([], [out("out", "md")]) },
-    })
+    const ctx = context({ nodes: [source], wires: [], table: {} })
 
     expect(sourceTypeOf(ctx, source, out("out", "md"))).toBe("md")
   })
 
   it("keeps a declared any on a non-or source (baseline compares it in V8)", () => {
     const source = node("n_src", "agent")
-    const ctx = context({
-      nodes: [source],
-      wires: [],
-      table: { n_src: spec([], [out("out", "any")]) },
-    })
+    const ctx = context({ nodes: [source], wires: [], table: {} })
 
     expect(sourceTypeOf(ctx, source, out("out", "any"))).toBe("any")
   })
