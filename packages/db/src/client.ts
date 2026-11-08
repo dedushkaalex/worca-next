@@ -1,17 +1,20 @@
 import { PgClient, PgMigrator } from "@effect/sql-pg"
 import { PgliteClient, PgliteMigrator } from "@effect/sql-pglite"
 import { Layer, Redacted } from "effect"
+import { checkedMigrations } from "./migration-applied-set.ts"
 import { migrations } from "./migrations.ts"
 
-/** Local mode: PGlite, in-memory when no data directory is given. */
+/** Local mode: PGlite, in-memory when no data directory is given. Migrations
+ *  run behind the applied-set pre-flight: a diverged `effect_sql_migrations`
+ *  table fails startup with `MigrationSetError` instead of being repaired. */
 export const PgliteLive = (dataDir?: string) =>
-  PgliteMigrator.layer({ loader: PgliteMigrator.fromRecord(migrations) }).pipe(
+  checkedMigrations(PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(migrations) })).pipe(
     Layer.provideMerge(PgliteClient.layer(dataDir === undefined ? {} : { dataDir })),
   )
 
-/** Hosted mode: real PostgreSQL. */
+/** Hosted mode: real PostgreSQL (same fail-closed pre-flight). */
 export const PgLive = (config: { readonly url: Redacted.Redacted }) =>
-  PgMigrator.layer({ loader: PgMigrator.fromRecord(migrations) }).pipe(
+  checkedMigrations(PgMigrator.run({ loader: PgMigrator.fromRecord(migrations) })).pipe(
     Layer.provideMerge(PgClient.layer(config)),
   )
 

@@ -12,6 +12,10 @@ split, with `project_config` deliberately deferred to a separate pass
 schema needs its own normalization pass). Nothing from that table's scope is
 silently dropped; the split is recorded in `docs/plan/TICKETS.md` (T2.2).
 
+
+The applied-set invariant (exact-prefix, fail-closed startup check) is
+documented in [migrations.md](./migrations.md).
+
 ## Columns
 
 | column | type | null | meaning |
