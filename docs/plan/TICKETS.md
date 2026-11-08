@@ -16,6 +16,21 @@
 Размеры: **S** ≤ полдня, **M** ≤ 2 дня, **L** дробить дальше. Зависимости — ID
 тикетов; `—` значит можно брать сразу.
 
+## Продуктовые документы (M1 — первый пользовательский срез)
+
+- [runs-experience.md](../product/runs-experience.md) — jobs-to-be-done, экраны Runs
+  list/detail/new, acceptance criteria, карта полей контрактов и явные gaps.
+- [cli-journey.md](../product/cli-journey.md) — `worca run`, `worca runs list|show`,
+  `worca graph validate`: флаги, вывод, коды выхода, `--json`.
+- [priorities.md](../product/priorities.md) — порядок Epic 3–6 до M1, риски, non-goals,
+  предложенные атомарные тикеты (T3.8, T3.9, T4.7, T6.2a/b, T6.3a, T6.8).
+- [definition-of-done.md](../product/definition-of-done.md) — product-DoD тикета
+  (acceptance, a11y, состояния, docs, parity).
+
+Тикет с пользовательской поверхностью закрывается по `definition-of-done.md`; его
+acceptance criteria включают применимые пункты из `runs-experience.md` /
+`cli-journey.md`.
+
 ## Epic 0 — Foundations (готово)
 
 | ID | Тикет | S | Статус |
@@ -214,6 +229,28 @@ Review-MUSTs и LOW NIT (derive `ROW_COLUMNS`/alignment-теста из `RUN_FIE
 `NoBlockingFindingsInScope` / `CompleteForScope`, findings/gaps none;
 `pnpm verify` зелёный, **315 тестов / 35 файлов**.
 
+**T2.2 — done:** миграция `0004_create_projects` — UUID PK, UNIQUE
+`workspace_path` (identity anchor; уникальность name — продуктовое решение
+T3.3), `(created_at, id)` индекс под list-контракт `created_at DESC, id DESC`,
+NOT NULL bookends; `projects-row.ts` — contract `ProjectNameSchema`/
+`WorkspacePathSchema` + explicit timestamp tuple; `projects-repository.ts` —
+insert/findById/list/delete на общих SQL-хелперах rows.ts
+(`mapSqlError`/`columnList`/`requireRow` — из T2.5; `selectColumnsOf`/
+`insertRecordOf`/`decodeRowEffect` добавлены этим PR и переиспользованы runs), stored-form decode через
+domain policy, `Option` для missing, SQL+memory ordering, memory duplicate id →
+`UniqueViolationError` (`projects_pkey`); тесты fresh 0001→0004 и upgrade
+0003→0004, 23505/23502/22P02; схема — `docs/db/projects-schema.md`.
+`project_config` не потерян: вынесен отдельным проходом (CONTRACTS.md:159 —
+«Схема `settings.json` / `project_config` — отдельный проход»), T2.2 закрывает
+только `projects`.
+PR #25 (squash `843ccd1`, финальный head `d1ffdb8`, merge-гейт — ветка включала
+main `b25c0f7`); CI Sych `deepseek_flash`: ранние итерации —
+`NoBlockingFindingsInScope` / `CompleteForScope`; финальный прогон после
+main-merge — `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`) +
+1 LOW IMPROVEMENT (`id::text COLLATE "C"` tie-break не позволяет `(created_at, id)`
+индексу дать полный порядок — кандидат follow-up polish, не блокирует);
+`pnpm verify` зелёный: **367 тестов / 39 файлов** (root suite; web-тесты отдельно).
+
 **T2.1 — done:** PR #16; схема `runs` финализирована: миграция
 `0003_runs_indexes` (`runs_status_created_at_idx` = `(status, created_at)` для
 list по статусу, `runs_created_at_idx` = `(created_at)` для глобального
@@ -227,7 +264,7 @@ newest-first; других индексов нет — нет query path), CHECK
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T2.1 | Схема `runs`: индексы, `TIMESTAMPTZ`, `CHECK` (финализировать) | T0.4 | S · **done (PR #16)** |
-| T2.2 | Схема `projects` + `project_config` + репозиторий | T2.1 | M |
+| T2.2 | Схема `projects` + репозиторий (`project_config` — отдельным проходом, CONTRACTS.md:159); схема — `docs/db/projects-schema.md` | T2.1 | M · **done (PR #25)** |
 | T2.3 | Схема `workflows` + nodes/wires (JSONB) + репозиторий | T2.2 | M |
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
@@ -317,6 +354,14 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 [`flows.md`](../design/flows.md) — три сценария (первый прогон, идёт, упал+retry);
 [`components.md`](../design/components.md) — контракты `common/ui`. Доки не изобретают API:
 пробелы помечены (list-пагинация, retry/cancel, причина падения, push).
+
+**Продукт-референс M1 (product spec, обязателен для T6.2–T6.5, T4.x, T3.2):**
+[`docs/product/runs-experience.md`](../product/runs-experience.md) — Runs-опыт M1
+(экраны, состояния, AC-RUN); [`docs/product/cli-journey.md`](../product/cli-journey.md) —
+CLI-джорнеи `worca run/runs/graph validate` (exit-коды, `--json`);
+[`docs/product/priorities.md`](../product/priorities.md) — приоритеты Epic 3–6 и
+7 предложенных M1-тикетов; [`docs/product/definition-of-done.md`](../product/definition-of-done.md) —
+DoD продуктовых тикетов. M1-решения заморожены, пробелы помечены владельцами.
 
 ## Epic 7 — Cutover
 

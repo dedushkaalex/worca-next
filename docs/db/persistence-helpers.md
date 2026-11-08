@@ -1,12 +1,16 @@
 # Persistence helpers (`packages/db/src/rows.ts`)
 
-One small home for the plumbing every repository needs, so the next schema
-(T2.2 projects) reuses the same primitives instead of growing another
-hand-copied column list or an ad-hoc SQLSTATE branch. The runs repository was
-refactored onto them with **the same statement plan and semantics** — same
-queries, same ordering contract, same results; identifiers are now quoted and
-the error channel is typed. The helpers stay module-internal (`packages/db/src`);
-only `RunsRepository` is part of the package's public surface.
+One small home for the plumbing every repository needs, so each next schema
+reuses the same primitives instead of growing another hand-copied column list or
+an ad-hoc SQLSTATE branch. **T2.2 (`projects`) now uses them too**, together with
+the runs repository: `selectColumnsOf` + `insertRecordOf` derive the SELECT and
+INSERT shapes from the row `*_FIELDS` map, explicit timestamp tuples drive the ISO
+projections, and both repositories decode rows through the same non-throwing
+`decodeRowEffect` (a shape violation becomes a mapped `UnexpectedSqlError`, never
+a fiber defect). The helpers stay module-internal (`packages/db/src`); only the
+repositories (`RunsRepository`, `ProjectsRepository`) are part of the package's
+public surface — row schemas are deliberately not exported (same as
+`runs-row.ts`).
 
 ## `requireRow(rows, table)`
 
@@ -34,6 +38,13 @@ because absence of a run is a normal outcome there.
   `RUN_FIELDS` keys used for the ISO projection — no `_at` naming heuristic, so
   a non-timestamp `*_at` or a timestamp without that suffix cannot be
   misprojected.
+- `selectColumnsOf(fields, timestampColumns)` and
+  `insertRecordOf(fields, valueOf)` are the shared form of that split; both
+  repositories use them (projects: `PROJECT_FIELDS`/`PROJECT_TIMESTAMP_COLUMNS`).
+- `decodeRowEffect(schema, row, context)` decodes a row in the Effect error
+  channel (`UnexpectedSqlError`), so one malformed row cannot abort a list as a
+  defect; projects additionally re-checks the stored form through the domain
+  policy (canonical name/path).
 
 ## SQLSTATE mapping: `sqlStateOf` / `mapSqlError`
 
@@ -75,6 +86,9 @@ non-500 status.
   `mapSqlError` for the four integrity SQLSTATEs, a real unknown code with the
   **driver message and raw cause**, connection failures (code and reason
   fallback), and the reason fallbacks.
+- `packages/db/src/__tests__/projects-repository.test.ts` — the same helpers on
+  the projects schema: round-trip, Option, ordering, duplicate `projects_pkey`,
+  stored-form decode rejections (non-canonical/oversized rows).
 - `packages/db/src/__tests__/runs-repository.test.ts` — PGlite integration:
   duplicate `insert` → `UniqueViolationError` (`23505`, `runs_pkey`);
   `SELECT 1/0` → `UnexpectedSqlError` (`22012`, "division by zero" from the

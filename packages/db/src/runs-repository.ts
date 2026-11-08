@@ -1,21 +1,18 @@
 import { RunIdSchema, type RunId } from "@worca-next/contracts"
 import { Run } from "@worca-next/domain"
-import { Context, DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
-import { columnList, mapSqlError, quoteIdentifier, type MappedSqlError } from "./rows.ts"
+import {
+  decodeRowEffect,
+  insertRecordOf,
+  mapSqlError,
+  selectColumnsOf,
+  type MappedSqlError,
+} from "./rows.ts"
 import { RUN_FIELDS, RUN_TIMESTAMP_COLUMNS, RunRow } from "./runs-row.ts"
 
-/** One ISO projection per timestamp column; `to_char(NULL)` stays NULL. */
-const isoProjection = (column: string): string =>
-  `to_char(${column} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS ${column}`
-
-const TIMESTAMP_COLUMNS: ReadonlySet<string> = new Set(RUN_TIMESTAMP_COLUMNS)
-
-const renderColumn = (column: string): string =>
-  TIMESTAMP_COLUMNS.has(column) ? isoProjection(column) : quoteIdentifier(column)
-
 /** Both lists derive from `RUN_FIELDS`, so they cannot drift from the row schema. */
-const SELECT_COLUMNS = columnList(RUN_FIELDS, renderColumn)
+const SELECT_COLUMNS = selectColumnsOf(RUN_FIELDS, new Set(RUN_TIMESTAMP_COLUMNS))
 
 /** Newest-first with `id DESC` as the stable tie-break. The id comparison is
  *  code-unit (`<`), matching the SQL `id COLLATE "C" DESC` so both
@@ -64,35 +61,30 @@ const valueOf = (column: RunColumn, run: Run): unknown => {
   }
 }
 
-const insertRecord = (run: Run): Record<string, unknown> => {
-  const record: Record<string, unknown> = {}
+const insertRecord = (run: Run): Record<string, unknown> =>
+  insertRecordOf(RUN_FIELDS, (column) => (isRunColumn(column) ? valueOf(column, run) : undefined))
 
-  for (const column of Object.keys(RUN_FIELDS)) {
-    if (isRunColumn(column)) {
-      record[column] = valueOf(column, run)
-    }
-  }
-
-  return record
-}
-
-const decodeRow = (row: unknown): Run => {
-  const decoded = Schema.decodeUnknownSync(RunRow)(row)
-
-  return new Run({
-    id: Schema.decodeSync(RunIdSchema)(decoded.id),
-    prompt: decoded.prompt,
-    status: decoded.status,
-    createdAt: decoded.created_at,
-    updatedAt: decoded.updated_at,
-    ...(decoded.started_at === undefined || decoded.started_at === null
-      ? {}
-      : { startedAt: decoded.started_at }),
-    ...(decoded.finished_at === undefined || decoded.finished_at === null
-      ? {}
-      : { finishedAt: decoded.finished_at }),
-  })
-}
+/** Non-throwing decode: a shape-violating row is a mapped error, not a defect. */
+const decodeRow = (row: unknown): Effect.Effect<Run, MappedSqlError> =>
+  Effect.flatMap(decodeRowEffect(RunRow, row, "runs"), (decoded) =>
+    Effect.map(
+      decodeRowEffect(RunIdSchema, decoded.id, "runs.id"),
+      (id) =>
+        new Run({
+          id,
+          prompt: decoded.prompt,
+          status: decoded.status,
+          createdAt: decoded.created_at,
+          updatedAt: decoded.updated_at,
+          ...(decoded.started_at === undefined || decoded.started_at === null
+            ? {}
+            : { startedAt: decoded.started_at }),
+          ...(decoded.finished_at === undefined || decoded.finished_at === null
+            ? {}
+            : { finishedAt: decoded.finished_at }),
+        }),
+    ),
+  )
 
 export class RunsRepository extends Context.Service<
   RunsRepository,
@@ -120,14 +112,20 @@ export class RunsRepository extends Context.Service<
       const findById = Effect.fn("RunsRepository.findById")((id: RunId) =>
         sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM runs WHERE id = ${id}`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.map((rows) => Option.map(Option.fromUndefinedOr(rows[0]), decodeRow)),
+          Effect.flatMap((rows) => {
+            const row = rows[0]
+
+            return row === undefined
+              ? Effect.succeed(Option.none<Run>())
+              : Effect.asSome(decodeRow(row))
+          }),
         ),
       )
 
       const list =
         sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM runs ORDER BY created_at DESC, id COLLATE "C" DESC`.pipe(
           Effect.mapError(mapSqlError),
-          Effect.map((rows) => rows.map((row) => decodeRow(row))),
+          Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeRow(row))),
         )
 
       const update = Effect.fn("RunsRepository.update")((run: Run) =>
