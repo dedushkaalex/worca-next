@@ -16,7 +16,8 @@ const legacyOnly = (): MigrationRecord =>
   Object.fromEntries(Object.entries(migrations).filter(([id]) => id === "0001_create_runs"))
 
 /** The REAL migrator: it owns the tracking table and the applied set, so the
- *  0001 → seed → 0002 sequence is the same code path a deployed upgrade takes. */
+ *  0001 → seed → 0002 → 0003 sequence is the same code path a deployed upgrade
+ *  takes. */
 const runMigrations = (record: MigrationRecord) =>
   PgliteMigrator.run({ loader: PgliteMigrator.fromRecord(record) })
 
