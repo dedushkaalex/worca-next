@@ -232,14 +232,11 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
 
   suite.effect("unimplemented commands name the missing ticket and exit 2", () =>
     Effect.gen(function* () {
-      const run = yield* runCase(["run"])
-      const runs = yield* runCase(["runs"])
+      const logs = yield* runCase(["logs"])
 
-      assert.strictEqual(run.code, EXIT_CODES.usage)
-      assert.include(run.stderr, "run is not implemented yet (T4.3)")
-      assert.strictEqual(runs.code, EXIT_CODES.usage)
-      assert.include(runs.stderr, "runs is not implemented yet (T4.2)")
-      assert.deepStrictEqual(run.requests, [])
+      assert.strictEqual(logs.code, EXIT_CODES.usage)
+      assert.include(logs.stderr, "logs is not implemented yet (T4.3)")
+      assert.deepStrictEqual(logs.requests, [])
     }),
   )
 
@@ -290,7 +287,7 @@ layer(TestEnv)("worca CLI skeleton", (suite) => {
         sigint: 130,
         sigterm: 143,
       })
-      assert.deepStrictEqual(PRODUCED_EXIT_CODES, [0, 1, 2])
+      assert.deepStrictEqual(PRODUCED_EXIT_CODES, [0, 1, 2, 3, 130, 143])
     }),
   )
 })

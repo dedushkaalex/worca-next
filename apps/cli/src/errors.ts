@@ -37,6 +37,7 @@ export class ServerResponseError extends Schema.TaggedError<
   apiUrl: Schema.String,
   path: Schema.String,
   status: Schema.Finite,
+  code: Schema.optional(Schema.String),
   message: Schema.String,
 }) {}
 

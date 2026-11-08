@@ -1,0 +1,156 @@
+import { RUN_STATUSES, RunIdSchema, type RunDto, type RunStatus } from "@worca-next/contracts"
+import { Command } from "effect/cli"
+import { Console, DateTime, Effect, Option, Schema } from "effect"
+import { ExitCodeError, ServerResponseError, UsageError } from "../errors.ts"
+import { EXIT_CODES } from "../exit-codes.ts"
+import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
+import { cancelRunApi, fetchRun, fetchRunsList } from "../http.ts"
+import { renderRunDetail, renderRunsTable } from "../render.ts"
+import { requestOptions } from "./options.ts"
+
+const statusOf = (value: string): RunStatus | undefined => {
+  const normalized = value.toLowerCase()
+
+  return RUN_STATUSES.find((status) => status === normalized)
+}
+
+const wantedStatus = (
+  status: Option.Option<string>,
+): Effect.Effect<RunStatus | undefined, UsageError> => {
+  if (Option.isNone(status) || status.value === "") {
+    return Effect.undefined
+  }
+
+  const wanted = statusOf(status.value)
+
+  return wanted === undefined
+    ? Effect.fail(
+        new UsageError({
+          message: `invalid --status ${JSON.stringify(status.value)}; expected one of: ${RUN_STATUSES.join(", ")}`,
+        }),
+      )
+    : Effect.succeed(wanted)
+}
+
+const limitOf = (limit: Option.Option<number>): Effect.Effect<number | undefined, UsageError> =>
+  Option.isSome(limit) && limit.value < 1
+    ? Effect.fail(new UsageError({ message: "--limit must be a positive integer" }))
+    : Effect.succeed(Option.getOrUndefined(limit))
+
+const selectRuns = (input: {
+  readonly runs: ReadonlyArray<RunDto>
+  readonly status: RunStatus | undefined
+  readonly limit: number | undefined
+}): ReadonlyArray<RunDto> => {
+  const filtered =
+    input.status === undefined
+      ? input.runs
+      : input.runs.filter((run) => run.status === input.status)
+
+  return input.limit === undefined ? filtered : filtered.slice(0, input.limit)
+}
+
+const runIdOf = (id: string): RunDto["id"] => Schema.decodeSync(RunIdSchema)(id)
+
+const printJson = (value: unknown): Effect.Effect<void> => Console.log(JSON.stringify(value))
+
+const noRun = (id: string): Effect.Effect<never, ExitCodeError> =>
+  Effect.andThen(
+    Console.error(`worca: no run with id ${JSON.stringify(id)}`),
+    new ExitCodeError({ code: EXIT_CODES.failure }),
+  )
+
+const listHandler = (input: {
+  readonly status: Option.Option<string>
+  readonly limit: Option.Option<number>
+}) =>
+  Effect.gen(function* () {
+    const json = yield* JsonFlag
+    const options = yield* requestOptions
+    const wanted = yield* wantedStatus(input.status)
+    const limit = yield* limitOf(input.limit)
+    const runs = yield* fetchRunsList(options.apiUrl, options.timeoutMillis)
+    const bounded = selectRuns({ runs, status: wanted, limit })
+
+    if (json) {
+      return yield* printJson(bounded)
+    }
+
+    if (bounded.length === 0) {
+      return yield* Console.log("No runs.")
+    }
+
+    const now = yield* DateTime.now
+
+    return yield* Console.log(renderRunsTable(bounded, now))
+  })
+
+const showHandler = (id: string) =>
+  Effect.gen(function* () {
+    const json = yield* JsonFlag
+    const options = yield* requestOptions
+
+    const found = yield* fetchRun(options.apiUrl, options.timeoutMillis, runIdOf(id)).pipe(
+      Effect.result,
+    )
+
+    if (found["_tag"] === "Failure") {
+      if (found.failure instanceof ServerResponseError && found.failure.status === 404) {
+        return yield* noRun(id)
+      }
+
+      return yield* found.failure
+    }
+
+    if (!json) {
+      const now = yield* DateTime.now
+
+      return yield* Console.log(renderRunDetail(found.success, now))
+    }
+
+    return yield* printJson(found.success)
+  })
+
+const cancelHandler = (id: string) =>
+  Effect.gen(function* () {
+    const json = yield* JsonFlag
+    const options = yield* requestOptions
+
+    const cancelled = yield* cancelRunApi(options.apiUrl, options.timeoutMillis, runIdOf(id)).pipe(
+      Effect.result,
+    )
+
+    if (cancelled["_tag"] === "Failure") {
+      if (cancelled.failure instanceof ServerResponseError && cancelled.failure.status === 404) {
+        return yield* noRun(id)
+      }
+
+      return yield* cancelled.failure
+    }
+
+    if (json) {
+      return yield* printJson(cancelled.success)
+    }
+
+    return yield* Console.log(`Run ${cancelled.success.id} cancelled`)
+  })
+
+const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag }, (config) =>
+  listHandler(config),
+)
+
+const showCommand = Command.make("show", { id: IdArgument }, (config) => showHandler(config.id))
+
+const cancelCommand = Command.make("cancel", { id: IdArgument }, (config) =>
+  cancelHandler(config.id),
+)
+
+/** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` are the
+ *  rest of the frozen M1 surface. */
+export const runsCommand = Command.make("runs", {}, () =>
+  listHandler({ status: Option.none(), limit: Option.none() }),
+).pipe(
+  Command.withDescription("see and control runs through the HTTP API"),
+  Command.withSubcommands([listCommand, showCommand, cancelCommand]),
+  Command.withGlobalFlags([JsonFlag, ApiUrlFlag]),
+)

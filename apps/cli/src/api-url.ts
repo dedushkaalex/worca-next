@@ -9,8 +9,11 @@ export const DEFAULT_API_URL = "http://127.0.0.1:4317"
  *  reference, so tests never depend on the ambient `process.env`). */
 export interface CliEnvironmentValue {
   readonly WORCA_API_URL?: string | undefined
-  /** Internal knob for bounded requests; tests shorten it. */
+  /** Internal knobs for bounded requests and the run watch; tests shorten them. */
   readonly requestTimeoutMillis?: number | undefined
+  readonly runPollIntervalMillis?: number | undefined
+  readonly runTimeoutMillis?: number | undefined
+  readonly runCancelWaitMillis?: number | undefined
 }
 
 const TRIM_SLASHES = /\/+$/u

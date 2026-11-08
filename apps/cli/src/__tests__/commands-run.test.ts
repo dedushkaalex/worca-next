@@ -1,0 +1,158 @@
+import { assert, it, layer } from "@effect/vitest"
+import { Effect } from "effect"
+import { EXIT_CODES } from "../exit-codes.ts"
+import { parsedJson, runCase, TestEnv } from "./test-harness.ts"
+
+const RUN_ID = "3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11"
+const CREATED = {
+  id: RUN_ID,
+  prompt: "Add /search",
+  status: "waiting",
+  createdAt: "2026-11-08T12:00:00.000Z",
+  updatedAt: "2026-11-08T12:00:00.000Z",
+}
+const WORKING = { ...CREATED, status: "working", startedAt: "2026-11-08T12:00:01.000Z" }
+const DONE = {
+  ...CREATED,
+  status: "done",
+  startedAt: "2026-11-08T12:00:01.000Z",
+  finishedAt: "2026-11-08T12:00:06.000Z",
+  updatedAt: "2026-11-08T12:00:06.000Z",
+}
+const runPath = `/api/runs/${RUN_ID}`
+
+layer(TestEnv)("worca run", (suite) => {
+  const env = { runPollIntervalMillis: 0, runTimeoutMillis: 2_000, runCancelWaitMillis: 100 }
+
+  suite.effect("worca run creates, polls to done and exits 0", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(
+        ["run", "--prompt", "Add /search"],
+        {
+          "/api/runs": { status: 201, body: CREATED },
+          [runPath]: [
+            { status: 200, body: WORKING },
+            { status: 200, body: DONE },
+          ],
+        },
+        { env },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.success)
+      assert.include(result.stdout, `Run ${RUN_ID} created`)
+      assert.include(result.stdout, "Waiting → Working → Done")
+      assert.deepStrictEqual(result.requests, [
+        "http://127.0.0.1:4317/api/runs",
+        `http://127.0.0.1:4317${runPath}`,
+        `http://127.0.0.1:4317${runPath}`,
+      ])
+    }),
+  )
+
+  suite.effect("worca run --json prints only the final RunDto", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(
+        ["run", "--prompt", "Add /search", "--json", "--mock"],
+        {
+          "/api/runs": { status: 201, body: CREATED },
+          [runPath]: [{ status: 200, body: DONE }],
+        },
+        { env },
+      )
+
+      assert.deepStrictEqual(parsedJson(result.stdout), DONE)
+      assert.strictEqual(result.stderr, "")
+      assert.strictEqual(result.code, EXIT_CODES.success)
+    }),
+  )
+
+  suite.effect("worca run maps a failed run to exit 1 and still prints the DTO", () =>
+    Effect.gen(function* () {
+      const failed = { ...DONE, status: "failed" }
+      const result = yield* runCase(
+        ["run", "--prompt", "x", "--json"],
+        {
+          "/api/runs": { status: 201, body: CREATED },
+          [runPath]: [{ status: 200, body: failed }],
+        },
+        { env },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.failure)
+      assert.deepStrictEqual(parsedJson(result.stdout), failed)
+    }),
+  )
+
+  suite.effect("worca run --mock 422 is exit 1 with no polling", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(
+        ["run", "--prompt", "x", "--mock"],
+        {
+          "/api/runs": {
+            status: 422,
+            body: { error: "unsupported", message: "mock is not supported" },
+          },
+        },
+        { env },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.failure)
+      assert.include(result.stderr, "mock is not supported")
+      assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/runs"])
+    }),
+  )
+
+  suite.effect("worca run usage errors exit 2 before any request", () =>
+    Effect.gen(function* () {
+      const emptyPrompt = yield* runCase(["run", "--prompt", "  "], {}, { env })
+      const badEngine = yield* runCase(["run", "--prompt", "x", "--engine", "claude"], {}, { env })
+      const noSource = yield* runCase(["run"], {}, { env })
+
+      for (const result of [emptyPrompt, badEngine, noSource]) {
+        assert.strictEqual(result.code, EXIT_CODES.usage)
+        assert.deepStrictEqual(result.requests, [])
+      }
+
+      assert.include(badEngine.stderr, "not available in this milestone")
+    }),
+  )
+
+  suite.effect("worca run parks to exit 3 (non-interactive) and 0 (TTY)", () =>
+    Effect.gen(function* () {
+      const parked = { ...CREATED, status: "needs-you", updatedAt: "2026-11-08T12:00:02.000Z" }
+      const routes = {
+        "/api/runs": { status: 201, body: CREATED },
+        [runPath]: [{ status: 200, body: parked }],
+      }
+      const nonInteractive = yield* runCase(["run", "--prompt", "x", "--json"], routes, { env })
+      const interactive = yield* runCase(["run", "--prompt", "x", "--json"], routes, {
+        env,
+        stdoutIsTerminal: true,
+      })
+
+      assert.strictEqual(nonInteractive.code, EXIT_CODES.parked)
+      assert.deepStrictEqual(parsedJson(nonInteractive.stdout), parked)
+      assert.strictEqual(interactive.code, EXIT_CODES.success)
+    }),
+  )
+})
+
+it.live("worca run times out bounded (exit 1, empty JSON stdout)", () =>
+  Effect.gen(function* () {
+    const result = yield* runCase(
+      ["run", "--prompt", "x", "--json"],
+      {
+        "/api/runs": { status: 201, body: CREATED },
+        [runPath]: [{ status: 200, body: WORKING }],
+      },
+      { env: { runPollIntervalMillis: 5, runTimeoutMillis: 20, runCancelWaitMillis: 100 } },
+    )
+
+    assert.strictEqual(result.code, EXIT_CODES.failure)
+    assert.strictEqual(result.stdout, "")
+    assert.include(result.stderr, "did not settle within")
+  }).pipe(
+    // eslint-disable-next-line effecttsgo/strict-effect-provide -- standalone live-clock case; the suite layer covers the rest
+    Effect.provide(TestEnv),
+  ),
+)

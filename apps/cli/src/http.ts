@@ -1,11 +1,18 @@
 import {
+  ApiErrorEnvelope,
+  CreateRunInputSchema,
   HealthSchema,
   InstanceIdentitySchema,
+  RunDtoSchema,
+  type CreateRunInput,
   type Health,
   type InstanceIdentity,
+  type RunDto,
+  type RunId,
 } from "@worca-next/contracts"
-import { Duration, Effect, type Schema } from "effect"
-import { HttpClient, HttpIncomingMessage } from "effect/http"
+import { Duration, Effect, Schema } from "effect"
+import { HttpClient, HttpBody, HttpIncomingMessage } from "effect/http"
+import type { HttpClientResponse } from "effect/http"
 import { endpointUrl } from "./api-url.ts"
 import {
   ContractViolationError,
@@ -25,43 +32,89 @@ const unreachable = (apiUrl: string): ServerUnreachableError =>
 
 const isOk = (status: number): boolean => status >= 200 && status < 300
 
-interface GetJsonOptions<S extends Schema.Constraint> {
+interface SendInput {
+  readonly client: HttpClient.HttpClient
+  readonly method: Method
+  readonly url: string
+  readonly body: unknown
+}
+
+const sendRequest = ({ client, method, url, body }: SendInput) => {
+  const options = body === undefined ? {} : { body: HttpBody.jsonUnsafe(body) }
+
+  return method === "GET" ? client.get(url, options) : client.post(url, options)
+}
+
+type Method = "GET" | "POST"
+
+interface RequestOptions<S extends Schema.Constraint> {
+  readonly method: Method
   readonly path: string
   readonly schema: S
   readonly apiUrl: string
   readonly timeoutMillis: number
+  readonly body?: unknown
 }
 
-/** One GET + contract decode. Transport failure/timeout, non-2xx and a shape
+/** A non-2xx response as the CLI's typed failure: the server envelope's message
+ *  and stable code are preserved when the body decodes (frozen T1.8 envelope). */
+const responseError = (
+  input: { apiUrl: string; path: string },
+  response: HttpClientResponse.HttpClientResponse,
+): Effect.Effect<ServerResponseError> =>
+  HttpIncomingMessage.schemaBodyJson(ApiErrorEnvelope)(response).pipe(
+    Effect.map(
+      (envelope) =>
+        new ServerResponseError({
+          apiUrl: input.apiUrl,
+          path: input.path,
+          status: response.status,
+          code: envelope.code,
+          message: `server at ${input.apiUrl} returned HTTP ${response.status} for ${input.path}: ${
+            envelope.message ?? envelope.error
+          }`,
+        }),
+    ),
+    Effect.orElseSucceed(
+      () =>
+        new ServerResponseError({
+          apiUrl: input.apiUrl,
+          path: input.path,
+          status: response.status,
+          message: `server at ${input.apiUrl} returned HTTP ${response.status} for ${input.path}`,
+        }),
+    ),
+  )
+
+/** One request + contract decode. Transport failure/timeout, non-2xx and a shape
  *  mismatch all become typed errors in the documented exit-code classes (1),
- *  never defects. The response is decoded as the contract DTO (frozen rule §2.4:
- *  the JSON keys are the DTO keys), so unknown fields are ignored rather than
- *  forwarded. */
-const getJson = <S extends Schema.Constraint>({
+ *  never defects. Bodies decode as the contract DTO (frozen §2.4: JSON keys are
+ *  the DTO keys). */
+const requestJson = <S extends Schema.Constraint>({
+  method,
   path,
   schema,
   apiUrl,
   timeoutMillis,
-}: GetJsonOptions<S>): Effect.Effect<
+  body,
+}: RequestOptions<S>): Effect.Effect<
   S["Type"],
   CliApiError,
   HttpClient.HttpClient | S["DecodingServices"]
 > =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
+    const url = endpointUrl(apiUrl, path)
 
-    const attempt = Effect.gen(function* () {
-      const response = yield* client
-        .get(endpointUrl(apiUrl, path))
-        .pipe(Effect.mapError(() => unreachable(apiUrl)))
+    const send = Effect.gen(function* () {
+      const response = yield* sendRequest({ client, method, url, body }).pipe(
+        Effect.mapError(() => unreachable(apiUrl)),
+      )
 
       if (!isOk(response.status)) {
-        return yield* new ServerResponseError({
-          apiUrl,
-          path,
-          status: response.status,
-          message: `server at ${apiUrl} returned HTTP ${response.status} for ${path}`,
-        })
+        const failure = yield* responseError({ apiUrl, path }, response)
+
+        return yield* failure
       }
 
       return yield* HttpIncomingMessage.schemaBodyJson(schema)(response).pipe(
@@ -70,13 +123,13 @@ const getJson = <S extends Schema.Constraint>({
             new ContractViolationError({
               apiUrl,
               path,
-              message: `unexpected response body from ${endpointUrl(apiUrl, path)}: ${error.message}`,
+              message: `unexpected response body from ${url}: ${error.message}`,
             }),
         ),
       )
     })
 
-    return yield* Effect.timeoutOrElse(attempt, {
+    return yield* Effect.timeoutOrElse(send, {
       duration: Duration.millis(timeoutMillis),
       orElse: () => Effect.fail(unreachable(apiUrl)),
     })
@@ -87,11 +140,73 @@ export const fetchHealth = (
   apiUrl: string,
   timeoutMillis: number,
 ): Effect.Effect<Health, CliApiError, HttpClient.HttpClient> =>
-  getJson({ path: "/api/health", schema: HealthSchema, apiUrl, timeoutMillis })
+  requestJson({ method: "GET", path: "/api/health", schema: HealthSchema, apiUrl, timeoutMillis })
 
 /** `GET /api/identity` — same contract rule (`InstanceIdentitySchema` unchanged). */
 export const fetchIdentity = (
   apiUrl: string,
   timeoutMillis: number,
 ): Effect.Effect<InstanceIdentity, CliApiError, HttpClient.HttpClient> =>
-  getJson({ path: "/api/identity", schema: InstanceIdentitySchema, apiUrl, timeoutMillis })
+  requestJson({
+    method: "GET",
+    path: "/api/identity",
+    schema: InstanceIdentitySchema,
+    apiUrl,
+    timeoutMillis,
+  })
+
+/** `GET /api/runs` — the full newest-first list (M1 has no query parameters). */
+export const fetchRunsList = (
+  apiUrl: string,
+  timeoutMillis: number,
+): Effect.Effect<ReadonlyArray<RunDto>, CliApiError, HttpClient.HttpClient> =>
+  requestJson({
+    method: "GET",
+    path: "/api/runs",
+    schema: Schema.Array(RunDtoSchema),
+    apiUrl,
+    timeoutMillis,
+  })
+
+/** `GET /api/runs/:id`. */
+export const fetchRun = (
+  apiUrl: string,
+  timeoutMillis: number,
+  id: RunId,
+): Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient> =>
+  requestJson({
+    method: "GET",
+    path: `/api/runs/${encodeURIComponent(id)}`,
+    schema: RunDtoSchema,
+    apiUrl,
+    timeoutMillis,
+  })
+
+/** `POST /api/runs` — 201 `RunDto`. The body is the contract input unchanged. */
+export const createRunApi = (
+  apiUrl: string,
+  timeoutMillis: number,
+  input: CreateRunInput,
+): Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient> =>
+  requestJson({
+    method: "POST",
+    path: "/api/runs",
+    schema: RunDtoSchema,
+    apiUrl,
+    timeoutMillis,
+    body: Schema.encodeSync(CreateRunInputSchema)(input),
+  })
+
+/** `POST /api/runs/:id/cancel` — 200 `RunDto`; 404/409 keep the envelope. */
+export const cancelRunApi = (
+  apiUrl: string,
+  timeoutMillis: number,
+  id: RunId,
+): Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient> =>
+  requestJson({
+    method: "POST",
+    path: `/api/runs/${encodeURIComponent(id)}/cancel`,
+    schema: RunDtoSchema,
+    apiUrl,
+    timeoutMillis,
+  })

@@ -8,7 +8,7 @@ import { ExitCodeError } from "./errors.ts"
 import { EXIT_CODES } from "./exit-codes.ts"
 import { CliPresenter } from "./presenter.ts"
 import { runCli } from "./run.ts"
-import { installSigtermHandler } from "./signals.ts"
+import { cliTeardown, installSigtermHandler } from "./signals.ts"
 
 installSigtermHandler(process, (code) => process.exit(code))
 
@@ -30,4 +30,4 @@ const program = runCli(rootCommand, process.argv.slice(2)).pipe(
   Effect.provide(Layer.mergeAll(NodeLayer, CliLayer)),
 )
 
-NodeRuntime.runMain(program)
+NodeRuntime.runMain(program, { teardown: cliTeardown })
