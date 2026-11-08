@@ -54,21 +54,22 @@ const applyMigrations = runMigrations(migrations).pipe(Effect.orDie)
 const withoutId = (applied: readonly number[], id: number): readonly number[] =>
   applied.filter((migrationId) => migrationId !== id)
 
-/** Describe the typed failure of one `checkAppliedSet` observation. */
-const checkFailure = Effect.gen(function* () {
-  const exit = yield* Effect.exit(checkAppliedSet())
-
+/** The `MigrationSetError` a failed observation carries, or undefined. */
+const typedFailureOf = <A, E>(exit: Exit.Exit<A, E>): MigrationSetError | undefined => {
   if (!Exit.isFailure(exit)) {
-    return yield* Effect.die("expected the applied-set check to fail")
+    return undefined
   }
 
   const failed = exit.cause.reasons.find(Cause.isFailReason)?.error
 
-  if (!(failed instanceof MigrationSetError)) {
-    return yield* Effect.die("expected a MigrationSetError")
-  }
+  return failed instanceof MigrationSetError ? failed : undefined
+}
 
-  return failed
+/** Describe the typed failure of one `checkAppliedSet` observation. */
+const checkFailure = Effect.gen(function* () {
+  const failed = typedFailureOf(yield* Effect.exit(checkAppliedSet()))
+
+  return failed ?? (yield* Effect.die("expected a MigrationSetError"))
 })
 
 describe("MIGRATION_IDS", () => {
@@ -214,9 +215,9 @@ layer(PgliteClient.layer({}))("applied set: quoted tracking table", (test) => {
 
       yield* sql`DELETE FROM ${sql(custom)} WHERE migration_id = ${idAt(0)}`
 
-      const exit = yield* Effect.exit(checkAppliedSet(custom))
+      const failed = typedFailureOf(yield* Effect.exit(checkAppliedSet(custom)))
 
-      assert.isTrue(Exit.isFailure(exit))
+      assert.strictEqual(failed?.reason, "gap")
     }),
   )
 })
