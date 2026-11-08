@@ -11,6 +11,14 @@ import {
 } from "./execution-backend.ts"
 import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
 
+/** Test-and-set the active claim for a run (atomic, so concurrent starts cannot
+ *  both fork a session). */
+const claimOn = (active: Ref.Ref<Set<string>>, runId: RunId): Effect.Effect<boolean> =>
+  Ref.modify(active, (ids) => (ids.has(runId) ? [false, ids] : [true, new Set(ids).add(runId)]))
+
+const isStartable = (status: Run["status"]): boolean =>
+  status === "waiting" || LIVE_STATUSES.has(status)
+
 const failure = (runId: RunId, reason: ExecutionErrorReason, message?: string): ExecutionError =>
   new ExecutionError({ runId, reason, ...(message === undefined ? {} : { message }) })
 
@@ -81,14 +89,10 @@ export const InProcessExecutionBackendLive = Layer.effect(
         yield* ignoreDomain(writer.transition({ runId, event: "fail" }))
       })
 
-    const promptOf = (runId: RunId): Effect.Effect<string> =>
-      Effect.map(runs.findById(runId), (found) =>
-        Option.isSome(found) ? found.value.prompt : "",
-      ).pipe(Effect.orDie)
-
     const session = (runId: RunId): Effect.Effect<void> =>
       Effect.gen(function* () {
-        const prompt = yield* promptOf(runId)
+        const found = yield* runs.findById(runId).pipe(Effect.orDie)
+        const prompt = Option.isSome(found) ? found.value.prompt : ""
 
         yield* engine.start({ runId, prompt }).pipe(
           Stream.runForEach((event) => handleEvent({ runId, event, writer })),
@@ -114,23 +118,31 @@ export const InProcessExecutionBackendLive = Layer.effect(
         // Only runs still in a live state may (re)start; terminal, paused,
         // interrupted and needs-you runs are an idempotent no-op (the port
         // contract), not a phantom engine session.
-        const startable = found.value.status === "waiting" || LIVE_STATUSES.has(found.value.status)
-
-        if (!startable) {
+        if (!isStartable(found.value.status)) {
           return Option.none()
         }
 
-        const running = yield* Ref.get(active)
+        // Test-and-set the claim atomically before the engine lookup, so two
+        // concurrent starts cannot both fork a session.
+        const claimed = yield* claimOn(active, runId)
 
-        if (running.has(runId)) {
+        if (!claimed) {
           return Option.none()
         }
 
         const selected = Option.getOrUndefined(yield* runs.engineOf(runId).pipe(Effect.orDie))
 
-        return engineSelectionFor(selected === "mock") === "mock"
-          ? Option.some(found.value)
-          : yield* failure(runId, "unsupported-engine", "real engines are not available until T5.2")
+        if (engineSelectionFor(selected === "mock") === "mock") {
+          return Option.some(found.value)
+        }
+
+        yield* forget(runId)
+
+        return yield* failure(
+          runId,
+          "unsupported-engine",
+          "real engines are not available until T5.2",
+        )
       })
 
     const launch = (run: Run): Effect.Effect<void> =>
@@ -139,9 +151,8 @@ export const InProcessExecutionBackendLive = Layer.effect(
           yield* ignoreDomain(writer.transition({ runId: run.id, event: "start" }))
         }
 
-        yield* Ref.update(active, (ids) => new Set(ids).add(run.id))
         yield* Effect.forkDetach(session(run.id))
-      })
+      }).pipe(Effect.onError(() => forget(run.id)))
 
     const start = (runId: RunId): Effect.Effect<void, ExecutionError> =>
       Effect.flatMap(begin(runId), (found) =>

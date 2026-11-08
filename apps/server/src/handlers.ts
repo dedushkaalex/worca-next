@@ -1,12 +1,16 @@
-import type { ApiErrorBodyWithCode, RunDto } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import type { ApiErrorBodyWithCode, ProjectDto, RunDto } from "@worca-next/contracts"
+import { ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
-import type { Run } from "@worca-next/domain"
-import { Effect } from "effect"
+import type { Project, Run } from "@worca-next/domain"
+import { type Context, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 import {
+  invalidProjectName,
+  invalidProjectPath,
   logApiFailure,
+  projectNotFound,
+  projectPathConflict,
   staleRunWrite,
   statusOfErrorCode,
   toApiError,
@@ -14,6 +18,7 @@ import {
   unprocessable,
 } from "./api/errors.ts"
 import { Api } from "./api/index.ts"
+import { createProject, deleteProject, getProject, listProjects } from "./application/projects.ts"
 import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
 import { identity } from "./identity.ts"
 
@@ -26,6 +31,23 @@ const toRunDto = (run: Run): RunDto => ({
   updatedAt: run.updatedAt,
   ...(run.startedAt === undefined ? {} : { startedAt: run.startedAt }),
   ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
+})
+
+/** Provide one repository instance to a use case; every group uses this so the
+ *  handler layer never reaches into storage directly. */
+const withRepository = <Id, Service, A, E>(
+  repository: Context.Service<Id, Service>,
+  instance: Service,
+  effect: Effect.Effect<A, E, Id>,
+): Effect.Effect<A, E> => Effect.provideService(effect, repository, instance)
+
+/** The project DTO the API publishes: the domain entity as the contract's wire
+ *  shape (the row's `updated_at` bookkeeping stays storage-only). */
+const toProjectDto = (project: Project): ProjectDto => ({
+  id: project.id,
+  name: project.name,
+  workspacePath: project.workspacePath,
+  createdAt: project.createdAt,
 })
 
 /** The one failure response helper: logs exactly one `http.error`, then fails
@@ -99,6 +121,37 @@ export const RunsHandlers = HttpApiBuilder.group(
           }),
           Effect.map(toRunDto),
         ),
+    })
+  }),
+)
+
+export const ProjectsHandlers = HttpApiBuilder.group(
+  Api,
+  "projects",
+  Effect.fn(function* (handlers) {
+    const repository = yield* ProjectsRepository
+
+    return handlers.handleAll({
+      create: ({ payload }) =>
+        withRepository(ProjectsRepository, repository, createProject(payload)).pipe(
+          Effect.catchTags({
+            InvalidProjectNameError: (error) => reject(invalidProjectName(error)),
+            InvalidProjectPathError: (error) => reject(invalidProjectPath(error)),
+            ProjectPathConflict: (error) => reject(projectPathConflict(error.workspacePath)),
+          }),
+          Effect.map(toProjectDto),
+        ),
+      list: () =>
+        withRepository(ProjectsRepository, repository, listProjects).pipe(
+          Effect.map((projects) => projects.map((project) => toProjectDto(project))),
+        ),
+      getById: ({ params }) =>
+        withRepository(ProjectsRepository, repository, getProject(params.id)).pipe(
+          Effect.catchTag("ProjectNotFound", (error) => reject(projectNotFound(error.id))),
+          Effect.map(toProjectDto),
+        ),
+      delete: ({ params }) =>
+        withRepository(ProjectsRepository, repository, deleteProject(params.id)),
     })
   }),
 )

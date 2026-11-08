@@ -100,3 +100,7 @@ its stability, access-log fields, error-log code/fields (and absence of extra
 annotations), envelope consistency, and the happy-path response header set.
 `apps/server/src/__tests__/api.test.ts` keeps the existing envelope/route tests,
 now through the same middleware stack.
+
+Endpoint contracts: [RUNS.md](RUNS.md) (run lifecycle) and
+[PROJECTS.md](PROJECTS.md) (project registry, 400/404/409/422/500 mapping, delete
+semantics).

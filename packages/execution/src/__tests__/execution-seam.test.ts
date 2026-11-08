@@ -129,6 +129,47 @@ layer(executionLayer())("ExecutionBackend (in-process)", (it) => {
     }),
   )
 
+  it.effect("concurrent starts fork exactly one session", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const backend = yield* ExecutionBackend
+      const events = yield* RunEventsRepository
+      const at = yield* DateTime.now
+      const run = newRun("concurrent", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined })
+      yield* Effect.all([backend.start(run.id), backend.start(run.id)], {
+        concurrency: "unbounded",
+      })
+
+      assert.isTrue(yield* awaitStatus(runs, run.id, "done"))
+      assert.deepStrictEqual(eventTypes(yield* events.listByRun(run.id)), [
+        "started",
+        "status",
+        "status",
+        "status",
+        "done",
+      ])
+    }),
+  )
+
+  it.effect("unsupported engine releases the claim so a retry fails typed again", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const backend = yield* ExecutionBackend
+      const at = yield* DateTime.now
+      const run = newRun("retry", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "unsupported", graphSnapshotHash: undefined })
+
+      const first = yield* Effect.flip(backend.start(run.id))
+      const second = yield* Effect.flip(backend.start(run.id))
+
+      assert.strictEqual(first.reason, "unsupported-engine")
+      assert.strictEqual(second.reason, "unsupported-engine")
+    }),
+  )
+
   it.effect("start of a run pinned to an unsupported engine fails typed", () =>
     Effect.gen(function* () {
       const runs = yield* RunsRepository

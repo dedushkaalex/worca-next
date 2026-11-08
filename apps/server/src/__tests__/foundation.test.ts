@@ -4,7 +4,7 @@ import {
   OPAQUE_ID_RULE,
   RunIdSchema,
 } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Logger, Schema } from "effect"
 import { HttpServer } from "effect/http"
@@ -12,7 +12,7 @@ import { HttpApiTest } from "effect/http-api"
 import { describe, expect, it } from "vitest"
 import { isValidRequestId, REQUEST_ID_HEADER, resolveRequestId } from "../api/request-id.ts"
 import { Api } from "../api/index.ts"
-import { RunsHandlers, SystemHandlers } from "../handlers.ts"
+import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive, makeIdentity } from "../identity.ts"
 import { ApiFoundationLayer } from "../server.ts"
 import {
@@ -32,6 +32,7 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),
@@ -48,9 +49,10 @@ const decodeIdentity = Schema.decodeUnknownSync(InstanceIdentitySchema)
 const Execution = executionTestLayer()
 
 layer(
-  Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+  Layer.mergeAll(SystemHandlers, RunsHandlers, ProjectsHandlers, HttpServer.layerServices).pipe(
     Layer.provide(Execution),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
   ),
 )("API foundation", (test) => {

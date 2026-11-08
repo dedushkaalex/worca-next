@@ -105,13 +105,24 @@ const createRun = (
   body: unknown,
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
 
-/** Poll one run until it reaches a terminal status (the mock session is a
- *  background fiber; the API only observes it). */
 type RawRun = typeof RawRunSchema.Type
 
+/** Poll one run (bounded, real-time) until `done`; the mock session is a
+ *  background fiber the API can only observe. */
 const pollTerminal = (
   handler: (request: Request) => Promise<Response>,
   id: string,
+): Effect.Effect<RawRun> => pollUntil(handler, id, (run) => isTerminal(run.status))
+
+const isTerminal = (status: string): boolean =>
+  status === "done" || status === "failed" || status === "cancelled"
+
+const isLive = (run: RawRun): boolean => run.status !== "waiting"
+
+const pollUntil = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+  predicate: (run: RawRun) => boolean,
 ): Effect.Effect<RawRun> => {
   const attempt = (remaining: number): Effect.Effect<RawRun> =>
     Effect.gen(function* () {
@@ -122,7 +133,7 @@ const pollTerminal = (
       const response = yield* getJson(handler, `/api/runs/${id}`)
       const body = yield* jsonOf(response, decodeRun)
 
-      if (body.status === "done" || body.status === "failed" || body.status === "cancelled") {
+      if (predicate(body)) {
         return body
       }
 
@@ -243,6 +254,11 @@ layer(TestLayer)("runs endpoints", (test) => {
         yield* createRun(app.handler, { prompt: "Cancel me", mock: true }),
         decodeRun,
       )
+      // Prove the run is live (started by the slow engine) before cancelling.
+      const live = yield* pollUntil(app.handler, created.id, isLive)
+
+      assert.strictEqual(live.status === "waiting", false)
+
       const cancelled = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 
       assert.strictEqual(cancelled.status, 200)

@@ -1,5 +1,5 @@
 import { NodeHttpServer } from "@effect/platform-node"
-import { DbLive, RunEventsRepository, RunsRepository } from "@worca-next/db"
+import { DbLive, ProjectsRepository, RunEventsRepository, RunsRepository } from "@worca-next/db"
 import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
 import { ExecutionIds, InProcessExecutionBackendLive, RunStatusWriter } from "@worca-next/execution"
 import { Layer } from "effect"
@@ -9,11 +9,11 @@ import { createServer } from "node:http"
 import { ApiErrorMiddleware } from "./api/errors.ts"
 import { ObservabilityMiddleware } from "./api/observability.ts"
 import { Api } from "./api/index.ts"
-import { RunsHandlers, SystemHandlers } from "./handlers.ts"
+import { ProjectsHandlers, RunsHandlers, SystemHandlers } from "./handlers.ts"
 import { InstanceIdentityLive } from "./identity.ts"
 
 export const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
-  Layer.provide([SystemHandlers, RunsHandlers]),
+  Layer.provide([SystemHandlers, RunsHandlers, ProjectsHandlers]),
 )
 
 export const DocsRoute = HttpApiScalar.layer(Api, { path: "/docs" })
@@ -30,9 +30,9 @@ export const ApiFoundationLayer = apiPipeline(ApiRoutes)
  *  event store and engine. Production uses the SQL store + mock engine; tests
  *  swap either. */
 
-export const executionLive = <RE, RE2>(options: {
-  readonly events: Layer.Layer<RunEventsRepository, never, RE>
-  readonly engine: Layer.Layer<EngineAdapter, never, RE2>
+export const executionLive = <R>(options: {
+  readonly events: Layer.Layer<RunEventsRepository, never, R>
+  readonly engine: Layer.Layer<EngineAdapter, never, R>
 }) => {
   const base = Layer.mergeAll(options.events, options.engine, ExecutionIds.layer)
   const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
@@ -50,6 +50,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
     Layer.provide(ExecutionLive),
     Layer.provide(RunsRepository.layer),
+    Layer.provide(ProjectsRepository.layer),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(
       options.pgliteDataDir === undefined

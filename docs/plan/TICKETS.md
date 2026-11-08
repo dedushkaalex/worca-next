@@ -333,11 +333,31 @@ checks 1m21s, web-e2e 57s; Sych `deepseek_flash` — `NoBlockingFindingsInScope`
 ordering — non-blocking). `pnpm verify` зелёный: **457 тестов / 51 файл**
 (merged main).
 
+**T3.3 — done:** `POST/GET-list/GET-id/DELETE /api/projects` через
+application-layer (`apps/server/src/application/projects.ts`), domain policy
+errors → 422 с точной reason, дубликат канонического `workspace_path` → 409
+(T2.2 UNIQUE), get → 404, DELETE идемпотентен (204), каскад workflows через FK
+`ON DELETE CASCADE`; repository подключён в `ServerLive` (PGlite в тестах,
+Postgres в проде), T1.8-envelope + T3.1 request-id/логирование; тесты —
+route-level in-process (каждый вид 400/404/409/422, порядок, delete, envelope,
+request-id) + PGlite integration (UNIQUE-конфликт, каскад, порядок); док —
+`docs/api/PROJECTS.md`. PR #34; `pnpm verify` зелёный (root suite + web);
+реальный Sych `deepseek_flash`: NO_BLOCKING/COMPLETE; two-axis review + BE
+advisors — Lead-run (session depth 0), findings закрыты до merge.
+Merge `ad5b1c9`, финальный head `7333f6a`, merge-гейт — ветка включала main
+`bfd33e5`. Перед merge Sych нашёл MEDIUM TEST-INTEGRITY (потерянный тест
+shape-violating row для `findById`/`list`) — восстановлен в `7333f6a`
+(`maps a shape-violating row to UnexpectedSqlError instead of a defect`); финальный
+CI Sych — `NEEDS_EVIDENCE` / `PARTIAL` (gap только tool `MODEL_UNKNOWN`; 3 INFO
+NIT: дублирующиеся repository-дубли, looser local envelope struct в одном тесте,
+имя request-id теста шире его тела — follow-up polish, не блокируют). CI на
+финальном head: checks 1m23s, web-e2e 51s. Тесты: **487 / 56** (root suite).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T3.1 | API-фундамент: instance token/identity, request-id, логирование, envelope | T1.8 | M · **done (PR #21)** |
 | T3.2 | Runs endpoints: create/get/list/cancel + 404/409 + тесты | T3.1, T2.1 | M · **done (PR #27)** |
-| T3.3 | Projects endpoints + тесты | T3.2, T2.2 | M |
+| T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done (PR #34)** |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
