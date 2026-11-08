@@ -4,7 +4,7 @@
 // differential. Compares, for every corpus sidecar:
 //   - the errors array, in order and verbatim;
 //   - the warnings array (baseline `warn` sink vs ours);
-//   - the normalized meta projection (only when both sides are error-free).
+//   - the normalized meta projection (best-effort meta is compared on every case).
 import { pathToFileURL } from "node:url"
 import { resolve } from "node:path"
 

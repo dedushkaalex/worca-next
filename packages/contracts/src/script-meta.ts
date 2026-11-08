@@ -239,6 +239,22 @@ export const ScriptParamSchema = Schema.StructWithRest(ScriptParamFields, [
 ])
 export type ScriptParam = Schema.Schema.Type<typeof ScriptParamSchema>
 
+const ScriptParamLimit = Schema.makeFilter(
+  (params: ReadonlyArray<unknown>) => params.length <= MAX_PARAMS,
+)
+
+const ScriptParamIdsUnique = Schema.makeFilter(
+  (params: ReadonlyArray<{ readonly id: string }>) =>
+    new Set(params.map((param) => param.id)).size === params.length,
+)
+
+/** Declared params: baseline `readParams` caps the list and requires unique ids,
+ *  so the normalized store shape does too. */
+export const ScriptParamsSchema = Schema.Array(ScriptParamSchema).pipe(
+  Schema.check(ScriptParamLimit),
+  Schema.check(ScriptParamIdsUnique),
+)
+
 const ScriptVerdictSchema = Schema.StructWithRest(ScriptVerdictFields, [
   Schema.Record(Schema.String, Schema.Unknown),
 ])
@@ -275,7 +291,7 @@ const ScriptMetaFields = Schema.Struct({
   file: Schema.NullOr(PlatformValueSchema),
   command: Schema.NullOr(PlatformValueSchema),
   timeoutMs: Schema.Int,
-  params: Schema.Array(ScriptParamSchema),
+  params: ScriptParamsSchema,
   portSummary: Schema.String,
   exitCodes: Schema.optional(ScriptExitCodesSchema),
   verdict: Schema.optional(ScriptVerdictSchema),

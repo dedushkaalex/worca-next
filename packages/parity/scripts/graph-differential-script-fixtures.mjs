@@ -24,7 +24,7 @@ const scriptFixtures = [
       ported: true,
       inputs: [],
       outputs: [out("report", "json")],
-      meta: { runtime: "python", runtimeMissing: true },
+      meta: { placeable: true, runtime: "python", runtimeMissing: true },
     },
   }),
   fx("clean V4 script ports", withScript(), { n_script: BASE_PORTS.n_script }),
