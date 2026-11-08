@@ -56,36 +56,6 @@ const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
 
-/** A seeded repository layer, so ordering can be fixed (the live clock cannot
- *  produce distinct created_at values inside one test). */
-const seededRepository = (runs: ReadonlyArray<Run>): Layer.Layer<RunsRepository> =>
-  Layer.succeed(
-    RunsRepository,
-    RunsRepository.of({
-      insert: () => Effect.void,
-      findById: () => Effect.succeedNone,
-      list: Effect.succeed(runs),
-      update: () => Effect.succeed(false),
-    }),
-  )
-
-const seededApp = (runs: ReadonlyArray<Run>) =>
-  Effect.scoped(
-    Effect.acquireRelease(
-      Effect.sync(() => runsTestApp(seededRepository(runs))),
-      releaseApp,
-    ),
-  )
-
-const seededRun = (id: string, createdAt: string): Run =>
-  new Run({
-    id: Schema.decodeSync(RunIdSchema)(id),
-    prompt: "seeded",
-    status: "waiting",
-    createdAt: DateTime.makeUnsafe(createdAt),
-    updatedAt: DateTime.makeUnsafe(createdAt),
-  })
-
 const loggingApp = (entries: CapturedLog[]) =>
   Effect.scoped(
     Effect.acquireRelease(
@@ -107,8 +77,6 @@ const createRun = (
   handler: (request: Request) => Promise<Response>,
   body: unknown,
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
-
-const idsOf = (runs: ReadonlyArray<{ readonly id: string }>): string[] => runs.map((run) => run.id)
 
 layer(TestLayer)("runs endpoints", (test) => {
   test.effect("creates a 201 waiting run", () =>
@@ -178,21 +146,6 @@ layer(TestLayer)("runs endpoints", (test) => {
         message: "payload did not decode",
         code: "BAD_REQUEST",
       })
-    }),
-  )
-
-  test.effect("orders by created_at DESC before the id tie-break", () =>
-    Effect.gen(function* () {
-      // Ids are chosen so id-only ordering would give the reverse of created_at.
-      const runs = [
-        seededRun("00000000-0000-4000-8000-000000000001", "2040-01-01T00:02:00.000Z"),
-        seededRun("00000000-0000-4000-8000-000000000002", "2040-01-01T00:01:00.000Z"),
-        seededRun("00000000-0000-4000-8000-000000000003", "2040-01-01T00:00:00.000Z"),
-      ]
-      const app = yield* seededApp(runs)
-      const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
-
-      assert.deepStrictEqual(idsOf(listed), idsOf(runs))
     }),
   )
 

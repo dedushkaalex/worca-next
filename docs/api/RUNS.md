@@ -90,7 +90,10 @@ Every response — success or envelope — carries `x-request-id`; failures log 
 `apps/server/src/__tests__/runs.test.ts` drives the in-process `HttpRouter`
 pipeline used by `ServerLive`: create→get→list round-trips, the 201 body and
 header, the mock 422 (+ exactly one `http.error` and nothing created), the full
-newest-first list, repo CAS on cancel, started-run `finishedAt`, repeated-cancel
-409 and missing-run 404 envelopes.
+list payload, repo CAS on cancel, started-run `finishedAt`, repeated-cancel 409
+and missing-run 404 envelopes (each logging exactly one `http.error`). The
+newest-first ordering contract itself is pinned in
+`packages/db/src/__tests__/runs-repository.test.ts` for **both** the SQL and the
+in-memory repository.
 `packages/db/src/__tests__/runs-repository.test.ts` covers the `update`
 persistence cancel relies on (PGlite).
