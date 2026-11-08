@@ -79,10 +79,11 @@ test("create → in-progress → done is visible through the runs list", async (
   await page.reload()
   await expect(page.getByText("Working")).toBeVisible()
 
-  await page.waitForTimeout(MOCK_POLL_WINDOW_MS + 200)
-
-  const done = await getRuns(request)
-  expect(done[0]?.status).toBe("done")
+  await expect
+    .poll(async () => (await getRuns(request))[0]?.status, {
+      timeout: MOCK_POLL_WINDOW_MS + 2000,
+    })
+    .toBe("done")
 
   await page.reload()
   await expect(page.getByText("Done")).toBeVisible()

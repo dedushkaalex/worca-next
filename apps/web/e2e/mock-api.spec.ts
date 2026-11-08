@@ -1,7 +1,6 @@
 import { expect, test } from "@playwright/test"
 import {
   E2E_API_BASE_URL,
-  MOCK_CONTROL_RESET,
   MOCK_CONTROL_TOGGLES,
   MOCK_INSTANCE_ID,
   MOCK_SERVICE,
@@ -79,7 +78,7 @@ test("the error toggle drives the error state and reset restores it", async ({ r
   expect(failing.status()).toBe(500)
   expect(await failing.json()).toMatchObject({ error: "internal error", code: "INTERNAL" })
 
-  await request.post(MOCK_CONTROL_RESET)
+  await resetMock(request)
   const clean = await request.get(`${E2E_API_BASE_URL}/runs`)
   expect(clean.status()).toBe(200)
   expect(await clean.json()).toStrictEqual([])

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test"
-import { E2E_API_BASE_URL, IS_REAL_API, MOCK_API_ORIGIN, WEB_DEV_ORIGIN } from "./network"
+import { E2E_API_BASE_URL, IS_REAL_API, MOCK_API_BASE_URL, WEB_DEV_ORIGIN } from "./network"
 
 const IS_CI = process.env["CI"] === "true"
 
@@ -21,7 +21,7 @@ const viteServer = {
 
 const mockServer = {
   command: "pnpm exec mcs --config mock-server.config.ts",
-  url: `${MOCK_API_ORIGIN}/api/health`,
+  url: `${MOCK_API_BASE_URL}/health`,
   reuseExistingServer: !IS_CI,
   timeout: 120_000,
 }

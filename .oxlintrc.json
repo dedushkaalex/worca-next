@@ -606,11 +606,7 @@
       }
     },
     {
-      "files": [
-        "apps/web/**/__tests__/**/*.{ts,tsx}",
-        "apps/web/**/*.test.{ts,tsx}",
-        "apps/web/e2e/**/*.ts"
-      ],
+      "files": ["apps/web/**/__tests__/**/*.{ts,tsx}", "apps/web/**/*.test.{ts,tsx}"],
       "rules": {
         "import/no-relative-parent-imports": "off"
       }
