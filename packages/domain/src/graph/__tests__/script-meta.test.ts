@@ -138,6 +138,10 @@ describe("normalizeScriptMeta: valid sidecars", () => {
     expect(warnings).toEqual([
       "[agent-registry] inputs.seed: loop:true forces required:false (a loop receiver is never a barrier)",
     ])
+    expect(
+      normalizeScriptMeta(base({ inputs: [{ id: "seed", type: "md", loop: true }] })).meta
+        ?.inputs?.[0]?.required,
+    ).toBe(false)
   })
 })
 
@@ -250,6 +254,25 @@ describe("normalizeScriptMeta: errors (baseline-verbatim)", () => {
       ),
     ).toEqual(["outputs.v: void ports carry no extraFiles"])
     expect(errorsOf(base({ inputs: [["x"]] }))).toEqual(['inputs: bad port id ""'])
+    expect(
+      errorsOf(
+        base({
+          inputs: [
+            { id: "a", type: "md" },
+            { id: "a", type: "md" },
+          ],
+        }),
+      ),
+    ).toEqual(['inputs: duplicate port id "a"'])
+    expect(errorsOf(base({ outputs: [{ id: "v", type: "void", filename: "v.md" }] }))).toEqual([
+      "outputs.v: void ports carry no filename or store",
+    ])
+    expect(
+      errorsOf(base({ outputs: [{ id: "o", type: "md", filename: "o.md", when: "blocking" }] })),
+    ).toEqual(['outputs.o: when "blocking" requires the script to declare verdict: { filename }'])
+    expect(
+      errorsOf(base({ outputs: [{ id: "o", type: "md", filename: "o.md", store: "elsewhere" }] })),
+    ).toEqual(["outputs.o: store must be one of run, project"])
     expect(errorsOf(base({ outputs: [{ id: "o", type: "md" }] }))).toEqual([
       "outputs.o: md outputs require a filename template",
     ])

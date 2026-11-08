@@ -44,6 +44,8 @@ interface PortHead {
   readonly type: ScriptPortType
   readonly label?: string
   readonly description?: string
+  /** The parsed declaration this head describes (never copied into the meta). */
+  readonly entry: Record<string, unknown>
 }
 
 interface PortHeadInput {
@@ -142,13 +144,13 @@ const readPortHead = (input: PortHeadInput): PortHead | undefined => {
   return {
     id: identified.id,
     type,
+    entry,
     ...(label === "" ? {} : { label }),
     ...(description === "" ? {} : { description }),
   }
 }
 
 interface ScriptInputInput {
-  readonly entry: unknown
   readonly head: PortHead
   readonly err: (message: string) => void
   readonly warn: (message: string) => void
@@ -156,12 +158,9 @@ interface ScriptInputInput {
 
 /** One script input: `loop` forces `required:false`; prompt-side fields are refused. */
 const scriptInputOf = (input: ScriptInputInput): ScriptInputPort => {
-  const { entry, head, err, warn } = input
-
-  if (!isObject(entry)) {
-    return { ...head, required: true }
-  }
-
+  const { head, err, warn } = input
+  const entry = head.entry
+  const { entry: _entry, ...shape } = head
   const loop = Boolean(entry.loop)
   let required = entry.required === undefined ? true : Boolean(entry.required)
 
@@ -179,7 +178,7 @@ const scriptInputOf = (input: ScriptInputInput): ScriptInputPort => {
     }
   }
 
-  return { ...head, required, ...(loop ? { loop: true } : {}) }
+  return { ...shape, required, ...(loop ? { loop: true } : {}) }
 }
 
 /** Script inputs: the fixed-sidecar grammar (no prompt fields, no default `as`). */
@@ -205,7 +204,7 @@ export const readScriptInputs = (
     const head = readPortHead({ raw: entry, side: "inputs", seen, err })
 
     if (head !== undefined) {
-      inputs.push(scriptInputOf({ entry, head, err, warn }))
+      inputs.push(scriptInputOf({ head, err, warn }))
     }
   }
 
@@ -213,7 +212,6 @@ export const readScriptInputs = (
 }
 
 interface OutputWhenInput {
-  readonly entry: unknown
   readonly head: PortHead
   readonly hasVerdict: boolean
   readonly err: (message: string) => void
@@ -221,8 +219,8 @@ interface OutputWhenInput {
 
 /** The `when` rule: a non-always value needs the sidecar's verdict. */
 const outputWhenField = (input: OutputWhenInput): { readonly when?: OutputWhen } => {
-  const { entry, head, hasVerdict, err } = input
-  const whenRaw = isObject(entry) ? entry.when : undefined
+  const { head, hasVerdict, err } = input
+  const whenRaw = head.entry.when
   const when = whenRaw === undefined ? "always" : whenRaw
 
   if (!isOutputWhen(when)) {
@@ -293,6 +291,36 @@ const outputArtifactFields = (
   }
 }
 
+interface OutputPortInput {
+  readonly head: PortHead
+  readonly hasVerdict: boolean
+  readonly err: (message: string) => void
+}
+
+/** One normalized output: `when` + (non-void) artifact fields + extra files. */
+const outputPortOf = (input: OutputPortInput): ScriptOutputPort => {
+  const { head, hasVerdict, err } = input
+  const { entry: _entry, ...shape } = head
+  const when = outputWhenField({ head, hasVerdict, err })
+
+  const extraFiles = readExtraFiles({
+    raw: head.entry.extraFiles,
+    portId: head.id,
+    type: head.type,
+    err,
+  })
+
+  const fileFields = extraFiles === undefined ? {} : { extraFiles }
+
+  if (head.type === "void") {
+    return { ...shape, ...when, ...fileFields }
+  }
+
+  const artifact = outputArtifactFields({ entry: head.entry, head, err })
+
+  return { ...shape, ...when, ...artifact, ...fileFields }
+}
+
 /** Script outputs: zero allowed, `when` needs a verdict, non-void ports carry
  *  a filename template/store/artifact kind. */
 export const readScriptOutputs = (
@@ -316,26 +344,9 @@ export const readScriptOutputs = (
   for (const entry of raw) {
     const head = readPortHead({ raw: entry, side: "outputs", seen, err })
 
-    if (head === undefined) {
-      continue
+    if (head !== undefined) {
+      outputs.push(outputPortOf({ head, hasVerdict, err }))
     }
-
-    const artifact =
-      head.type === "void" || !isObject(entry) ? {} : outputArtifactFields({ entry, head, err })
-
-    const extraFiles = readExtraFiles({
-      raw: isObject(entry) ? entry.extraFiles : undefined,
-      portId: head.id,
-      type: head.type,
-      err,
-    })
-
-    outputs.push({
-      ...head,
-      ...outputWhenField({ entry, head, hasVerdict, err }),
-      ...artifact,
-      ...(extraFiles === undefined ? {} : { extraFiles }),
-    })
   }
 
   return outputs

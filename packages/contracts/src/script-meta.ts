@@ -246,8 +246,8 @@ const ScriptExitCodesSchema = Schema.StructWithRest(ScriptExitCodesFields, [
 export type ScriptExitCodes = Schema.Schema.Type<typeof ScriptExitCodesSchema>
 
 const ScriptPortsConfigFields = Schema.Struct({
-  inputs: Schema.Array(ScriptInputPortSchema),
-  outputs: Schema.Array(ScriptOutputPortSchema),
+  inputs: ScriptInputPortsSchema,
+  outputs: ScriptOutputPortsSchema,
 })
 
 const ScriptPortsConfigSchema = Schema.StructWithRest(ScriptPortsConfigFields, [

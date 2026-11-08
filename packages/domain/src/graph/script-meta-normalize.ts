@@ -57,6 +57,8 @@ const readPorts = (input: {
     err('ports: "config" and inputs/outputs are mutually exclusive')
   }
 
+  // Baseline passes a no-op warn here (readConfigPorts -> readInputs), so the
+  // config-port loop coercion is silent; the sidecar's own inputs path warns.
   const config = readConfigPorts(raw.defaultPorts, { hasVerdict })
 
   for (const message of config.errors) {
@@ -192,9 +194,11 @@ const collectFacts = (
 }
 
 /**
- * Normalize one script sidecar. `meta` is non-null only when `errors` is empty;
- * `warnings` carries the one non-fatal coercion (a loop receiver losing its
- * `required` barrier), and unknown sidecar keys are never copied into the meta.
+ * Normalize one script sidecar: defaults materialized, every problem a
+ * baseline-verbatim sentence, best-effort `meta` even on errors (baseline
+ * contract; `meta` is null only for a non-object input). Unknown RAW sidecar
+ * keys are not copied into the normalized meta (the `ScriptMetaSchema` store
+ * contract preserves unknown keys for forward-compatible round-trips).
  */
 export const normalizeScriptMeta = (raw: unknown): NormalizedScriptMetaResult => {
   const errors: string[] = []
