@@ -154,7 +154,7 @@ const transition = (run: StoredRun, status: RunStatus): StoredRun => {
 export const pollRun = (id: string): StoredRun | undefined => {
   const run = runById(id)
 
-  if (run === undefined || run.status === "done") {
+  if (run === undefined) {
     return run
   }
 
@@ -162,6 +162,12 @@ export const pollRun = (id: string): StoredRun | undefined => {
     state.pollStartedAt.set(id, DateTime.makeUnsafe(new Date()))
 
     return transition(run, "working")
+  }
+
+  // Only an in-progress run advances; failed/cancelled/paused/needs-you must
+  // never be "finished" by a poll (the UI stops polling terminal runs anyway).
+  if (run.status !== "working") {
+    return run
   }
 
   const now = DateTime.makeUnsafe(new Date())

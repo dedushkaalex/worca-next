@@ -147,3 +147,15 @@ describe("cancelRun", () => {
     expect(result).toStrictEqual({ ok: false, reason: "conflict", status: "done" })
   })
 })
+
+describe("pollRun terminal safety", () => {
+  it("never advances a failed or cancelled run", () => {
+    const [failed, cancelled] = seedRuns([
+      { prompt: "Failed", status: "failed" },
+      { prompt: "Cancelled", status: "cancelled" },
+    ])
+
+    expect(pollRun(seedId(failed))?.status).toBe("failed")
+    expect(pollRun(seedId(cancelled))?.status).toBe("cancelled")
+  })
+})
