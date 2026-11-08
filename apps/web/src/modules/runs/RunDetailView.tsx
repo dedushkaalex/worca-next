@@ -26,9 +26,9 @@ export const RunDetailView = () => {
         state={screen.state}
         run={screen.run}
         now={screen.now}
+        refreshedAt={screen.refreshedAt}
         isCancelling={screen.isCancelling}
         isRetrying={screen.isRetrying}
-        retryError={screen.retryError}
         actionError={screen.actionError}
         cancelRef={screen.cancelButtonRef}
         onCancelRequest={screen.requestCancel}

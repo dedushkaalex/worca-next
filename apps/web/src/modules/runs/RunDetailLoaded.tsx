@@ -1,4 +1,5 @@
 import type { RefObject } from "react"
+import type { RunActionError as RunActionErrorState } from "./use-run-detail-actions"
 import { Button } from "@/common/ui/button"
 import { NewRunLink } from "./NewRunLink"
 import { RunFacts } from "./RunFacts"
@@ -46,11 +47,11 @@ const RunActionError = ({
 export type RunDetailLoadedProps = {
   readonly run: Run
   readonly now: Date
+  readonly refreshedAt: Date
   readonly paused: boolean
   readonly isCancelling: boolean
   readonly isRetrying: boolean
-  readonly retryError: string | undefined
-  readonly actionError: string | undefined
+  readonly actionError: RunActionErrorState | undefined
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
@@ -62,10 +63,10 @@ export type RunDetailLoadedProps = {
 export const RunDetailLoaded = ({
   run,
   now,
+  refreshedAt,
   paused,
   isCancelling,
   isRetrying,
-  retryError,
   actionError,
   cancelRef,
   onCancelRequest,
@@ -77,7 +78,7 @@ export const RunDetailLoaded = ({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <RunStatusLine run={run} now={now} />
+        <RunStatusLine run={run} now={now} refreshedAt={refreshedAt} />
         {note === undefined ? null : <p className="text-meta text-muted-foreground">{note}</p>}
       </div>
       {paused ? <RunPausedBanner onRefresh={onRefresh} /> : null}
@@ -90,22 +91,17 @@ export const RunDetailLoaded = ({
           {run.title}
         </p>
       </section>
-      {retryError === undefined ? null : (
-        <RunActionError
-          title="Could not start the run."
-          message={retryError}
-          actionLabel="Try again"
-          isPending={isRetrying}
-          onAction={onRetry}
-        />
-      )}
       {actionError === undefined ? null : (
         <RunActionError
-          title="Could not cancel the run."
-          message={actionError}
+          title={
+            actionError.action === "retry"
+              ? "Could not start the run."
+              : "Could not cancel the run."
+          }
+          message={actionError.message}
           actionLabel="Try again"
-          isPending={isCancelling}
-          onAction={onCancelRequest}
+          isPending={actionError.action === "retry" ? isRetrying : isCancelling}
+          onAction={actionError.action === "retry" ? onRetry : onCancelRequest}
         />
       )}
       {canRetryRun(run.status) ? (

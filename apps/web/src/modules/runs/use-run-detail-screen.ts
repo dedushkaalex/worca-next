@@ -1,9 +1,10 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { getWebEnv } from "@/common/config/env"
 import { ROUTES } from "@/common/config/routes"
 import type { Run } from "./run"
-import { runDetailHeading, runHeadline } from "./run-detail"
+import { runDetailHeading } from "./run-detail"
 import type { RunDetailState } from "./use-run"
 import { useRun } from "./use-run"
 import { useRunActions } from "./use-run-actions"
@@ -16,14 +17,14 @@ type StartedNavigationState = { readonly started: true }
 const isStartedNavigationState = (value: unknown): value is StartedNavigationState =>
   typeof value === "object" && value !== null && "started" in value && value.started === true
 
-const titleFor = (headline: string | undefined): string =>
-  headline === undefined ? "Run · Runs · Worca" : `${headline} · Runs · Worca`
+const titleFor = (run: Run | null): string =>
+  run === null ? "Run · Worca" : `Run ${run.id.slice(0, 8)} · Worca`
 
 type DerivedScreen = {
   readonly run: Run | null
   readonly now: Date
-  readonly headline: string | undefined
   readonly runLoaded: boolean
+  readonly refreshedAt: Date
 }
 
 const deriveScreen = (state: RunDetailState): DerivedScreen => {
@@ -32,20 +33,20 @@ const deriveScreen = (state: RunDetailState): DerivedScreen => {
   return {
     run,
     now: state.kind === "ready" ? state.lastSuccessAt : EPOCH,
-    headline: run === null ? undefined : runHeadline(run.title),
     runLoaded: run !== null,
+    refreshedAt: state.kind === "ready" ? state.lastSuccessAt : EPOCH,
   }
 }
 
 /** Document title + focus-on-route-change effects, kept out of the render. */
 export const useRunDetailDocument = (
-  headline: string | undefined,
+  run: Run | null,
   runLoaded: boolean,
   headingRef: React.RefObject<HTMLHeadingElement | null>,
 ): void => {
   useEffect(() => {
-    document.title = titleFor(headline)
-  }, [headline])
+    document.title = titleFor(run)
+  }, [run])
 
   useEffect(() => {
     if (runLoaded) {
@@ -79,20 +80,24 @@ export const useRunDetailScreen = (id: string) => {
   const h1Ref = useRef<HTMLHeadingElement>(null)
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
 
-  const { state, refresh, applyRun, isRefreshing, announcement } = useRun(id)
-  const { isCancelling, isRetrying, retryError, cancel, retry } = useRunActions()
+  const detailInterval = getWebEnv().runDetailPollIntervalMs
+
+  const { state, refresh, applyRun, applyNotFound, isRefreshing, announcement } = useRun(
+    id,
+    detailInterval === undefined ? {} : { intervalMs: detailInterval },
+  )
+
+  const { isCancelling, isRetrying, cancel, retry } = useRunActions()
 
   const derived = deriveScreen(state)
-  const { run, headline, runLoaded } = derived
+  const { run, runLoaded, refreshedAt } = derived
   const now = useDetailClock(derived.now)
 
-  useRunDetailDocument(headline, runLoaded, h1Ref)
+  useRunDetailDocument(run, runLoaded, h1Ref)
 
   const navigateToRun = useEvent((newId: string): void => {
     void navigate(ROUTES.run(newId), { state: { started: true } })
   })
-
-  const startedNotice = isStartedNavigationState(location.state)
 
   const actions = useRunDetailActions({
     run,
@@ -107,23 +112,30 @@ export const useRunDetailScreen = (id: string) => {
     onRestoreFocus: () => {
       cancelButtonRef.current?.focus()
     },
+    onRestoreHeading: () => {
+      h1Ref.current?.focus()
+    },
+    onNotFound: applyNotFound,
   })
-
-  const h1 = runDetailHeading(run, state.kind === "not-found" ? "not-found" : "ready")
 
   return {
     state,
     run,
     now,
-    h1,
+    refreshedAt,
+    h1: runDetailHeading(run, state.kind === "not-found" ? "not-found" : "ready"),
     h1Ref,
     cancelButtonRef,
     isRefreshing,
     announcement,
     isCancelling,
     isRetrying,
-    retryError,
-    notice: actions.notice === "" ? (startedNotice ? "New run started." : "") : actions.notice,
+    notice:
+      actions.notice === ""
+        ? isStartedNavigationState(location.state)
+          ? "New run started."
+          : ""
+        : actions.notice,
     actionError: actions.actionError,
     dialogOpen: actions.dialogOpen,
     requestCancel: actions.requestCancel,

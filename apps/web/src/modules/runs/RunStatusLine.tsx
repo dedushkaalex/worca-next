@@ -4,7 +4,15 @@ import type { Run } from "./run"
 
 /** Detail status line: mark + word (the word carries the meaning) and the only
  *  freshness claim the DTO supports, `Updated <relative>`. */
-export const RunStatusLine = ({ run, now }: { readonly run: Run; readonly now: Date }) => (
+export const RunStatusLine = ({
+  run,
+  now,
+  refreshedAt,
+}: {
+  readonly run: Run
+  readonly now: Date
+  readonly refreshedAt: Date
+}) => (
   <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
     <RunStatusMark status={run.status} size="heading" />
     <span className="text-meta text-muted-foreground">
@@ -12,7 +20,7 @@ export const RunStatusLine = ({ run, now }: { readonly run: Run; readonly now: D
       <time dateTime={run.updatedAt.toISOString()} title={run.updatedAt.toISOString()}>
         {formatRelativeTime(run.updatedAt, now)}
       </time>
-      <span> · Refreshed at {formatClockTime(now)}</span>
+      <span> · Refreshed at {formatClockTime(refreshedAt)}</span>
     </span>
   </p>
 )

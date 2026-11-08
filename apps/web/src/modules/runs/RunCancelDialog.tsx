@@ -55,7 +55,10 @@ export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCanc
 
       if (event.key === "Escape") {
         event.preventDefault()
-        onClose()
+
+        if (!isPending) {
+          onClose()
+        }
 
         return
       }
@@ -74,7 +77,7 @@ export const RunCancelDialog = ({ open, isPending, onConfirm, onClose }: RunCanc
     return () => {
       document.removeEventListener("keydown", onKeyDown)
     }
-  }, [open, onClose])
+  }, [open, isPending, onClose])
 
   if (!open) {
     return null

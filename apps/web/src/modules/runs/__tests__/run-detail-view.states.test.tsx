@@ -72,7 +72,7 @@ describe("RunDetailView states", () => {
     expect(screen.getByText("Started")).toBeInTheDocument()
     expect(screen.queryByText("Finished")).toBeNull()
     expect(screen.getByText("Run ID")).toBeInTheDocument()
-    expect(document.title).toBe("Fix the login redirect · Runs · Worca")
+    expect(document.title).toBe("Run run-0one · Worca")
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toBeInTheDocument()
   })
 
@@ -93,7 +93,7 @@ describe("RunDetailView states", () => {
     renderDetail()
     await flush()
 
-    expect(document.title).toBe(`${"x".repeat(119)}… · Runs · Worca`)
+    expect(document.title).toBe("Run run-0one · Worca")
   })
 
   it("omits absent bookends instead of filling them", async () => {

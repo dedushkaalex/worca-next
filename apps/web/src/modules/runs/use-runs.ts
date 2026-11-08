@@ -4,7 +4,7 @@ import { fetchRuns } from "@/modules/http"
 import type { Run, RunStatus } from "./run"
 import { isPollingRun } from "./run-list"
 import { statusLabel } from "./status"
-import { RETRY_DELAYS_MS, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
+import { RETRY_DELAYS_MS, isStale, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
 import { toRunsError } from "./run-error"
 import type { RunsError } from "./run-error"
 import { toRun } from "./to-run"
@@ -276,11 +276,7 @@ export const useRuns = (options?: {
         return
       }
 
-      const stale =
-        controller.lastSuccessAt !== undefined &&
-        Date.now() - controller.lastSuccessAt >= LIST_POLL_INTERVAL_MS
-
-      if (controller.hasData && stale) {
+      if (controller.hasData && isStale(controller.lastSuccessAt, controller.intervalMs)) {
         void requestRuns(controller, update, "poll")
 
         return
@@ -311,7 +307,7 @@ export const useRuns = (options?: {
       return
     }
 
-    scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, LIST_POLL_INTERVAL_MS)
+    scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, controller.intervalMs)
   })
 
   return { state, refresh, ensurePolling, isRefreshing, announcement }

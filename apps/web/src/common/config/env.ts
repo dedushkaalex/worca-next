@@ -8,6 +8,8 @@ const WebEnvSchema = Schema.Struct({
   isProduction: Schema.Boolean,
   /** Optional list poll interval override for e2e/dev (ms). */
   runsPollIntervalMs: Schema.optional(Schema.Finite),
+  /** Optional detail poll interval override for e2e/dev (ms). */
+  runDetailPollIntervalMs: Schema.optional(Schema.Finite),
 })
 
 export type WebEnv = typeof WebEnvSchema.Type
@@ -30,6 +32,9 @@ export const getWebEnv = (): WebEnv => {
     ...(import.meta.env.VITE_RUNS_POLL_INTERVAL_MS === undefined
       ? {}
       : { runsPollIntervalMs: Number(import.meta.env.VITE_RUNS_POLL_INTERVAL_MS) }),
+    ...(import.meta.env.VITE_RUN_DETAIL_POLL_INTERVAL_MS === undefined
+      ? {}
+      : { runDetailPollIntervalMs: Number(import.meta.env.VITE_RUN_DETAIL_POLL_INTERVAL_MS) }),
   })
 
   return cached

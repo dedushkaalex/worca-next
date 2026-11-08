@@ -6,6 +6,11 @@ export const RETRY_DELAYS_MS = [3000, 6000, 12000, 30000] as const
 export const retryDelayAt = (index: number): number =>
   RETRY_DELAYS_MS[Math.min(index, RETRY_DELAYS_MS.length - 1)] ?? 30_000
 
+/** One freshness rule for both hooks: a snapshot is stale once the configured
+ *  interval has elapsed since the last successful fetch. */
+export const isStale = (lastSuccessAt: number | undefined, intervalMs: number): boolean =>
+  lastSuccessAt !== undefined && Date.now() - lastSuccessAt >= intervalMs
+
 export const isVisible = (): boolean => document.visibilityState !== "hidden"
 
 export const subscribeVisibility = (onChange: () => void): (() => void) => {

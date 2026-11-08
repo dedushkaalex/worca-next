@@ -3,15 +3,16 @@ import { RunDetailLoaded } from "./RunDetailLoaded"
 import { RunDetailLoading, RunLoadError, RunNotFound } from "./RunDetailStates"
 import type { Run } from "./run"
 import type { RunDetailState } from "./use-run"
+import type { RunActionError } from "./use-run-detail-actions"
 
 export type RunDetailContentProps = {
   readonly state: RunDetailState
   readonly run: Run | null
   readonly now: Date
+  readonly refreshedAt: Date
   readonly isCancelling: boolean
   readonly isRetrying: boolean
-  readonly retryError: string | undefined
-  readonly actionError: string | undefined
+  readonly actionError: RunActionError | undefined
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
@@ -24,9 +25,9 @@ export const RunDetailContent = ({
   state,
   run,
   now,
+  refreshedAt,
   isCancelling,
   isRetrying,
-  retryError,
   actionError,
   cancelRef,
   onCancelRequest,
@@ -41,10 +42,10 @@ export const RunDetailContent = ({
       <RunDetailLoaded
         run={run}
         now={now}
+        refreshedAt={refreshedAt}
         paused={state.kind === "ready" && state.sync === "paused"}
         isCancelling={isCancelling}
         isRetrying={isRetrying}
-        retryError={retryError}
         actionError={actionError}
         cancelRef={cancelRef}
         onCancelRequest={onCancelRequest}

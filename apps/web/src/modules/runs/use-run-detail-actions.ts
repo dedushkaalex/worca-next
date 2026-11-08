@@ -3,6 +3,44 @@ import { useState } from "react"
 import type { Run } from "./run"
 import type { CancelOutcome, RetryOutcome } from "./use-run-actions"
 
+export type RunActionError = {
+  readonly action: "cancel" | "retry"
+  readonly message: string
+}
+
+type CancelFailureHandlers = {
+  readonly onRefresh: () => void
+  readonly onRestoreHeading: () => void
+  readonly onNotFound: () => void
+  readonly setNotice: (value: string) => void
+  readonly setActionError: (value: RunActionError) => void
+}
+
+const handleCancelFailure = (
+  outcome:
+    | { readonly kind: "conflict" }
+    | { readonly kind: "conflict-stale" }
+    | { readonly kind: "not-found" }
+    | { readonly kind: "error"; readonly message: string },
+  handlers: CancelFailureHandlers,
+): void => {
+  if (outcome.kind === "conflict") {
+    handlers.setNotice("This run already finished.")
+    handlers.onRefresh()
+  } else if (outcome.kind === "conflict-stale") {
+    handlers.setNotice("The run changed on the server — refreshed.")
+    handlers.onRefresh()
+  } else if (outcome.kind === "not-found") {
+    handlers.onNotFound()
+
+    return
+  } else {
+    handlers.setActionError({ action: "cancel", message: outcome.message })
+  }
+
+  handlers.onRestoreHeading()
+}
+
 export type RunDetailActionsParams = {
   readonly run: Run | null
   readonly cancel: (id: string) => Promise<CancelOutcome>
@@ -11,6 +49,8 @@ export type RunDetailActionsParams = {
   readonly onNavigate: (id: string) => void
   readonly onRefresh: () => void
   readonly onRestoreFocus: () => void
+  readonly onRestoreHeading: () => void
+  readonly onNotFound: () => void
 }
 
 /** Owns the cancel dialog + retry navigation so the view stays a renderer. */
@@ -22,9 +62,11 @@ export const useRunDetailActions = ({
   onNavigate,
   onRefresh,
   onRestoreFocus,
+  onRestoreHeading,
+  onNotFound,
 }: RunDetailActionsParams): {
   readonly notice: string
-  readonly actionError: string | undefined
+  readonly actionError: RunActionError | undefined
   readonly dialogOpen: boolean
   readonly requestCancel: () => void
   readonly closeDialog: () => void
@@ -32,7 +74,7 @@ export const useRunDetailActions = ({
   readonly confirmRetry: () => Promise<void>
 } => {
   const [notice, setNotice] = useState("")
-  const [actionError, setActionError] = useState<string | undefined>()
+  const [actionError, setActionError] = useState<RunActionError | undefined>()
   const [dialogOpen, setDialogOpen] = useState(false)
 
   const closeDialog = useEvent((): void => {
@@ -50,6 +92,8 @@ export const useRunDetailActions = ({
       return
     }
 
+    setActionError(undefined)
+
     const outcome = await cancel(run.id)
 
     setDialogOpen(false)
@@ -60,20 +104,13 @@ export const useRunDetailActions = ({
       return
     }
 
-    if (outcome.kind === "conflict") {
-      setNotice("This run already finished.")
-      onRefresh()
-
-      return
-    }
-
-    if (outcome.kind === "not-found") {
-      onRefresh()
-
-      return
-    }
-
-    setActionError(outcome.message)
+    handleCancelFailure(outcome, {
+      onRefresh,
+      onRestoreHeading,
+      onNotFound,
+      setNotice,
+      setActionError,
+    })
   })
 
   const confirmRetry = useEvent(async (): Promise<void> => {
@@ -81,11 +118,17 @@ export const useRunDetailActions = ({
       return
     }
 
+    setActionError(undefined)
+
     const outcome = await retry(run.title)
 
     if (outcome.kind === "created") {
       onNavigate(outcome.run.id)
+
+      return
     }
+
+    setActionError({ action: "retry", message: outcome.message })
   })
 
   return {

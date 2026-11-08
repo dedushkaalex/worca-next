@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { fetchRun, HttpError } from "@/modules/http"
 import { isTerminalStatus } from "./run"
 import type { Run } from "./run"
-import { isVisible, retryDelayAt, subscribeVisibility } from "./polling"
+import { isStale, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
 import { toRunsError } from "./run-error"
 import type { RunsError } from "./run-error"
 import { statusLabel } from "./status"
@@ -229,6 +229,7 @@ export const useRun = (
   readonly state: RunDetailState
   readonly refresh: () => void
   readonly applyRun: (run: Run) => void
+  readonly applyNotFound: () => void
   readonly isRefreshing: boolean
   readonly announcement: string
 } => {
@@ -267,11 +268,7 @@ export const useRun = (
         return
       }
 
-      const stale =
-        controller.lastSuccessAt !== undefined &&
-        Date.now() - controller.lastSuccessAt >= controller.intervalMs
-
-      if (controller.hasData && stale) {
+      if (controller.hasData && isStale(controller.lastSuccessAt, controller.intervalMs)) {
         void requestRun(controller, update, "poll")
 
         return
@@ -303,5 +300,16 @@ export const useRun = (
     scheduleNext(controller, { setState, setIsRefreshing, setAnnouncement }, controller.intervalMs)
   })
 
-  return { state, refresh, applyRun, isRefreshing, announcement }
+  const applyNotFound = useEvent((): void => {
+    const controller = getController()
+
+    clearTimer(controller)
+    controller.abort?.abort()
+    controller.hasData = false
+    controller.run = undefined
+    controller.inFlight = false
+    setState({ kind: "not-found" })
+  })
+
+  return { state, refresh, applyRun, applyNotFound, isRefreshing, announcement }
 }

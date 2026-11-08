@@ -164,8 +164,14 @@ export const pollRun = (id: string): StoredRun | undefined => {
     return transition(run, "working")
   }
 
-  const startedAt = state.pollStartedAt.get(id)
   const now = DateTime.makeUnsafe(new Date())
+  const startedAt = state.pollStartedAt.get(id)
+
+  // A seeded `working` run has no first-observation marker yet; record it so
+  // the next poll after the window can finish the run like a real poller.
+  if (startedAt === undefined) {
+    state.pollStartedAt.set(id, now)
+  }
 
   const elapsedMs =
     startedAt === undefined ? 0 : DateTime.toEpochMillis(now) - DateTime.toEpochMillis(startedAt)

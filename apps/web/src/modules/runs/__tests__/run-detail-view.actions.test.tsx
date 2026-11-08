@@ -61,6 +61,71 @@ describe("RunDetailView actions", () => {
     expect(screen.getByRole("button", { name: "Cancel run" })).toHaveFocus()
   })
 
+  it("uses a neutral notice for a lost compare-and-set 409", async () => {
+    fetchRun
+      .mockResolvedValueOnce(makeRunDto("one", { status: "working", prompt: "Live run" }))
+      .mockResolvedValueOnce(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    cancelRun.mockRejectedValue(
+      new HttpError(409, "conflict", {
+        code: "CONFLICT",
+        detail: "run 'x' changed while the request was applied — retry",
+      }),
+    )
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+    await flush()
+
+    expect(screen.getByText("The run changed on the server — refreshed.")).toBeInTheDocument()
+    expect(screen.queryByText("This run already finished.")).toBeNull()
+    expect(fetchRun).toHaveBeenCalledTimes(2)
+  })
+
+  it("keeps the dialog open on Esc while the cancel request is pending", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    let resolveCancel: ((value: ReturnType<typeof makeRunDto>) => void) | null = null
+    cancelRun.mockReturnValue(
+      new Promise((resolve) => {
+        resolveCancel = resolve
+      }),
+    )
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+
+    fireEvent.keyDown(document, { key: "Escape" })
+
+    expect(screen.getByRole("dialog", { name: "Cancel this run?" })).toBeInTheDocument()
+
+    act(() => {
+      resolveCancel?.(makeRunDto("one", { status: "cancelled", prompt: "Live run" }))
+    })
+    await flush()
+
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("shows the not-found state immediately when cancel answers 404", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    cancelRun.mockRejectedValue(new HttpError(404, "not found", { code: "NOT_FOUND" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel run" }))
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel run" }))
+    await flush()
+
+    expect(screen.getByRole("heading", { name: "Run not found." })).toBeInTheDocument()
+    expect(fetchRun).toHaveBeenCalledTimes(1)
+  })
+
   it("traps Tab inside the dialog and a poll does not close it", async () => {
     vi.useFakeTimers()
     fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
