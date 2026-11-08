@@ -7,7 +7,7 @@ import {
 import { RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
-import { HttpRouter, HttpServer } from "effect/http"
+import { HttpServer } from "effect/http"
 import {
   HttpApi,
   HttpApiBuilder,
@@ -16,15 +16,18 @@ import {
   HttpApiTest,
 } from "effect/http-api"
 import { describe, expect, it } from "vitest"
-import { ApiErrorMiddleware, NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
+import { NotFoundEnvelope, invalidRequest, toApiError } from "../api/errors.ts"
 import { Api } from "../api/index.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
-import { ApiRoutes } from "../server.ts"
+import { InstanceIdentityLive } from "../identity.ts"
+import { apiPipeline, ApiFoundationLayer } from "../server.ts"
+import { getJson, makeWebApp, releaseApp } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(InstanceIdentityLive),
 )
 
 const decodeBody = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
@@ -58,36 +61,23 @@ const ProbeHandlers = HttpApiBuilder.group(ProbeApi, "probe", (handlers) =>
   ),
 )
 
-/** The API routes plus the one error middleware, exercised in-process through the
- *  router's web handler: same routing/encoding pipeline as ServerLive, no port.
- *  ServerLive itself starts PGlite migrations and listens on a socket, so the
- *  pipeline is composed the same way (`ApiRoutes` + `ApiErrorMiddleware`) here. */
-const makeWebApp = (appLayer: Layer.Layer<never, never, HttpRouter.HttpRouter>) =>
-  HttpRouter.toWebHandler(appLayer, { disableLogger: true })
-
+/** The runs pipeline: the production composition root plus the in-memory repo. */
 const runsApp = () =>
   makeWebApp(
-    Layer.mergeAll(ApiRoutes, ApiErrorMiddleware).pipe(
+    ApiFoundationLayer.pipe(
       Layer.provide(RunsRepository.layerMemory),
+      Layer.provide(InstanceIdentityLive),
       Layer.provide(HttpServer.layerServices),
     ),
   )
 
 const probeApp = () =>
   makeWebApp(
-    Layer.mergeAll(HttpApiBuilder.layer(ProbeApi), ApiErrorMiddleware).pipe(
+    apiPipeline(HttpApiBuilder.layer(ProbeApi)).pipe(
       Layer.provide(ProbeHandlers),
       Layer.provide(HttpServer.layerServices),
     ),
   )
-
-const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
-  Effect.promise(app.dispose)
-
-const getJson = (
-  handler: (request: Request) => Promise<Response>,
-  path: string,
-): Effect.Effect<Response> => Effect.promise(() => handler(new Request(`http://localhost${path}`)))
 
 const postRaw = (
   handler: (request: Request) => Promise<Response>,
@@ -223,6 +213,9 @@ layer(TestLayer)("worca-next API", (test) => {
 
         yield* expectEnvelope(defect, 500, internal)
         yield* expectEnvelope(encodeFailure, 500, internal)
+        // The error middleware answers defects itself, so observability still
+        // sets the correlation header on a 500.
+        assert.isNotNull(defect.headers.get("x-request-id"))
       }),
   )
 })

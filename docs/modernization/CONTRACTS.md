@@ -70,6 +70,23 @@ Live-обновления: WebSocket-канал с событиями run/progre
 Реализация: `packages/contracts/src/errors.ts` + `apps/server/src/api/errors.ts`;
 baseline — `ui/server.mjs` и `ui/routes/**`.
 
+### Фундамент API (T3.1)
+
+- **Instance identity** (`packages/contracts/src/instance.ts`): `GET /api/identity`
+  → `{ instanceId, service, version }`; `InstanceId` — брендированная строка
+  по общему `OPAQUE_ID_PATTERN` (8–128 символов `[A-Za-z0-9._:-]`); стабильна на
+  время процесса (`WORCA_INSTANCE_ID` или случайный UUID, `npm_package_version`
+  или `0.0.0`).
+- **Request id**: заголовок `x-request-id` с той же грамматикой; отсутствует →
+  минтится, валидный → эхо, битый → 400 `BAD_REQUEST` со свежим id в ответе.
+  Заголовок есть на каждом ответе; значение доступно эффекту как `RequestId`.
+- **Логи** (Effect log, без `console`): `http.request` — `{requestId, method,
+  path, status, durationMs}`; `http.error` — то же (включая `durationMs`) + `errorCode` из конверта,
+  без cause/payload/stack. Ошибки типизированных endpoint'ов логирует
+  продюсер (`logApiFailure`), классифицированные — общий error middleware.
+- Реализация: `apps/server/src/{identity.ts,api/request-id.ts,api/observability.ts}`;
+  контракт — `docs/api/FOUNDATION.md`.
+
 ## 3. База данных
 
 **75 таблиц**, `SCHEMA_VERSION = 88`, 15 `ALTER TABLE`, 53 индекса, 4 уникальных.

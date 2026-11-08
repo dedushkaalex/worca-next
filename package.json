@@ -22,6 +22,7 @@
     "check:single-source": "node scripts/check-single-source.mjs",
     "parity:graph": "node packages/parity/scripts/graph-differential.mjs",
     "parity:script-meta": "node packages/parity/scripts/script-meta-differential.mjs",
+    "parity:agent-meta": "node packages/parity/scripts/agent-meta-differential.mjs",
     "dev:web": "pnpm --filter @worca-next/web dev",
     "build:web": "pnpm --filter @worca-next/web build",
     "typecheck:web": "pnpm --filter @worca-next/web typecheck",

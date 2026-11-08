@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+import { AskFormsSchema } from "./forms.ts"
 import {
   AWAIT_PORT_ID,
   MAX_PORTS_PER_SIDE,
@@ -35,6 +36,7 @@ export const AGENT_META_KEYS: readonly string[] = Object.freeze(
 /** The keys `AgentMetaSchema` itself materializes. Everything else in
  *  `AGENT_META_KEYS` is known-but-deferred and the normalizer preserves it. */
 export const AGENT_MODELED_META_KEYS: readonly string[] = Object.freeze([
+  "ask",
   "color",
   "description",
   "displayName",
@@ -177,6 +179,7 @@ const AgentMetaFields = Schema.Struct({
   inputs: AgentInputPortsSchema,
   outputs: AgentOutputPortsSchema,
   portSummary: Schema.String,
+  ask: Schema.optional(AskFormsSchema),
   verdict: Schema.optional(AgentVerdictSchema),
   sideEffect: Schema.optional(Schema.Literals(AGENT_SIDE_EFFECTS)),
   progressStage: Schema.optional(Schema.Literals(AGENT_PROGRESS_STAGES)),
