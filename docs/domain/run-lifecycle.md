@@ -27,6 +27,30 @@ rewrites them to `waiting`/`working` (and rejects new rows carrying them).
 `start`, `progress`, `ask`, `answer`, `pause`, `resume`, `interrupt`, `finish`,
 `fail`, `cancel`.
 
+## Pause / resume (T3.10a)
+
+- `pause` is legal from the live statuses `starting`, `working`, `needs-you` and
+  moves the run to `paused`; any other source is a forbidden transition (the API
+  answers **409**, D-M2-4).
+- `resume` from `paused` moves the run back to **`waiting`**, and the normal
+  executor path claims it again (`start` → `starting` → `working`). Resuming a
+  run that is not paused is forbidden (**409**).
+- Pausing moves the status through the single writer first, then the engine
+  session is aborted (bounded wait for its stream to end). The session's trailing
+  events (including the adapter's `done`) are ignored while the run is `paused`,
+  so a pause can never end as `cancelled`/`done`.
+- M1 approximation: resume starts a **fresh** engine session — full OMP
+  `--restore` continuation (the interrupted turn) lands with T5.5d. The sessions
+  table/config needed for a true continuation is T5.5d work.
+- `paused` is not a live status: a paused run has no running session and must be
+  excluded from stale-active recovery when the outbox recovery scan (T5.1b-2)
+  lands (`listStaleActive` takes the status set; callers pass only live statuses).
+  **Deferred to T5.1b-2**: there is no recovery scan on this base yet, so the
+  exclusion is a documented requirement for that ticket, not code here.
+- The API resume endpoint is **paused-only** (strict D-M2-4, T3.10a). The domain
+  table also allows `interrupted --resume--> working`; that path is not exposed by
+  the M1 endpoint and stays for the T5.5d executor wiring.
+
 ## Transition table
 
 | from \ event | start | progress | ask | answer | pause | resume | interrupt | finish | fail | cancel |
@@ -35,7 +59,7 @@ rewrites them to `waiting`/`working` (and rejects new rows carrying them).
 | `starting` | – | `working` | – | – | `paused` | – | `interrupted` | – | `failed` | `cancelled` |
 | `working` | – | `working` | `needs-you` | – | `paused` | – | `interrupted` | `done` | `failed` | `cancelled` |
 | `needs-you` | – | – | – | `working` | `paused` | – | `interrupted` | – | `failed` | `cancelled` |
-| `paused` | – | – | – | – | – | `working` | – | – | `failed` | `cancelled` |
+| `paused` | – | – | – | – | – | `waiting` | – | – | `failed` | `cancelled` |
 | `interrupted` | – | – | – | – | – | `working` | – | – | `failed` | `cancelled` |
 | `done` / `failed` / `cancelled` | terminal — every event is refused | | | | | | | | | |
 

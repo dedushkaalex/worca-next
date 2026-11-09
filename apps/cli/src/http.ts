@@ -229,3 +229,24 @@ export const cancelRunApi = (
     apiUrl,
     timeoutMillis,
   })
+
+/** `POST /api/runs/:id/{pause,resume}` — 200 `RunDto`; 404/409 keep the envelope. */
+const postRunControl =
+  (
+    action: "pause" | "resume",
+  ): ((
+    apiUrl: string,
+    timeoutMillis: number,
+    id: string,
+  ) => Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient>) =>
+  (apiUrl, timeoutMillis, id) =>
+    requestJson({
+      method: "POST",
+      path: `/api/runs/${encodeURIComponent(id)}/${action}`,
+      schema: RunDtoSchema,
+      apiUrl,
+      timeoutMillis,
+    })
+
+export const pauseRunApi = postRunControl("pause")
+export const resumeRunApi = postRunControl("resume")

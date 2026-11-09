@@ -1,10 +1,11 @@
 import { RUN_STATUSES, type RunDto, type RunStatus } from "@worca-next/contracts"
 import { Command } from "effect/cli"
+import type { HttpClient } from "effect/http"
 import { Console, DateTime, Effect, Option } from "effect"
-import { ExitCodeError, ServerResponseError, UsageError } from "../errors.ts"
+import { ExitCodeError, ServerResponseError, UsageError, type CliApiError } from "../errors.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
 import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
-import { cancelRunApi, fetchRun, fetchRunsList } from "../http.ts"
+import { cancelRunApi, fetchRun, fetchRunsList, pauseRunApi, resumeRunApi } from "../http.ts"
 import { printJson } from "../output.ts"
 import { renderRunDetail, renderRunsTable } from "../render.ts"
 import { requestOptions } from "./options.ts"
@@ -112,29 +113,54 @@ const showHandler = (id: string) =>
     return yield* printJson(found.success)
   })
 
-const cancelHandler = (id: string) =>
-  Effect.gen(function* () {
-    const json = yield* JsonFlag
-    const options = yield* requestOptions
+/** One run-control command shape (`cancel`/`pause`/`resume`): the API call, the
+ *  404 data-miss line and the human past-tense confirmation. */
+const controlHandler =
+  (input: {
+    readonly action: (
+      apiUrl: string,
+      timeoutMillis: number,
+      id: string,
+    ) => Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient>
+    readonly past: string
+  }) =>
+  (id: string) =>
+    Effect.gen(function* () {
+      const json = yield* JsonFlag
+      const options = yield* requestOptions
 
-    const cancelled = yield* cancelRunApi(options.apiUrl, options.timeoutMillis, id).pipe(
-      Effect.result,
-    )
+      const outcome = yield* input
+        .action(options.apiUrl, options.timeoutMillis, id)
+        .pipe(Effect.result)
 
-    if (cancelled["_tag"] === "Failure") {
-      if (cancelled.failure instanceof ServerResponseError && cancelled.failure.status === 404) {
-        return yield* noRun(id)
+      if (outcome["_tag"] === "Failure") {
+        if (outcome.failure instanceof ServerResponseError && outcome.failure.status === 404) {
+          return yield* noRun(id)
+        }
+
+        return yield* outcome.failure
       }
 
-      return yield* cancelled.failure
-    }
+      if (json) {
+        return yield* printJson(outcome.success)
+      }
 
-    if (json) {
-      return yield* printJson(cancelled.success)
-    }
+      return yield* Console.log(`Run ${outcome.success.id} ${input.past}`)
+    })
 
-    return yield* Console.log(`Run ${cancelled.success.id} cancelled`)
-  })
+const controlCommand = (
+  name: "cancel" | "pause" | "resume",
+  action: (
+    apiUrl: string,
+    timeoutMillis: number,
+    id: string,
+  ) => Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient>,
+  past: string,
+) => Command.make(name, { id: IdArgument }, (config) => controlHandler({ action, past })(config.id))
+
+const cancelCommand = controlCommand("cancel", cancelRunApi, "cancelled")
+const pauseCommand = controlCommand("pause", pauseRunApi, "paused")
+const resumeCommand = controlCommand("resume", resumeRunApi, "resumed")
 
 const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag }, (config) =>
   listHandler(config),
@@ -142,16 +168,12 @@ const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag 
 
 const showCommand = Command.make("show", { id: IdArgument }, (config) => showHandler(config.id))
 
-const cancelCommand = Command.make("cancel", { id: IdArgument }, (config) =>
-  cancelHandler(config.id),
-)
-
-/** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` are the
- *  rest of the frozen M1 surface. */
+/** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` plus the
+ *  T3.10a control commands (`pause`/`resume`) complete the CLI surface. */
 export const runsCommand = Command.make("runs", {}, () =>
   listHandler({ status: Option.none(), limit: Option.none() }),
 ).pipe(
   Command.withDescription("see and control runs through the HTTP API"),
-  Command.withSubcommands([listCommand, showCommand, cancelCommand]),
+  Command.withSubcommands([listCommand, showCommand, cancelCommand, pauseCommand, resumeCommand]),
   Command.withGlobalFlags([JsonFlag, ApiUrlFlag]),
 )

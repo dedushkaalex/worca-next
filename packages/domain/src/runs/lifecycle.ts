@@ -69,7 +69,7 @@ export const TRANSITION_TABLE: Readonly<Record<RunStatus, TransitionRow>> = Obje
     fail: "failed",
     cancel: "cancelled",
   }),
-  paused: Object.freeze({ resume: "working", fail: "failed", cancel: "cancelled" }),
+  paused: Object.freeze({ resume: "waiting", fail: "failed", cancel: "cancelled" }),
   interrupted: Object.freeze({ resume: "working", fail: "failed", cancel: "cancelled" }),
   done: Object.freeze({}),
   failed: Object.freeze({}),

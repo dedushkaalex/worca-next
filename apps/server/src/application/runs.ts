@@ -14,7 +14,7 @@ import {
   RunsRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { newRun, RunTransitionError, type Run } from "@worca-next/domain"
 import {
   AgentRegistry,
   ExecutionBackend,
@@ -255,14 +255,89 @@ export const cancelRun = (
     // comes from that load, so no extra pre-read is needed here.
     const cancelled = yield* writer.transition({ runId: id, event: "cancel" })
 
-    yield* backend.cancel(id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.cancel-failed").pipe(
-          Effect.annotateLogs({ runId: id, reason: error.reason }),
+    yield* backend
+      .cancel(id)
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.cancel-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
         ),
-      ),
-      Effect.orDie,
-    )
+      )
 
     return cancelled
+  })
+
+/** Pause one run: move the status through the single writer, then stop the engine
+ *  session (the backend waits briefly for the session stream to end). A lost CAS
+ *  or a forbidden transition is the typed 409 the API maps. */
+export const pauseRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const paused = yield* writer.transition({ runId: id, event: "pause" })
+
+    yield* backend
+      .signal(id, "pause")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.pause-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
+        ),
+      )
+
+    return paused
+  })
+
+/** Resume a paused run: the lifecycle event re-arms it into `waiting`, then the
+ *  normal start path claims it (`execution-backend.start`). The returned DTO is
+ *  the pre-engine snapshot, like create. Full OMP `--restore` resume is T5.5d;
+ *  M1 starts a fresh session. */
+export const resumeRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend | RunsRepository
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const repository = yield* RunsRepository
+    const current = yield* storage(repository.findById(id))
+
+    if (Option.isNone(current)) {
+      return yield* new RunNotFound({ id })
+    }
+
+    // D-M2-4 strict resume: only a paused run re-arms. The lifecycle table also
+    // has interrupted → working, but the M1 endpoint is paused-only by ticket.
+    if (current.value.status !== "paused") {
+      return yield* new RunTransitionError({
+        status: current.value.status,
+        event: "resume",
+        reason: "forbidden",
+      })
+    }
+
+    const resumed = yield* writer.transition({ runId: id, event: "resume" })
+
+    yield* backend
+      .signal(id, "resume")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.resume-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
+        ),
+      )
+
+    return resumed
   })

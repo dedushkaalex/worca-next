@@ -2,7 +2,7 @@
 import { RunIdSchema } from "@worca-next/contracts"
 import { Context, Schema, type Effect } from "effect"
 
-export const EXECUTION_SIGNALS = Object.freeze(["cancel"] as const)
+export const EXECUTION_SIGNALS = Object.freeze(["cancel", "pause", "resume"] as const)
 export type ExecutionSignal = (typeof EXECUTION_SIGNALS)[number]
 
 /** The closed failure vocabulary of the port. Session/engine failures are not
@@ -33,8 +33,9 @@ export class ExecutionError extends Schema.TaggedError<
  *
  *  - `start`: at-least-once attempt; running/finished runs are a no-op; a run
  *    with no available engine fails `unsupported-engine`;
- *  - `signal`: only `cancel` is implemented in M1; unknown signals fail
- *    `signal-unsupported`;
+ *  - `signal`: `cancel` stops the session; `pause` stops the engine session
+ *    (the run status is moved by the application through the single writer
+ *    first); `resume` re-arms the run through `start`;
  *  - `cancel`: idempotent, safe for unknown/finished runs. */
 export class ExecutionBackend extends Context.Service<
   ExecutionBackend,

@@ -67,7 +67,7 @@ const EXPECTED: Readonly<Record<RunStatus, Readonly<Partial<Record<RunEvent, Run
       fail: "failed",
       cancel: "cancelled",
     },
-    paused: { resume: "working", fail: "failed", cancel: "cancelled" },
+    paused: { resume: "waiting", fail: "failed", cancel: "cancelled" },
     interrupted: { resume: "working", fail: "failed", cancel: "cancelled" },
     done: {},
     failed: {},
@@ -161,6 +161,15 @@ describe("transitionRun", () => {
       const fromWorking = yield* transitionRun(runOf("working"), "ask", T1)
 
       assert.strictEqual(fromWorking.status, "needs-you")
+    }),
+  )
+
+  it.effect("resume re-arms a paused run through the normal waiting path", () =>
+    Effect.gen(function* () {
+      const paused = yield* transitionRun(runOf("working"), "pause", T1)
+      const resumed = yield* transitionRun(paused, "resume", T1)
+
+      assert.strictEqual(resumed.status, "waiting")
     }),
   )
 
