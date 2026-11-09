@@ -292,6 +292,11 @@ const prepareWorktree = async (
 ): Promise<PrepareResult> => {
   const root = worktreesRoot(input.workspacePath, options.env ?? process.env)
   const workdir = join(root, input.runId)
+
+  if (resolve(workdir) === resolve(input.workspacePath)) {
+    throw fail("worktree path equals the source workspace")
+  }
+
   const existing = await existingWorktree(workdir, input)
 
   if (existing !== undefined) {
