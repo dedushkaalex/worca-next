@@ -221,6 +221,18 @@ MEDIUM DEFECT из Sych (memory `StepsRepository` дубликаты: `return yi
 follow-up polish). CI на финальном head: checks 1m56s, web-e2e 1m4s. Тесты: root **532 / 66**.
 NIT `stepDraft`/`artifactDraft` из предыдущей итерации закрыты в fix-коммите.
 
+**T2.7 — review (PR #45):** аудит PGlite↔Postgres + opt-in harness. Две реальные
+дивергенции найдены и исправлены: (1) JSONB-объект нельзя биндить в @effect/sql-pg
+(`Cannot infer a PostgreSQL type for [object Object]`) — workflows insert/update/CAS
+пишут canonical JSON текстом с явным `::jsonb`; (2) `artifacts.byte_size` BIGINT в
+Postgres приходит JS `bigint` — row-схема принимает number/string/bigint и
+нормализует в number. `dbLiveForTests()` переключает те же сьюты на реальный
+Postgres при `WORCA_POSTGRES_URL` (+ per-suite TRUNCATE, `--no-file-parallelism`);
+`postgres-harness.test.ts` (skip by default) пиннит SQLSTATE/constraint mapping и
+`FOR UPDATE SKIP LOCKED`; docker one-liner в `docs/db/dual-db.md`; `pnpm
+test:db:postgres`. Проверено: 18 файлов / 88 тестов на PostgreSQL 16; PGlite-путь
+не изменён.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -334,7 +346,13 @@ Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветк
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M · **done (PR #38)** |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
-| T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
+| T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M · **review (PR #45)** |
+
+**T2.7 — done (PR #45, squash `599a8f9`):** dual-DB audit + opt-in real-Postgres
+harness; два реальных PG-бага найдены и исправлены (JSONB-параметры только как
+`TEXT::jsonb`, BIGINT int8 → JS bigint нормализация), 88 тестов на PostgreSQL 16,
+`WORCA_POSTGRES_URL`/`pnpm test:db:postgres` (skip by default), docs
+`docs/db/dual-db.md`; PGlite-путь без изменений.
 
 ## Epic 3 — HTTP API
 
@@ -389,8 +407,17 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done (PR #34)** |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M · **done (PR #37)** |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
-| T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
+| T3.6 | OpenAPI + Scalar docs, контрактные тесты (клиент не генерируем — см. OPENAPI.md) — done (PR #46) | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
+| T3.9 | События run: read-API `GET /api/runs/:id/events` (after/limit); словарь расширяется в T5.5a | T5.5a, T5.1b-1 | M |
+| T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend` | T3.2, T5.1b-1 | M |
+
+**T3.6 — done (PR #46, squash `baff87e`):** `/openapi.json` (OpenAPI 3.1) + `/docs` (Scalar) контрактные
+тесты: frozen operation inventory, уникальные `operationId`, served document
+совпадает с `OpenApi.fromApi(Api)`, Scalar page; docs `docs/api/OPENAPI.md`
+(источник истины, решение **не** генерировать клиент — web/CLI декодируют общие
+Effect-Schema контракты, как добавлять маршруты, как потреблять извне). Ссылка из
+FOUNDATION.
 
 ## Epic 4 — CLI
 
@@ -570,6 +597,12 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M · **done (PR #50)** |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
+| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
+| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S |
+| T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
+| T5.5d | Циклы + human gates + pause/resume/answer wiring + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
+| T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
+| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup) | T5.5a, T2.2/T3.3 | S–M |
 
 ## Epic 6 — UI
 
@@ -786,6 +819,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10 для approval/pause — M2.1) | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
@@ -809,6 +843,12 @@ CLI-джорнеи `worca run/runs/graph validate` (exit-коды, `--json`);
 7 предложенных M1-тикетов; [`docs/product/definition-of-done.md`](../product/definition-of-done.md) —
 DoD продуктовых тикетов. M1-решения заморожены, пробелы помечены владельцами.
 
+**Продукт-референс M2 (executor; обязателен для T5.5a–e, T5.6, T3.9, T3.10, T6.2c):**
+[`docs/product/executor-contract.md`](../product/executor-contract.md) — что значит
+«запустить workflow» (snapshot → планировщик → OMP-сессия на узел → артефакты/события →
+inspect), контракты данных/API M2, циклы и human gates, resume после рестарта, worktree
+изоляция, разбивка на атомарные тикеты и таблица обязательности для M2.0/M2.1.
+
 ## Epic 7 — Cutover
 
 | ID | Тикет | Deps | Size |
@@ -823,6 +863,11 @@ DoD продуктовых тикетов. M1-решения заморожен�
 `T1.1 → T1.2 → T1.3 → T1.4` (домен графа, паритет),
 параллельно `T2.1 → T2.2 → T2.3`, затем `T3.2`, `T4.1 → T4.2`, `T5.1`.
 UI стартует после стабильного API (`T3.6`).
+
+M2.0 (workflow executor, happy path): `T5.5b → T5.5a → (T5.6 ‖ T5.5c) → T5.5e →
+T3.9 → T6.2c` (Activity/Changes/Artifacts). M2.1 — `T5.5d + T3.10` поверх recovery из
+`T5.1b-2`, затем approval/pause-часть T6.2c. Детали и acceptance criteria —
+`docs/product/executor-contract.md` §16.
 
 ## Шаблон тикета (GitHub Issue)
 

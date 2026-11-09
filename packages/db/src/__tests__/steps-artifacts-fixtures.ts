@@ -1,5 +1,5 @@
 import { RunIdSchema, type RunId } from "@worca-next/contracts"
-import { PgliteLive } from "../client.ts"
+import { dbLiveForTests } from "./db-backend.ts"
 import { Effect, Layer, Option, Schema } from "effect"
 import type { DateTime } from "effect"
 import type { SqlClient } from "effect/sql"
@@ -12,7 +12,7 @@ import { StepIdSchema, type StepDraft, type StepId, type StepState } from "../st
 export const stepsArtifactsDbTestLayer = Layer.mergeAll(
   StepsRepository.layer,
   ArtifactsRepository.layer,
-).pipe(Layer.provideMerge(PgliteLive()))
+).pipe(Layer.provideMerge(dbLiveForTests))
 
 export const at = (iso: string): DateTime.Utc =>
   Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)

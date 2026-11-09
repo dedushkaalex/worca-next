@@ -11,12 +11,12 @@ import {
   UnexpectedSqlError,
   UniqueViolationError,
 } from "../rows.ts"
-import { PgliteLive } from "../client.ts"
+import { dbLiveForTests } from "./db-backend.ts"
 import { RunsRepository } from "../runs-repository.ts"
 import { RUN_FIELDS } from "../runs-row.ts"
 import { rejectionOf } from "./sql-error-fixtures.ts"
 
-const DbTestLayer = RunsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
+const DbTestLayer = RunsRepository.layer.pipe(Layer.provideMerge(dbLiveForTests))
 
 const at = (iso: string): DateTime.Utc => Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
 const T0 = at("2026-11-08T00:00:00.000Z")
