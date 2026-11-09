@@ -466,7 +466,7 @@ Deferred после review-fix раунда (зафиксировано, не р
 
 ## Epic 5 — Движки и guardrails
 
-**T5.2b — in review (PR #43):** OMP wired into execution: selection `mock→mock`, else
+**T5.2b — done (PR #43, squash `de13ead`):** OMP wired into execution: selection `mock→mock`, else
 `omp`; `engineRouterLive` dispatches per run from `runs.engine` (unknown/missing
 pin = typed `EngineError`); `ExecutionLive` uses the router (mock + real OMP);
 per-run `OmpConfig` from `WORCA_OMP_*` env with `<session-root>/<runId>` session
@@ -475,7 +475,10 @@ actionable hint; web "Real engine (OMP)" now enabled (mock still default), CLI
 `--engine omp`; old "real engines are not available until T5.2" copy removed from
 server/docs/api/UI/CLI/mock dev server; tests use fake engines/doctor (no real `omp` in CI);
 docs `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` + manual-run
-recipe.
+recipe. Merge-гейт: CI jobs не стартуют (billing/spending limit); merged под
+документированным Lead-исключением после локального `pnpm verify` (620 tests / 1
+skipped) и `pnpm e2e:web` 29 passed (две устаревшие e2e-ожидания обновлены под
+новую D5-семантику). Реальный `omp` вручную — за пользователем.
 
 **T5.2 — done (PR #39, squash `a04fcb8`, final head `aa84140`):** OMP (oh-my-pi) engine adapter over
 `omp --mode rpc`: argv-only spawn in the run cwd with per-run `--session-dir`, JSONL decode with
@@ -539,7 +542,7 @@ web **32**.
 | T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
-| T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **in review (PR #43)** |
+| T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 
@@ -631,7 +634,7 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
-**T6.8 — frontend module layout (in progress, refactor):** было — плоские
+**T6.8 — done (PR #42, squash `b93ce38`, final head `fef4061`):** было — плоские
 `modules/runs/*.tsx|ts` (40 файлов в корне) и `modules/http/client.ts`; стало —
 обязательная раскладка (naming по user-фидбеку: `containers/` = «умные»,
 `presentational/` = «глупые»):
@@ -663,6 +666,11 @@ modules/runs/                       modules/http/
   FRONTEND_STANDARD §2.1, feod.profile.md) приведены к фактическим именам.
 - Тесты: **134 unit/component (16 файлов)** + **29 Playwright** зелёные,
   `pnpm verify`/`e2e` — см. PR.
+- Merge-гейт: CI jobs не стартуют (billing/spending limit) — merged под
+  документированным Lead-исключением после локального `pnpm verify` (root 610/74,
+  web 134/16) и `pnpm e2e:web` 29 passed; Sych финальный
+  `NO_BLOCKING_FINDINGS_IN_SCOPE` / `COMPLETE_FOR_SCOPE`; two-axis + FE advisors 3/3
+  закрыты.
 
 **T6.3a — done (PR #40, squash `6b2743c`, final head `500f669`):** `/runs/new` по `docs/product/runs-experience.md` §S3 +
 `docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
@@ -749,7 +757,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
-| T6.8 | Frontend module layout: папки model/ui/ui/dumb/lib, dumb-vs-smart, enforcement + docs | T6.1 | M |
+| T6.8 | Frontend module layout: папки model/containers/presentational/lib, dumb-vs-smart, enforcement + docs | T6.1 | M · **done (PR #42)** |
 
 **Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
 [`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,
