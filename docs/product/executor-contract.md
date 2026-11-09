@@ -523,8 +523,9 @@ T5.2 smoke); CI-вариант того же сценария идёт с mock-a
 - [ ] OMP получает **две** сессии (planner, implementer; task — без сессии), каждая с
   cwd = worktree run;
   после завершения run — `done`, `end.result` — артефакт, `task.md`,
-  `planner.out.md`, `implementer.out.md`, `stdout.log`, `diff.patch` в store и
-  зарегистрированы в `artifacts`.
+  `planner.out.md`, `implementer.out.md`, per-node `stdout.log` и `session.json`
+  (OMP session ref, по одному на сессию), `diff.patch` в store и зарегистрированы
+  в `artifacts` (`session.json` — kind `session`, `node_execution_id` = шаг).
 - [ ] `GET /api/runs/:id/steps` — 4 шага `done` в порядке `created_at,id`;
   `GET /events` — timeline с `step`-событиями и gap-free `sequence`;
   `GET /artifacts` — все артефакты с `byte_size`/`sha256`;
