@@ -466,3 +466,45 @@ layer(testLayer(newState(), { outcome: "missing" }))(
     )
   },
 )
+
+const taskEndGraph = (): GraphTemplate => ({
+  version: 2,
+  nodes: [
+    { id: "n_task", kind: "task", x: 0, y: 0 },
+    { id: "n_end", kind: "end", x: 10, y: 0 },
+  ],
+  wires: [
+    { id: "w1", from: { node: "n_task", port: "task" }, to: { node: "n_end", port: "result" } },
+  ],
+})
+
+layer(testLayer(newState(), { outcome: "success" }))(
+  "workflow executor v1 — backend-claimed start",
+  (test) => {
+    test.effect("moves a run already claimed as starting through working and finishes it", () =>
+      Effect.gen(function* () {
+        const runs = yield* RunsRepository
+        const writer = yield* RunStatusWriter
+        const executor = yield* WorkflowExecutor
+        const at = yield* DateTime.now
+        const run = newRun("Task-only graph", { now: at })
+
+        yield* runs
+          .insertExecution({
+            run,
+            engine: "mock",
+            graphSnapshotHash: "b".repeat(64),
+            graphSnapshot: taskEndGraph(),
+          })
+          .pipe(Effect.orDie)
+
+        yield* writer.transition({ runId: run.id, event: "start" })
+        yield* executor.run(run.id)
+
+        const finished = yield* runs.findById(run.id)
+
+        assert.strictEqual(finished._tag === "Some" ? finished.value.status : "missing", "done")
+      }),
+    )
+  },
+)
