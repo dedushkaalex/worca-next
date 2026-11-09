@@ -608,8 +608,8 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M · **done (PR #50)** |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
-| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
-| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S · **review (PR #48)** |
+| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
+| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
