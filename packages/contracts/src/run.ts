@@ -51,6 +51,9 @@ export const RunDtoSchema = Schema.Struct({
   updatedAt: Schema.DateTimeUtc,
   startedAt: Schema.optional(Schema.DateTimeUtc),
   finishedAt: Schema.optional(Schema.DateTimeUtc),
+  /** The guardrail set chosen at create time (T5.3). Omitted when the run was
+   *  created without it or after a server restart lost the in-memory record. */
+  guardrails: Schema.optional(GuardrailsModeSchema),
 })
 export type RunDto = typeof RunDtoSchema.Type
 

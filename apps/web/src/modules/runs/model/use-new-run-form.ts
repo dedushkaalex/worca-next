@@ -14,7 +14,7 @@ const decodeCreateInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunI
 const parseCreateInput = (
   prompt: string,
   engine: "mock" | "real",
-  guardrails: GuardrailsMode,
+  guardrails: GuardrailsMode | undefined,
 ): typeof CreateRunInputSchema.Type | null => {
   const trimmed = prompt.trim()
 
@@ -23,7 +23,11 @@ const parseCreateInput = (
   }
 
   try {
-    return decodeCreateInput({ prompt: trimmed, mock: engine === "mock", guardrails })
+    return decodeCreateInput({
+      prompt: trimmed,
+      mock: engine === "mock",
+      ...(guardrails === undefined ? {} : { guardrails }),
+    })
   } catch {
     return null
   }
@@ -73,7 +77,7 @@ export const useNewRunForm = (
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [engine, setEngine] = useState<"mock" | "real">("mock")
-  const [guardrails, setGuardrails] = useState<GuardrailsMode>("normal")
+  const [guardrails, setGuardrails] = useState<GuardrailsMode | undefined>()
   const submittingRef = useRef(false)
 
   useNewRunEffects({ promptRef, confirmRef, failure, confirmOpen })

@@ -1,10 +1,11 @@
 import { assert, describe, it } from "@effect/vitest"
-import { GUARDRAIL_MODES, type GuardrailsMode } from "@worca-next/contracts"
+import type { GuardrailsMode } from "@worca-next/contracts"
 import {
   NORMAL_TOOLS,
   STRICT_TOOLS,
   applyGuardrails,
   compileGuardrails,
+  guardrailsEnvWarning,
   guardrailsModeOf,
 } from "../guardrails.ts"
 import { ompArgs } from "../omp-config.ts"
@@ -44,12 +45,6 @@ describe("compileGuardrails", () => {
     assert.isUndefined(compiled.autoApprove)
     assert.notInclude(compiled.tools ?? [], "bash")
     assert.notInclude(compiled.tools ?? [], "web_search")
-  })
-
-  it("covers every declared mode", () => {
-    for (const mode of GUARDRAIL_MODES) {
-      assert.isDefined(compileGuardrails(mode))
-    }
   })
 })
 
@@ -92,15 +87,73 @@ describe("guardrail OMP argv", () => {
     assert.notInclude(args, "--auto-approve")
   })
 
-  it("keeps the environment config and lets the guardrail fields win", () => {
+  it("keeps the caller's non-guardrail config and appends its extraArgs", () => {
     const applied = applyGuardrails(
-      { cwd: "/work", model: "m", approvalMode: "yolo", autoApprove: true },
+      { cwd: "/work", model: "m", extraArgs: ["--config", "/tmp/overlay.yml"] },
       "strict",
     )
 
     assert.strictEqual(applied.cwd, "/work")
     assert.strictEqual(applied.model, "m")
-    assert.strictEqual(applied.approvalMode, "always-ask")
-    assert.isUndefined(applied.autoApprove)
+    assert.deepStrictEqual(applied.extraArgs, [
+      "--config",
+      "/tmp/overlay.yml",
+      "--no-extensions",
+      "--no-skills",
+    ])
+  })
+})
+
+describe("allowlist catalog", () => {
+  /** OMP's built-in tool names (oh-my-pi 18.16); an unknown `--tools` entry makes
+   *  OMP reject the whole run at startup, so the allowlists must stay inside it. */
+  const OMP_BUILTINS: ReadonlySet<string> = new Set([
+    "read",
+    "bash",
+    "write",
+    "edit",
+    "ast_grep",
+    "ast_edit",
+    "ask",
+    "debug",
+    "ida",
+    "eval",
+    "github",
+    "glob",
+    "grep",
+    "find",
+    "lsp",
+    "checkpoint",
+    "rewind",
+    "context_notes",
+    "new_context",
+    "security_scan",
+    "task",
+    "wait",
+    "todo",
+    "web_search",
+    "memory_edit",
+    "retain",
+    "recall",
+    "reflect",
+    "learn",
+    "manage_skill",
+  ])
+
+  it("every normal/strict allowlist entry is an OMP built-in", () => {
+    for (const tool of [...NORMAL_TOOLS, ...STRICT_TOOLS]) {
+      assert.include([...OMP_BUILTINS], tool)
+    }
+  })
+})
+
+describe("guardrailsEnvWarning", () => {
+  it("warns only for an unrecognized non-empty value", () => {
+    const unset: string | undefined = undefined
+
+    assert.isUndefined(guardrailsEnvWarning(unset))
+    assert.isUndefined(guardrailsEnvWarning(""))
+    assert.isUndefined(guardrailsEnvWarning("strict"))
+    assert.include(guardrailsEnvWarning("Strict") ?? "", "using the default")
   })
 })

@@ -62,7 +62,7 @@ describe("NewRunView", () => {
     expect(screen.getByRole("radio", { name: "Mock engine" })).toBeChecked()
     expect(screen.getByRole("radio", { name: "Real engine (OMP)" })).toBeEnabled()
     expect(screen.getByText("Mock engine — deterministic, no provider calls.")).toBeInTheDocument()
-    expect(screen.getByRole("radio", { name: "Normal" })).toBeChecked()
+    expect(screen.getByRole("radio", { name: "Server default" })).toBeChecked()
     expect(screen.getByRole("radio", { name: "Strict" })).toBeEnabled()
     expect(screen.getByText("0 characters")).toBeInTheDocument()
     expect(promptField()).toHaveAttribute("aria-required", "true")
@@ -249,7 +249,7 @@ describe("NewRunView", () => {
     await flush()
 
     expect(createRun).toHaveBeenCalledWith(
-      { prompt: "Do the thing", mock: false, guardrails: "normal" },
+      { prompt: "Do the thing", mock: false },
       expect.anything(),
     )
   })

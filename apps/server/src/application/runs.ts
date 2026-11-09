@@ -10,7 +10,7 @@ import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
-import { recordGuardrails } from "../guardrail-registry.ts"
+import { GuardrailModes } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
 
@@ -24,7 +24,7 @@ export const createRun = (
 ): Effect.Effect<
   Run,
   RunEngineUnavailable,
-  RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight
+  RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight | GuardrailModes
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
@@ -42,14 +42,15 @@ export const createRun = (
     const repository = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
+    const guardrails = yield* GuardrailModes
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
 
-    if (input.guardrails !== undefined) {
-      recordGuardrails(run.id, input.guardrails)
-    }
-
     yield* storage(repository.insertExecution({ run, engine, graphSnapshotHash: undefined }))
+
+    // Recorded only after the row exists: a failed insert leaves no entry. The
+    // effective mode is observable through the run DTO while this process lives.
+    guardrails.record(run.id, input.guardrails ?? guardrails.defaultMode)
 
     yield* writer
       .record({

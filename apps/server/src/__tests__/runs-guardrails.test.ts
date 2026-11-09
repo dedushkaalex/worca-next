@@ -1,61 +1,127 @@
-import { ApiErrorEnvelope, RunStatusSchema } from "@worca-next/contracts"
+import { EngineAdapter, type EngineAdapterPort, type OmpConfig } from "@worca-next/engines"
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
-import { guardrailsFor, resetGuardrails } from "../guardrail-registry.ts"
-import { postJson, releaseApp, runsTestApp } from "./support.ts"
+import { Deferred, Effect, Layer, Stream } from "effect"
+import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
+import { ompConfigForServerRun } from "../omp-run-config.ts"
+import {
+  decodeEnvelope,
+  decodeRun,
+  decodeRuns,
+  getJson,
+  jsonOf,
+  postJson,
+  releaseApp,
+  runsTestApp,
+} from "./support.ts"
 
-const RawRunSchema = Schema.Struct({
-  id: Schema.String,
-  prompt: Schema.String,
-  status: RunStatusSchema,
-  createdAt: Schema.String,
-  updatedAt: Schema.String,
-})
+const capturingOmp = (
+  delivered: Deferred.Deferred<OmpConfig | undefined>,
+): Layer.Layer<EngineAdapter> =>
+  Layer.succeed(
+    EngineAdapter,
+    EngineAdapter.of({
+      name: "omp-marker",
+      capabilities: { resume: false, stream: false, abort: false },
+      start: (request): Stream.Stream<{ readonly _tag: "done"; readonly outcome: "done" }> => {
+        Deferred.doneUnsafe(delivered, Effect.succeed(request.config))
 
-const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
-const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
+        return Stream.succeed({ _tag: "done", outcome: "done" })
+      },
+      abort: () => Effect.void,
+    } satisfies EngineAdapterPort),
+  )
 
-const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
+const scopedApp = (modes: GuardrailModesState = makeGuardrailModes("normal")) =>
+  Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() => runsTestApp(undefined, undefined, { modes })),
+      releaseApp,
+    ),
+  )
 
-const createRun = (handler: (request: Request) => Promise<Response>, body: unknown) =>
-  postJson(handler, "/api/runs", body)
-
-const decodedBody = <A>(response: Response, decode: (text: string) => A): Effect.Effect<A> =>
-  Effect.map(
-    Effect.promise(() => response.text()),
-    decode,
+const scopedMarkerApp = (modes: GuardrailModesState, omp: Layer.Layer<EngineAdapter>) =>
+  Effect.scoped(
+    Effect.acquireRelease(
+      Effect.sync(() =>
+        runsTestApp(undefined, undefined, {
+          modes,
+          ompEngine: omp,
+          ompConfig: (runId) =>
+            ompConfigForServerRun(runId, modes.service.lookup(runId), {
+              env: {},
+              baseCwd: "/work",
+            }),
+        }),
+      ),
+      releaseApp,
+    ),
   )
 
 describe("guardrails on create (T5.3)", () => {
-  it.effect("accepts a guardrail set, persists it for the run and defaults to unset", () =>
+  it.effect("returns the selected set on the create DTO and on GET/list", () =>
     Effect.gen(function* () {
-      resetGuardrails()
+      const app = yield* scopedApp()
+      const created = yield* postJson(app.handler, "/api/runs", {
+        prompt: "Guarded",
+        guardrails: "strict",
+      })
+      const createdBody = yield* jsonOf(created, decodeRun)
 
-      const app = yield* scopedApp
-      const strict = yield* createRun(app.handler, { prompt: "Guarded", guardrails: "strict" })
+      assert.strictEqual(created.status, 201)
+      assert.strictEqual(createdBody.guardrails, "strict")
 
-      assert.strictEqual(strict.status, 201)
+      const fetched = yield* getJson(app.handler, `/api/runs/${createdBody.id}`)
 
-      const created = yield* decodedBody(strict, decodeRun)
+      assert.strictEqual((yield* jsonOf(fetched, decodeRun)).guardrails, "strict")
 
-      assert.strictEqual(guardrailsFor(created.id), "strict")
+      const listed = yield* getJson(app.handler, "/api/runs")
 
-      const plain = yield* createRun(app.handler, { prompt: "Plain" })
-      const unguarded = yield* decodedBody(plain, decodeRun)
+      assert.strictEqual((yield* jsonOf(listed, decodeRuns))[0]?.guardrails, "strict")
+    }),
+  )
 
-      assert.isUndefined(guardrailsFor(unguarded.id))
-      resetGuardrails()
+  it.effect("records the default mode when the run omits the field", () =>
+    Effect.gen(function* () {
+      const app = yield* scopedApp()
+      const response = yield* postJson(app.handler, "/api/runs", { prompt: "Plain" })
+
+      assert.strictEqual((yield* jsonOf(response, decodeRun)).guardrails, "normal")
     }),
   )
 
   it.effect("refuses an unknown guardrail value with 400", () =>
     Effect.gen(function* () {
-      const app = yield* scopedApp
-      const response = yield* createRun(app.handler, { prompt: "Bad", guardrails: "yolo" })
-      const envelope = yield* decodedBody(response, decodeEnvelope)
+      const app = yield* scopedApp()
+      const response = yield* postJson(app.handler, "/api/runs", {
+        prompt: "Bad",
+        guardrails: "yolo",
+      })
+      const envelope = yield* jsonOf(response, decodeEnvelope)
 
       assert.strictEqual(response.status, 400)
       assert.strictEqual(envelope.code, "BAD_REQUEST")
+    }),
+  )
+})
+
+describe("guardrails reach the engine session (T5.3)", () => {
+  it.effect("a strict run delivers the compiled OMP config to the OMP adapter", () =>
+    Effect.gen(function* () {
+      const modes = makeGuardrailModes("normal")
+      const delivered = yield* Deferred.make<OmpConfig | undefined>()
+      const app = yield* scopedMarkerApp(modes, capturingOmp(delivered))
+      const response = yield* postJson(app.handler, "/api/runs", {
+        prompt: "Strict run",
+        guardrails: "strict",
+      })
+
+      assert.strictEqual(response.status, 201)
+
+      const config = yield* Deferred.await(delivered)
+
+      assert.deepStrictEqual(config?.["tools"], ["read", "glob", "grep", "find"])
+      assert.strictEqual(config?.["approvalMode"], "always-ask")
+      assert.deepStrictEqual(config?.["extraArgs"], ["--no-extensions", "--no-skills"])
     }),
   )
 })

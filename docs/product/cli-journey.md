@@ -108,7 +108,7 @@ mock executor itself never parks). `worca run` with `--json` keeps the same exit
 
 ```
 worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
-          [--json] [--yes|--non-interactive] [--api-url <url>]
+          [--guardrails <mode>] [--json] [--yes|--non-interactive] [--api-url <url>]
 ```
 
 | flag | meaning | M1 |

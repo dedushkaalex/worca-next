@@ -16,7 +16,6 @@ export const NORMAL_TOOLS = Object.freeze([
   "todo",
   "ask",
   "web_search",
-  "web_fetch",
 ] as const)
 
 /** The tools a `strict` run may use: read-only inspection. No writes, no shell,
@@ -43,25 +42,19 @@ export interface GuardrailOmpConfig {
   readonly extraArgs: readonly string[]
 }
 
-export const compileGuardrails = (mode: GuardrailsMode): GuardrailOmpConfig => {
-  if (mode === "permissive") {
-    return { autoApprove: true, extraArgs: [...NO_EXTRAS] }
-  }
+/** One table, exhaustively typed: a new mode in the contract fails to compile
+ *  here until its OMP policy is chosen (no silent "normal" fallthrough). */
+const MODE_POLICY: Readonly<Record<GuardrailsMode, Omit<GuardrailOmpConfig, "extraArgs">>> =
+  Object.freeze({
+    permissive: { autoApprove: true },
+    normal: { tools: [...NORMAL_TOOLS], approvalMode: "write" },
+    strict: { tools: [...STRICT_TOOLS], approvalMode: "always-ask" },
+  })
 
-  if (mode === "strict") {
-    return {
-      tools: [...STRICT_TOOLS],
-      approvalMode: "always-ask",
-      extraArgs: [...NO_EXTRAS],
-    }
-  }
-
-  return {
-    tools: [...NORMAL_TOOLS],
-    approvalMode: "write",
-    extraArgs: [...NO_EXTRAS],
-  }
-}
+export const compileGuardrails = (mode: GuardrailsMode): GuardrailOmpConfig => ({
+  ...MODE_POLICY[mode],
+  extraArgs: [...NO_EXTRAS],
+})
 
 /** The effective mode: an explicit (validated) run value, then
  *  `WORCA_OMP_GUARDRAILS`, then `normal`. An unrecognized env value falls back
@@ -88,6 +81,15 @@ export const applyGuardrails = (config: OmpConfig, mode: GuardrailsMode): OmpCon
     ...(compiled.tools === undefined ? {} : { tools: compiled.tools }),
     ...(compiled.approvalMode === undefined ? {} : { approvalMode: compiled.approvalMode }),
     ...(compiled.autoApprove === true ? { autoApprove: true } : {}),
-    extraArgs: compiled.extraArgs,
+    // Concatenate: a second extraArgs producer (config overlays) keeps its flags;
+    // guardrails only add discovery switches here, never OMP-owned flags.
+    extraArgs: [...(config.extraArgs ?? []), ...compiled.extraArgs],
   }
 }
+
+/** A mis-typed `WORCA_OMP_GUARDRAILS` falls back to `normal`, but the operator
+ *  must be able to see that: the server logs this warning once at startup. */
+export const guardrailsEnvWarning = (envValue: string | undefined): string | undefined =>
+  envValue === undefined || envValue === "" || isGuardrailsMode(envValue)
+    ? undefined
+    : `WORCA_OMP_GUARDRAILS=${JSON.stringify(envValue)} is not one of permissive|normal|strict — using the default "normal"`

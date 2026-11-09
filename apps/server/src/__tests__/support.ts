@@ -10,12 +10,15 @@ import {
   MockEngineLive,
   mockEngineLive,
   type EngineAdapter,
+  type OmpConfig,
   type OmpDoctorReport,
 } from "@worca-next/engines"
 import { engineRouterLive } from "@worca-next/execution"
+import { ApiErrorEnvelope, RunStatusSchema, type RunId } from "@worca-next/contracts"
 import { OmpPreflight } from "../omp-preflight-service.ts"
+import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
 import type { Project } from "@worca-next/domain"
-import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
+import { Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -35,6 +38,34 @@ export const makeWebApp = (
   readonly handler: (request: Request) => Promise<Response>
   readonly dispose: () => Promise<void>
 } => HttpRouter.toWebHandler(appLayer, { disableLogger: options.logs !== true })
+
+/** One in-test guardrail store with a known default; no process-global state. */
+export const guardrailTestLayer = makeGuardrailModes("normal").layer
+
+/** The run wire shape decoded from response text (one copy for every server test). */
+export const RawRunSchema = Schema.Struct({
+  id: Schema.String,
+  prompt: Schema.String,
+  status: RunStatusSchema,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+  startedAt: Schema.optional(Schema.String),
+  finishedAt: Schema.optional(Schema.String),
+  guardrails: Schema.optional(Schema.String),
+})
+export type RawRun = typeof RawRunSchema.Type
+
+export const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
+export const decodeRuns = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(RawRunSchema)),
+)
+export const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
+
+export const jsonOf = <A>(response: Response, decode: (text: string) => A): Effect.Effect<A> =>
+  Effect.map(
+    Effect.promise(() => response.text()),
+    decode,
+  )
 
 export const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
   Effect.promise(app.dispose)
@@ -91,10 +122,20 @@ export const preflightTestLayer = (report: OmpDoctorReport = DOCTOR_OK) =>
 /** Execution services over the shared repositories: the real router graph, with
  *  the in-memory event store, the given mock engine and a deterministic fake
  *  OMP engine (the adapter's own tests cover real OMP framing). */
-export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
+export const executionTestLayer = (
+  engine: Layer.Layer<EngineAdapter> = MockEngineLive,
+  options: {
+    readonly omp?: Layer.Layer<EngineAdapter> | undefined
+    readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+  } = {},
+) =>
   executionLive({
     events: RunEventsRepository.layerMemory,
-    engine: engineRouterLive({ mock: engine, omp: mockEngineLive() }),
+    engine: engineRouterLive({
+      mock: engine,
+      omp: options.omp ?? mockEngineLive(),
+      ...(options.ompConfig === undefined ? {} : { ompConfig: options.ompConfig }),
+    }),
   })
 
 /** The production API pipeline with the in-memory repositories — the one app
@@ -102,11 +143,23 @@ export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngi
 export const runsTestApp = (
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
   engine: Layer.Layer<EngineAdapter> = MockEngineLive,
-  options: { readonly preflight?: Layer.Layer<OmpPreflight> } = {},
+  options: {
+    readonly preflight?: Layer.Layer<OmpPreflight>
+    readonly modes?: GuardrailModesState
+    readonly ompEngine?: Layer.Layer<EngineAdapter>
+    readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+  } = {},
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
+  const modes = options.modes ?? makeGuardrailModes("normal")
   const app = ApiFoundationLayer.pipe(
-    Layer.provide(executionTestLayer(engine)),
+    Layer.provide(
+      executionTestLayer(engine, {
+        omp: options.ompEngine,
+        ompConfig: options.ompConfig,
+      }),
+    ),
+    Layer.provide(modes.layer),
     Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
@@ -125,6 +178,7 @@ export const projectsTestApp = (
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
@@ -150,6 +204,7 @@ export const runsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer(engine)),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
@@ -203,6 +258,7 @@ export const projectsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),

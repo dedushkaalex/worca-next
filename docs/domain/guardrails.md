@@ -11,9 +11,14 @@ server has an environment default.
 |---|---|
 | `permissive` | all built-in tools, every approval auto-accepted |
 | `normal` (default) | read/search + edits/writes/shell, writes auto-accepted, other actions ask |
-| `strict` | read-only tools only, every action asks, no shell/writes/network tools |
+| `strict` | read-only tools only, `always-ask` policy (read-only auto-approved), no shell/writes/network tools |
 
 ## Exact OMP mapping
+
+> Tool names are OMP's built-in names (`read bash edit ast_grep glob grep find
+> lsp task todo ask web_search write …`). OMP rejects an unknown `--tools` name
+> at startup, so the allowlists are guarded by a test and must stay inside that
+> catalog.
 
 The compiler lives in `packages/engines/src/guardrails.ts` (pure:
 `compileGuardrails`, `guardrailsModeOf`, `applyGuardrails`) and produces
@@ -22,13 +27,14 @@ The compiler lives in `packages/engines/src/guardrails.ts` (pure:
 | mode | `tools` | `approvalMode` | `autoApprove` | `extraArgs` |
 |---|---|---|---|---|
 | `permissive` | *(unset: OMP default = all)* | *(unset)* | `true` (`--auto-approve`) | `--no-extensions --no-skills` |
-| `normal` | `read,glob,grep,find,edit,write,bash,task,todo,ask,web_search,web_fetch` | `write` | *(unset)* | `--no-extensions --no-skills` |
+| `normal` | `read,glob,grep,find,edit,write,bash,task,todo,ask,web_search` | `write` | *(unset)* | `--no-extensions --no-skills` |
 | `strict` | `read,glob,grep,find` | `always-ask` | *(unset)* | `--no-extensions --no-skills` |
 
 - `normal`'s `write` approval mode follows OMP: file writes/edits are accepted,
   other tool actions (shell, network) still prompt according to OMP's policy.
-- `strict` removes `bash`, `edit`, `write`, `task`, `todo`, `ask`, `web_search`
-  and `web_fetch` by allowlist; it also asks on every remaining action.
+- `strict` removes `bash`, `edit`, `write`, `task`, `todo`, `ask` and
+  `web_search` by allowlist; its approval policy is `always-ask` (OMP
+  auto-approves read-only operations, so read-only tools do not prompt).
 - Every set disables personal extension/skill discovery (`--no-extensions
   --no-skills`): guardrails describe built-in capability, not a user's local
   plugins. Explicit extension paths are never passed by the adapter.
@@ -55,8 +61,17 @@ The per-run mode is kept in an in-memory registry (`apps/server/src/guardrail-re
 not in a database column. Justification: M1 execution is non-durable (T5.1b-2),
 a restarted server cannot resume the OMP session it did not start, and the mode is
 consumed at session start. A restart therefore loses only future-looking state;
-new runs fall back to `WORCA_OMP_GUARDRAILS`/`normal`. When run recovery lands,
-the mode must move into the persisted engine config in the same change.
+new runs fall back to `WORCA_OMP_GUARDRAILS`/`normal`; entries are not evicted
+during a process lifetime (one per created run — bounded by the non-durable M1
+window). When run recovery lands, the mode must move into the persisted engine
+config in the same change.
+
+The effective mode of a run this process created is returned in `RunDto`
+(`guardrails`) on create and on `GET /api/runs`/`GET /api/runs/:id`, so callers
+can see what policy was applied without reading server internals; after a restart
+the field is absent. The web form defaults to "Server default" (field omitted) so
+`WORCA_OMP_GUARDRAILS` keeps working for web runs; the CLI omits the field unless
+`--guardrails` is passed.
 
 Mock runs accept the field (the API contract is engine-neutral) but the
 deterministic mock engine ignores it — it has no tools.
@@ -87,8 +102,10 @@ Use OS/container-level isolation when a real security boundary is required.
   and the "guardrail fields win" property.
 - `apps/server/src/__tests__/omp-run-config.test.ts`: env default, per-run
   override, argv assertions.
-- `apps/server/src/__tests__/runs-guardrails.test.ts`: API accepts the field,
-  records it for the run, defaults to unset, and rejects unknown values with 400.
+- `apps/server/src/__tests__/runs-guardrails.test.ts`: the create/GET/list DTO
+  carries the selected mode (the default when omitted), an unknown value is a
+  400, and a marker OMP adapter observes the compiled config delivered through the
+  real `EngineRouter` seam for a strict run.
 - `apps/cli/src/__tests__/commands-run.test.ts`: the flag maps to the create
   body; an invalid value is exit 2 with no request.
 - `apps/web/src/modules/runs/__tests__/new-run-view.test.tsx`: the selector

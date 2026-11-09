@@ -68,4 +68,17 @@ export const ompConfigForRun = (
   )
 }
 
-export { guardrailsFor } from "./guardrail-registry.ts"
+/** The factory the server composition uses: environment config plus the
+ *  guardrail set recorded for the run (per-run wins over WORCA_OMP_GUARDRAILS). */
+export const ompConfigForServerRun = (
+  runId: RunId,
+  mode: GuardrailsMode | undefined,
+  options: {
+    readonly env?: NodeJS.ProcessEnv | undefined
+    readonly baseCwd?: string | undefined
+  } = {},
+): OmpConfig =>
+  ompConfigForRun(runId, options.env ?? process.env, {
+    baseCwd: options.baseCwd ?? process.cwd(),
+    guardrails: mode,
+  })

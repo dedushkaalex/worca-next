@@ -26,6 +26,7 @@ import {
   requestLogs,
   type CapturedLog,
   workflowsMemoryRuntime,
+  guardrailTestLayer,
 } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -33,6 +34,7 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
@@ -60,6 +62,7 @@ const FoundationHandlersLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(Execution),
+  Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),

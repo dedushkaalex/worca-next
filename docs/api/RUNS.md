@@ -25,7 +25,9 @@ Request body (`CreateRunInputSchema`):
   `422 UNPROCESSABLE` with the doctor hint (`OMP engine unavailable: …`) and
   creates nothing. See `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` for server env.
 
-Response: **201 Created**, `RunDto` body, `x-request-id` header.
+Response: **201 Created**, `RunDto` body, `x-request-id` header. The DTO's
+optional `guardrails` field echoes the effective guardrail mode (T5.3) for runs
+created by this server process; it is absent for legacy rows / after a restart.
 
 ```json
 {
