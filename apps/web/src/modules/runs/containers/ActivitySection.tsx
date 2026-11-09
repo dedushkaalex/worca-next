@@ -8,6 +8,7 @@ export type ActivitySectionProps = {
   readonly runId: string
   readonly active: boolean
   readonly hasWorkflow: boolean
+  readonly runPollPaused?: boolean | undefined
   readonly now: Date
 }
 
@@ -41,11 +42,13 @@ const ActivityBody = ({
   state,
   refresh,
   hasWorkflow,
+  runPollPaused,
   now,
 }: {
   readonly state: ReturnType<typeof useRunSteps>["state"]
   readonly refresh: () => void
   readonly hasWorkflow: boolean
+  readonly runPollPaused?: boolean | undefined
   readonly now: Date
 }) => {
   if (state.kind === "loading") {
@@ -67,10 +70,11 @@ const ActivityBody = ({
   }
 
   const paused = state.sync === "paused"
+  const showNotice = paused && runPollPaused !== true
 
   return (
     <>
-      {paused ? <ActivityPaused refresh={refresh} /> : null}
+      {showNotice ? <ActivityPaused refresh={refresh} /> : null}
       {state.steps.length === 0 ? (
         <ActivityEmpty hasWorkflow={hasWorkflow} paused={paused} />
       ) : null}
@@ -85,7 +89,13 @@ const ActivityBody = ({
   )
 }
 
-const ActivitySectionForRun = ({ runId, active, hasWorkflow, now }: ActivitySectionProps) => {
+const ActivitySectionForRun = ({
+  runId,
+  active,
+  hasWorkflow,
+  runPollPaused,
+  now,
+}: ActivitySectionProps) => {
   const detailInterval = getWebEnv().runDetailPollIntervalMs
 
   const { state, refresh, announcement } = useRunSteps(
@@ -102,7 +112,13 @@ const ActivitySectionForRun = ({ runId, active, hasWorkflow, now }: ActivitySect
         {announcement}
       </p>
       <div aria-busy={state.kind === "loading"} className="min-h-16">
-        <ActivityBody state={state} refresh={refresh} hasWorkflow={hasWorkflow} now={now} />
+        <ActivityBody
+          state={state}
+          refresh={refresh}
+          hasWorkflow={hasWorkflow}
+          runPollPaused={runPollPaused}
+          now={now}
+        />
       </div>
     </section>
   )

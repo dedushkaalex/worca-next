@@ -198,7 +198,7 @@ describe("steps and pause/resume", () => {
       "pending",
     ])
 
-    advance(5000)
+    advance(MOCK_POLL_WINDOW_MS)
 
     expect(listSteps(id)?.map((step) => step.state)).toStrictEqual(["done", "running", "pending"])
   })

@@ -159,6 +159,7 @@ export const RunDetailLoaded = ({
         runId={run.id}
         active={!isTerminalStatus(run.status)}
         hasWorkflow={run.workflowId !== undefined}
+        runPollPaused={paused}
         now={now}
       />
     </div>
