@@ -222,11 +222,18 @@ const adoptOrClear = async (
   }
 
   if (await registeredWorktree(input.workspacePath, workdir)) {
-    const marker: Marker = { runId: input.runId, mode: "git", repo: input.workspacePath }
+    const baseRef = await baseCommit(input.workspacePath)
+
+    const marker: Marker = {
+      runId: input.runId,
+      mode: "git",
+      repo: input.workspacePath,
+      ...(baseRef === undefined ? {} : { baseRef }),
+    }
 
     await writeMarker(workdir, marker)
 
-    return { workdir, mode: "git" }
+    return { workdir, mode: "git", ...(baseRef === undefined ? {} : { baseRef }) }
   }
 
   // A directory without a valid marker is an incomplete prepare (crash) and
