@@ -126,8 +126,10 @@ Fresh 0001→0008 и upgrade 0007→0008 тесты обязательны; `run
 | `warning` | `{code: "QUIESCED_WITHOUT_END" / "MISSING_OUTPUT" / …, message, nodeId?}` |
 
 Существующие `created/started/status/progress/done` не меняются. `nodeExecutionId`
-обязателен для `step/artifact/approval`; `sequence` gap-free на run (appendNext
-уже ретраит гонку `(run_id, sequence)` — исполнитель пишет из параллельных волокон).
+обязателен для `step` и `approval`; у `artifact` он optional — run-level артефакты
+(`task.md`, `diff.patch`) пишутся с `null`, node-артефакты — с id шага.
+`sequence` gap-free на run (appendNext уже ретраит гонку `(run_id, sequence)` —
+исполнитель пишет из параллельных волокон).
 
 ### 4.3 Wire-контракты (аддитивные)
 
@@ -414,8 +416,10 @@ runs/<runId>/
 выбрана, run отменён/упал); `running → pending` (pause); `running → failed`
 (ошибка/выход/verdict/reject); `running → cancelled` (run cancel).
 `attempt` инкрементируется при повторном запуске шага после `pending`-возврата
-(pause/resume) или при resume после рестарта; в M2 failed-шаг не ретраится
-автоматически.
+(pause → resume) **или** при resume после рестарта — **кроме** успешного OMP
+`--restore`/`--resume`, который продолжает ту же попытку (в этом случае `attempt`
+не меняется; событие `step running` несёт тот же attempt). В M2 failed-шаг не
+ретраится автоматически.
 
 ### 11.2 Run-level
 
@@ -441,12 +445,12 @@ runs/<runId>/
 ## 12. Worktree-per-run (T5.6)
 
 - Перед первой волной (`runs.project_id` задан): `WorktreeService.prepare(run)`:
-  - git-проект: `git worktree add <WORCA_WORKTREES_DIR>/<runId> -b worca/<shortId>`
+  - git-проект: `git worktree add <WORCA_WORKTREES_DIR>/<runId> -b worca/<runId>`
     от `projects.workspace_path` (HEAD); cwd всех agent-сессий = этот путь;
   - не-git (или `WORCA_RUN_WORKSPACE_MODE=copy`): копия workspace без `.git`;
   - проекта нет (prompt-only legacy): cwd = существующий `WORCA_OMP_CWD` (M1).
 - `runs.workdir_path` пишется при подготовке (DB-internal); resume переиспользует
-  тот же путь, если он существует, иначе готовит заново (ветка `worca/<shortId>`
+  тот же путь, если он существует, иначе готовит заново (ветка `worca/<runId>`
   может уже существовать → attach).
 - Параллельные run одного проекта — разные worktree, разные ветки; тест: два run
   одновременно не видят файлов друг друга.
@@ -503,7 +507,10 @@ runs/<runId>/
 
 **E2E-сценарий (обязательный):** проект `demo` с workflow
 `task → planner(agent) → implementer(agent) → end`, agents-реестр с `planner` и
-`implementer` (OMP-сессии).
+`implementer`. Приёмочный прогон — на **живом OMP** (локально/вручную, как
+T5.2 smoke); CI-вариант того же сценария идёт с mock-adapter (§16 T5.5c) и не
+требует установленного `omp`. Live-OMP smoke остаётся opt-in
+(`WORCA_OMP_SMOKE=1`).
 
 - [ ] `POST /api/runs {prompt, workflowId}` → 201 `waiting`; `runs.graph_snapshot` и
   `graph_snapshot_hash` заполнены; steps созданы (4 узла: task/planner/implementer/end,
@@ -555,11 +562,10 @@ ID — из запроса Lead. Размеры/зависимости — ни�
   upgrade 0007→0008; старые runы валидны.
 - [ ] create с `workflowId`: 404 неизвестный workflow; 422 с `issues[]` на
   invalid graph/unsupported feature (`script`, sessions, roleReview, expands, ask);
-  snapshot+hash сохранены; project выведен из workflow.
+  snapshot+hash сохранены; project выведен из workflow. create с `projectId` без
+  workflow: 404 неизвестный project; без обоих — prompt-only как в M1.
 - [ ] `GET /api/runs/:id/steps` → `StepDto[]` oldest-first, 404 неизвестный run;
-  lease-поля не утекают.
-- [ ] Steps материализуются на старте (`pending`, cycle 0, `<nodeId>@0`), один шаг на
-  `(runId,nodeExecutionId)` (unique из T2.4).
+  lease-поля не утекают; unique `(run_id, node_execution_id)` из T2.4 соблюдается.
 
 **Evidence:** миграционные/репозиторные/route-тесты, contract-тесты, `docs/db/steps-artifacts.md`
 + `docs/api/RUNS.md`, `pnpm verify`, review-change, Sych.
@@ -578,9 +584,10 @@ Scope `packages/contracts/src/*`, `packages/db/src/*`, `apps/server/src/*`, `doc
   существующий `normalizeAgentMeta`; отдаёт `key → {ports, body, displayName,
   runnerType, verdict, sideEffect}`; битый sidecar/дубль key — типизированная
   ошибка с путём, не падение.
-- [ ] `flowPorts(node)` для `task/end/and/or/combine` (task out `task`; end in
-  `result`; gates in `in1..inN`, out `out`; типы по контракту) — single source для
-  executor и валидатора.
+- [ ] `flowPorts(node)` — single source для executor и валидатора: `task` out `task`
+  (`md`); `end` in `result` (`any`); `and/or/combine` in `in1..inN` (`md`), out `out`
+  (`md`); arity из `config.arity` (2–8). Типы сверяются с legacy-портами оракула в
+  parity-фикстуре (расхождение — фиксируется в тикете, не «на глаз»).
 - [ ] `portsFn` из реестра + flow-портов: `validateGraph(snapshot, portsFn)` даёт
   те же V4/V10, что baseline-оракул (фикстуры T1.4c/T1.11), и не падает на
   неизвестном key.
@@ -602,6 +609,9 @@ docs `docs/domain/agent-registry.md`, verify/review/Sych.
 - [ ] Готовность/доставка по §6.1–6.2 для acyclic графов; детерминированный
   `launchOrder`; `and/or/combine/task/end`; `when`-выходы и verdict; параллельный
   лимит `WORCA_EXECUTOR_MAX_PARALLEL` (default 1) с детерминированным dispatch.
+- [ ] Перед первой волной материализуются `pipeline_steps` всех узлов (`pending`,
+  cycle 0, `<nodeId>@0`, порядок `launchOrder`); повторный старт не дублирует шаги
+  (unique).
 - [ ] Промпт-функция (`buildNodePrompt`) по §7 — pure, байтово-стабильные
   snapshot-тесты; выходы аллоцируются и верифицируются (`json`/`verdict`/missing →
   `failed`).
@@ -640,8 +650,8 @@ verify/review/Sych.
   reject → `failed` + feedback-артефакт; loop gate — approve = +1 цикл, reject =
   clean.
 - [ ] Pause/resume: pause → running steps `pending`, сессии abort; resume →
-  перезапуск (attempt+1) или OMP restore при наличии `session.json`; тест на
-  идемпотентность (двойной resume — no-op).
+  перезапуск (attempt+1) или OMP restore при наличии `session.json`; повторный
+  resume — 409 по D-M2-4, executor для run остаётся ровно один (тест).
 - [ ] Ответ доставляется waiter-ом; после рестарта — из последнего `approval`-события
   (§8); неизвестный/не ждущий `nodeExecutionId` → 422.
 - [ ] Resume из шагов: `done/failed/skipped/cancelled` сохраняются, `running` →
@@ -673,7 +683,8 @@ Scope `packages/execution/src/*`, `packages/domain/src/graph/*`, `docs/domain/*`
 fake-engine E2E артефактов, docs `docs/api/RUNS.md`/`docs/db/steps-artifacts.md`,
 verify/review/Sych.
 
-**Deps / write scope:** Deps T5.5a, T5.5c, T5.6 (diff). Scope
+**Deps / write scope:** Deps T5.5a, T5.5c; T5.6 — только для `diff.patch` (без
+него diff-артефакта нет, остальные артефакты работают). Scope
 `packages/execution/src/*`, `apps/server/src/*`, `docs/*`.
 
 ### T5.6 — Worktree-per-run isolation (S–M)
@@ -691,8 +702,8 @@ verify/review/Sych.
 - [ ] Resume переиспользует существующий worktree/ветку; cleanup по D-M2-3
   (`diff.patch` захвачен до удаления; `WORCA_KEEP_WORKTREES`); главный checkout не
   изменяется.
-- [ ] Ошибки git (нет repo, грязный индекс, branch exists) — типизированные, run
-  `failed` с actionable-сообщением, не дефект.
+- [ ] Ошибки git (нет repo/HEAD, ветка уже занята, путь worktree существует) —
+  типизированные, run `failed` с actionable-сообщением, не дефект.
 
 **Evidence:** изоляция/cleanup/resume тесты на временных git-репозиториях, docs
 `docs/domain/worktree.md`, verify/review/Sych.
@@ -707,10 +718,10 @@ verify/review/Sych.
 (signal payload), tests, docs `docs/api/RUNS.md`.
 
 **Acceptance criteria**
-- [ ] `POST pause`: `starting|working|needs-you → paused` (writer, CAS); 404/409;
-  идемпотентность (paused → paused 409 или 200 — D-M2-4).
+- [ ] `POST pause`: `starting|working|needs-you → paused` (writer, CAS); 404; 409 на
+  терминальный/уже paused run; pause на уже `paused` — 200 (D-M2-4).
 - [ ] `POST resume`: `paused|interrupted → working`; `backend.start` после
-  transition; повторный resume — 409/идемпотентно по D-M2-4.
+  transition; повторный resume — 409 (D-M2-4).
 - [ ] `POST answer`: body `{nodeExecutionId, decision, feedback?}`; `needs-you →
   working` (домен `answer`); неизвестный/не ждущий `nodeExecutionId` → 422;
   `approval` event с ответом; response — `RunDto`.
@@ -763,13 +774,14 @@ verify/review/Sych.
   сообщения; Pause/Resume кнопки с 409-обработкой; cancel — существующий.
 - [ ] Empty/loading/error/partial для каждой секции; keyboard/ARIA по
   `docs/product/definition-of-done.md`; никаких полей вне контрактов.
-- [ ] Playwright: шаги → approve → done; a11y-проверки для новых секций.
+- [ ] Playwright: M2.0 — шаги → done; M2.1 — approve → done; a11y-проверки для новых
+  секций.
 
 **Evidence:** RTL всех состояний, Playwright happy-path+approval, screenshots,
 `docs/design/runs-ui.md` update, verify/e2e/review/Sych.
 
-**Deps / write scope:** Deps T3.9, T3.10, T5.5e, T6.2b. Scope
-`apps/web/src/**`, `e2e/web/**`, `docs/design/*`.
+**Deps / write scope:** Deps T3.9, T5.5e, T6.2b; T3.10 — только для
+approval/pause-части (M2.1). Scope `apps/web/src/**`, `e2e/web/**`, `docs/design/*`.
 
 ### Обязательность для M2
 
