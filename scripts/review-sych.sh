@@ -19,6 +19,8 @@ done
 # Explicit caller values win over the shared env file below.
 _saved_db=${SYCH_DATABASE_URL-}
 _saved_config=${SYCH_CONFIG-}
+_saved_base=${SYCH_BASE-}
+_saved_models=${SYCH_MODELS-}
 
 if [ -f "${HOME}/.config/sych/env" ]; then
   # Export every assignment (provider keys, DB URL) for the child process.
@@ -30,6 +32,8 @@ fi
 
 [ -n "${_saved_db}" ] && SYCH_DATABASE_URL=${_saved_db}
 [ -n "${_saved_config}" ] && SYCH_CONFIG=${_saved_config}
+[ -n "${_saved_base}" ] && SYCH_BASE=${_saved_base}
+[ -n "${_saved_models}" ] && SYCH_MODELS=${_saved_models}
 
 if [ -n "${TOOLS}" ]; then
   # Prefer the in-repo config when present (DB/artifacts stay in the workspace,
