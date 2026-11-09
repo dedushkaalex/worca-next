@@ -1,0 +1,41 @@
+import type { RunId } from "@worca-next/contracts"
+import { join } from "node:path"
+
+const value = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
+  const raw = env[key]
+
+  return raw === undefined || raw.trim().length === 0 ? undefined : raw
+}
+
+const numberValue = (env: NodeJS.ProcessEnv, key: string): number | undefined => {
+  const raw = value(env, key)
+
+  return raw === undefined ? undefined : Number(raw)
+}
+
+const compact = (input: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(input).filter(([, item]) => item !== undefined))
+
+/** Environment-driven OMP config for one run (documented in
+ *  docs/domain/omp-adapter.md#wiring). The session dir is always per run, so
+ *  two runs can never share OMP session storage. */
+export const ompConfigForRun = (
+  runId: RunId,
+  env: NodeJS.ProcessEnv = process.env,
+  baseCwd: string = process.cwd(),
+): Record<string, unknown> => {
+  const cwd = value(env, "WORCA_OMP_CWD") ?? baseCwd
+  const sessionRoot = value(env, "WORCA_OMP_SESSION_DIR") ?? join(cwd, ".worca", "sessions")
+
+  return compact({
+    cwd,
+    sessionDir: join(sessionRoot, runId),
+    model: value(env, "WORCA_OMP_MODEL"),
+    smol: value(env, "WORCA_OMP_SMOL"),
+    slow: value(env, "WORCA_OMP_SLOW"),
+    plan: value(env, "WORCA_OMP_PLAN"),
+    thinking: value(env, "WORCA_OMP_THINKING"),
+    maxTime: value(env, "WORCA_OMP_MAX_TIME"),
+    maxCost: numberValue(env, "WORCA_OMP_MAX_COST"),
+  })
+}

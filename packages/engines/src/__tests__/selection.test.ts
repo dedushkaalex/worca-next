@@ -6,10 +6,10 @@ describe("engine selection (D5)", () => {
     expect(engineSelectionFor(true)).toBe("mock")
   })
 
-  it("refuses a real engine until T5.2 instead of silently mocking or ignoring", () => {
+  it("selects the real OMP adapter for every non-mock run", () => {
     const withoutFlag: { readonly mock?: boolean } = {}
 
-    expect(engineSelectionFor(false)).toBe("unsupported")
-    expect(engineSelectionFor(withoutFlag.mock)).toBe("unsupported")
+    expect(engineSelectionFor(false)).toBe("omp")
+    expect(engineSelectionFor(withoutFlag.mock)).toBe("omp")
   })
 })

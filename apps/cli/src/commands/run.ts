@@ -82,11 +82,15 @@ const mockFlag = (
     return Effect.succeed(mock)
   }
 
-  return engine.value === "mock"
-    ? Effect.succeed(true)
+  if (engine.value === "mock") {
+    return Effect.succeed(true)
+  }
+
+  return engine.value === "omp"
+    ? Effect.succeed(false)
     : Effect.fail(
         new UsageError({
-          message: `engine ${JSON.stringify(engine.value)} is not available in this milestone (only 'mock')`,
+          message: `engine ${JSON.stringify(engine.value)} is not recognised (use 'mock' or 'omp')`,
         }),
       )
 }

@@ -6,6 +6,7 @@ import {
   WorkflowsRepository,
 } from "@worca-next/db"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
+import { OmpPreflight } from "./omp-preflight-service.ts"
 import type { Project, Run } from "@worca-next/domain"
 import type { Workflow } from "@worca-next/db"
 import { type Context, Effect } from "effect"
@@ -108,21 +109,27 @@ export const RunsHandlers = HttpApiBuilder.group(
     const repository = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
+    const preflight = yield* OmpPreflight
 
     const withServices = <A, E>(
-      effect: Effect.Effect<A, E, RunsRepository | RunStatusWriter | ExecutionBackend>,
+      effect: Effect.Effect<
+        A,
+        E,
+        RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight
+      >,
     ) =>
       effect.pipe(
         Effect.provideService(RunsRepository, repository),
         Effect.provideService(RunStatusWriter, writer),
         Effect.provideService(ExecutionBackend, backend),
+        Effect.provideService(OmpPreflight, preflight),
       )
 
     return handlers.handleAll({
       create: ({ payload }) =>
         withServices(createRun(payload)).pipe(
-          Effect.catchTag("RunEngineUnsupported", () =>
-            reject(unprocessable("real engines are not available until T5.2")),
+          Effect.catchTag("RunEngineUnavailable", (error) =>
+            reject(unprocessable(`OMP engine unavailable: ${error.reason}`)),
           ),
           Effect.map(toRunDto),
         ),

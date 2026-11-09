@@ -132,3 +132,56 @@ subset), `--approval-mode` (`always-ask|always-ask-cached|write|yolo`),
 `--config` overlay files and hook/extension paths (both via `extraArgs` today).
 The compiler must not need new adapter flags: pass a validated `OmpConfig` and
 the adapter owns argv construction.
+
+## Wiring into the execution path (T5.2b)
+
+`apps/server` selects the engine per run from the persisted `runs.engine` pin:
+`mock` → `MockEngineLive`, `omp` → `OmpEngineLive`, dispatched by
+`engineRouterLive` (`packages/execution/src/engine-router.ts`). The router is the
+`EngineAdapter` inside `ExecutionLive`; an unknown/missing pin fails the session
+with a typed `EngineError/protocol`, never a defect. `mock: true` runs the
+deterministic mock; every other create persists `runs.engine = "omp"`.
+
+### Per-run OMP config (server env)
+
+| env | default | meaning |
+|---|---|---|
+| `WORCA_OMP_CWD` | server `process.cwd()` | working directory OMP edits |
+| `WORCA_OMP_SESSION_DIR` | `<cwd>/.worca/sessions` | session root; each run gets `<root>/<runId>` (never shared) |
+| `WORCA_OMP_MODEL` / `_SMOL` / `_SLOW` / `_PLAN` | OMP defaults | model roles (`--model/--smol/--slow/--plan`) |
+| `WORCA_OMP_THINKING` | OMP default | `off\|minimal\|low\|medium\|high\|xhigh\|max\|auto` |
+| `WORCA_OMP_MAX_TIME` | none | OMP `--max-time` (e.g. `15m`) |
+| `WORCA_OMP_MAX_COST` | none | OMP `--max-cost` USD; reaching it exits 3 → typed `EngineError` |
+
+Auth stays OMP-native: the server never reads or passes provider keys. A
+non-mock create is checked once against the cached `ompDoctor` (binary present,
+version ≥18, `--mode rpc`); failure answers `422 UNPROCESSABLE` with the
+actionable reason and creates nothing.
+
+### Manual-run recipe (user)
+
+```sh
+# 1) OMP on the server host (once): install + login a provider
+omp --version                       # must be >= 18
+omp login                           # or use an existing OMP profile
+omp --mode rpc                      # sanity: prints a `ready` frame, Ctrl-C to exit
+
+# 2) Start the API server (it runs the OMP adapter; no keys in Worca)
+export WORCA_OMP_CWD="$PWD"                  # repo OMP should work in
+export WORCA_OMP_SESSION_DIR="$HOME/.worca/sessions"
+export WORCA_OMP_MAX_TIME=15m WORCA_OMP_MAX_COST=2   # optional guards
+pnpm --filter @worca-next/server dev          # API on http://127.0.0.1:4317
+
+# 3) Create a real run (web: turn "Mock engine" off; CLI: omit --mock)
+pnpm --filter @worca-next/cli dev -- run --prompt "Reply with exactly: ok"
+# or: pnpm --filter @worca-next/cli dev -- run --prompt "..." --engine omp
+
+# 4) Inspect it
+pnpm --filter @worca-next/cli dev -- runs show <id>
+curl -s http://127.0.0.1:4317/api/runs/<id> | jq .status
+ls "$WORCA_OMP_SESSION_DIR/<id>"             # OMP session files for that run
+# OMP UI: open the session from `omp` with --resume <sessionId|file> or --restore <file>
+```
+
+Non-mock runs are not durable yet (T5.1b-2): no outbox/recovery, the session
+lives in the server process; `worca runs show` reflects the persisted status.

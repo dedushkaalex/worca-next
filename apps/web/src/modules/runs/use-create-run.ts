@@ -27,7 +27,7 @@ const toFailure = (cause: unknown): CreateRunFailure => {
   if (error.code === API_ERROR_CODES.unprocessable) {
     return {
       kind: "engine",
-      message: error.detail ?? "Real engines arrive with T5.2. Use the mock engine.",
+      message: error.detail ?? "The engine rejected the run.",
       ...base,
     }
   }

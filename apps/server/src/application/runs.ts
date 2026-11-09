@@ -1,5 +1,5 @@
 import {
-  RunEngineUnsupported,
+  RunEngineUnavailable,
   RunNotFound,
   type CreateRunInput,
   type RunId,
@@ -9,22 +9,33 @@ import { RunsRepository } from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
+import { OmpPreflight } from "../omp-preflight-service.ts"
 import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
 
-/** Create a `waiting` run and start it. Frozen D5: `mock: true` executes on the
- *  mock engine (the only pin T5.1b-1 writes); any other create is refused with a
- *  typed 422 (never parked).
- *  The returned snapshot is the pre-engine run (status `waiting`), so the wire
- *  response is deterministic while the session proceeds in the background. */
+/** Create a `waiting` run and start it. Frozen D5: `mock: true` runs the
+ *  deterministic mock; any other create runs the real OMP engine. A non-mock
+ *  create is preflighted (cached doctor) and fails with a typed 422 when OMP is
+ *  missing/too old. The returned snapshot is the pre-engine run
+ *  (status `waiting`), so the wire response is deterministic. */
 export const createRun = (
   input: CreateRunInput,
-): Effect.Effect<Run, RunEngineUnsupported, RunsRepository | RunStatusWriter | ExecutionBackend> =>
+): Effect.Effect<
+  Run,
+  RunEngineUnavailable,
+  RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight
+> =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
 
-    if (engine !== "mock") {
-      return yield* new RunEngineUnsupported()
+    if (engine === "omp") {
+      const preflight = yield* OmpPreflight
+
+      yield* preflight.check.pipe(
+        Effect.mapError(
+          (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
+        ),
+      )
     }
 
     const repository = yield* RunsRepository

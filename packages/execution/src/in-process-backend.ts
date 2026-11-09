@@ -1,7 +1,7 @@
 import type { EngineEvent, RunEvent, RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { LIVE_STATUSES, type Run } from "@worca-next/domain"
-import { EngineAdapter, engineSelectionFor, runEventOf } from "@worca-next/engines"
+import { EngineAdapter, runEventOf } from "@worca-next/engines"
 import { Effect, Layer, Option, Ref, Stream } from "effect"
 import {
   ExecutionBackend,
@@ -131,8 +131,9 @@ export const InProcessExecutionBackendLive = Layer.effect(
         }
 
         const selected = Option.getOrUndefined(yield* runs.engineOf(runId).pipe(Effect.orDie))
+        const known = selected === "mock" || selected === "omp"
 
-        if (engineSelectionFor(selected === "mock") === "mock") {
+        if (known) {
           return Option.some(found.value)
         }
 
@@ -141,7 +142,7 @@ export const InProcessExecutionBackendLive = Layer.effect(
         return yield* failure(
           runId,
           "unsupported-engine",
-          "real engines are not available until T5.2",
+          "run has no known engine pin (expected 'mock' or 'omp')",
         )
       })
 

@@ -466,6 +466,17 @@ Deferred после review-fix раунда (зафиксировано, не р
 
 ## Epic 5 — Движки и guardrails
 
+**T5.2b — in review:** OMP wired into execution: selection `mock→mock`, else
+`omp`; `engineRouterLive` dispatches per run from `runs.engine` (unknown/missing
+pin = typed `EngineError`); `ExecutionLive` uses the router (mock + real OMP);
+per-run `OmpConfig` from `WORCA_OMP_*` env with `<session-root>/<runId>` session
+dirs; cached `ompDoctor` preflight on non-mock create with typed 422 +
+actionable hint; web "Real engine (OMP)" now enabled (mock still default), CLI
+`--engine omp`; old "real engines are not available until T5.2" copy removed from
+server/docs/api/UI/CLI; tests use fake engines/doctor (no real `omp` in CI);
+docs `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` + manual-run
+recipe.
+
 **T5.2 — done (PR #39, squash `a04fcb8`, final head `aa84140`):** OMP (oh-my-pi) engine adapter over
 `omp --mode rpc`: argv-only spawn in the run cwd with per-run `--session-dir`, JSONL decode with
 protocol-v1 pass-through + v2 `rpc_chunk` reassembly (1 MiB frame / 64 MiB reassembled caps), typed
@@ -490,8 +501,8 @@ engine stream into `run_events`; single-writer CAS + projection events
 (`created/started/status/done`); migration `0006_execution_seam` adds
 `runs.engine` (pinned, DB-internal), `runs.graph_snapshot_hash` (DB-internal),
 `runs.heartbeat_at` + `run_events` (unique `run_id,sequence`, FK cascade); API
-create accepts `mock:true` and executes it, non-mock creates get typed 422
-("real engines are not available until T5.2"); cancel goes through
+create accepts `mock:true` and executes it, non-mock creates were refused pending T5.2 (the refusal was lifted in T5.2b);
+cancel goes through
 writer+`backend.cancel`; docs `docs/domain/execution-seam.md` + ADR 0002
 Enforcement; outbox/dispatcher/recovery stay T5.1b-2 (documented non-durable
 window).
@@ -528,6 +539,7 @@ web **32**.
 | T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
+| T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **in review** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 

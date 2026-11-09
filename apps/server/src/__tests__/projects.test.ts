@@ -18,6 +18,7 @@ import {
   releaseApp,
   workflowsMemoryRuntime,
   executionTestLayer,
+  preflightTestLayer,
 } from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
@@ -122,6 +123,7 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(executionTestLayer()),
+  Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provideMerge(ProjectsRepository.layerMemory),

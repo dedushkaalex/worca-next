@@ -98,11 +98,13 @@ implementation mirrors the same API for HTTP/CLI tests.
 
 ## API behaviour (frozen D5 flip b′)
 
-`POST /api/runs` accepts `mock: true` and executes it; any other create is
-refused with `422 UNPROCESSABLE` and the message "real engines are not available
-until T5.2". Never accept-and-park. The response body is the pre-engine
-`waiting` snapshot (the session proceeds in the background); clients poll
-`GET /api/runs/:id`. `POST /api/runs/:id/cancel` goes through the writer plus
+`POST /api/runs` accepts both selections: `mock: true` runs the deterministic
+mock engine; `mock: false`/omitted runs the real OMP engine (`runs.engine =
+"omp"`, selected by the engine router from the persisted pin). A non-mock create
+is preflighted with the cached OMP doctor; when `omp` is missing/too old the API
+answers `422 UNPROCESSABLE` with an actionable hint and creates nothing (never
+accept-and-park). The response body is the pre-engine `waiting` snapshot (the
+session proceeds in the background); clients poll `GET /api/runs/:id`. `POST /api/runs/:id/cancel` goes through the writer plus
 `backend.cancel`, so 404/409 semantics are unchanged.
 
 ## What is NOT durable yet (T5.1b-2)
@@ -136,7 +138,7 @@ change because they only call the port and read `runs`.
   unsupported engine, terminal no-op, cancel mid-run), writer transition + event
   append, lost-CAS `RunStaleWrite`.
 - `apps/server/src/__tests__/runs.test.ts` — mock create 201→done polling,
-  non-mock 422 (nothing persisted), cancel running/repeated 409, lost CAS 404/409
+  non-mock execution through the router, OMP-unavailable 422 (nothing persisted), cancel running/repeated 409, lost CAS 404/409
   mappings.
 - `packages/db/src/__tests__/migrations-execution.test.ts` — fresh 0006 columns +
   `run_events` keys/index/FK cascade, 0005→0006 upgrade with heartbeat backfill.

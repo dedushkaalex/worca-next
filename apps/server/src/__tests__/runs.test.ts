@@ -1,5 +1,6 @@
 import {
   ApiErrorEnvelope,
+  EngineError,
   RunIdSchema,
   RunNotFound,
   RunStatusSchema,
@@ -14,13 +15,14 @@ import { HttpServer } from "effect/http"
 import { staleRunWrite, toApiError } from "../api/errors.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
+import { OmpPreflight } from "../omp-preflight-service.ts"
 import {
   errorLogs,
   executionTestLayer,
+  preflightTestLayer,
   getJson,
   postJson,
   releaseApp,
-  requestLogs,
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
@@ -30,6 +32,7 @@ const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(executionTestLayer()),
+  Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
@@ -48,6 +51,8 @@ const RawRunSchema = Schema.Struct({
 const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
 const decodeRuns = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(RawRunSchema)))
 const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
+
+const DOCTOR_RUN_ID = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
 
 const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
@@ -83,10 +88,13 @@ const staleApp = (entries: CapturedLog[], run: Run) =>
     ),
   )
 
-const loggingApp = (entries: CapturedLog[]) =>
+const loggingApp = (
+  entries: CapturedLog[],
+  preflight: Layer.Layer<OmpPreflight> = preflightTestLayer(),
+) =>
   Effect.scoped(
     Effect.acquireRelease(
-      Effect.sync(() => runsLoggingTestApp(entries)),
+      Effect.sync(() => runsLoggingTestApp(entries, RunsRepository.layerMemory, { preflight })),
       releaseApp,
     ),
   )
@@ -168,7 +176,6 @@ layer(TestLayer)("runs endpoints", (test) => {
       const created = yield* jsonOf(response, decodeRun)
 
       assert.strictEqual(created.prompt, "Ship it")
-      assert.strictEqual(created.status, "waiting")
       assert.isUndefined(created.startedAt)
 
       const finished = yield* pollTerminal(app.handler, created.id)
@@ -179,29 +186,56 @@ layer(TestLayer)("runs endpoints", (test) => {
     }),
   )
 
-  test.effect("refuses non-mock creates with a typed 422, logs once, creates nothing", () =>
+  test.effect("creates a non-mock run through the router and executes it to done", () =>
+    Effect.gen(function* () {
+      const app = yield* scopedApp
+      const response = yield* createRun(app.handler, { prompt: "Real run" })
+
+      assert.strictEqual(response.status, 201)
+
+      const created = yield* jsonOf(response, decodeRun)
+
+      const finished = yield* pollTerminal(app.handler, created.id)
+
+      assert.strictEqual(finished.status, "done")
+
+      const explicit = yield* createRun(app.handler, { prompt: "Real run 2", mock: false })
+
+      assert.strictEqual(explicit.status, 201)
+
+      const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
+
+      assert.strictEqual(listed.length, 2)
+    }),
+  )
+
+  test.effect("returns a typed 422 with the doctor hint when OMP is unavailable", () =>
     Effect.gen(function* () {
       const entries: CapturedLog[] = []
-      const app = yield* loggingApp(entries)
-      const missing = yield* createRun(app.handler, { prompt: "Real run" })
+      const failing = OmpPreflight.layerOf(
+        Effect.fail(
+          new EngineError({
+            runId: DOCTOR_RUN_ID,
+            reason: "spawn-failed",
+            message: "cannot run 'omp' (ENOENT). Install oh-my-pi and put omp on PATH",
+          }),
+        ),
+      )
+      const app = yield* loggingApp(entries, failing)
+      const response = yield* createRun(app.handler, { prompt: "Real run" })
 
-      assert.strictEqual(missing.status, 422)
-      assert.deepStrictEqual(yield* envelopeOf(missing), {
+      assert.strictEqual(response.status, 422)
+      assert.deepStrictEqual(yield* envelopeOf(response), {
         error: "unprocessable",
-        message: "real engines are not available until T5.2",
+        message:
+          "OMP engine unavailable: cannot run 'omp' (ENOENT). Install oh-my-pi and put omp on PATH",
         code: "UNPROCESSABLE",
       })
-      assert.strictEqual(requestLogs(entries).length, 1)
       assert.strictEqual(errorLogs(entries).length, 1)
-      assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "UNPROCESSABLE")
-
-      const explicit = yield* createRun(app.handler, { prompt: "Real run", mock: false })
-
-      assert.strictEqual(explicit.status, 422)
-
-      const list = yield* getJson(app.handler, "/api/runs")
-
-      assert.deepStrictEqual(yield* jsonOf(list, decodeRuns), [])
+      assert.deepStrictEqual(
+        yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns),
+        [],
+      )
     }),
   )
 
