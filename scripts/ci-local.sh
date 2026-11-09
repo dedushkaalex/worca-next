@@ -35,18 +35,25 @@ TOOLS_SYCH_CONFIG=$(first_existing "${ROOT}/.tools/sych-config" "${MAIN_ROOT}/.t
 TOOLS_SYCH_DATA=$(first_existing "${ROOT}/.tools/sych-data" "${MAIN_ROOT}/.tools/sych-data" || true)
 TOOLS_BROWSERS=$(first_existing "${ROOT}/.tools/ms-playwright" "${MAIN_ROOT}/.tools/ms-playwright" || true)
 
-: "${SYCH_CONFIG:=${TOOLS_SYCH_CONFIG}/sych.yaml}"
-: "${SYCH_DATABASE_URL:=sqlite:${TOOLS_SYCH_DATA}/sych.db}"
-: "${PLAYWRIGHT_BROWSERS_PATH:=${TOOLS_BROWSERS}}"
-export SYCH_DATABASE_URL SYCH_CONFIG PLAYWRIGHT_BROWSERS_PATH
+# Only export what actually exists; otherwise let review-sych.sh fall back to
+# ~/.config/sych and Playwright to its default browser cache.
+if [ -n "${TOOLS_SYCH_CONFIG}" ]; then
+  export SYCH_CONFIG="${SYCH_CONFIG:-${TOOLS_SYCH_CONFIG}/sych.yaml}"
+fi
+
+if [ -n "${TOOLS_SYCH_DATA}" ]; then
+  export SYCH_DATABASE_URL="${SYCH_DATABASE_URL:-sqlite:${TOOLS_SYCH_DATA}/sych.db}"
+fi
+
+if [ -n "${TOOLS_BROWSERS}" ]; then
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${TOOLS_BROWSERS}}"
+fi
 
 echo "== verify =="
 pnpm -w verify
 
-if [ -n "${PLAYWRIGHT_BROWSERS_PATH}" ] && [ ! -d "${PLAYWRIGHT_BROWSERS_PATH}" ]; then
-  echo "== playwright browsers (one-time) =="
-  pnpm --filter @worca-next/web exec playwright install chromium
-fi
+echo "== playwright browsers (no-op when installed) =="
+pnpm --filter @worca-next/web exec playwright install chromium
 
 echo "== web e2e =="
 pnpm -w e2e:web
