@@ -77,6 +77,7 @@ const staleRepositoryLayer = (run: Run): Layer.Layer<RunsRepository> =>
       listStaleActive: () => Effect.succeed([]),
       activationOf: () => Effect.succeedNone,
       listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
+      snapshotOf: () => Effect.succeedNone,
     }),
   )
 

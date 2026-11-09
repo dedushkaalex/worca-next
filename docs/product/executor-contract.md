@@ -623,30 +623,30 @@ docs `docs/domain/agent-registry.md`, verify/review/Sych.
 
 ### T5.5c — Executor v1: acyclic scheduler + OMP per-node sessions (M)
 
-**Scope:** `packages/execution/src/{executor,scheduler,prompt,step-state}.ts`,
+**Scope:** `packages/execution/src/workflow-executor.ts` + `packages/execution/src/workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store,outcome}.ts`,
 `apps/server` (wiring), tests, `docs/domain/executor.md`.
 
 **Acceptance criteria**
-- [ ] Готовность/доставка по §6.1–6.2 для acyclic графов; детерминированный
+- [x] Готовность/доставка по §6.1–6.2 для acyclic графов; детерминированный
   `launchOrder`; `and/or/combine/task/end`; `when`-выходы и verdict; параллельный
   лимит `WORCA_EXECUTOR_MAX_PARALLEL` (default 1) с детерминированным dispatch.
-- [ ] Перед первой волной материализуются `pipeline_steps` всех узлов (`pending`,
+- [x] Перед первой волной материализуются `pipeline_steps` всех узлов (`pending`,
   cycle 0, `<nodeId>@0`, порядок `launchOrder`); повторный старт не дублирует шаги
   (unique).
-- [ ] Промпт-функция (`buildNodePrompt`) по §7 — pure, байтово-стабильные
+- [x] Промпт-функция (`buildNodePrompt`) по §7 — pure, байтово-стабильные
   snapshot-тесты; выходы аллоцируются и верифицируются (`json`/`verdict`/missing →
   `failed`).
-- [ ] Каждый agent-узел = отдельная OMP-сессия (fake engine в тестах): cwd =
+- [x] Каждый agent-узел = отдельная OMP-сессия (fake engine в тестах): cwd =
   `runs.workdir_path` (fallback `WORCA_OMP_CWD`, если worktree ещё нет/нет проекта);
   `EngineRequest.config` несёт `OmpConfig` (T5.3 seam).
-- [ ] Маппинг статусов: работа → `working`; успех `end` → `done`; ошибка → `failed`;
+- [x] Маппинг статусов: работа → `working`; успех `end` → `done`; ошибка → `failed`;
   quiescence → `failed` + `warning QUIESCED_WITHOUT_END`; отмена → `cancelled`
   (running step → `cancelled`, pending → `skipped`).
-- [ ] `step/status/done` события пишутся через `RunStatusWriter.record` и
+- [x] `step/status/done` события пишутся через `RunStatusWriter.record` и
   `appendNext`; sequence gap-free под параллельными волокнами (тест).
-- [ ] Idempotent start: повторный `ExecutionBackend.start` для активного run —
+- [x] Idempotent start: повторный `ExecutionBackend.start` для активного run —
   no-op; завершённый — no-op.
-- [ ] Тот же граф под `mock:true` проходит через тот же executor с mock-adapter:
+- [x] Тот же граф под `mock:true` проходит через тот же executor с mock-adapter:
   одинаковые `pipeline_steps`/`step`-события (кроме engine-specific артефактов) —
   e2e-тесты M2 не требуют установленного `omp`.
 
@@ -656,6 +656,15 @@ verify/review/Sych.
 
 **Deps / write scope:** Deps T5.5a, T5.5b, T5.2b, T5.1b-1. Scope
 `packages/execution/src/*`, `apps/server/src/*`, `docs/domain/*`.
+
+**Status (T5.5c, PR #54):** implemented in `packages/execution/src/workflow-executor.ts` +
+`workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store,outcome}.ts`; `docs/domain/executor.md`.
+Deviations: pause/resume is the T3.10 seam (no HTTP route yet; M1 approximation, no
+OMP `--restore`); `when` helpers still live in the executor (move to domain in T5.5d);
+mock:true uses the same executor only when a snapshot exists (prompt-only M1 path
+stays single-session); verdict is validated, `or`/`and` gates and output `when`
+filters are covered by scheduler tests. Warning codes: `QUIESCED_WITHOUT_END`,
+`STEP_FAILED`, `UNSUPPORTED_GRAPH`, `EXECUTOR_CRASHED`.
 
 ### T5.5d — Loops + human gates (+ pause/resume/answer wiring) (M)
 

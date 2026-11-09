@@ -79,6 +79,9 @@ export type EngineCapabilities = typeof EngineCapabilitiesSchema.Type
  *  real adapter (T5.2) types its own view when it lands. */
 export const EngineRequestSchema = Schema.Struct({
   runId: RunIdSchema,
+  /** Per-node session identity (T5.5c): several sessions may belong to one run,
+   *  so adapters key their live-session maps by this when present. */
+  sessionKey: Schema.optional(Schema.NonEmptyString),
   prompt: Schema.NonEmptyString,
   config: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
 })

@@ -40,6 +40,26 @@ const unknownPin = (runId: RunId): EngineError =>
     message: UNKNOWN_ENGINE_PIN_MESSAGE,
   })
 
+/** Per-node overrides (T5.5c) may only change cwd/sessionDir; everything else
+ *  comes from the per-run OMP config (guardrails/models/limits). */
+const mergedEngineConfig = (
+  base: OmpConfig | undefined,
+  request: EngineRequest,
+): Readonly<Record<string, unknown>> | undefined => {
+  const requestedCwd = request.config?.["cwd"]
+  const requestedSessionDir = request.config?.["sessionDir"]
+
+  if (base === undefined && requestedCwd === undefined && requestedSessionDir === undefined) {
+    return undefined
+  }
+
+  return {
+    ...base,
+    ...(typeof requestedCwd === "string" ? { cwd: requestedCwd } : {}),
+    ...(typeof requestedSessionDir === "string" ? { sessionDir: requestedSessionDir } : {}),
+  }
+}
+
 const engineOfPin = (
   runs: RunsRepository["Service"],
   runId: RunId,
@@ -92,18 +112,11 @@ export const engineRouterLive = (options: EngineRouterOptions) => {
             }
 
             const base = port.value === omp ? options.ompConfig?.(request.runId) : undefined
+            const config = mergedEngineConfig(base, request)
 
-            const requestedCwd = request.config?.["cwd"]
-
-            const config =
-              base === undefined && requestedCwd === undefined
-                ? undefined
-                : {
-                    ...base,
-                    ...(typeof requestedCwd === "string" ? { cwd: requestedCwd } : {}),
-                  }
-
-            return port.value.start(config === undefined ? request : { ...request, config })
+            return config === undefined
+              ? port.value.start(request)
+              : port.value.start({ ...request, config })
           }),
         )
 

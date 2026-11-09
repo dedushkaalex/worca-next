@@ -9,6 +9,7 @@ import {
   ExecutionError,
   ExecutionIds,
   InProcessExecutionBackendLive,
+  WorkflowExecutor,
   RunStatusWriter,
 } from "../index.ts"
 
@@ -27,6 +28,7 @@ const executionLayer = (engine = mockEngineLive()) => {
   const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
 
   return InProcessExecutionBackendLive.pipe(
+    Layer.provideMerge(WorkflowExecutor.disabledLayer),
     Layer.provideMerge(writer),
     Layer.provideMerge(RunsRepository.layerMemory),
   )
@@ -304,6 +306,7 @@ const staleRepositoryLayer = (): Layer.Layer<RunsRepository> =>
         listStaleActive: () => Effect.succeed([]),
         activationOf: () => Effect.succeedNone,
         listActivations: Effect.succeed(new Map()),
+        snapshotOf: () => Effect.succeedNone,
       })
     }),
   )
