@@ -100,14 +100,14 @@ verdict-ветки (`when`), human `approve`-гейты, pause/resume/answer, re
 
 | таблица | изменение | зачем |
 |---|---|---|
-| `runs` | `project_id TEXT NULL` (без FK: проект может быть удалён, снимок самодостаточен) | контекст/worktree |
-| `runs` | `workflow_id TEXT NULL` (без FK, provenance) | показать, из какого workflow |
+| `runs` | `project_id TEXT NULL` (без FK, **D-M2-7 frozen, known gap**; правила удаления — позже отдельной миграцией) | контекст/worktree |
+| `runs` | `workflow_id TEXT NULL` (без FK, provenance, **D-M2-7**) | показать, из какого workflow |
 | `runs` | `graph_snapshot JSONB NULL` | исполняемый граф (immutable) |
 | `runs` | `workdir_path TEXT NULL` (DB-internal) | worktree/copy для run; не в `RunDto` |
 | `runs` | `graph_snapshot_hash` уже есть (0006) — заполняется `sha256(canonical JSON)` | frozen plan hash |
-| `pipeline_steps` | `cycle INTEGER NOT NULL DEFAULT 0` + `CHECK (cycle >= 0)` | визит цикла |
-| `pipeline_steps` | state CHECK += `cancelled` | отмена не равна `failed`/`skipped` |
-| `artifacts` | `attempt INTEGER NOT NULL DEFAULT 0` | различать артефакты попыток одного шага |
+| `pipeline_steps` | `cycle INTEGER NOT NULL DEFAULT 0` + `CHECK (cycle >= 0)` (**D-M2-6**) | визит цикла |
+| `pipeline_steps` | state CHECK += `cancelled` (**D-M2-6**) | отмена не равна `failed`/`skipped` |
+| `artifacts` | `attempt INTEGER NOT NULL DEFAULT 0` (**D-M2-6**) | различать артефакты попыток одного шага |
 
 Fresh-миграция до последней и upgrade «предыдущая → новая» тесты обязательны (номера
 фиксируются при мерже, если T5.1b-2 займёт 0008); `runs`-колонки nullable, старые
@@ -170,9 +170,9 @@ payload-полировку; producer не зависит от consumer.
 | `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventEnvelope[]` (`sequence ASC`) | 400 decode; 404 run |
 | `GET /api/runs/:id/artifacts` | **200** `ArtifactDto[]` (newest-first) | 404 run |
 | `GET /api/runs/:id/artifacts/:artifactId/content` | **200** bytes, `Content-Type`, `Content-Length`, `X-Worca-Sha256` | 404 run/artifact; 410 если файл удалён из store |
-| `POST /api/runs/:id/answer` | **200** `RunDto` (`needs-you → working`) | 404 run; 409 illegal transition; **422** неизвестный/не ждущий `nodeExecutionId` |
-| `POST /api/runs/:id/pause` | **200** `RunDto` (`starting / working / needs-you → paused`) | 404; 409 illegal transition |
-| `POST /api/runs/:id/resume` | **200** `RunDto` (`paused / interrupted → working`) | 404; 409 illegal transition |
+| `POST /api/runs/:id/answer` | **200** `RunDto` (`needs-you → working`) | 404 run; **409** gate неизвестен/уже отвечен/не ждёт (`CONFLICT`, D-M2-4); 400 decode |
+| `POST /api/runs/:id/pause` | **200** `RunDto` (`starting / working / needs-you → paused`) | 404; **409** если run не running (D-M2-4) |
+| `POST /api/runs/:id/resume` | **200** `RunDto` (`paused / interrupted → working`) | 404; **409** если run не paused/interrupted (D-M2-4) |
 | `POST /api/runs/:id/cancel` | **200** `RunDto` (D2) | 404; 409 (существующий) |
 
 Все — поверх T3.1 foundation (`x-request-id`, envelope). `steps/events/artifacts` —
@@ -268,8 +268,8 @@ read-only, авторизация M2 не вводится.
   бюджета цикла (доставка исчерпана/ветка закрыта), затем fires; без `await` узел
   fires по первым доставленным входам (см. §6.1).
 - **Исчерпание бюджета:** если доставка превысила бы `maxCycles`:
-  - `onExhausted: "clean"` (в M2 это и default, если ключ не задан — D-M2-2; legacy
-    default — `gate`) → выход цикла закрыт:
+  - `onExhausted: "clean"` (в M2 это и default, если ключ не задан — **D-M2-2
+    frozen**; legacy default — `gate`) → выход цикла закрыт:
     доставка не происходит, downstream получает `not-fired`, `loop` event
     `decision:"exhausted"`;
   - `onExhausted: "gate"` → run `needs-you`, `approval` event
@@ -287,8 +287,8 @@ read-only, авторизация M2 не вводится.
 - Первый `failed` шага (сессия/выход/verdict) → run `failed`; остальные running
   сессии abort, pending-шаги → `skipped`.
 - Нет running-шагов, нет готовых узлов, `end` не достигнут → run **`failed`**,
-  `warning` event `QUIESCED_WITHOUT_END` + артефакт с причиной (какие выходы
-  «повисли»). Осознанное отличие от legacy (там `done` с warning) — D-M2-1.
+  `warning` event `QUIESCED_WITHOUT_END` со списком неудовлетворённых узлов + артефакт
+  с причиной. Осознанное отличие от legacy (там `done` с warning) — **D-M2-1 frozen**.
 - Пока есть running-шаги, run остаётся `working`; таймаут шага —
   `WORCA_EXECUTOR_STEP_TIMEOUT` (по умолчанию нет; ограничение задаёт
   `WORCA_OMP_MAX_TIME` у адаптера).
@@ -334,7 +334,8 @@ Revision <cycle>; предыдущие значения — по путям loop
 Правила:
 
 - Промпт не содержит секретов, env, ключей провайдеров; пути абсолютные; ничего не
-  инлайнится сверх `Original request` и digest-лимита.
+  инлайнится сверх `Original request` и digest-лимита. `## Original request`
+  присутствует **всегда** (**D-M2-5 frozen**), у всех agent-узлов.
 - Выходы аллоцируются до сессии: `runs/<runId>/nodes/<nodeExecutionId>/<portId>.<md|json|txt>`
   (`void` — без файла; `json` — валидный JSON после сессии; `verdict` — отдельный
   файл). Кастомные `filename`/`store` из agent-meta в M2 **не используются**
@@ -464,9 +465,12 @@ failed-шаг не ретраится автоматически.
   может уже существовать → attach).
 - Параллельные run одного проекта — разные worktree, разные ветки; тест: два run
   одновременно не видят файлов друг друга.
-- Cleanup (D-M2-3): на `done`/`cancelled` — worktree удаляется после захвата
+- Cleanup (**D-M2-3 frozen**): на `done`/`cancelled` — worktree удаляется после захвата
   `diff.patch` и выходов (ветка остаётся); на `failed` — сохраняется для разбора;
-  `WORCA_KEEP_WORKTREES=1` отключает удаление. Resume не теряет worktree.
+  `WORCA_KEEP_WORKTREES=1` отключает удаление. Resume не теряет worktree. Non-durable
+  window: краш оставляет worktree/run-store; recovery переводит run в `interrupted`,
+  resume переиспользует worktree, startup-sweep (best-effort) убирает осиротевшие —
+  это документируется в `docs/domain/worktree.md`.
 - Никаких записей в `projects.workspace_path` (главный checkout) — инвариант.
 
 ## 13. Интеграции с тикетами в работе
@@ -717,9 +721,12 @@ run-level diff-артефакта просто нет — это не блоке
   (файл одного не виден другому).
 - [ ] не-git/`WORCA_RUN_WORKSPACE_MODE=copy` — копия без `.git`; prompt-only run без
   проекта — `WORCA_OMP_CWD` (M1).
-- [ ] Resume переиспользует существующий worktree/ветку; cleanup по D-M2-3
-  (`diff.patch` захвачен до удаления; `WORCA_KEEP_WORKTREES`); главный checkout не
-  изменяется.
+- [ ] Resume переиспользует существующий worktree/ветку; cleanup по **D-M2-3 frozen**
+  (`diff.patch` захвачен до удаления; на `failed` worktree сохраняется; `WORCA_KEEP_WORKTREES`);
+  главный checkout не изменяется.
+- [ ] Non-durable window задокументирован в `docs/domain/worktree.md`: краш оставляет
+  worktree/run-store, recovery → `interrupted`, resume переиспользует, startup-sweep
+  best-effort убирает осиротевшие; тест на повторный `prepare` после «краша» (idempotent).
 - [ ] Ошибки git (нет repo/HEAD, ветка уже занята, путь worktree существует) —
   типизированные, run `failed` с actionable-сообщением, не дефект.
 
@@ -736,13 +743,15 @@ run-level diff-артефакта просто нет — это не блоке
 (signal payload), tests, docs `docs/api/RUNS.md`.
 
 **Acceptance criteria**
-- [ ] `POST pause`: `starting|working|needs-you → paused` (writer, CAS); 404; 409 на
-  терминальный/уже paused run; pause на уже `paused` — 200 (D-M2-4).
+- [ ] `POST pause`: `starting|working|needs-you → paused` (writer, CAS); 404; **409**
+  для любого другого статуса, включая уже `paused` (**D-M2-4 frozen**, без 200).
 - [ ] `POST resume`: `paused|interrupted → working`; `backend.start` после
-  transition; повторный resume — 409 (D-M2-4).
+  transition; **409** для любого другого статуса, включая повторный resume
+  (**D-M2-4 frozen**).
 - [ ] `POST answer`: body `{nodeExecutionId, decision, feedback?}`; `needs-you →
-  working` (домен `answer`); неизвестный/не ждущий `nodeExecutionId` → 422;
-  `approval` event с ответом; response — `RunDto`.
+  working` (домен `answer`); неизвестный, уже отвеченный или не ждущий
+  `nodeExecutionId` → **409** (D-M2-4 frozen, без 422/200); `approval` event с
+  ответом; response — `RunDto`.
 - [ ] `ExecutionBackend.signal` расширен payload-ом (`pause|resume|answer`);
   неизвестный сигнал — `signal-unsupported`; порт остаётся backend-neutral.
 - [ ] Все ответы — T3.1 envelope/request-id; тесты route-level (in-process).
@@ -821,22 +830,37 @@ run-level diff-артефакта просто нет — это не блоке
 Опциональный follow-up (не нужен M2.0): расширить `worca runs show` шагами/событиями
 (CLI-инспекция) — отдельный маленький тикет Epic 4 после T3.9.
 
-## 17. Открытые решения (нужны Lead)
+## 17. Зафиксированные решения Lead (2026-11-09)
 
-- **D-M2-1** Quiescence без `end`: `failed` (предложено) vs legacy `done`+warning.
-- **D-M2-2** `onExhausted` без явного значения: `gate` (legacy) vs `clean` (предложено
-  для M2 — меньше человеческих пауз); настройка per-wire уже есть.
-- **D-M2-3** Cleanup worktree: удалять на `failed` (проще) vs сохранять для разбора
-  (предложено); `WORCA_KEEP_WORKTREES` — env-override.
-- **D-M2-4** Идемпотентность pause/resume/answer: повторный вызов → `200` (идемпотентно)
-  vs `409` (строго по домену). Предложено: `409` (как cancel-повтор), кроме pause на
-  уже `paused` (200).
-- **D-M2-5** Prompt всегда содержит `## Original request` (предложено) vs только
-  entry-узлы (legacy).
-- **D-M2-6** `artifacts.attempt` и `pipeline_steps.cycle`/`cancelled` — принимаются
-  как часть миграции 0008 (иначе UI не различит попытки/визиты).
-- **D-M2-7** `runs.project_id/workflow_id` без FK — принимается (история важнее
-  целостности ссылок; snapshot самодостаточен).
+Все прежние открытые вопросы D-M2-1…7 закрыты. Решения обязательны для T5.5a/T5.5c и
+всех M2-тикетов; менять их можно только явным решением Lead.
+
+- **D-M2-1 (frozen) — quiescence без `end` = `failed`.** Run обязан закончиться
+  определённым терминальным статусом; `done`+warning скрывал бы сломанный граф.
+  Вместе с `failed` пишется `warning`-событие со списком неудовлетворённых узлов/выходов
+  (payload `{code:"QUIESCED_WITHOUT_END", nodes:[…]}`) и артефакт с причиной.
+- **D-M2-2 (frozen) — `onExhausted` default = `clean`.** `gate` применяется только если
+  он явно задан в `wire.config.onExhausted`; иначе цикл закрывается без человеческой паузы.
+- **D-M2-3 (frozen) — cleanup worktree: keep on failed, remove on done/cancelled.**
+  `failed` сохраняет worktree для разбора; `done`/`cancelled` удаляют его после захвата
+  `diff.patch` и выходов (ветка остаётся). Retention-политика — позже.
+  Non-durable window: при краше процесса worktree/run-store остаются на диске, recovery
+  (T5.1b-2) переводит run в `interrupted`; повторный resume переиспользует worktree, а
+  осиротевшие worktree удаляются startup-sweep-ом T5.6 (best-effort) или вручную. Это
+  документируется в `docs/domain/worktree.md`.
+- **D-M2-4 (frozen) — строгий `409`, без идемпотентных `200`.** Незаконный переход
+  отвечает `409` конвертом (`CONFLICT`): `pause`, когда run не в `starting|working|needs-you`;
+  `resume`, когда run не в `paused|interrupted`; `answer` для неизвестного, уже
+  отвеченного или не ждущего `nodeExecutionId` (422 для этих случаев не используется).
+  Клиент читает/поллит состояние и принимает решение; «тихий успех» запрещён.
+- **D-M2-5 (frozen) — prompt всегда содержит `## Original request`** (полный `runs.prompt`),
+  для всех agent-узлов, не только entry.
+- **D-M2-6 (frozen) — миграционные колонки приняты как в §4.1:** `pipeline_steps.cycle`,
+  `pipeline_steps.state` += `cancelled`, `artifacts.attempt`.
+- **D-M2-7 (frozen, known gap) — `runs.project_id`/`workflow_id` без FK.** Снимок
+  самодостаточен; правила удаления проекта/workflow (CASCADE vs SET NULL vs запрет)
+  решаются позже отдельной миграцией. До этого удаление проекта не блокируется ссылкой
+  run, история run сохраняется — это осознанный пробел M2.0.
 
 ## 18. Ссылки
 
@@ -849,3 +873,23 @@ run-level diff-артефакта просто нет — это не блоке
 - `docs/design/runs-ui.md` (Run detail IA; Activity/Changes/Artifacts — T6.2c);
 - legacy-оракул: `src/core/graph/{scheduler,executor}.mjs`, `src/shared/graph/{loops,ports,verdict}.mjs`
   (read-only) — семантика планировщика/циклов/verdict, не байтовый паритет промптов.
+
+## Приложение A — M2.0 acceptance checklist (для тикетов)
+
+Короткая форма §15.1; используется как чек-лист тикетов T5.5a/T5.5c/T5.5e/T5.6/T3.9/T6.2c.
+Полные Given/When — §15.1.
+
+| # | чек | тикет |
+|---|---|---|
+| A1 | create с `workflowId` → `waiting`, snapshot+hash записаны, 4 steps `pending`/`<nodeId>@0` | T5.5a |
+| A2 | две OMP-сессии (planner, implementer), cwd = worktree run, `mock:true` даёт тот же граф через mock-adapter | T5.5c, T5.6 |
+| A3 | `GET /api/runs/:id/steps` — 4 × `done`, порядок `created_at,id` | T5.5a |
+| A4 | `GET /api/runs/:id/events` — `step`-события, gap-free `sequence`, `after/limit` | T3.9 |
+| A5 | `GET /api/runs/:id/artifacts` + content: `byte_size`/`sha256` совпадают, `session.json`/`stdout.log`/`diff.patch` есть | T5.5e |
+| A6 | run detail: Activity/Changes/Artifacts, polling 3 s, a11y (`aria-live`, keyboard) | T6.2c |
+| A7 | cancel в planner-шаге → `cancelled`/`skipped`, OMP-процесс завершён, артефакты сохранены | T5.5c |
+| A8 | граф с `script`-узлом → 422 `UNSUPPORTED_FEATURE` + `nodeId`, run не создан | T5.5a |
+| A9 | два параллельных run одного проекта — разные worktree, изоляция файлов | T5.6 |
+| A10 | ни один run не пишет в `projects.workspace_path`; главный checkout чист | T5.6 |
+
+M2.1-чек-лист (циклы, gates, resume, approval) — §15.2 и тикеты T5.5d/T3.10.
