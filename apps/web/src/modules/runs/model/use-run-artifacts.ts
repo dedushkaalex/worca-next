@@ -26,6 +26,7 @@ type Controller = {
   mounted: boolean
   artifacts: Artifact[]
   hasData: boolean
+  lastSuccessAt: number | undefined
 }
 
 const createController = (): Controller => ({
@@ -35,6 +36,7 @@ const createController = (): Controller => ({
   mounted: false,
   artifacts: [],
   hasData: false,
+  lastSuccessAt: undefined,
 })
 
 const applyArtifacts = (
@@ -44,6 +46,7 @@ const applyArtifacts = (
 ): void => {
   controller.artifacts = artifacts
   controller.hasData = true
+  controller.lastSuccessAt = Date.now()
 
   setState({
     kind: "ready",
@@ -58,7 +61,7 @@ const failureState = (controller: Controller, cause: unknown): RunArtifactsState
     ? {
         kind: "ready",
         artifacts: controller.artifacts,
-        lastSuccessAt: new Date(),
+        lastSuccessAt: new Date(controller.lastSuccessAt ?? Date.now()),
         sync: "paused",
       }
     : { kind: "load-error", error: toRunsError(cause) }

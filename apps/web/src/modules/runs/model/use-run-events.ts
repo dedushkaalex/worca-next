@@ -53,6 +53,7 @@ const appendEvents = (controller: Controller, incoming: ReadonlyArray<RunEvent>)
   for (const event of incoming) {
     if (!known.has(event.id)) {
       controller.events.push(event)
+      known.add(event.id)
       appended += 1
     }
   }

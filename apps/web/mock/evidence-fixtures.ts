@@ -51,7 +51,6 @@ const artifactContent = new Map<string, string>([
     "diff --git a/src/app.ts b/src/app.ts\n--- a/src/app.ts\n+++ b/src/app.ts\n@@ -1,2 +1,2 @@\n-old line\n+new line\n",
   ],
   ["session", '{"session":"mock","turns":3}'],
-  ["binary", "binary-placeholder"],
 ])
 
 const seedArtifacts = (
@@ -67,7 +66,7 @@ const seedArtifacts = (
     ["log", "text/plain", 40, "a3"],
     ["diff", "text/x-diff", 96, "a4"],
     ["session", "application/json", 22, "a5"],
-    ["output", "application/octet-stream", 2_621_440, "a6"],
+    ["output", "application/octet-stream", 18, "a6"],
   ]
 
   const artifacts = rows.map(([kind, mediaType, byteSize, seed]) =>
@@ -86,7 +85,13 @@ const seedArtifacts = (
 
   artifacts.forEach((artifact, index) => {
     const kind = rows[index]?.[0]
-    const content = kind === undefined ? undefined : artifactContent.get(kind)
+
+    const content =
+      kind === undefined
+        ? undefined
+        : kind === "output" && index === 5
+          ? "binary-placeholder"
+          : artifactContent.get(kind)
 
     if (content !== undefined) {
       target.artifactContent.set(artifact.id, content)
