@@ -4,7 +4,9 @@ import {
   HealthSchema,
   InstanceIdentitySchema,
   RunDtoSchema,
+  RunEventDtoSchema,
   type CreateRunInput,
+  type RunEventDto,
   type Health,
   type InstanceIdentity,
   type RunDto,
@@ -54,6 +56,7 @@ interface RequestOptions<S extends Schema.Constraint> {
   readonly apiUrl: string
   readonly timeoutMillis: number
   readonly body?: unknown
+  readonly query?: Readonly<Record<string, string | number | undefined>> | undefined
 }
 
 /** Both `409 CONFLICT` bodies share the code, so the pinned lost compare-and-set
@@ -116,6 +119,7 @@ const requestJson = <S extends Schema.Constraint>({
   apiUrl,
   timeoutMillis,
   body,
+  query,
 }: RequestOptions<S>): Effect.Effect<
   S["Type"],
   CliApiError,
@@ -123,7 +127,16 @@ const requestJson = <S extends Schema.Constraint>({
 > =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
-    const url = endpointUrl(apiUrl, path)
+    const params = new URLSearchParams()
+
+    for (const [key, value] of Object.entries(query ?? {})) {
+      if (value !== undefined) {
+        params.set(key, String(value))
+      }
+    }
+
+    const suffix = params.size === 0 ? "" : `?${params.toString()}`
+    const url = `${endpointUrl(apiUrl, path)}${suffix}`
 
     const send = Effect.gen(function* () {
       const response = yield* sendRequest({ client, method, url, body }).pipe(
@@ -250,3 +263,22 @@ const postRunControl =
 
 export const pauseRunApi = postRunControl("pause")
 export const resumeRunApi = postRunControl("resume")
+
+/** `GET /api/runs/:id/events` — persisted projection events, ascending. */
+export const fetchRunEvents = (
+  apiUrl: string,
+  timeoutMillis: number,
+  request: {
+    readonly id: string
+    readonly after?: number | undefined
+    readonly limit?: number | undefined
+  },
+): Effect.Effect<ReadonlyArray<RunEventDto>, CliApiError, HttpClient.HttpClient> =>
+  requestJson({
+    method: "GET",
+    path: `/api/runs/${encodeURIComponent(request.id)}/events`,
+    schema: Schema.Array(RunEventDtoSchema),
+    apiUrl,
+    timeoutMillis,
+    query: { after: request.after, limit: request.limit },
+  })

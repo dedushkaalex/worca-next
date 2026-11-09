@@ -28,6 +28,7 @@ const EXPECTED_OPERATIONS = [
   "post /api/runs",
   "get /api/runs",
   "get /api/runs/{id}",
+  "get /api/runs/{id}/events",
   "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
   "post /api/runs/{id}/pause",

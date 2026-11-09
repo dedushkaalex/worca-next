@@ -1,0 +1,117 @@
+import { RunIdSchema } from "@worca-next/contracts"
+import { assert, it } from "@effect/vitest"
+import { Effect, Schema } from "effect"
+import {
+  decodeEnvelope,
+  decodeRun,
+  getJson,
+  jsonOf,
+  pollTerminal,
+  postJson,
+  releaseApp,
+  runsTestApp,
+} from "./support.ts"
+
+const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
+
+/** The wire shape as JSON text (occurredAt is an ISO string on the wire). */
+const WireEventSchema = Schema.Struct({
+  eventId: Schema.String,
+  runId: Schema.String,
+  nodeExecutionId: Schema.optional(Schema.String),
+  sequence: Schema.Int,
+  type: Schema.String,
+  occurredAt: Schema.String,
+  payload: Schema.Record(Schema.String, Schema.Unknown),
+})
+
+const decodeEvents = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(WireEventSchema)))
+
+const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
+const scopedAppWith = () => scopedApp
+
+const createMock = (handler: (request: Request) => Promise<Response>) =>
+  Effect.gen(function* () {
+    const response = yield* postJson(handler, "/api/runs", { prompt: "Events", mock: true })
+
+    assert.strictEqual(response.status, 201)
+
+    const run = yield* jsonOf(response, decodeRun)
+
+    yield* pollTerminal(handler, run.id)
+
+    return run
+  })
+
+it.live("serves the persisted events in ascending order with the wire DTO shape", () =>
+  Effect.gen(function* () {
+    const app = yield* scopedAppWith()
+    const run = yield* createMock(app.handler)
+    const response = yield* getJson(app.handler, `/api/runs/${run.id}/events`)
+
+    assert.strictEqual(response.status, 200)
+
+    const events = yield* jsonOf(response, decodeEvents)
+
+    assert.isAbove(events.length, 0)
+    assert.deepStrictEqual(
+      events.map((event) => event.sequence),
+      events.map((_, index) => index),
+    )
+
+    const first = events[0]
+
+    if (first === undefined) {
+      return yield* Effect.die("expected at least one event")
+    }
+
+    assert.notProperty(first, "schemaVersion")
+    assert.deepStrictEqual(Object.keys(first).toSorted(), [
+      "eventId",
+      "occurredAt",
+      "payload",
+      "runId",
+      "sequence",
+      "type",
+    ])
+    assert.strictEqual(first.runId, run.id)
+
+    return yield* Effect.void
+  }),
+)
+
+it.live("pages with the exclusive `after` cursor and a bounded `limit`", () =>
+  Effect.gen(function* () {
+    const app = yield* scopedAppWith()
+    const run = yield* createMock(app.handler)
+    const all = yield* jsonOf(
+      yield* getJson(app.handler, `/api/runs/${run.id}/events`),
+      decodeEvents,
+    )
+    const page = yield* jsonOf(
+      yield* getJson(app.handler, `/api/runs/${run.id}/events?after=1&limit=1`),
+      decodeEvents,
+    )
+
+    assert.strictEqual(page.length, 1)
+    assert.strictEqual(page[0]?.sequence, all[2]?.sequence)
+    assert.isAtLeast(all.length, 3)
+  }),
+)
+
+it.live("rejects an invalid cursor/limit with 400 and an unknown run with 404", () =>
+  Effect.gen(function* () {
+    const app = yield* scopedAppWith()
+    const run = yield* createMock(app.handler)
+    const badLimit = yield* getJson(app.handler, `/api/runs/${run.id}/events?limit=0`)
+    const tooBig = yield* getJson(app.handler, `/api/runs/${run.id}/events?limit=201`)
+    const badAfter = yield* getJson(app.handler, `/api/runs/${run.id}/events?after=-1`)
+    const unknown = yield* getJson(app.handler, `/api/runs/${missingId}/events`)
+
+    assert.strictEqual(badLimit.status, 400)
+    assert.strictEqual(tooBig.status, 400)
+    assert.strictEqual(badAfter.status, 400)
+    assert.strictEqual(unknown.status, 404)
+    assert.strictEqual((yield* jsonOf(unknown, decodeEnvelope)).code, "NOT_FOUND")
+  }),
+)

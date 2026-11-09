@@ -42,6 +42,42 @@ server.
 `step | artifact | approval | loop | warning` with typed payload schemas
 (`STEP_EVENT_PAYLOAD_SCHEMA`, … in `packages/contracts/src/run-event.ts`).
 
+## `GET /api/runs/:id/events` — persisted timeline (T3.9)
+
+Query parameters (validated at the API edge; invalid values are a `400`):
+
+| param | meaning | default |
+|---|---|---|
+| `after` | exclusive `sequence` cursor: return events with `sequence > after` | — (from the beginning) |
+| `limit` | page size, `1..200` | `50` |
+
+Response: **200** `RunEventDto[]`, **ascending `sequence`**. `sequence` is per-run
+and gap-free for a single status writer; the log is append-only. `after` is the
+polling cursor (the client stores the last `sequence`; `after=<last>` returns
+only newer events). A run with no events yet returns `[]` (not 404); events live
+for the run's lifetime and are removed by the run's cascade delete. Unknown run
+→ `404`.
+
+`RunEventDto` (additive wire type; the internal `schemaVersion` stays server-side):
+
+```json
+{
+  "eventId": "ev-…",
+  "runId": "5c0d…",
+  "sequence": 0,
+  "type": "created",
+  "occurredAt": "2026-11-08T12:00:00.000Z",
+  "payload": { "status": "waiting", "event": "created" }
+}
+```
+
+`nodeExecutionId` is present on executor events (`step`/`artifact`/`approval`);
+`type` is one of `created|started|status|progress|done|step|artifact|approval|loop|warning`.
+Typed payload shapes: `STEP_EVENT_PAYLOAD_SCHEMA`, `ARTIFACT_EVENT_PAYLOAD_SCHEMA`,
+`APPROVAL_EVENT_PAYLOAD_SCHEMA`, `LOOP_EVENT_PAYLOAD_SCHEMA`,
+`WARNING_EVENT_PAYLOAD_SCHEMA` in `packages/contracts/src/run-event.ts`; the wire
+keeps `payload` as a JSON record so unknown future keys are forward-compatible.
+
 ## `POST /api/runs` — create
 
 Request body (`CreateRunInputSchema`):

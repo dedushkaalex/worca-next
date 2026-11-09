@@ -410,7 +410,9 @@ runs/<runId>/
   готовности выходов) → `step done|failed|cancelled`, плюс `status` при переходах
   run и `done` при терминале. Flow-узлы: только `step` (running/done/skipped).
 - `GET /api/runs/:id/events` отдаёт по `sequence ASC`, фильтр `after`/`limit`
-  (1–200, default 200) — polling UI/CLI; 404 на неизвестный run.
+  (1–200, default 50) — polling UI/CLI; 404 на неизвестный run.
+  **Реализовано в T3.9** (read-API через `RunEventsRepository.listByRunPage`;
+  `RunEventDto` без внутреннего `schemaVersion`); WS/UI — T3.5/T6.2c.
 - Идемпотентность: `eventId` уникален; повторная запись того же события (retry
   после ошибки записи) невозможна по `event_id`, повторный шаг пишет новое событие с
   новым `nodeExecutionId`/`attempt`.

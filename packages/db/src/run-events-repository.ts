@@ -68,6 +68,11 @@ export class RunEventsRepository extends Context.Service<
     readonly listByRun: (
       runId: RunId,
     ) => Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError>
+    /** One page after the exclusive `after` sequence, ascending. */
+    readonly listByRunPage: (
+      runId: RunId,
+      query: { readonly after?: number | undefined; readonly limit: number },
+    ) => Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError>
   }
 >()("worca-next/db/RunEventsRepository") {
   static readonly layer = Layer.effect(
@@ -106,7 +111,17 @@ export class RunEventsRepository extends Context.Service<
         ),
       )
 
-      return RunEventsRepository.of({ appendNext, listByRun })
+      const listByRunPage = Effect.fn("RunEventsRepository.listByRunPage")(
+        (runId: RunId, query: { readonly after?: number | undefined; readonly limit: number }) =>
+          sql`SELECT ${sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
+                type, payload, ${isoTimestampProjection("occurred_at")}`)}
+              FROM run_events
+              WHERE run_id = ${runId} AND sequence > ${query.after ?? -1}
+              ORDER BY sequence
+              LIMIT ${query.limit}`.pipe(Effect.mapError(mapSqlError), Effect.flatMap(decodeRows)),
+      )
+
+      return RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
     }),
   )
 
@@ -137,7 +152,17 @@ export class RunEventsRepository extends Context.Service<
 
       const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
 
-      return RunEventsRepository.of({ appendNext, listByRun })
+      const listByRunPage = (
+        runId: RunId,
+        query: { readonly after?: number | undefined; readonly limit: number },
+      ) =>
+        Effect.sync(() =>
+          (events.get(runId) ?? [])
+            .filter((event) => event.sequence > (query.after ?? -1))
+            .slice(0, query.limit),
+        )
+
+      return RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
     }),
   )
 }

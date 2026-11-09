@@ -72,6 +72,15 @@ export const AllowUnplaceableFlag = Flag.Boolean("allow-unplaceable").pipe(
   Flag.withDescription("pass allowUnplaceable to the validator"),
 )
 
+/** `worca runs events` cursor + page size (the API defaults are 0/50). */
+export const AfterFlag = Flag.optional(Flag.Int("after")).pipe(
+  Flag.withDescription("only events with a sequence greater than this cursor"),
+)
+
+export const EventsLimitFlag = Flag.optional(Flag.Int("limit")).pipe(
+  Flag.withDescription("page size (1..200; API default 50)"),
+)
+
 /** Positional arguments. */
 export const IdArgument = Argument.String("id").pipe(Argument.withDescription("run id"))
 

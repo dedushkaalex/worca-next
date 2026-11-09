@@ -100,3 +100,35 @@ export const WARNING_EVENT_PAYLOAD_SCHEMA = Schema.Struct({
   nodeId: Schema.optional(Schema.String),
 })
 export type WarningEventPayload = typeof WARNING_EVENT_PAYLOAD_SCHEMA.Type
+
+/** The wire DTO (T3.9): the persisted envelope without the internal
+ *  `schemaVersion` bookkeeping. Additive: clients may ignore unknown payload
+ *  keys, the envelope shape itself is frozen by T5.1b. */
+export const RunEventDtoSchema = Schema.Struct({
+  eventId: EventIdSchema,
+  runId: RunIdSchema,
+  nodeExecutionId: Schema.optional(Schema.String),
+  sequence: SequenceSchema,
+  type: RunEventTypeSchema,
+  occurredAt: Schema.DateTimeUtc,
+  payload: Schema.Record(Schema.String, Schema.Unknown),
+})
+export type RunEventDto = typeof RunEventDtoSchema.Type
+
+/** Default page size for `GET /api/runs/:id/events`. */
+export const RUN_EVENTS_DEFAULT_LIMIT = 50
+export const RUN_EVENTS_MAX_LIMIT = 200
+
+/** The read query: `after` is the exclusive sequence cursor (a client stores the
+ *  last seen `sequence`), `limit` is bounded. Invalid values are a 400 at the
+ *  API edge. */
+const LimitSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThanOrEqualTo(1)),
+  Schema.check(Schema.isLessThanOrEqualTo(RUN_EVENTS_MAX_LIMIT)),
+)
+
+export const RunEventsQuerySchema = Schema.Struct({
+  after: Schema.optional(SequenceSchema),
+  limit: Schema.optional(LimitSchema),
+})
+export type RunEventsQuery = typeof RunEventsQuerySchema.Type

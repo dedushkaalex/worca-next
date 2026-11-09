@@ -1,7 +1,15 @@
-import type { RunDto, RunNotFound, RunStaleWrite, StepDto } from "@worca-next/contracts"
+import type {
+  RunDto,
+  RunEventDto,
+  RunEventEnvelope,
+  RunNotFound,
+  RunStaleWrite,
+  StepDto,
+} from "@worca-next/contracts"
 import {
   ProjectsRepository,
   RunCommandsRepository,
+  RunEventsRepository,
   RunsRepository,
   StepsRepository,
   WorkflowsRepository,
@@ -79,6 +87,21 @@ const toStepDto = (step: PipelineStep): StepDto => ({
 const stepsToDtos = (steps: ReadonlyArray<PipelineStep>): ReadonlyArray<StepDto> =>
   steps.map((step) => toStepDto(step))
 
+/** The wire event DTO drops the internal `schemaVersion`; everything else is
+ *  the persisted envelope unchanged (append-only, ascending sequence). */
+const toRunEventDto = (event: RunEventEnvelope): RunEventDto => ({
+  eventId: event.eventId,
+  runId: event.runId,
+  ...(event.nodeExecutionId === undefined ? {} : { nodeExecutionId: event.nodeExecutionId }),
+  sequence: event.sequence,
+  type: event.type,
+  occurredAt: event.occurredAt,
+  payload: event.payload,
+})
+
+const eventsToDtos = (events: ReadonlyArray<RunEventEnvelope>): ReadonlyArray<RunEventDto> =>
+  events.map((event) => toRunEventDto(event))
+
 type RunHandlersServices =
   | RunsRepository
   | RunStatusWriter
@@ -89,6 +112,7 @@ type RunHandlersServices =
   | RunCommandDispatcher
   | ExecutionIds
   | StepsRepository
+  | RunEventsRepository
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
@@ -105,6 +129,7 @@ const provideRunServices = <A, E>(
     readonly dispatcher: RunCommandDispatcher["Service"]
     readonly ids: ExecutionIds["Service"]
     readonly steps: StepsRepository["Service"]
+    readonly runEvents: RunEventsRepository["Service"]
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
     readonly registry: AgentRegistry["Service"]
@@ -122,6 +147,7 @@ const provideRunServices = <A, E>(
     Effect.provideService(ExecutionIds, services.ids),
     Effect.provideService(GuardrailModes, services.guardrails),
     Effect.provideService(StepsRepository, services.steps),
+    Effect.provideService(RunEventsRepository, services.runEvents),
     Effect.provideService(WorkflowsRepository, services.workflows),
     Effect.provideService(ProjectsRepository, services.projects),
     Effect.provideService(AgentRegistry, services.registry),
@@ -208,6 +234,27 @@ const controlHandler = (
     Effect.flatMap((run) => dtoEffect(services, run)),
   )
 
+const readEventPage = (
+  services: Services,
+  id: Run["id"],
+  query: { readonly after?: number | undefined; readonly limit?: number | undefined },
+) =>
+  provideRunServices(
+    services,
+    services.runEvents.listByRunPage(id, { after: query.after, limit: query.limit ?? 50 }),
+  ).pipe(Effect.catch(storageFault))
+
+const eventsHandler = (
+  services: Services,
+  id: Run["id"],
+  query: { readonly after?: number | undefined; readonly limit?: number | undefined },
+) =>
+  provideRunServices(services, getRun(id)).pipe(
+    Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
+    Effect.flatMap(() => readEventPage(services, id, query)),
+    Effect.map(eventsToDtos),
+  )
+
 const cancelHandler = (services: Services, id: Run["id"]) =>
   controlHandler(services, id, cancelRun(id))
 
@@ -217,10 +264,8 @@ const pauseHandler = (services: Services, id: Run["id"]) =>
 const resumeHandler = (services: Services, id: Run["id"]) =>
   controlHandler(services, id, resumeRun(id))
 
-export const RunsHandlers = HttpApiBuilder.group(
-  Api,
-  "runs",
-  Effect.fn(function* (handlers) {
+const loadRunServices: Effect.Effect<Services, never, RunHandlersServices> = Effect.gen(
+  function* () {
     const repository = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
@@ -230,12 +275,13 @@ export const RunsHandlers = HttpApiBuilder.group(
     const ids = yield* ExecutionIds
     const guardrails = yield* GuardrailModes
     const steps = yield* StepsRepository
+    const runEvents = yield* RunEventsRepository
     const workflows = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const registry = yield* AgentRegistry
     const worktrees = yield* WorktreeService
 
-    const services = {
+    return {
       repository,
       writer,
       backend,
@@ -245,17 +291,27 @@ export const RunsHandlers = HttpApiBuilder.group(
       ids,
       guardrails,
       steps,
+      runEvents,
       workflows,
       projects,
       registry,
       worktrees,
     }
+  },
+)
+
+export const RunsHandlers = HttpApiBuilder.group(
+  Api,
+  "runs",
+  Effect.fn(function* (handlers) {
+    const services = yield* loadRunServices
 
     return handlers.handleAll({
       create: ({ payload }) => createHandler(services, payload),
       getById: ({ params }) => getHandler(services, params.id),
       list: () => listHandler(services),
       steps: ({ params }) => stepsHandler(services, params.id),
+      events: ({ params, query }) => eventsHandler(services, params.id, query),
       cancel: ({ params }) => cancelHandler(services, params.id),
       pause: ({ params }) => pauseHandler(services, params.id),
       resume: ({ params }) => resumeHandler(services, params.id),

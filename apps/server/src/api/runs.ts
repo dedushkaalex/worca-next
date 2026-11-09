@@ -1,13 +1,15 @@
 import {
   CreateRunInputSchema,
   RunDtoSchema,
+  RunEventDtoSchema,
+  RunEventsQuerySchema,
   RunIdSchema,
   StepDtoSchema,
   WorkflowIssuesEnvelope,
 } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema } from "effect/http-api"
-import { ConflictEnvelope, NotFoundEnvelope } from "./errors.ts"
+import { BadRequestEnvelope, ConflictEnvelope, NotFoundEnvelope } from "./errors.ts"
 
 /** `201 Created` with the run DTO body. */
 const RestCreatedSchema = RunDtoSchema.pipe(HttpApiSchema.status(201))
@@ -35,6 +37,13 @@ export class RunsApi extends HttpApiGroup.make("runs").add(
     params: { id: RunIdSchema },
     success: Schema.Array(StepDtoSchema),
     error: NotFoundEnvelope,
+  }),
+  /** Persisted projection events, ascending; `after` is the exclusive cursor. */
+  HttpApiEndpoint.get("events", "/api/runs/:id/events", {
+    params: { id: RunIdSchema },
+    query: RunEventsQuerySchema,
+    success: Schema.Array(RunEventDtoSchema),
+    error: [NotFoundEnvelope, BadRequestEnvelope],
   }),
   HttpApiEndpoint.post("cancel", "/api/runs/:id/cancel", {
     params: { id: RunIdSchema },
