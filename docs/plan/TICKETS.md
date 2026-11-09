@@ -391,6 +391,8 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
+| T3.9 | События run: словарь `step/artifact/approval/loop/warning` + `GET /api/runs/:id/events` (after/limit) | T5.5c, T5.1b-1 | M |
+| T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend` | T3.2, T5.1b-1 | M |
 
 ## Epic 4 — CLI
 
@@ -543,6 +545,12 @@ web **32**.
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
+| T5.5a | Workflow-run activation: контракты + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
+| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S |
+| T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
+| T5.5d | Циклы + human gates + pause/resume/answer wiring + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
+| T5.5e | Артефакты + storage v0 (local FS) + `GET /runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c, T5.6 | S |
+| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup) | T5.5a, T2.2/T3.3 | S–M |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 
@@ -761,6 +769,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T3.10, T5.5e, T6.2b | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
@@ -784,6 +793,12 @@ CLI-джорнеи `worca run/runs/graph validate` (exit-коды, `--json`);
 7 предложенных M1-тикетов; [`docs/product/definition-of-done.md`](../product/definition-of-done.md) —
 DoD продуктовых тикетов. M1-решения заморожены, пробелы помечены владельцами.
 
+**Продукт-референс M2 (executor; обязателен для T5.5a–e, T5.6, T3.9, T3.10, T6.2c):**
+[`docs/product/executor-contract.md`](../product/executor-contract.md) — что значит
+«запустить workflow» (snapshot → планировщик → OMP-сессия на узел → артефакты/события →
+inspect), контракты данных/API M2, циклы и human gates, resume после рестарта, worktree
+изоляция, разбивка на атомарные тикеты и таблица обязательности для M2.0/M2.1.
+
 ## Epic 7 — Cutover
 
 | ID | Тикет | Deps | Size |
@@ -798,6 +813,10 @@ DoD продуктовых тикетов. M1-решения заморожен�
 `T1.1 → T1.2 → T1.3 → T1.4` (домен графа, паритет),
 параллельно `T2.1 → T2.2 → T2.3`, затем `T3.2`, `T4.1 → T4.2`, `T5.1`.
 UI стартует после стабильного API (`T3.6`).
+
+M2 (workflow executor): `T5.5b → T5.5a → (T5.6 ‖ T5.5c) → T5.5e → T3.9 → T6.2c`;
+M2.1 — `T5.5d + T3.10` поверх recovery из `T5.1b-2`. Детали и acceptance criteria —
+`docs/product/executor-contract.md` §16.
 
 ## Шаблон тикета (GitHub Issue)
 
