@@ -11,10 +11,19 @@ import { EngineAdapter, type EngineAdapterPort } from "@worca-next/engines"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Stream } from "effect"
 import * as Fiber from "effect/Fiber"
-import { writeFile } from "node:fs/promises"
-import { mkdir } from "node:fs/promises"
-import { dirname } from "node:path"
+import { mkdir, writeFile } from "node:fs/promises"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { afterAll } from "vitest"
 import { AgentRegistry, ExecutionIds, RunStatusWriter, WorkflowExecutor } from "../index.ts"
+
+const RUN_STORE = mkdtempSync(join(tmpdir(), "worca-executor-store-"))
+process.env["WORCA_RUN_STORE"] = RUN_STORE
+
+afterAll(() => {
+  rmSync(RUN_STORE, { recursive: true, force: true })
+})
 
 const port = (id: string, type: "md" | "json" = "md", required = false) => ({
   id,
@@ -200,6 +209,25 @@ const seedRun = (runs: RunsRepository["Service"]): Effect.Effect<RunId> =>
 const sleepReal = (ms: number): Effect.Effect<void> =>
   Effect.promise(() => new Promise<void>((resolve) => setTimeout(resolve, ms)))
 
+/** Poll a predicate with real time (the backend/executor fibers are detached). */
+const waitFor = (
+  predicate: () => Effect.Effect<boolean>,
+  timeoutMs = 1000,
+): Effect.Effect<boolean> =>
+  Effect.gen(function* () {
+    const deadline = Date.now() + timeoutMs
+
+    while (Date.now() < deadline) {
+      if (yield* predicate()) {
+        return true
+      }
+
+      yield* sleepReal(10)
+    }
+
+    return false
+  })
+
 const fanOutGraph = (): GraphTemplate => ({
   version: 2,
   nodes: [
@@ -274,7 +302,13 @@ layer(testLayer(newState(), { outcome: "success", delayMs: 30 }))(
         const id = yield* seedRun(runs)
         const fiber = yield* Effect.forkChild(executor.run(id))
 
-        yield* sleepReal(5)
+        assert.isTrue(
+          yield* waitFor(() =>
+            Effect.map(steps.listByRun(id).pipe(Effect.orDie), (all) =>
+              all.some((step) => step.state === "running"),
+            ),
+          ),
+        )
         yield* executor.cancel(id)
         yield* Fiber.join(fiber)
 
