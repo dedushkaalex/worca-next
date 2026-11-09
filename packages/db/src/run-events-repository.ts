@@ -135,44 +135,50 @@ export class RunEventsRepository extends Context.Service<
     }),
   )
 
+  /** A fresh in-memory event log + its layer (HTTP/CLI tests and the default
+   *  test app share the same implementation). */
+  static readonly makeMemory = (): {
+    readonly service: RunEventsRepository["Service"]
+    readonly layer: Layer.Layer<RunEventsRepository>
+  } => {
+    const events = new Map<string, RunEventEnvelope[]>()
+    const eventIds = new Set<string>()
+
+    const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
+      Effect.gen(function* () {
+        const current = events.get(event.runId) ?? []
+
+        if (eventIds.has(event.eventId)) {
+          return yield* new UniqueViolationError({
+            sqlState: "23505",
+            constraint: "run_events_pkey",
+            message: `duplicate run event id ${event.eventId}`,
+          })
+        }
+
+        eventIds.add(event.eventId)
+        events.set(event.runId, [...current, { ...event, sequence: current.length }])
+
+        return yield* Effect.void
+      })
+
+    const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
+
+    const listByRunPage = (
+      runId: RunId,
+      query: { readonly after?: number | undefined; readonly limit: number },
+    ) =>
+      Effect.sync(() =>
+        (events.get(runId) ?? [])
+          .filter((event) => event.sequence > eventsAfter(query.after))
+          .slice(0, query.limit),
+      )
+
+    const service = RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
+
+    return { service, layer: Layer.succeed(RunEventsRepository, service) }
+  }
+
   /** In-memory event log for HTTP/CLI tests. */
-  static readonly layerMemory = Layer.effect(
-    RunEventsRepository,
-    Effect.gen(function* () {
-      const events = yield* Effect.sync(() => new Map<string, RunEventEnvelope[]>())
-      const eventIds = yield* Effect.sync(() => new Set<string>())
-
-      const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
-        Effect.gen(function* () {
-          const current = events.get(event.runId) ?? []
-
-          if (eventIds.has(event.eventId)) {
-            return yield* new UniqueViolationError({
-              sqlState: "23505",
-              constraint: "run_events_pkey",
-              message: `duplicate run event id ${event.eventId}`,
-            })
-          }
-
-          eventIds.add(event.eventId)
-          events.set(event.runId, [...current, { ...event, sequence: current.length }])
-
-          return yield* Effect.void
-        })
-
-      const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
-
-      const listByRunPage = (
-        runId: RunId,
-        query: { readonly after?: number | undefined; readonly limit: number },
-      ) =>
-        Effect.sync(() =>
-          (events.get(runId) ?? [])
-            .filter((event) => event.sequence > eventsAfter(query.after))
-            .slice(0, query.limit),
-        )
-
-      return RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
-    }),
-  )
+  static readonly layerMemory = RunEventsRepository.makeMemory().layer
 }

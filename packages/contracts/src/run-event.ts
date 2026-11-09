@@ -1,5 +1,5 @@
 import { Schema, Struct } from "effect"
-import { RunIdSchema } from "./run.ts"
+import { RunIdSchema, RunStatusSchema } from "./run.ts"
 import { StepStateSchema } from "./step.ts"
 
 /** The projection event log version (T5.1b fixes the shape; T3.9 exposes it
@@ -48,6 +48,10 @@ export const RunEventEnvelopeSchema = Schema.Struct({
   occurredAt: Schema.DateTimeUtc,
 })
 export type RunEventEnvelope = typeof RunEventEnvelopeSchema.Type
+
+/** The `created` event payload (T3.9 removed the whole prompt from it; legacy
+ *  rows written before T3.9 may still contain `prompt`). */
+export const CREATED_EVENT_PAYLOAD_SCHEMA = Schema.Struct({ status: RunStatusSchema })
 
 /** T5.5a payload contracts: T5.5c writes these shapes, T3.9 reads them. The
  *  envelope `payload` stays a JSON record; these schemas are the typed go-to. */

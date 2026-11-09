@@ -1,5 +1,10 @@
-import { RUN_EVENTS_DEFAULT_LIMIT, RunEventDtoSchema, RunIdSchema } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import {
+  RUN_EVENT_SCHEMA_VERSION,
+  RUN_EVENTS_DEFAULT_LIMIT,
+  RunEventDtoSchema,
+  RunIdSchema,
+} from "@worca-next/contracts"
+import { RunEventsRepository, RunsRepository } from "@worca-next/db"
 import { newRun } from "@worca-next/domain"
 import { assert, it } from "@effect/vitest"
 import { DateTime, Effect, Layer, Schema } from "effect"
@@ -41,6 +46,24 @@ const reDecode = (value: unknown) =>
   decodeContractEvents(JSON.parse(JSON.stringify(value)) as unknown)
 
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
+
+/** A repository that only serves one bare run (no execution/activation data). */
+const bareRunRepository = (run: ReturnType<typeof newRun>) =>
+  Layer.succeed(
+    RunsRepository,
+    RunsRepository.of({
+      insert: () => Effect.void,
+      insertExecution: () => Effect.void,
+      findById: (id) => (id === run.id ? Effect.succeedSome(run) : Effect.succeedNone),
+      list: Effect.succeed([]),
+      update: () => Effect.succeed(false),
+      engineOf: () => Effect.succeedSome("mock"),
+      listStaleActive: () => Effect.succeed([]),
+      activationOf: () => Effect.succeedNone,
+      listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
+      snapshotOf: () => Effect.succeedNone,
+    }),
+  )
 
 const createMock = (handler: (request: Request) => Promise<Response>) =>
   Effect.gen(function* () {
@@ -87,6 +110,7 @@ it.live("serves the persisted events in ascending order with the wire DTO shape"
       "type",
     ])
     assert.strictEqual(first.runId, run.id)
+    assert.deepStrictEqual(first.payload, { status: "waiting" })
 
     const contract = reDecode(events)
 
@@ -136,24 +160,45 @@ it.live("rejects an invalid cursor/limit with 400 and an unknown run with 404", 
   }),
 )
 
+it.live("defaults to 50 events per page and maps nodeExecutionId on the wire", () =>
+  Effect.gen(function* () {
+    const run = newRun("many events", { now: DateTime.makeUnsafe(0) })
+    const memory = RunEventsRepository.makeMemory()
+    const at = DateTime.makeUnsafe(0)
+
+    for (let index = 0; index < 60; index += 1) {
+      yield* memory.service.appendNext({
+        eventId: `ev-page-${String(index).padStart(4, "0")}`,
+        runId: run.id,
+        schemaVersion: RUN_EVENT_SCHEMA_VERSION,
+        type: index === 0 ? "step" : "status",
+        ...(index === 0 ? { nodeExecutionId: "node-exec-1" } : {}),
+        payload: { status: "working" },
+        occurredAt: at,
+      })
+    }
+
+    const app = yield* Effect.scoped(
+      Effect.acquireRelease(
+        Effect.sync(() => runsTestApp(bareRunRepository(run), undefined, { events: memory.layer })),
+        releaseApp,
+      ),
+    )
+    const events = yield* jsonOf(
+      yield* getJson(app.handler, `/api/runs/${run.id}/events`),
+      decodeContractJson,
+    )
+
+    assert.strictEqual(events.length, RUN_EVENTS_DEFAULT_LIMIT)
+    assert.strictEqual(events[0]?.type, "step")
+    assert.strictEqual(events[0]?.nodeExecutionId, "node-exec-1")
+  }),
+)
+
 it.live("returns [] for a run that has no events yet (no 404)", () =>
   Effect.gen(function* () {
     const run = newRun("no events", { now: DateTime.makeUnsafe(0) })
-    const repository = Layer.succeed(
-      RunsRepository,
-      RunsRepository.of({
-        insert: () => Effect.void,
-        insertExecution: () => Effect.void,
-        findById: (id) => (id === run.id ? Effect.succeedSome(run) : Effect.succeedNone),
-        list: Effect.succeed([]),
-        update: () => Effect.succeed(false),
-        engineOf: () => Effect.succeedSome("mock"),
-        listStaleActive: () => Effect.succeed([]),
-        activationOf: () => Effect.succeedNone,
-        listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
-        snapshotOf: () => Effect.succeedNone,
-      }),
-    )
+    const repository = bareRunRepository(run)
     const app = yield* Effect.scoped(
       Effect.acquireRelease(
         Effect.sync(() => runsTestApp(repository)),

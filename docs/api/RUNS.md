@@ -73,7 +73,8 @@ for the run's lifetime and are removed by the run's cascade delete. Unknown run
 
 `nodeExecutionId` is present on executor events (`step`/`artifact`/`approval`);
 `type` is one of `created|started|status|progress|done|step|artifact|approval|loop|warning`.
-Typed payload shapes: `STEP_EVENT_PAYLOAD_SCHEMA`, `ARTIFACT_EVENT_PAYLOAD_SCHEMA`,
+Typed payload shapes: `CREATED_EVENT_PAYLOAD_SCHEMA` (`created` is `{status}`;
+legacy rows may still carry `prompt`), `STEP_EVENT_PAYLOAD_SCHEMA`, `ARTIFACT_EVENT_PAYLOAD_SCHEMA`,
 `APPROVAL_EVENT_PAYLOAD_SCHEMA`, `LOOP_EVENT_PAYLOAD_SCHEMA`,
 `WARNING_EVENT_PAYLOAD_SCHEMA` in `packages/contracts/src/run-event.ts`; the wire
 keeps `payload` as a JSON record so unknown future keys are forward-compatible.
