@@ -12,6 +12,7 @@ import { InstanceIdentityLive } from "../identity.ts"
 import {
   executionTestLayer,
   outboxTestLayer,
+  worktreeTestLayer,
   preflightTestLayer,
   postJson,
   projectsTestApp,
@@ -82,6 +83,7 @@ export const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(outboxTestLayer),
+  Layer.provide(worktreeTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),

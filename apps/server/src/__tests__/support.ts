@@ -28,6 +28,7 @@ import type { Project } from "@worca-next/domain"
 import { Duration, Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
+import { WorktreeService } from "../worktree.ts"
 import { InstanceIdentityLive } from "../identity.ts"
 
 /** The workflow services as one provider: CAS builds on the repository, so the
@@ -56,6 +57,9 @@ export const makeWebApp = (
 
 /** One in-test guardrail store with a known default; no process-global state. */
 export const guardrailTestLayer = makeGuardrailModes("normal").layer
+
+/** No-isolation worktree double: predictable path, no filesystem writes. */
+export const worktreeTestLayer = WorktreeService.layerMemory
 
 /** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
  *  backend and runs repository come from outer layers. */
@@ -183,6 +187,7 @@ export const runsTestApp = (
   const modes = options.modes ?? makeGuardrailModes("normal")
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(
       executionTestLayer(engine, {
         omp: options.ompEngine,
@@ -211,6 +216,7 @@ export const projectsTestApp = (
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
@@ -240,6 +246,7 @@ export const runsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflight),
@@ -297,6 +304,7 @@ export const projectsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),

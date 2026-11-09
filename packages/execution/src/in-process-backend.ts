@@ -21,6 +21,37 @@ import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
 const claimOn = (active: Ref.Ref<Set<string>>, runId: RunId): Effect.Effect<boolean> =>
   Ref.modify(active, (ids) => (ids.has(runId) ? [false, ids] : [true, new Set(ids).add(runId)]))
 
+const workdirOf = (
+  runs: RunsRepository["Service"],
+  runId: RunId,
+): Effect.Effect<string | undefined> =>
+  Effect.map(runs.activationOf(runId).pipe(Effect.orDie), (activation) =>
+    Option.isSome(activation) ? activation.value.workdirPath : undefined,
+  )
+
+const sessionInput = (
+  runs: RunsRepository["Service"],
+  runId: RunId,
+): Effect.Effect<{ readonly prompt: string; readonly workdir: string | undefined }> =>
+  Effect.gen(function* () {
+    const found = yield* runs.findById(runId).pipe(Effect.orDie)
+    const prompt = Option.isSome(found) ? found.value.prompt : ""
+    const workdir = yield* workdirOf(runs, runId)
+
+    return { prompt, workdir }
+  })
+
+const failLiveFor =
+  (writer: RunStatusWriter["Service"]) =>
+  (runId: RunId, message: string): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      yield* Effect.logWarning("execution.engine-failed").pipe(
+        Effect.annotateLogs({ runId, message }),
+      )
+
+      yield* ignoreDomain(writer.transition({ runId, event: "fail" }))
+    })
+
 const readEnginePin = (
   runs: RunsRepository["Service"],
   runId: RunId,
@@ -100,30 +131,30 @@ export const InProcessExecutionBackendLive = Layer.effect(
         return next
       })
 
-    const failLive = (runId: RunId, message: string): Effect.Effect<void> =>
-      Effect.gen(function* () {
-        yield* Effect.logWarning("execution.engine-failed").pipe(
-          Effect.annotateLogs({ runId, message }),
-        )
-
-        yield* ignoreDomain(writer.transition({ runId, event: "fail" }))
-      })
+    const failLive = failLiveFor(writer)
 
     const session = (runId: RunId): Effect.Effect<void> =>
       Effect.gen(function* () {
-        const found = yield* runs.findById(runId).pipe(Effect.orDie)
-        const prompt = Option.isSome(found) ? found.value.prompt : ""
+        const { prompt, workdir } = yield* sessionInput(runs, runId)
 
-        yield* engine.start({ runId, prompt }).pipe(
-          Stream.runForEach((event) => handleEvent({ runId, event, writer })),
-          Effect.catchTag("EngineError", (error) => failLive(runId, error.message ?? error.reason)),
-          Effect.catchCause((cause) =>
-            Effect.logError("execution.session-failed").pipe(
-              Effect.annotateLogs({ runId, cause: String(cause) }),
-              Effect.andThen(failLive(runId, "execution session interrupted")),
+        yield* engine
+          .start({
+            runId,
+            prompt,
+            ...(workdir === undefined ? {} : { config: { cwd: workdir } }),
+          })
+          .pipe(
+            Stream.runForEach((event) => handleEvent({ runId, event, writer })),
+            Effect.catchTag("EngineError", (error) =>
+              failLive(runId, error.message ?? error.reason),
             ),
-          ),
-        )
+            Effect.catchCause((cause) =>
+              Effect.logError("execution.session-failed").pipe(
+                Effect.annotateLogs({ runId, cause: String(cause) }),
+                Effect.andThen(failLive(runId, "execution session interrupted")),
+              ),
+            ),
+          )
       }).pipe(Effect.ensuring(forget(runId)))
 
     /** The run to launch, or `None` when start is an idempotent no-op. */

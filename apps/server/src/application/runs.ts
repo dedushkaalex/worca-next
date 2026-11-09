@@ -1,6 +1,7 @@
 import {
   ProjectNotFound,
   RunEngineUnavailable,
+  type RunWorktreeFailed,
   RunNotFound,
   type CreateRunInput,
   type ProjectId,
@@ -25,6 +26,7 @@ import {
 import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
+import { WorktreeService } from "../worktree.ts"
 import { DateTime, Effect, Option } from "effect"
 import { freezeGraph, m2UnsupportedIssues } from "./graph-snapshot.ts"
 import { storage, storageFault } from "./storage-defects.ts"
@@ -103,6 +105,40 @@ const activationForRun = (
       : projectActivation(input.projectId)
     : workflowActivation(input.workflowId)
 
+/** Isolate a project/workflow run in its own worktree/copy (T5.6). A failure is
+ *  typed and happens before the run row or outbox command exists. */
+const prepareWorkdir = (input: {
+  readonly runId: RunId
+  readonly activation: RunActivationDraft
+}): Effect.Effect<
+  { readonly workdirPath?: string | undefined },
+  ProjectNotFound | RunWorktreeFailed,
+  ProjectsRepository | WorktreeService
+> =>
+  Effect.gen(function* () {
+    if (input.activation.projectId === undefined) {
+      return {}
+    }
+
+    const projects = yield* ProjectsRepository
+    const worktrees = yield* WorktreeService
+
+    const found = yield* projects
+      .findById(input.activation.projectId)
+      .pipe(Effect.catch(storageFault))
+
+    if (Option.isNone(found)) {
+      return yield* new ProjectNotFound({ id: input.activation.projectId })
+    }
+
+    const prepared = yield* worktrees.prepare({
+      runId: input.runId,
+      workspacePath: found.value.workspacePath,
+    })
+
+    return { workdirPath: prepared.workdir }
+  })
+
 /** Guardrail record + the created projection event, written after the row. */
 const recordCreated = (input: {
   readonly guardrails: GuardrailModes["Service"]
@@ -163,7 +199,11 @@ export const createRun = (
   input: CreateRunInput,
 ): Effect.Effect<
   Run,
-  RunEngineUnavailable | ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
+  | RunEngineUnavailable
+  | ProjectNotFound
+  | WorkflowNotFound
+  | WorkflowGraphInvalid
+  | RunWorktreeFailed,
   | RunsRepository
   | RunStatusWriter
   | OmpPreflight
@@ -174,6 +214,7 @@ export const createRun = (
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
+  | WorktreeService
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
@@ -188,7 +229,7 @@ export const createRun = (
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
     const activation = yield* activationForRun(input)
-    const commandId = yield* ids.nextId
+    const workdir = yield* prepareWorkdir({ runId: run.id, activation })
 
     // ONE transaction: the waiting run and its start command are written
     // together, so a crash can never leave a run that no dispatcher will start.
@@ -200,8 +241,9 @@ export const createRun = (
         ...(activation.workflowId === undefined ? {} : { workflowId: activation.workflowId }),
         ...(activation.projectId === undefined ? {} : { projectId: activation.projectId }),
         ...(activation.snapshot === undefined ? {} : { graphSnapshot: activation.snapshot }),
+        ...(workdir.workdirPath === undefined ? {} : { workdirPath: workdir.workdirPath }),
         command: {
-          commandId,
+          commandId: yield* ids.nextId,
           type: "start",
           payload: {},
           availableAt: run.createdAt,

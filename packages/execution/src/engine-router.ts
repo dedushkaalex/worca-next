@@ -91,7 +91,12 @@ export const engineRouterLive = (options: EngineRouterOptions) => {
               return yield* unknownPin(request.runId)
             }
 
-            const config = port.value === omp ? options.ompConfig?.(request.runId) : undefined
+            const base = port.value === omp ? options.ompConfig?.(request.runId) : undefined
+
+            const config =
+              base === undefined && request.config === undefined
+                ? undefined
+                : { ...base, ...request.config }
 
             return port.value.start(config === undefined ? request : { ...request, config })
           }),

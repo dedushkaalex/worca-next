@@ -15,6 +15,7 @@ export interface ExecutionInsertInput {
   readonly workflowId?: WorkflowId | undefined
   readonly projectId?: ProjectId | undefined
   readonly graphSnapshot?: unknown
+  readonly workdirPath?: string | undefined
 }
 
 /** The ONE insert that writes a run together with its execution/activation
@@ -26,7 +27,7 @@ export const insertExecutionFor =
     sql`INSERT INTO runs (
           id, prompt, status, created_at, started_at, finished_at, updated_at,
           engine, graph_snapshot_hash, heartbeat_at,
-          workflow_id, project_id, graph_snapshot
+          workflow_id, project_id, graph_snapshot, workdir_path
         ) VALUES (
           ${input.run.id}, ${input.run.prompt}, ${input.run.status},
           ${DateTime.formatIso(input.run.createdAt)},
@@ -35,5 +36,6 @@ export const insertExecutionFor =
           ${input.engine ?? null}, ${input.graphSnapshotHash ?? null},
           ${DateTime.formatIso(input.run.updatedAt)},
           ${input.workflowId ?? null}, ${input.projectId ?? null},
-          ${input.graphSnapshot === undefined ? null : JSON.stringify(input.graphSnapshot)}::jsonb
+          ${input.graphSnapshot === undefined ? null : JSON.stringify(input.graphSnapshot)}::jsonb,
+          ${input.workdirPath ?? null}
         )`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
