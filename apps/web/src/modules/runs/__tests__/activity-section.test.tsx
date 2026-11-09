@@ -171,4 +171,7 @@ describe("useRunSteps", () => {
   })
 })
 
-const renderHookSteps = () => renderHook(() => useRunSteps("run-1", { active: true }))
+const renderHookSteps = (runId = "run-1") =>
+  renderHook(({ id }: { id: string }) => useRunSteps(id, { active: true }), {
+    initialProps: { id: runId },
+  })

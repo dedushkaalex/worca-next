@@ -290,7 +290,7 @@ Capitalisation: sentence case, no trailing ellipsis in labels, an em dash `—` 
 - Section below Overview/actions: `h2 Activity`, an ordered `<ol aria-label="Run steps">` from
   `GET /api/runs/:id/steps` (oldest-first). Each row: step-state mark + word
   (`pending`/`running`/`done`/`failed`/`skipped`/`cancelled`, tone never colour-only), `nodeId`
-  (falling back to `nodeExecutionId`), `Attempt N`, `Cycle N` when >1, `Created`/`Updated`
+  (falling back to `nodeExecutionId`), `Attempt N`, `Cycle N` when >0 (0-based graph visits), `Created`/`Updated`
   relative `<time>` values, and a terminal duration.
 - `StepDto` has no step `startedAt`/`finishedAt`; the duration is created → last transition and is
   shown only for terminal step states (`—` while pending/running). This is the T5.5c contract gap,

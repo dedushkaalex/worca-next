@@ -85,7 +85,7 @@ const ActivityBody = ({
   )
 }
 
-export const ActivitySection = ({ runId, active, hasWorkflow, now }: ActivitySectionProps) => {
+const ActivitySectionForRun = ({ runId, active, hasWorkflow, now }: ActivitySectionProps) => {
   const detailInterval = getWebEnv().runDetailPollIntervalMs
 
   const { state, refresh, announcement } = useRunSteps(
@@ -107,3 +107,9 @@ export const ActivitySection = ({ runId, active, hasWorkflow, now }: ActivitySec
     </section>
   )
 }
+
+/** Keyed by run id: navigating between runs remounts the steps controller so no
+ *  previous run's steps can survive the change. */
+export const ActivitySection = (props: ActivitySectionProps) => (
+  <ActivitySectionForRun key={props.runId} {...props} />
+)
