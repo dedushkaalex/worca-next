@@ -213,7 +213,9 @@ const adoptOrClear = async (
   input: PrepareInput,
   workdir: string,
 ): Promise<PrepareResult | undefined> => {
-  const found = await stat(workdir).catch(() => undefined)
+  const found = await stat(workdir).catch(() => {
+    // Missing directory: no marker to adopt.
+  })
 
   if (found === undefined) {
     return undefined
