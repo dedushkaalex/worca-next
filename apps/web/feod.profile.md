@@ -48,3 +48,22 @@ feod-profile: 1
   reserved for domain behaviour (`use-runs.ts`).
 - `@/` is resolved by `tsconfig.json#paths` and Vite 8 `resolve.tsconfigPaths`
   (no `vite-tsconfig-paths` dependency); oxlint reads the same tsconfig.
+
+## Module internal layout (MANDATORY, see FRONTEND_STANDARD §2.1)
+
+Modules are folders, never flat file lists:
+
+```
+modules/<module>/
+  index.ts    # public API only
+  model/      # hooks/controllers/state (no JSX), one hook per file
+  ui/         # smart components (domain props, call model/)
+  ui/dumb/    # dumb components (props/slots only, no hooks/fetch)
+  lib/        # pure helpers + ACL mappers (no React)
+  __tests__/  # colocated tests
+```
+
+Dumb reusable layouts/shells (e.g. a slot-based `FormLayout`) live in
+`common/ui`; module-specific dumb parts live in the module's `ui/dumb/`.
+`apps/web/scripts/check-architecture.mjs` fails on flat module roots and on
+hooks outside `model/`.

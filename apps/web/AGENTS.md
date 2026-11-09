@@ -14,6 +14,33 @@ public API **only** through `modules/<Name>/index.ts`; `common` has no barrels a
 no `index.ts`. Pages are thin; `app` owns bootstrap/router/providers/layout/error
 boundary. Not enforced by tooling: `common → modules` must go through IoC.
 
+### Module internal layout (MANDATORY)
+
+A module is a folder, never a flat file list:
+
+```
+modules/<module>/
+  index.ts        # public API only (re-exports)
+  model/          # hooks, controllers, state, polling — no JSX
+  ui/             # smart components: domain props, call model/ hooks
+  ui/dumb/        # dumb components: props/slots only, no hooks/effects/fetch
+  lib/            # pure helpers + wire→client ACL mappers — no React
+  __tests__/      # colocated module tests
+```
+
+- **Dumb vs smart:** a dumb component is a props/slots-only shell (reusable ones
+  live in `common/ui`, e.g. `FormLayout` with `title`/`children`/`footer`; login
+  and registration forms stay smart in their modules and pass fields via slots).
+  Module-local presentational components go to `ui/dumb/`; if two modules need
+  one, it moves to `common/ui`.
+- **Hooks only in `model/`**, one per file (`use-<thing>.ts`); `ui/` calls them,
+  never defines them.
+- `lib/` is pure (no React, no side effects): ACL mapping (`to-run.ts`),
+  formatting, predicates, sorting.
+- Enforced by `apps/web/scripts/check-module-layout.mjs` (via
+  `check-architecture.mjs`): flat module roots and hooks outside `model/` fail.
+- Canonical rule with examples: `docs/standards/FRONTEND_STANDARD.md` §2.1.
+
 ## Components — arrow functions only
 
 ```tsx

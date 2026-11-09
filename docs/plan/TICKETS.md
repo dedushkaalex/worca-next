@@ -619,6 +619,16 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
+**T6.8 — frontend module layout (in progress):** модули `apps/web/src/modules/**`
+перестают быть плоскими: `index.ts` (public API) + `model/` (хуки/состояние),
+`ui/` (умные компоненты), `ui/dumb/` (глупые: только props/слоты), `lib/`
+(чистые функции + ACL), колокейтед `__tests__/`. Правило зафиксировано в
+`AGENTS.md` (root + `apps/web/AGENTS.md`), `docs/standards/FRONTEND_STANDARD.md`
+§2.1, `apps/web/feod.profile.md`; машинная проверка —
+`apps/web/scripts/check-module-layout.mjs` (плоский корень модуля и хуки вне
+`model/` — ошибка), подключённая к `check-architecture`. Рефакторинг существующих
+модулей (`runs`, `http`) + тесты + e2e без изменения поведения.
+
 **T6.3a — done (PR #40, squash `6b2743c`, final head `500f669`):** `/runs/new` по `docs/product/runs-experience.md` §S3 +
 `docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
 обязательным полем `What should the run do?` (`Textarea`, visible label,
@@ -704,6 +714,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
+| T6.8 | Frontend module layout: папки model/ui/ui/dumb/lib, dumb-vs-smart, enforcement + docs | T6.1 | M |
 
 **Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
 [`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,

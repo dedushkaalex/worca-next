@@ -56,6 +56,50 @@ src/
 - Между `modules` — только публичный API, без «зигзагов» и циклов
   (`import/no-cycle`).
 
+
+### 2.1 Внутренняя структура модуля (MANDATORY)
+
+Плоские файлы в корне модуля запрещены: модуль — это папка с фиксированными
+подпапками. В корне лежат только `index.ts` (публичный API) и `__tests__/`
+(колокейтед тесты).
+
+```
+modules/<module>/
+  index.ts        # публичный API модуля: только реэкспорт
+  model/          # хуки, контроллеры, состояние, polling; без JSX
+  ui/             # «умные» компоненты: доменные props, вызовы model/
+  ui/dumb/        # «глупые» компоненты: только props/слоты, без хуков
+  lib/            # чистые функции и ACL-маппинг wire→client; без React
+  __tests__/      # тесты модуля (исключение из запрета `../`)
+```
+
+- **Умный компонент** (`ui/`) знает домен: принимает доменные типы, вызывает
+  хуки из `model/`, собирает dumb-компоненты и `common/ui`. Сам fetch не
+  вызывает — только через `model/`. Пример: `RunDetailView` = `useRunDetail`
+  + `RunFacts` + `common/ui`.
+- **Глупый компонент** (`ui/dumb/`) — почти без логики: только props, слоты
+  (`children`/render-props), стили и разметка; никаких хуков, эффектов,
+  запросов и доменного состояния. Если он нужен двум и более модулям — он
+  переезжает в `common/ui`.
+- **Слоты — предпочтительный способ переиспользования.** Общий каркас живёт в
+  `common/ui` (`form-layout.tsx`, `page-section.tsx`) и принимает `title`,
+  `children`, `footer`; конкретные формы (вход/регистрация) — умные
+  компоненты своих модулей, передающие поля слотами. Дублировать каркас или
+  копировать разметку формы в двух модулях запрещено.
+- **Хуки — только в `model/`**, файл `use-<thing>.ts`, один хук на файл, тест
+  рядом (`__tests__` внутри модуля). В `ui/` — только вызовы хуков, не
+  определения.
+- `lib/` — чистые функции без React и побочных эффектов: ACL-маппинг
+  (`to-run.ts`), форматтеры, предикаты, сортировки.
+- `index.ts` реэкспортирует только нужное снаружи; внутренние папки приватны,
+  глубокие импорты запрещены lint'ом.
+- Инфраструктурный модуль без UI (например `modules/http`) может не иметь
+  `model/` и `ui/`, но `lib/` и `index.ts` обязательны; отклонение
+  фиксируется в PR.
+
+Раскладку проверяет `apps/web/scripts/check-architecture.mjs`: файлы в корне
+модуля кроме `index.ts`/`__tests__` и хуки вне `model/` — ошибка.
+
 ## 3. Импорты и алиасы
 
 - Cross-level — только `@/...` (`@/common/libs/cn`, `@/modules/runs`).
@@ -112,8 +156,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
   было двойных диагностик; остальные React Compiler правила остаются
   (`react/purity`, `immutability`, `set-state-in-effect`, `error-boundaries`,
   `refs`, …).
-- Кастомные хуки — `useX`, лежат в модуле рядом с потребителем
-  (`modules/runs/use-runs.ts`).
+- Кастомные хуки — `useX`, лежат только в `modules/<Name>/model/`
+  (`modules/runs/model/use-runs.ts`); в `ui/` — вызовы, не определения.
 - Перед своим хуком проверить библиотеку
   [`@siberiacancode/reactuse`](https://github.com/siberiacancode/reactuse):
   если там есть подходящий хук (`useEvent`, `useDebounce`, `useToggle`,
@@ -128,7 +172,8 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 
 ## 6. Где живёт состояние
 
-- **Server state** — в модуле (`modules/<Name>/use-<entity>.ts`), который
+- **Server state** — в модели модуля
+  (`modules/<Name>/model/use-<entity>.ts`), который
   вызывает `modules/http`; UI получает данные и колбэки props'ами. Состояния
   явные: `loading | error | ready` (плюс empty как `ready` с пустым списком).
 - **Local UI state** — в компоненте, которому он принадлежит (открыто/закрыто,
@@ -150,7 +195,7 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
 - **Anti-corruption layer:** wire-DTO не покидает модуль. Клиентский тип
   (`modules/runs/run.ts`, `Run`) — независимый: свои имена (`title` вместо
   `prompt`), свои типы (`Date` вместо `DateTime`), свой union статусов.
-  Маппинг — `modules/runs/to-run.ts`; новый статус сервера ломает компиляцию
+  Маппинг — `modules/runs/lib/to-run.ts`; новый статус сервера ломает компиляцию
   (`satisfies Record<RunDto["status"], RunStatus>`), пока адаптер не обновят.
 - `common/ui`, `pages` и чужие modules **не видят** `RunDto`/`DateTime`/Effect
   Schema — это детали границы.

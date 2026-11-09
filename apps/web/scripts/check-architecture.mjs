@@ -186,6 +186,70 @@ const writeFixture = (testCase) => {
   return path
 }
 
+// ---------------------------------------------------------------------------
+// Module internal layout (FRONTEND_STANDARD §2.1, AGENTS.md): a module is a
+// folder with index.ts + fixed subfolders — never flat component/hook files at
+// the module root, and hooks only under model/.
+// ---------------------------------------------------------------------------
+const MODULE_LAYOUT_ROOT = join(SRC_ROOT, "modules", "__architecture_check__")
+
+const writeModuleFile = (relative, source) => {
+  const path = join(MODULE_LAYOUT_ROOT, relative)
+  mkdirSync(dirname(path), { recursive: true })
+  writeFileSync(path, source)
+
+  return path
+}
+
+const LAYOUT_CASES = [
+  { name: "module-root component", relative: "flat/Foo.tsx", shouldFail: true },
+  { name: "module-root hook", relative: "flat/use-foo.ts", shouldFail: true },
+  { name: "hook outside model", relative: "nested/ui/use-foo.ts", shouldFail: true },
+  { name: "model hook", relative: "nested/model/use-foo.ts", shouldFail: false },
+  { name: "ui smart component", relative: "nested/ui/Foo.tsx", shouldFail: false },
+  { name: "ui dumb component", relative: "nested/ui/dumb/Foo.tsx", shouldFail: false },
+  { name: "lib mapper", relative: "nested/lib/to-foo.ts", shouldFail: false },
+  { name: "module public API", relative: "nested/index.ts", shouldFail: false },
+]
+
+const checkModuleLayout = () => {
+  for (const testCase of LAYOUT_CASES) {
+    writeModuleFile(testCase.relative, "export const x = 1\n")
+  }
+
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./check-module-layout.mjs", import.meta.url)), MODULE_LAYOUT_ROOT],
+    { encoding: "utf8", timeout: 60_000 },
+  )
+
+  rmSync(MODULE_LAYOUT_ROOT, { recursive: true, force: true })
+
+  if (result.error) {
+    throw result.error
+  }
+
+  const reported = new Set(
+    result.stdout
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => line.trim()),
+  )
+
+  for (const testCase of LAYOUT_CASES) {
+    const flagged = reported.has(testCase.relative)
+
+    if (flagged === testCase.shouldFail) {
+      console.log(`ok: module layout ${testCase.relative} → ${flagged ? "rejected" : "allowed"}`)
+      continue
+    }
+
+    failures.push(
+      `module layout ${testCase.name}: expected ${testCase.shouldFail ? "rejection" : "acceptance"} for ${testCase.relative}`,
+    )
+  }
+}
+
 const failures = []
 
 try {
@@ -208,6 +272,26 @@ try {
     }
 
     console.log(`ok: ${testCase.name} → ${matched.join(", ")}`)
+  }
+
+  checkModuleLayout()
+
+  const realLayout = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("./check-module-layout.mjs", import.meta.url))],
+    { encoding: "utf8", timeout: 60_000 },
+  )
+
+  if (realLayout.error) {
+    throw realLayout.error
+  }
+
+  if (realLayout.status !== 0) {
+    failures.push(
+      `module layout: real modules violate FRONTEND_STANDARD §2.1: ${String(realLayout.stdout).trim().split("\n").join(", ")}`,
+    )
+  } else {
+    console.log("ok: real module layout matches FRONTEND_STANDARD §2.1")
   }
 
   for (const testCase of ALLOWED_CASES) {
