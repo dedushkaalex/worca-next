@@ -35,7 +35,7 @@ layer(PgliteClient.layer({}))("T5.5a migration: 0007 upgrade", (it) => {
 
       const second = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(second), [8])
+      assert.deepStrictEqual(migrationIdsOf(second), [8, 9])
 
       const run = yield* sql`SELECT project_id, workflow_id, graph_snapshot, workdir_path
         FROM runs WHERE id = 'r-legacy'`

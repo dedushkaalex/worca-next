@@ -201,6 +201,9 @@ locality/offline needs, with separate databases, never shared tables.
   `(run_id, sequence)` are the projection contract now; API/WS exposure is T3.9.
 - **Pinned engine**: `runs.engine` is chosen once at create (`mock` or `omp`) and
   is DB-internal; non-mock creates are preflighted and refused with a typed 422 when OMP is unavailable — never parked.
-- **Durability boundary deferred**: transactional outbox, dispatcher and recovery
-  scan are T5.1b-2; until then `docs/domain/execution-seam.md` lists what is not
-  durable (single process, no leases, crash window on create).
+- **Durability level 1 (T5.1b-2)**: the create transaction writes the run + its
+  `run_commands` row atomically; an in-process dispatcher claims with
+  `FOR UPDATE SKIP LOCKED` + lease, completes/retries/fails; startup recovery
+  requeues expired leases and interrupts stale live runs. The engine process is
+  still in-process (not resumable after a crash); see
+  `docs/domain/execution-seam.md#durability-level-1-transactional-outbox-t5.1b-2`.

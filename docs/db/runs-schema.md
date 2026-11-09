@@ -95,3 +95,19 @@ migration; the migrations are plain Effects, so nothing blocks that path.
 | `0001_create_runs` | table, four-status check, `created_at TIMESTAMPTZ NOT NULL` |
 | `0002_run_lifecycle` | drops the old check, rewrites `queued`→`waiting` / `running`→`working`, adds the three bookend columns, backfills them, `updated_at SET NOT NULL`, adds the nine-status check |
 | `0003_runs_indexes` | adds `runs_status_created_at_idx` and `runs_created_at_idx` (idempotent) |
+
+## Workflow-run activation (migration `0009_workflow_runs`, T5.5a)
+
+Additive nullable columns for a run started from a workflow:
+
+| column | type | meaning |
+|---|---|---|
+| `project_id` | `TEXT` | project provenance, **no FK** (D-M2-7; deletion rules later) |
+| `workflow_id` | `TEXT` | source workflow provenance, **no FK** (D-M2-7) |
+| `graph_snapshot` | `JSONB` | canonical `GraphTemplate` frozen at create; **never updated** |
+| `workdir_path` | `TEXT` | DB-internal worktree/copy path (T5.6), never on the wire |
+| `graph_snapshot_hash` | `TEXT` | sha256 of the canonical snapshot JSON (column existed in `0006`) |
+
+Prompt-only/M1 rows keep all four NULL. The snapshot is written in the same
+transaction as the start command (`createWithRun`, T5.1b-2); JSONB is bound as
+canonical JSON TEXT + `::jsonb` (dual-db), and the hash is the immutable plan id.

@@ -3,16 +3,26 @@ import {
   RunEngineUnavailable,
   RunNotFound,
   type CreateRunInput,
-  type GuardrailsMode,
   type ProjectId,
   type RunId,
   type RunStaleWrite,
   type WorkflowId,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository, WorkflowsRepository } from "@worca-next/db"
+import {
+  ProjectsRepository,
+  RunCommandsRepository,
+  RunsRepository,
+  WorkflowsRepository,
+} from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
-import { AgentRegistry, ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
-import { engineSelectionFor } from "@worca-next/engines"
+import {
+  AgentRegistry,
+  ExecutionBackend,
+  ExecutionIds,
+  RunCommandDispatcher,
+  RunStatusWriter,
+} from "@worca-next/execution"
+import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
@@ -80,75 +90,69 @@ const projectActivation = (
     return { projectId }
   })
 
-/** Resolve/clamp the run's M2 activation: a `workflowId` freezes the workflow's
- *  canonical graph (registry-aware validation + M2.0 preflight first, so an
- *  unknown agent key or an unsupported feature is a structured 422 and nothing
- *  is persisted); a prompt-only `projectId` must exist (404 otherwise). */
 const activationForRun = (
   input: CreateRunInput,
 ): Effect.Effect<
   RunActivationDraft,
   ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
   WorkflowsRepository | ProjectsRepository | AgentRegistry
-> => {
-  if (input.workflowId !== undefined) {
-    return workflowActivation(input.workflowId)
-  }
+> =>
+  input.workflowId === undefined
+    ? input.projectId === undefined
+      ? Effect.succeed({})
+      : projectActivation(input.projectId)
+    : workflowActivation(input.workflowId)
 
-  return input.projectId === undefined ? Effect.succeed({}) : projectActivation(input.projectId)
-}
-
-interface PersistAndStartInput {
-  readonly repository: RunsRepository["Service"]
-  readonly writer: RunStatusWriter["Service"]
-  readonly backend: ExecutionBackend["Service"]
+/** Guardrail record + the created projection event, written after the row. */
+const recordCreated = (input: {
   readonly guardrails: GuardrailModes["Service"]
+  readonly writer: RunStatusWriter["Service"]
   readonly run: Run
-  readonly engine: string | undefined
-  readonly activation: RunActivationDraft
-  readonly mode: GuardrailsMode
-}
-
-/** Persist the waiting run with its frozen activation, then record and start it
- *  — the statement-heavy half of create, kept out of the use-case body. */
-const persistAndStart = (input: PersistAndStartInput): Effect.Effect<void> =>
+  readonly requestedMode: CreateRunInput["guardrails"]
+}): Effect.Effect<void> =>
   Effect.gen(function* () {
-    yield* storage(
-      input.repository.insertExecution({
-        run: input.run,
-        engine: input.engine,
-        graphSnapshotHash: input.activation.graphSnapshotHash,
-        ...(input.activation.workflowId === undefined
-          ? {}
-          : { workflowId: input.activation.workflowId }),
-        ...(input.activation.projectId === undefined
-          ? {}
-          : { projectId: input.activation.projectId }),
-        ...(input.activation.snapshot === undefined
-          ? {}
-          : { graphSnapshot: input.activation.snapshot }),
-      }),
-    )
+    const { guardrails, writer, run } = input
 
-    input.guardrails.record(input.run.id, input.mode)
+    guardrails.record(run.id, input.requestedMode ?? guardrails.defaultMode)
 
-    yield* input.writer
+    yield* writer
       .record({
-        runId: input.run.id,
+        runId: run.id,
         type: "created",
-        payload: { prompt: input.run.prompt, status: input.run.status },
+        payload: { prompt: run.prompt, status: run.status },
       })
       .pipe(Effect.orDie)
-
-    yield* input.backend.start(input.run.id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.start-failed").pipe(
-          Effect.annotateLogs({ runId: input.run.id, reason: error.reason }),
-        ),
-      ),
-      Effect.orDie,
-    )
   })
+
+/** Inline dispatch keeps the create response deterministic; the daemon retries
+ *  anything this pass misses. A dispatch defect must not fail the create. */
+const dispatchInline = (
+  dispatcher: RunCommandDispatcher["Service"],
+  runId: RunId,
+): Effect.Effect<void> =>
+  dispatcher.runOnce.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("execution.inline-dispatch-failed").pipe(
+        Effect.annotateLogs({ runId, cause: String(cause) }),
+      ),
+    ),
+  )
+
+/** OMP doctor preflight for non-mock creates (cached in OmpPreflight). */
+const ensureEngineReady = (
+  engine: EngineSelection,
+): Effect.Effect<void, RunEngineUnavailable, OmpPreflight> =>
+  engine === "omp"
+    ? Effect.gen(function* () {
+        const preflight = yield* OmpPreflight
+
+        yield* preflight.check.pipe(
+          Effect.mapError(
+            (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
+          ),
+        )
+      })
+    : Effect.void
 
 /** Create a `waiting` run and start it. Frozen D5: `mock: true` runs the
  *  deterministic mock; any other create runs the real OMP engine. A non-mock
@@ -162,9 +166,11 @@ export const createRun = (
   RunEngineUnavailable | ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
   | RunsRepository
   | RunStatusWriter
-  | ExecutionBackend
   | OmpPreflight
   | GuardrailModes
+  | RunCommandsRepository
+  | RunCommandDispatcher
+  | ExecutionIds
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
@@ -172,34 +178,40 @@ export const createRun = (
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
 
-    if (engine === "omp") {
-      const preflight = yield* OmpPreflight
+    yield* ensureEngineReady(engine)
 
-      yield* preflight.check.pipe(
-        Effect.mapError(
-          (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
-        ),
-      )
-    }
-
-    const repository = yield* RunsRepository
+    const commands = yield* RunCommandsRepository
+    const dispatcher = yield* RunCommandDispatcher
+    const ids = yield* ExecutionIds
     const writer = yield* RunStatusWriter
-    const backend = yield* ExecutionBackend
     const guardrails = yield* GuardrailModes
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
     const activation = yield* activationForRun(input)
+    const commandId = yield* ids.nextId
 
-    yield* persistAndStart({
-      repository,
-      writer,
-      backend,
-      guardrails,
-      run,
-      engine,
-      activation,
-      mode: input.guardrails ?? guardrails.defaultMode,
-    })
+    // ONE transaction: the waiting run and its start command are written
+    // together, so a crash can never leave a run that no dispatcher will start.
+    yield* storage(
+      commands.createWithRun({
+        run,
+        engine,
+        graphSnapshotHash: activation.graphSnapshotHash,
+        ...(activation.workflowId === undefined ? {} : { workflowId: activation.workflowId }),
+        ...(activation.projectId === undefined ? {} : { projectId: activation.projectId }),
+        ...(activation.snapshot === undefined ? {} : { graphSnapshot: activation.snapshot }),
+        command: {
+          commandId,
+          type: "start",
+          payload: {},
+          availableAt: run.createdAt,
+        },
+      }),
+    )
+
+    yield* recordCreated({ guardrails, writer, run, requestedMode: input.guardrails })
+
+    yield* dispatchInline(dispatcher, run.id)
 
     return run
   })

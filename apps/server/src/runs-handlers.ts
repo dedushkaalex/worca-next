@@ -1,13 +1,20 @@
 import type { RunDto, StepDto } from "@worca-next/contracts"
 import {
   ProjectsRepository,
+  RunCommandsRepository,
   RunsRepository,
   StepsRepository,
   WorkflowsRepository,
   type PipelineStep,
   type RunActivation,
 } from "@worca-next/db"
-import { AgentRegistry, ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
+import {
+  AgentRegistry,
+  ExecutionBackend,
+  ExecutionIds,
+  RunCommandDispatcher,
+  RunStatusWriter,
+} from "@worca-next/execution"
 import type { Run } from "@worca-next/domain"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -76,6 +83,9 @@ type RunHandlersServices =
   | ExecutionBackend
   | OmpPreflight
   | GuardrailModes
+  | RunCommandsRepository
+  | RunCommandDispatcher
+  | ExecutionIds
   | StepsRepository
   | WorkflowsRepository
   | ProjectsRepository
@@ -88,6 +98,9 @@ const provideRunServices = <A, E>(
     readonly backend: ExecutionBackend["Service"]
     readonly preflight: OmpPreflight["Service"]
     readonly guardrails: GuardrailModes["Service"]
+    readonly commands: RunCommandsRepository["Service"]
+    readonly dispatcher: RunCommandDispatcher["Service"]
+    readonly ids: ExecutionIds["Service"]
     readonly steps: StepsRepository["Service"]
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
@@ -100,6 +113,9 @@ const provideRunServices = <A, E>(
     Effect.provideService(RunStatusWriter, services.writer),
     Effect.provideService(ExecutionBackend, services.backend),
     Effect.provideService(OmpPreflight, services.preflight),
+    Effect.provideService(RunCommandsRepository, services.commands),
+    Effect.provideService(RunCommandDispatcher, services.dispatcher),
+    Effect.provideService(ExecutionIds, services.ids),
     Effect.provideService(GuardrailModes, services.guardrails),
     Effect.provideService(StepsRepository, services.steps),
     Effect.provideService(WorkflowsRepository, services.workflows),
@@ -190,6 +206,9 @@ export const RunsHandlers = HttpApiBuilder.group(
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
     const preflight = yield* OmpPreflight
+    const commands = yield* RunCommandsRepository
+    const dispatcher = yield* RunCommandDispatcher
+    const ids = yield* ExecutionIds
     const guardrails = yield* GuardrailModes
     const steps = yield* StepsRepository
     const workflows = yield* WorkflowsRepository
@@ -201,6 +220,9 @@ export const RunsHandlers = HttpApiBuilder.group(
       writer,
       backend,
       preflight,
+      commands,
+      dispatcher,
+      ids,
       guardrails,
       steps,
       workflows,

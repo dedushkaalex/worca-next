@@ -235,7 +235,7 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const applied = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8])
+    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8, 9])
     assert.deepStrictEqual(yield* readColumns(sql, "runs"), FRESH_COLUMNS)
 
     yield* assertTimestampTypes(sql)
@@ -266,7 +266,7 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
 
     const second = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(second), [4, 5, 6, 7, 8])
+    assert.deepStrictEqual(migrationIdsOf(second), [4, 5, 6, 7, 8, 9])
 
     const rows = yield* sql`SELECT id, status FROM runs WHERE id = 'r-upgraded'`
 

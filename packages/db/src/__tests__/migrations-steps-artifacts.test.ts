@@ -191,7 +191,7 @@ layer(PgliteClient.layer({}))("T2.4 schema: fresh install", (it) => {
       const sql = yield* SqlClient.SqlClient
       const applied = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8])
+      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8, 9])
       yield* assertColumns(sql)
       yield* assertIndexes(sql)
     }).pipe(Effect.orDie),
@@ -230,7 +230,7 @@ layer(PgliteClient.layer({}))("T2.4 schema: 0006 upgrade", (it) => {
 
       const second = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(second), [7, 8])
+      assert.deepStrictEqual(migrationIdsOf(second), [7, 8, 9])
 
       const runs = yield* sql`SELECT count(*)::int AS count FROM runs WHERE id = 'r-upgrade'`
       const events = yield* sql`SELECT count(*)::int AS count FROM run_events

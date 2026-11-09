@@ -10,6 +10,7 @@ import {
   executionTestLayer,
   getJson,
   guardrailTestLayer,
+  outboxTestLayer,
   makeWebApp,
   preflightTestLayer,
   runsTestApp,
@@ -110,6 +111,7 @@ const assertDocsPage = (html: string): void => {
 
 const docsApp = () =>
   Layer.mergeAll(ApiFoundationLayer, DocsRoute).pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),

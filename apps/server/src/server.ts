@@ -2,6 +2,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import {
   DbLive,
   ProjectsRepository,
+  RunCommandsSqlLive,
   RunEventsRepository,
   RunsRepository,
   StepsRepository,
@@ -12,10 +13,12 @@ import type { EngineAdapter } from "@worca-next/engines"
 import {
   agentRegistryLayer,
   ExecutionIds,
+  ExecutionRecovery,
+  RunCommandDispatcher,
   InProcessExecutionBackendLive,
   RunStatusWriter,
 } from "@worca-next/execution"
-import { Layer } from "effect"
+import { Duration, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
 import { createServer } from "node:http"
@@ -59,9 +62,38 @@ export const ExecutionLive = executionLive({
   engine: EngineRouterLive,
 })
 
+const dispatcherOptions = {
+  dispatcherId: "worca-server",
+  lease: Duration.seconds(30),
+  maxAttempts: 3,
+  retryDelay: Duration.seconds(2),
+  pollInterval: Duration.seconds(1),
+}
+
+/** Outbox runtime: SQL command store, dispatcher and startup recovery. */
+const OutboxLive = Layer.mergeAll(
+  RunCommandDispatcher.layer(dispatcherOptions),
+  ExecutionRecovery.layer({ staleAfter: Duration.minutes(2) }),
+  ExecutionIds.layer,
+).pipe(Layer.provideMerge(RunCommandsSqlLive))
+
+/** Startup: recover crash leftovers, then keep the dispatcher daemon alive. */
+const StartupLive = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const recovery = yield* ExecutionRecovery
+    const dispatcher = yield* RunCommandDispatcher
+
+    yield* recovery.runOnce
+    yield* dispatcher.start
+  }),
+)
+
 export const ServerLive = (options: { readonly port: number; readonly pgliteDataDir?: string }) =>
-  HttpRouter.serve(Layer.mergeAll(ApiFoundationLayer, DocsRoute, GuardrailsEnvWarning)).pipe(
+  HttpRouter.serve(
+    Layer.mergeAll(ApiFoundationLayer, DocsRoute, GuardrailsEnvWarning, StartupLive),
+  ).pipe(
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
+    Layer.provide(OutboxLive),
     Layer.provide(ExecutionLive),
     Layer.provide(OmpPreflight.layer()),
     Layer.provide(GuardrailModesLive),
