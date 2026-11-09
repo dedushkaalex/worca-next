@@ -290,6 +290,15 @@ export class WorkflowExecutor extends Context.Service<
 
           yield* execute(runId)
         }).pipe(
+          Effect.ensuring(
+            Ref.update(controls, (current) => {
+              const next = new Map(current)
+
+              next.delete(runId)
+
+              return next
+            }),
+          ),
           Effect.catchCause((cause) =>
             Effect.gen(function* () {
               yield* Effect.logError("executor.crashed").pipe(
@@ -317,6 +326,8 @@ export class WorkflowExecutor extends Context.Service<
                   : Effect.void,
             { discard: true },
           )
+
+          yield* writer.transition({ runId, event: "cancel" }).pipe(Effect.ignore)
         })
 
       const pause = (runId: RunId): Effect.Effect<void> =>

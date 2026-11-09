@@ -342,7 +342,7 @@ layer(testLayer(PAUSE_STATE, { outcome: "success" }))(
 
         const paused = yield* steps.listByRun(id)
 
-        assert.isTrue(paused.every((step) => step.state === "pending"))
+        assert.isTrue(paused.length > 0 && paused.every((step) => step.state === "pending"))
 
         yield* executor.resume(id)
 
