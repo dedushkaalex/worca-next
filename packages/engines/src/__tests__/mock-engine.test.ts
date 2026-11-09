@@ -22,6 +22,9 @@ const CANCELLED_LAYER = mockEngineLive({ outcome: "cancelled" })
 const THREE_STEPS_LAYER = mockEngineLive({ progressSteps: 3 })
 const CLOCK_LAYER = mockEngineLive({ stepDelay: Duration.minutes(1) })
 const RESUMABLE_LAYER = mockEngineLive({ capabilities: { resume: true } })
+const MESSAGE_LAYER = mockEngineLive({
+  message: '```json\n{"outcome":"done","summary":"mock run"}\n```',
+})
 const FAILING_LAYER = mockEngineLive({
   error: { reason: "spawn-failed", message: "cli not found" },
 })
@@ -205,6 +208,20 @@ layer(RESUMABLE_LAYER, { buildPerTest: true })("MockEngine capabilities", (it) =
       assert.isTrue(adapter.capabilities.resume)
       assert.isTrue(adapter.capabilities.stream)
       assert.isTrue(adapter.capabilities.abort)
+    }),
+  )
+})
+
+layer(MESSAGE_LAYER, { buildPerTest: true })("MockEngine done message", (it) => {
+  it.effect("carries the configured final message on the done event", () =>
+    Effect.gen(function* () {
+      const events = yield* collectEvents()
+
+      assert.deepStrictEqual(events.at(-1), {
+        _tag: "done",
+        outcome: "done",
+        message: '```json\n{"outcome":"done","summary":"mock run"}\n```',
+      })
     }),
   )
 })
