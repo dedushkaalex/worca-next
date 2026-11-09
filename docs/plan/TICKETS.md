@@ -421,7 +421,7 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.6 | OpenAPI + Scalar docs, контрактные тесты (клиент не генерируем — см. OPENAPI.md) — done (PR #46) | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
 | T3.9 | События run: read-API `GET /api/runs/:id/events` (after/limit); словарь расширяется в T5.5a | T5.5a, T5.1b-1 | M |
-| T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend` | T3.2, T5.1b-1 | M |
+| T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend`; строгий `409` на незаконный переход (D-M2-4 frozen) | T3.2, T5.1b-1 | M |
 
 **T3.6 — done (PR #46, squash `baff87e`):** `/openapi.json` (OpenAPI 3.1) + `/docs` (Scalar) контрактные
 тесты: frozen operation inventory, уникальные `operationId`, served document
@@ -574,6 +574,31 @@ main `3add396`). CI на финальном head: checks 1m35s, web-e2e 1m6s; Sy
 про duplicated settle loop оставлен осознанно). Тесты: root **424**, CLI **26**,
 web **32**.
 
+**T5.3 — done (PR #50):** contract `GuardrailsMode` (`permissive|normal|strict`,
+default `normal`), `CreateRunInput.guardrails?` (API 400 on unknown) и
+`RunDto.guardrails` (эффективный режим наблюдаем через публичный API); чистый
+компилятор в `packages/engines/src/guardrails.ts` — исчерпывающая таблица
+mode→OMP policy: `permissive` = все builtin tools + `--auto-approve` (без
+`--tools`), `normal` (default) = `read,glob,grep,find,edit,write,bash,task,todo,ask,web_search`
++ `--approval-mode write`, `strict` = `read,glob,grep,find` + `always-ask`; всем
+наборам добавляются `--no-extensions --no-skills`, чужие `extraArgs` сохраняются.
+Allowlist сверен с реальным каталогом OMP (`web_fetch` убран — OMP отвергает
+неизвестные `--tools`); `OmpConfig.autoApprove` → `--auto-approve`. Wiring:
+env default `WORCA_OMP_GUARDRAILS` (опечатка → один warning на старте + `normal`),
+per-run override побеждает; режим живёт в `GuardrailModes` Context service
+(in-memory M1, задокументировано: non-durable runs, после рестарта DTO-поле
+отсутствует) и доезжает до OMP через `ompConfig` seam (`engine-router-live.ts`).
+CLI `--guardrails` (invalid → exit 2 до запроса); web-форма — minimal honest
+selector с «Server default» (поле не отправляется, env-default работает); дока —
+`docs/domain/guardrails.md` (точный mapping, precedence, durability и
+**not-a-sandbox** предупреждение). Тесты без реального `omp`: matrix/argv/
+precedence/allowlist-guard, server DTO+400, marker OMP adapter видит
+скомпилированный strict-конфиг через реальный `EngineRouter`, CLI body capture,
+web submit (включая clear-to-default). Гейт `pnpm ci:local` (verify + e2e +
+real Sych) зелёный; Sych `deepseek_flash`: `NoBlockingFindingsInScope` /
+`Partial` (partial — только read-only tool cache), LOW/INFO исправлены. Review:
+Standards+Spec и 3 BE advisor находки закрыты (см. PR).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
@@ -581,14 +606,14 @@ web **32**.
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
-| T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
+| T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M · **done (PR #50)** |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 | T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S · **review (PR #48)** |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
-| T5.5d | Циклы + human gates + pause/resume/answer wiring + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
+| T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
-| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup) | T5.5a, T2.2/T3.3 | S–M |
+| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M |
 
 ## Epic 6 — UI
 
@@ -834,6 +859,10 @@ DoD продуктовых тикетов. M1-решения заморожен�
 «запустить workflow» (snapshot → планировщик → OMP-сессия на узел → артефакты/события →
 inspect), контракты данных/API M2, циклы и human gates, resume после рестарта, worktree
 изоляция, разбивка на атомарные тикеты и таблица обязательности для M2.0/M2.1.
+**Решения Lead по §17 (D-M2-1…7) зафиксированы** (quiescence=failed; `onExhausted`
+default clean; worktree cleanup keep-on-failed; строгий 409 для pause/resume/answer;
+prompt всегда с original request; миграционные колонки; `project_id/workflow_id` без FK —
+known gap). M2.0 acceptance checklist — Приложение A спеки.
 
 ## Epic 7 — Cutover
 

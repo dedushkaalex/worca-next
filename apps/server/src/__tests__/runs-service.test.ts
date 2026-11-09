@@ -10,10 +10,11 @@ import { cancelRun } from "../application/runs.ts"
 import { storage } from "../application/storage-defects.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { executionTestLayer, preflightTestLayer } from "./support.ts"
+import { executionTestLayer, preflightTestLayer, guardrailTestLayer } from "./support.ts"
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provideMerge(executionTestLayer()),
+  Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provideMerge(InstanceIdentityLive),

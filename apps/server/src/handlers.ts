@@ -41,10 +41,13 @@ import {
   validateWorkflowGraph,
 } from "./application/workflows.ts"
 import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
+import { GuardrailModes } from "./guardrail-registry.ts"
 import { identity } from "./identity.ts"
 
-/** The DTO the API publishes: the domain entity minus anything storage-only. */
-const toRunDto = (run: Run): RunDto => ({
+/** The DTO the API publishes: the domain entity minus anything storage-only.
+ *  `guardrails` is the effective mode recorded at create time (T5.3); it is
+ *  omitted for runs this process did not create (M1 in-memory choice). */
+const toRunDto = (run: Run, guardrails: RunDto["guardrails"]): RunDto => ({
   id: run.id,
   prompt: run.prompt,
   status: run.status,
@@ -52,6 +55,7 @@ const toRunDto = (run: Run): RunDto => ({
   updatedAt: run.updatedAt,
   ...(run.startedAt === undefined ? {} : { startedAt: run.startedAt }),
   ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
+  ...(guardrails === undefined ? {} : { guardrails }),
 })
 
 /** Provide one repository instance to a use case; every group uses this so the
@@ -111,12 +115,13 @@ export const RunsHandlers = HttpApiBuilder.group(
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
     const preflight = yield* OmpPreflight
+    const guardrails = yield* GuardrailModes
 
     const withServices = <A, E>(
       effect: Effect.Effect<
         A,
         E,
-        RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight
+        RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight | GuardrailModes
       >,
     ) =>
       effect.pipe(
@@ -124,6 +129,7 @@ export const RunsHandlers = HttpApiBuilder.group(
         Effect.provideService(RunStatusWriter, writer),
         Effect.provideService(ExecutionBackend, backend),
         Effect.provideService(OmpPreflight, preflight),
+        Effect.provideService(GuardrailModes, guardrails),
       )
 
     return handlers.handleAll({
@@ -132,15 +138,17 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.catchTag("RunEngineUnavailable", (error) =>
             reject(unprocessable(`OMP engine unavailable: ${error.reason}`)),
           ),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
       getById: ({ params }) =>
         withServices(getRun(params.id)).pipe(
           Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
       list: () =>
-        withServices(listRuns).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
+        withServices(listRuns).pipe(
+          Effect.map((runs) => runs.map((run) => toRunDto(run, guardrails.lookup(run.id)))),
+        ),
       cancel: ({ params }) =>
         withServices(cancelRun(params.id)).pipe(
           Effect.catchTags({
@@ -156,7 +164,7 @@ export const RunsHandlers = HttpApiBuilder.group(
                 }),
               ),
           }),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
     })
   }),
