@@ -1,5 +1,5 @@
 /* eslint-disable max-classes-per-file -- the module owns the lifecycle row and the activation row */
-import { RunStatusSchema, type ProjectId, type WorkflowId } from "@worca-next/contracts"
+import { ProjectIdSchema, RunStatusSchema, WorkflowIdSchema } from "@worca-next/contracts"
 import { Schema } from "effect"
 
 /** The ONE source of the `runs` column set and order: the row schema below and
@@ -33,8 +33,8 @@ export class RunRow extends Schema.Class<RunRow, { readonly brand: unique symbol
  *  is read separately from the lifecycle row so the domain `Run` stays
  *  storage-agnostic; nullable for prompt-only/M1 runs. */
 export const RUN_ACTIVATION_FIELDS = {
-  workflow_id: Schema.NullOr(Schema.String),
-  project_id: Schema.NullOr(Schema.String),
+  workflow_id: Schema.NullOr(WorkflowIdSchema),
+  project_id: Schema.NullOr(ProjectIdSchema),
   graph_snapshot_hash: Schema.NullOr(Schema.String),
   engine: Schema.NullOr(Schema.String),
 } as const
@@ -45,8 +45,8 @@ export class RunActivationRow extends Schema.Class<
 >("RunActivationRow")(RUN_ACTIVATION_FIELDS) {}
 
 export interface RunActivation {
-  readonly workflowId?: WorkflowId
-  readonly projectId?: ProjectId
+  readonly workflowId?: typeof WorkflowIdSchema.Type
+  readonly projectId?: typeof ProjectIdSchema.Type
   readonly graphSnapshotHash?: string
   readonly engine?: string
 }

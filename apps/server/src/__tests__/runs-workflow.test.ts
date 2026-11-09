@@ -176,9 +176,9 @@ layer(Layer.empty)("workflow-run activation (T5.5a)", (test) => {
       assert.match(run.graphSnapshotHash ?? "", /^[0-9a-f]{64}$/u)
       assert.strictEqual(run.engine, "mock")
 
-      // Renaming the workflow after create cannot change the run's frozen hash.
+      // Changing the workflow GRAPH after create cannot change the frozen hash.
       const patched = yield* patchWorkflow(app.handler, workflow.id, {
-        name: "Renamed",
+        graph: { ...agentGraph, nodes: [task, { ...planner, y: 42 }, end] },
         expectedUpdatedAt: workflow.updatedAt,
       })
 

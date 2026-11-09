@@ -102,6 +102,17 @@ layer(PgliteClient.layer({}))("T5.5a migration: snapshot + vocabulary", (it) => 
 
       assert.strictEqual(sqlFailureOf(negativeCycle).sqlState, "23514")
 
+      // A new artifact without an explicit attempt gets the DEFAULT 0 (D-M2-6).
+      yield* sql`
+        INSERT INTO artifacts (id, run_id, kind, byte_size, sha256, storage_ref, created_at)
+        VALUES (${crypto.randomUUID()}, 'r-snapshot', 'log', 1, ${"a".repeat(64)}, 'ref', now())
+      `.pipe(Effect.orDie)
+
+      const defaultAttempt = yield* sql`SELECT attempt FROM artifacts
+        WHERE run_id = 'r-snapshot' ORDER BY created_at DESC LIMIT 1`
+
+      assert.strictEqual(Number(defaultAttempt[0]?.["attempt"] ?? -1), 0)
+
       const badState = yield* Effect.flip(
         sql`
           INSERT INTO pipeline_steps (id, run_id, node_execution_id, state, available_at, created_at, updated_at)

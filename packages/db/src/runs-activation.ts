@@ -1,4 +1,4 @@
-import { ProjectIdSchema, RunIdSchema, WorkflowIdSchema, type RunId } from "@worca-next/contracts"
+import { RunIdSchema, type RunId } from "@worca-next/contracts"
 import { Effect, Option, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
 import { decodeRowEffect, mapSqlError, selectColumnsOf, type MappedSqlError } from "./rows.ts"
@@ -10,12 +10,8 @@ const ACTIVATION_COLUMNS = selectColumnsOf(RUN_ACTIVATION_FIELDS, new Set())
  *  `UnexpectedSqlError`, never a defect. */
 const decodeActivation = (row: unknown): Effect.Effect<RunActivation, MappedSqlError> =>
   Effect.map(decodeRowEffect(RunActivationRow, row, "runs.activation"), (decoded) => ({
-    ...(decoded.workflow_id === null
-      ? {}
-      : { workflowId: Schema.decodeSync(WorkflowIdSchema)(decoded.workflow_id) }),
-    ...(decoded.project_id === null
-      ? {}
-      : { projectId: Schema.decodeSync(ProjectIdSchema)(decoded.project_id) }),
+    ...(decoded.workflow_id === null ? {} : { workflowId: decoded.workflow_id }),
+    ...(decoded.project_id === null ? {} : { projectId: decoded.project_id }),
     ...(decoded.graph_snapshot_hash === null
       ? {}
       : { graphSnapshotHash: decoded.graph_snapshot_hash }),

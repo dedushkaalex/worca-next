@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 import { RunIdSchema } from "./run.ts"
+import { StepStateSchema } from "./step.ts"
 
 /** The projection event log version (T5.1b fixes the shape; T3.9 exposes it
  *  over the API/WS). Bump only with a forward-compatible reader. */
@@ -54,7 +55,7 @@ export const STEP_EVENT_PAYLOAD_SCHEMA = Schema.Struct({
   nodeId: Schema.String,
   nodeExecutionId: Schema.String,
   kind: Schema.String,
-  state: Schema.Literals(["pending", "running", "done", "failed", "skipped", "cancelled"]),
+  state: StepStateSchema,
   attempt: Schema.Int,
   cycle: Schema.Int,
   message: Schema.optional(Schema.String),
