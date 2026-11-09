@@ -624,11 +624,12 @@ default `normal`), `CreateRunInput.guardrails?` (API 400 on unknown) и
 `RunDto.guardrails` (эффективный режим наблюдаем через публичный API); чистый
 компилятор в `packages/engines/src/guardrails.ts` — исчерпывающая таблица
 mode→OMP policy: `permissive` = все builtin tools + `--auto-approve` (без
-`--tools`), `normal` (default) = `read,glob,grep,find,edit,write,bash,task,todo,ask,web_search`
-+ `--approval-mode write`, `strict` = `read,glob,grep,find` + `always-ask`; всем
+`--tools`), `normal` (default) = `read,glob,grep,edit,write,bash,task,todo,web_search`
++ `--approval-mode write`, `strict` = `read,glob,grep` + `always-ask`; всем
 наборам добавляются `--no-extensions --no-skills`, чужие `extraArgs` сохраняются.
-Allowlist сверен с реальным каталогом OMP (`web_fetch` убран — OMP отвергает
-неизвестные `--tools`); `OmpConfig.autoApprove` → `--auto-approve`. Wiring:
+RPC-совместимость исправлена для OMP 18.16.0: `find` недоступен, `ask` —
+только интерактивный; оба режима проверены настоящим RPC `get_state` без prompt.
+`OmpConfig.autoApprove` → `--auto-approve`. Wiring:
 env default `WORCA_OMP_GUARDRAILS` (опечатка → один warning на старте + `normal`),
 per-run override побеждает; режим живёт в `GuardrailModes` Context service
 (in-memory M1, задокументировано: non-durable runs, после рестарта DTO-поле
@@ -637,8 +638,7 @@ CLI `--guardrails` (invalid → exit 2 до запроса); web-форма — 
 selector с «Server default» (поле не отправляется, env-default работает); дока —
 `docs/domain/guardrails.md` (точный mapping, precedence, durability и
 **not-a-sandbox** предупреждение). Тесты без реального `omp`: matrix/argv/
-precedence/allowlist-guard, server DTO+400, marker OMP adapter видит
-скомпилированный strict-конфиг через реальный `EngineRouter`, CLI body capture,
+precedence/RPC-tool-guard, server DTO+400, CLI body capture,
 web submit (включая clear-to-default). Гейт `pnpm ci:local` (verify + e2e +
 real Sych) зелёный; Sych `deepseek_flash`: `NoBlockingFindingsInScope` /
 `Partial` (partial — только read-only tool cache), LOW/INFO исправлены. Review:

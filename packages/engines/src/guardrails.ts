@@ -2,25 +2,23 @@ import { DEFAULT_GUARDRAILS, isGuardrailsMode, type GuardrailsMode } from "@worc
 import { Struct } from "effect"
 import type { OmpConfig } from "./omp-config.ts"
 
-/** The tools a `normal` run may use: read/search, file writes, shell, task
- *  delegation, todos, asking the person, and network search/fetch. */
+/** The tools a `normal` RPC run may use: read/search, file writes, shell, task
+ *  delegation, todos, and web search. OMP's `ask` is interactive-only. */
 export const NORMAL_TOOLS = Object.freeze([
   "read",
   "glob",
   "grep",
-  "find",
   "edit",
   "write",
   "bash",
   "task",
   "todo",
-  "ask",
   "web_search",
 ] as const)
 
 /** The tools a `strict` run may use: read-only inspection. No writes, no shell,
  *  no network, no delegation. */
-export const STRICT_TOOLS = Object.freeze(["read", "glob", "grep", "find"] as const)
+export const STRICT_TOOLS = Object.freeze(["read", "glob", "grep"] as const)
 
 /** Personal extensions/skills are not part of a guardrail set: every built-in
  *  set runs OMP without discovering them (explicit `-e` paths are not passed by

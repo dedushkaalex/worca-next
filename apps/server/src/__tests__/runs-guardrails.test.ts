@@ -119,7 +119,7 @@ describe("guardrails reach the engine session (T5.3)", () => {
 
       const config = yield* Deferred.await(delivered)
 
-      assert.deepStrictEqual(config?.["tools"], ["read", "glob", "grep", "find"])
+      assert.deepStrictEqual(config?.["tools"], ["read", "glob", "grep"])
       assert.strictEqual(config?.["approvalMode"], "always-ask")
       assert.deepStrictEqual(config?.["extraArgs"], ["--no-extensions", "--no-skills"])
     }),
