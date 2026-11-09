@@ -135,6 +135,7 @@ export class RunsRepository extends Context.Service<
       readonly projectId?: ProjectId | undefined
       /** Canonical GraphTemplate JSON to freeze; already validated. */
       readonly graphSnapshot?: unknown
+      readonly workdirPath?: string | undefined
     }) => Effect.Effect<void, MappedSqlError>
     /** The M2 activation metadata of one run (workflow/project/hash/engine). */
     readonly activationOf: (

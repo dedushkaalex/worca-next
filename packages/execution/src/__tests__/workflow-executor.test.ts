@@ -276,7 +276,7 @@ layer(testLayer(newState(), { outcome: "success" }))("workflow executor v1", (te
       const timeline = yield* events.listByRun(id)
       const stepEvents = timeline.filter((event) => event.type === "step")
 
-      assert.isTrue(stepEvents.length >= 8)
+      assert.isTrue(stepEvents.length >= 6)
       assert.isTrue(
         stepEvents.some((event) => (event.payload as { state?: string }).state === "running"),
       )

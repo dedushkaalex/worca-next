@@ -24,6 +24,7 @@ import {
 } from "./workflow/lifecycle.ts"
 import { runWave, type WaveDeps } from "./workflow/node-runner.ts"
 import {
+  firePorts,
   hasEnded,
   initialRunState,
   planOf,
@@ -162,6 +163,31 @@ export class WorkflowExecutor extends Context.Service<
           }
 
           yield* replay(lifecycle, runId, state)
+
+          // eslint-disable-next-line padding-around-multiline-statements -- settled below
+          const settleRestored = Effect.gen(function* () {
+            for (const node of plan.order) {
+              const exec = state.nodes.get(node.id)
+              const step = records.get(node.id)
+
+              if (exec?.state === "running" && step !== undefined) {
+                const at = yield* DateTime.now
+
+                yield* steps
+                  .transition({ id: step.id, state: "pending", updatedAt: at })
+                  .pipe(Effect.orDie)
+
+                records.set(node.id, { ...step, state: "pending" })
+                exec.state = "pending"
+              }
+
+              if (exec?.state === "done") {
+                firePorts(plan, state, node.id, [...exec.fired.keys()], exec.outcome)
+              }
+            }
+          })
+
+          yield* settleRestored
 
           const taskNode = plan.order.find((node) => node.kind === "task")
 
@@ -333,6 +359,7 @@ export class WorkflowExecutor extends Context.Service<
       const pause = (runId: RunId): Effect.Effect<void> =>
         Effect.gen(function* () {
           yield* setControl(runId, { paused: true })
+          yield* writer.transition({ runId, event: "pause" }).pipe(Effect.ignore)
           yield* engine.abort(runId).pipe(Effect.ignore)
           const existing = yield* steps.listByRun(runId).pipe(Effect.orDie)
 

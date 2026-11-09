@@ -657,8 +657,8 @@ verify/review/Sych.
 **Deps / write scope:** Deps T5.5a, T5.5b, T5.2b, T5.1b-1. Scope
 `packages/execution/src/*`, `apps/server/src/*`, `docs/domain/*`.
 
-**Status (T5.5c, PR #53):** implemented in `packages/execution/src/workflow-executor.ts` +
-`workflow/{scheduler,prompt,step-runner,lifecycle,store}.ts`; `docs/domain/executor.md`.
+**Status (T5.5c, PR #54):** implemented in `packages/execution/src/workflow-executor.ts` +
+`workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store,outcome}.ts`; `docs/domain/executor.md`.
 Deviations: pause/resume is the T3.10 seam (no HTTP route yet; M1 approximation, no
 OMP `--restore`); `when` helpers still live in the executor (move to domain in T5.5d);
 mock:true uses the same executor only when a snapshot exists (prompt-only M1 path

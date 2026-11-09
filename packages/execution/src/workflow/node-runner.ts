@@ -125,6 +125,10 @@ const runOne = (deps: WaveDeps, ctx: WaveContext, entry: ReadyAgent): Effect.Eff
 
     const declared = (entry.exec.ports?.outputs ?? []).map((port) => declaredOf(directory, port))
 
+    if (agent.verdict && !declared.some((candidate) => candidate.port.id === "verdict")) {
+      declared.push({ port: { id: "verdict", type: "json" }, path: `${directory}/verdict.json` })
+    }
+
     const upstream = upstreamOf(ctx.plan.incoming, ctx.state, entry.node.id)
 
     return yield* runAgentNode(
@@ -251,16 +255,6 @@ export const runWave = (
 ): Effect.Effect<WaveOutcome> =>
   Effect.gen(function* () {
     const batch = ready.slice(0, ctx.parallel)
-
-    yield* Effect.forEach(
-      batch,
-      (entry) => {
-        const step = ctx.records.get(entry.node.id)
-
-        return step === undefined ? Effect.void : markRunning(deps, ctx, step)
-      },
-      { discard: true },
-    )
 
     const results = yield* Effect.forEach(
       batch,
