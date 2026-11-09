@@ -1,169 +1,332 @@
-# OMP + harness: manual testing guide (M2.0 freeze)
+# Запуск Worca с настоящим OMP: пошаговая инструкция
 
-This is the hand-off script for testing the real OMP engine end‑to‑end after the
-M2.0 freeze (T5.5a–e, T5.6, T3.9, T6.2c‑1/2, T5.3, T5.1b‑2, T5.2b merged).
+Эта инструкция — для ручной проверки реального workflow через OMP
+(oh-my-pi). Всё делается в **твоём обычном терминале** (не в песочнице
+агента), потому что OMP пишет авторизацию и сессии в `~/.omp`.
 
-## 0. Prerequisites
+Если что-то пойдёт не так — в конце есть раздел «Если не работает».
 
-- `omp >= 18` installed and authenticated in **your own terminal** (the agent
-  sandbox cannot write `~/.omp`):
-  ```sh
-  omp --version
-  omp models            # pick a model id from your GPT/DeepSeek subscriptions
-  ```
-- `pnpm` deps installed (`pnpm install`), Node per `.nvmrc`.
-- A project directory the agent may work in (a git repo gives worktree
-  isolation; a plain directory uses the copy fallback).
+---
 
-## 1. Environment
+## 0. Что понадобится
 
-Put this in a shell you control (values are examples):
+| Что | Как проверить |
+|---|---|
+| Node.js (см. `.nvmrc`) | `node -v` |
+| pnpm 10 | `pnpm -v` |
+| `jq` (для скрипта запуска) | `jq --version` |
+| OMP >= 18, залогинен | `omp --version` |
+| Папка с проектом, который будешь тестировать | — |
+
+Установить зависимости репозитория (один раз):
+
+```sh
+cd ~/coding/worca-cc/worca-next
+pnpm install
+```
+
+---
+
+## 1. Проверь OMP и выбери модель
+
+```sh
+omp --version          # должно быть 18 или новее
+omp models             # список моделей из твоих подписок GPT/DeepSeek
+```
+
+Если моделей нет — залогинься в OMP (`omp login`) и повтори.
+
+Запомни id модели, например `openai/gpt-5.2` или `deepseek/...` — он
+понадобится в переменной `WORCA_OMP_MODEL` (можно не указывать, тогда OMP
+возьмёт модель по умолчанию из своего профиля).
+
+---
+
+## 2. Выбери папку проекта для теста
+
+Создай **отдельную папку**, которую не жалко отдать агенту. Хороший вариант:
+
+```sh
+mkdir -p ~/worca-manual-test
+cd ~/worca-manual-test
+git init -q
+printf '# test project\n' > README.md
+git add . && git -c user.email=t@example.com -c user.name=t commit -qm init
+```
+
+Почему так:
+
+- **Git-репозиторий** → Worca создаёт отдельный `git worktree` под каждый run
+  в `WORCA_WORKTREES_DIR`. Оригинальная папка не меняется.
+- **Обычная папка без git** → Worca копирует её (кроме `.git`, `node_modules`,
+  `.tools`, store-каталогов). Для больших папок это долго, лучше git.
+- **Не выбирай** `worca-next`, домашний каталог или папку с важными
+  незакоммиченными файлами: агент получает право писать в копию/worktree, а
+  diff потом показывается в UI.
+
+Запомни абсолютный путь к папке — он пойдёт в скрипт запуска.
+
+---
+
+## 3. Подготовь агентов
+
+Workflow-узлы ссылаются на агентов по ключу. В репозитории уже есть готовый
+пример: `examples/manual-omp/agents/` (`writer` — пишет один файл).
+
+Скопируй его в рабочую папку (или укажи путь к `examples` напрямую):
+
+```sh
+cd ~/coding/worca-cc/worca-next
+mkdir -p .tools/manual/agents
+cp examples/manual-omp/agents/* .tools/manual/agents/
+```
+
+Что внутри:
+
+- `writer.meta.json` — паспорт агента: ключ `writer`, вход `in` (md),
+  выход `out` (md, файл `out.md`), тип `producer`.
+- `writer.md` — системный промпт агента. Там прямо сказано: записать результат
+  в указанный абсолютный путь и **закончить блоком**
+  `{"outcome":"done","summary":"..."}`.
+
+**Важно:** без блока `outcome` узел падает с `MISSING_OUTCOME`, без файла
+выхода — с `MISSING_OUTPUT`. Это не баг, а контракт движка.
+
+---
+
+## 4. Настрой переменные окружения
+
+Открой терминал, в котором будешь запускать сервер, и выполни (подставь свои
+значения):
 
 ```sh
 cd ~/coding/worca-cc/worca-next
 
-export WORCA_OMP_CWD="$PWD"                     # fallback cwd when a run has no workdir
-export WORCA_OMP_SESSION_DIR="$HOME/.worca/sessions"
-export WORCA_OMP_MODEL="<model-id-from-omp-models>"   # optional
-export WORCA_OMP_THINKING="medium"                     # optional
-export WORCA_OMP_MAX_TIME="15m"                        # optional
-export WORCA_OMP_MAX_COST="2"                          # optional USD cap
-export WORCA_OMP_GUARDRAILS="normal"                   # permissive|normal|strict
+# --- обязательное ---
+export WORCA_AGENTS_DIR="$PWD/.tools/manual/agents"      # откуда брать агентов
+export WORCA_WORKTREES_DIR="$PWD/.tools/manual/worktrees" # куда класть worktree
+export WORCA_STORE_DIR="$PWD/.tools/manual/store"         # артефакты (логи/файлы/diff)
+export WORCA_OMP_CWD="$PWD/.tools/manual/project"         # fallback cwd, если у run нет workdir
 
-export WORCA_AGENTS_DIR="$PWD/.tools/manual/agents"     # REQUIRED for workflow runs
-export WORCA_WORKTREES_DIR="$PWD/.tools/manual/worktrees"
-export WORCA_STORE_DIR="$PWD/.tools/manual/store"       # artifacts (local FS)
-export WORCA_EXECUTOR_MAX_PARALLEL="2"                  # optional, default 1?
+# --- реальный OMP ---
+export WORCA_OMP_MODEL="openai/gpt-5.2"   # id из `omp models`; можно убрать
+export WORCA_OMP_SESSION_DIR="$HOME/.worca/sessions"
+export WORCA_OMP_GUARDRAILS="normal"      # permissive | normal | strict
+
+# --- лимиты (по желанию) ---
+export WORCA_OMP_MAX_TIME="15m"
+export WORCA_OMP_MAX_COST="2"
+export WORCA_EXECUTOR_MAX_PARALLEL="1"
+
+# --- порт API ---
 export PORT=4317
 ```
 
-`WORCA_AGENTS_DIR` layout (one `<key>.meta.json` + optional `<key>.md` per agent):
+Что означает каждая переменная:
 
-```
-.tools/manual/agents/
-  writer.meta.json
-  writer.md
-```
+| Переменная | Обязательна | Значение |
+|---|---|---|
+| `WORCA_AGENTS_DIR` | **да** для workflow | папка с `<key>.meta.json` + `<key>.md` |
+| `WORCA_WORKTREES_DIR` | да | куда создавать worktree/копии проекта |
+| `WORCA_STORE_DIR` | да | где хранить артефакты; OMP получает `--add-dir` на эту папку |
+| `WORCA_OMP_CWD` | нет | cwd, если run без workdir; обычно папка проекта |
+| `WORCA_OMP_MODEL` | нет | id модели из `omp models` |
+| `WORCA_OMP_SESSION_DIR` | нет | где OMP хранит сессии (по умолчанию `<cwd>/.worca/sessions`) |
+| `WORCA_OMP_GUARDRAILS` | нет | `permissive` (всё можно), `normal` (по умолчанию), `strict` (только чтение) |
+| `WORCA_OMP_MAX_TIME` | нет | максимум времени на один узел, напр. `15m` |
+| `WORCA_OMP_MAX_COST` | нет | максимум $ на узел; OMP завершится с typed-ошибкой |
+| `PORT` | нет | порт API, по умолчанию 4317 |
 
-`writer.meta.json`:
+**Важно про `strict`:** в strict-режиме агенту запрещены `write`/`edit`,
+поэтому workflow-узел не сможет записать выход и упадёт `MISSING_OUTPUT`.
+Для тестов workflow используй `normal` (или `permissive`).
 
-```json
-{
-  "metaVersion": 2,
-  "key": "writer",
-  "displayName": "Writer",
-  "description": "Writes a short text.",
-  "color": "blue",
-  "domain": "test",
-  "order": 1,
-  "runnerType": "producer",
-  "inputs": [{ "id": "in", "type": "md", "required": true }],
-  "outputs": [{ "id": "out", "type": "md", "filename": "out.md" }],
-  "portSummary": "in → out",
-  "sideEffect": "memory"
-}
-```
+---
 
-`writer.md`: the system prompt/body, e.g. `You are a deterministic writer…`
+## 5. Запусти сервер
 
-## 2. Start the server
+В том же терминале (переменные уже выставлены):
 
 ```sh
 node --experimental-strip-types apps/server/src/main.ts
-# or: pnpm --filter @worca-next/server dev
 ```
 
-Health: `curl -s localhost:4317/api/health`. PGlite data is in‑memory by default,
-so restarting the server clears projects/workflows/runs.
+Должно появиться что-то вроде:
 
-## 3. Create project → workflow → run
-
-```sh
-BASE=http://127.0.0.1:4317/api
-PROJECT=$(curl -s -X POST "$BASE/projects" -H 'content-type: application/json' \
-  -d "{\"name\":\"manual\",\"workspacePath\":\"$PWD/your-project\"}")
-PID=$(echo "$PROJECT" | jq -r .id)
-
-# graph: task → agent(writer) → end
-WF=$(curl -s -X POST "$BASE/projects/$PID/workflows" -H 'content-type: application/json' -d '{
-  "name":"manual-flow",
-  "graph":{
-    "version":2,
-    "nodes":[
-      {"id":"n_task","kind":"task","x":0,"y":0},
-      {"id":"n_work","kind":"agent","key":"writer","x":100,"y":0},
-      {"id":"n_end","kind":"end","x":200,"y":0}
-    ],
-    "wires":[
-      {"id":"w1","from":{"node":"n_task","port":"task"},"to":{"node":"n_work","port":"in"}},
-      {"id":"w2","from":{"node":"n_work","port":"out"},"to":{"node":"n_end","port":"result"}}
-    ]
-  }
-}')
-WFID=$(echo "$WF" | jq -r .id)
-
-# REAL OMP run: omit mock (default = omp)
-RUN=$(curl -s -X POST "$BASE/runs" -H 'content-type: application/json' \
-  -d "{\"prompt\":\"Write one sentence about Worca.\",\"workflowId\":\"$WFID\",\"projectId\":\"$PID\"}")
-RID=$(echo "$RUN" | jq -r .id)
+```
+http.request { method: 'GET', path: '/api/health', status: 200 }
 ```
 
-Notes:
-- `mock: true` runs the deterministic engine (good for UI/harness); agent nodes
-  will fail with `MISSING_OUTPUT` because the mock writes no files. Use a
-  `task → end` graph for a fully green mock run.
-- Non‑mock creation runs `ompDoctor` first: missing/old `omp` → `422` with a hint
-  and nothing is persisted.
-- The workflow snapshot is frozen at create; a later graph PATCH does not change
-  an existing run.
-
-## 4. Watch the run
+Проверь в **другом** терминале:
 
 ```sh
-curl -s "$BASE/runs/$RID" | jq '{status,workflowId,graphSnapshotHash,engine}'
-curl -s "$BASE/runs/$RID/steps" | jq '.[] | {nodeExecutionId,state,attempt,cycle}'
-curl -s "$BASE/runs/$RID/events?limit=100" | jq '.[] | {sequence,type,nodeExecutionId,payload}'
-curl -s "$BASE/runs/$RID/artifacts" | jq '.[] | {kind,nodeExecutionId,mediaType,byteSize,sha256}'
-curl -s "$BASE/runs/$RID/artifacts/<artifactId>/content"   # raw bytes
+curl -s localhost:4317/api/health
+# {"ok":true,"service":"worca-next"}
 ```
 
-Events cursor: `?after=<lastSequence>&limit=50` (ascending, append-only).
-Artifacts kinds: `task`, `output`, `verdict`, `log`, `session`, `diff`.
+Что важно знать:
 
-Per‑node OMP session files: `ls "$WORCA_OMP_SESSION_DIR/<runId>"` (the adapter
-keeps them there; the `session` artifact stores a metadata pointer, not a copy).
+- База по умолчанию — PGlite **в памяти**: после перезапуска сервера проекты,
+  workflow и runs исчезают (артефакты в `WORCA_STORE_DIR` остаются).
+- Если порт занят: `PORT=4318 node ...` и тогда везде ниже используй 4318.
+- Сервер сам создаёт worktree и store-каталоги при первом run.
 
-## 5. UI
+---
+
+## 6. Создай проект + workflow + запусти run
+
+Во **втором** терминале (сервер уже работает) выполни:
 
 ```sh
+cd ~/coding/worca-cc/worca-next
+
+# папка проекта, которую выбрал в шаге 2 (абсолютный путь)
+./examples/manual-omp/setup.sh ~/worca-manual-test
+```
+
+Скрипт:
+
+1. Создаёт проект для выбранной папки.
+2. Создаёт workflow `task → writer → end` из
+   `examples/manual-omp/workflow-agent.json`.
+3. Запускает **реальный** run (без mock).
+4. Печатает `runId` и готовые команды для наблюдения.
+
+Для быстрой проверки без OMP (проверить, что сервер/очередь/UI живы):
+
+```sh
+./examples/manual-omp/setup.sh ~/worca-manual-test --mock \
+  --workflow examples/manual-omp/workflow-task-end.json
+```
+
+Mock-режим не пишет файлы, поэтому подходит только для графа `task → end`.
+Для agent-узлов нужен реальный OMP.
+
+Хочешь другой граф — передай свой файл: `--workflow /путь/к/graph.json`.
+Граф должен быть валиден по контракту (version 2, узлы `task`/`agent`/`end`,
+агент по ключу из `WORCA_AGENTS_DIR`).
+
+---
+
+## 7. Смотри, что происходит
+
+Подставь `RUN_ID` из вывода скрипта:
+
+```sh
+export RUN_ID=<runId>
+
+curl -s localhost:4317/api/runs/$RUN_ID | jq '{status,workflowId,graphSnapshotHash,engine}'
+curl -s localhost:4317/api/runs/$RUN_ID/steps | jq '.[] | {nodeExecutionId,state,attempt,cycle}'
+curl -s localhost:4317/api/runs/$RUN_ID/events?limit=100 | jq '.[] | {sequence,type,nodeExecutionId,payload}'
+curl -s localhost:4317/api/runs/$RUN_ID/artifacts | jq '.[] | {kind,nodeExecutionId,byteSize,sha256}'
+```
+
+Что означают статусы:
+
+| Статус | Что значит |
+|---|---|
+| `waiting` | run создан, ждёт исполнителя |
+| `starting` → `working` | исполнитель взял run, пошли узлы |
+| `paused` | поставлен на паузу (Pause) |
+| `needs-you` | ждёт человека (появится с approval-гейтами, T5.5d) |
+| `done` | дошли до узла `end` |
+| `failed` | узел упал или граф «тихо» закончился без `end` (warning `QUIESCED_WITHOUT_END`) |
+| `cancelled` | отменён |
+| `interrupted` | сервер упал/перезапустился во время run (recovery) |
+
+Артефакты, которые должны появиться у успешного agent-run:
+
+| kind | Что это |
+|---|---|
+| `task` | текст задачи, с которым стартовал run |
+| `output` | файл, который агент записал в выходной порт (`out.md`) |
+| `log` | stdout-лог узла |
+| `session` | ссылка на OMP-сессию (`session.json`, id/путь, без копии файла) |
+| `diff` | git diff изменений worktree относительно базы (если проект — git) |
+
+Скачать содержимое артефакта:
+
+```sh
+ART=$(curl -s localhost:4317/api/runs/$RUN_ID/artifacts | jq -r '.[] | select(.kind=="output") | .id' | head -1)
+curl -s localhost:4317/api/runs/$RUN_ID/artifacts/$ART/content
+```
+
+Пауза/резюм/отмена:
+
+```sh
+curl -s -X POST localhost:4317/api/runs/$RUN_ID/pause   # 200 + RunDto (paused)
+curl -s -X POST localhost:4317/api/runs/$RUN_ID/resume  # 200 + RunDto
+curl -s -X POST localhost:4317/api/runs/$RUN_ID/cancel  # 200 + RunDto (cancelled)
+```
+
+Повторный pause на уже приостановленном run → `409` (так задумано).
+
+---
+
+## 8. Посмотри в UI
+
+В отдельном терминале:
+
+```sh
+cd ~/coding/worca-cc/worca-next
 VITE_API_BASE_URL=http://127.0.0.1:4317/api pnpm dev:web
 ```
 
-Open `http://127.0.0.1:5175/runs` → the run → sections:
+Открой `http://127.0.0.1:5175/runs` → нужный run. На странице run:
 
-- **Overview / Activity**: status, facts, steps with states and attempts,
-  Pause/Resume (strict `409` when the run already changed).
-- **Timeline**: persisted events (step/artifact/loop/warning), cursor‑driven.
-- **Artifacts**: grouped by node; text/json/diff render in `<pre>`, binary and
-  >2 MiB download; per‑artifact errors.
-- **Changes**: shown only when a `diff.patch` artifact exists (worktree run).
+- **Overview** — статус, факты, кнопки Pause/Resume/Cancel.
+- **Activity** — шаги workflow (nodeId, состояние, attempt).
+- **Timeline** — события (`step`, `artifact`, `warning`).
+- **Artifacts** — список артефактов; текст/json/diff открываются прямо в
+  браузере, бинарные и большие (>2 МиБ) — скачиваются.
+- **Changes** — diff по worktree (если проект был git-репозиторием).
 
-## 6. Failure / control scenarios
+UI обновляется опросом каждые 3 секунды, пока вкладка активна.
 
-- Cancel: `POST /api/runs/:id/cancel` (or UI) → running step `cancelled`,
-  remaining `skipped`, run `cancelled`.
-- Pause/resume: `POST /api/runs/:id/pause|resume`; paused runs are not touched
-  by the stale‑recovery scan.
-- Restart the server while `starting|working`: recovery marks the run
-  `interrupted`; the executor can be re‑armed for graph runs (M2.0 approximation
-  — full OMP `--restore` resume is T5.5d).
-- Quiescence without `end` → `failed` + `warning QUIESCED_WITHOUT_END` (D‑M2‑1).
-- Missing/invalid outcome block from the model → step `failed` with
-  `MISSING_OUTCOME` (the prompt always carries the required block).
+---
 
-## 7. Not in M2.0 (expected gaps)
+## 9. Если не работает
 
-- Loops, human approval gates, `answer` endpoint (T5.5d / T3.10b).
-- WebSocket push (polling only), workflow editor, chat, schedules.
-- Typed event payload decoding in the web ACL; approval events are read‑only.
-- CLI `runs events`/`runs artifacts` commands (API only; frozen CLI table).
+| Симптом | Причина и что делать |
+|---|---|
+| Сервер не стартует, `ERR_MODULE_NOT_FOUND` | `pnpm install` в корне репозитория |
+| `EADDRINUSE` | занят порт: `PORT=4318` и те же переменные; скрипту передай `WORCA_API_URL=http://127.0.0.1:4318/api` |
+| `POST /runs` → `422 real engines are not available` | это старый сервер; обнови `git pull` и перезапусти |
+| `422` с текстом про OMP/doctor | OMP не найден или старее 18: `omp --version`, `omp login` |
+| Workflow не создаётся, `422 V4`/«unknown agent» | `WORCA_AGENTS_DIR` не указывает на папку с `writer.meta.json`, либо ключ в графе не совпадает с именем файла |
+| Run `failed`, событие `MISSING_OUTCOME` | агент не закончил ответ блоком `{"outcome":"done","summary":"..."}` — поправь `writer.md`/промпт |
+| Run `failed`, событие `MISSING_OUTPUT` | агент не записал выходной файл: проверь guardrails (`normal`/`permissive`, не `strict`) и что промпт содержит абсолютный путь |
+| Run висит в `starting`, шаги `done` | старый сервер без фикса #63; обнови `main` и перезапусти |
+| Run `failed`, `QUIESCED_WITHOUT_END` | в графе нет достижимого `end` или отстрелились не те `outcome`-ветки |
+| Pause/Resume → `409` | статус уже изменился; обнови run (`GET /runs/:id`) — это штатное поведение |
+| Повторный setup даёт `409` на проект | PGlite в памяти уже содержит проект с этим путём: перезапусти сервер |
+| UI пустой / ошибки сети | неверный `VITE_API_BASE_URL`; должен оканчиваться на `/api` |
+| Артефакт `404` | артефакт принадлежит другому run или ещё не создан |
+| OMP пишет «нет доступа к пути» | проверь, что `WORCA_STORE_DIR` выставлен (сервер добавит `--add-dir`) и обнови `main` (фикс #64) |
+
+Если сервер упал/перезапустился во время run: recovery переведёт run в
+`interrupted`. Артефакты и шаги останутся; полный `--restore` OMP-сессии —
+следующий этап (T5.5d).
+
+---
+
+## 10. Что в этой сборке ещё не работает (M2.0)
+
+- Циклы, human-approval-гейты и endpoint `answer` (T5.5d/T3.10b).
+- WebSocket/live-события (сейчас polling), workflow editor, чат, расписания.
+- CLI-команды `runs events`/`runs artifacts` (API есть, CLI — позже).
+- Mock-движок не пишет файлы: agent-узлы в mock падают `MISSING_OUTPUT`.
+
+---
+
+## 11. Короткий чеклист
+
+- [ ] `omp --version` >= 18 и `omp models` показывает модель
+- [ ] `pnpm install` в репозитории
+- [ ] выбрана отдельная папка проекта (лучше git-репозиторий)
+- [ ] `WORCA_AGENTS_DIR`, `WORCA_WORKTREES_DIR`, `WORCA_STORE_DIR` выставлены
+- [ ] сервер запущен, `curl localhost:4317/api/health` → 200
+- [ ] `./examples/manual-omp/setup.sh <папка>` создал run
+- [ ] `GET /runs/<id>` дошёл до `done`
+- [ ] в `/steps` два шага `done`, в `/artifacts` есть `task`, `output`, `log`, `session` (и `diff`, если git)
+- [ ] UI `http://127.0.0.1:5175/runs/<id>` показывает Activity/Timeline/Artifacts
