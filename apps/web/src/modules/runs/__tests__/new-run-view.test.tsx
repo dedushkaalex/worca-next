@@ -62,6 +62,8 @@ describe("NewRunView", () => {
     expect(screen.getByRole("radio", { name: "Mock engine" })).toBeChecked()
     expect(screen.getByRole("radio", { name: "Real engine (OMP)" })).toBeEnabled()
     expect(screen.getByText("Mock engine — deterministic, no provider calls.")).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Normal" })).toBeChecked()
+    expect(screen.getByRole("radio", { name: "Strict" })).toBeEnabled()
     expect(screen.getByText("0 characters")).toBeInTheDocument()
     expect(promptField()).toHaveAttribute("aria-required", "true")
     expect(document.title).toBe("New run · Runs · Worca")
@@ -106,11 +108,12 @@ describe("NewRunView", () => {
     renderNewRun()
 
     typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Strict" }))
     clickStart()
     await flush()
 
     expect(createRun).toHaveBeenCalledWith(
-      { prompt: "Do the thing", mock: true },
+      { prompt: "Do the thing", mock: true, guardrails: "strict" },
       expect.anything(),
     )
     expect(screen.getByText("detail page")).toBeInTheDocument()
@@ -246,7 +249,7 @@ describe("NewRunView", () => {
     await flush()
 
     expect(createRun).toHaveBeenCalledWith(
-      { prompt: "Do the thing", mock: false },
+      { prompt: "Do the thing", mock: false, guardrails: "normal" },
       expect.anything(),
     )
   })

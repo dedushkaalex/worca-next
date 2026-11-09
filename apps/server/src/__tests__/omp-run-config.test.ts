@@ -2,6 +2,7 @@ import { RunIdSchema } from "@worca-next/contracts"
 import { assert } from "@effect/vitest"
 import { Schema } from "effect"
 import { describe, it } from "vitest"
+import { NORMAL_TOOLS, ompArgs } from "@worca-next/engines"
 import { ompConfigForRun } from "../omp-run-config.ts"
 
 const RUN_A = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-0000000000c1")
@@ -22,7 +23,7 @@ describe("ompConfigForRun", () => {
         WORCA_OMP_MAX_TIME: "15m",
         WORCA_OMP_MAX_COST: "2.5",
       },
-      "/ignored",
+      { baseCwd: "/ignored" },
     )
     const other = ompConfigForRun(RUN_B, { WORCA_OMP_SESSION_DIR: "/var/lib/worca/sessions" })
 
@@ -36,15 +37,55 @@ describe("ompConfigForRun", () => {
       thinking: "high",
       maxTime: "15m",
       maxCost: 2.5,
+      tools: [...NORMAL_TOOLS],
+      approvalMode: "write",
+      extraArgs: ["--no-extensions", "--no-skills"],
     })
     assert.notStrictEqual(config["sessionDir"], other["sessionDir"])
     assert.strictEqual(other["cwd"], process.cwd())
   })
 
-  it("omits unset knobs instead of sending empty flags", () => {
-    const config = ompConfigForRun(RUN_A, {}, "/tmp/base")
+  it("applies the default normal guardrails when neither env nor run selects one", () => {
+    const args = ompArgs(ompConfigForRun(RUN_A, {}, { baseCwd: "/tmp/base" }))
 
-    assert.deepStrictEqual(Object.keys(config).toSorted(), ["cwd", "sessionDir"])
+    assert.include(args, "--tools")
+    assert.include(args, "--no-extensions")
+    assert.strictEqual(args[args.indexOf("--approval-mode") + 1], "write")
+  })
+
+  it("compiles the per-run strict guardrails over the env default", () => {
+    const args = ompArgs(
+      ompConfigForRun(
+        RUN_A,
+        { WORCA_OMP_GUARDRAILS: "permissive" },
+        { baseCwd: "/tmp/base", guardrails: "strict" },
+      ),
+    )
+
+    assert.strictEqual(args[args.indexOf("--tools") + 1], "read,glob,grep,find")
+    assert.strictEqual(args[args.indexOf("--approval-mode") + 1], "always-ask")
+    assert.notInclude(args, "--auto-approve")
+  })
+
+  it("uses WORCA_OMP_GUARDRAILS when the run does not override it", () => {
+    const args = ompArgs(
+      ompConfigForRun(RUN_A, { WORCA_OMP_GUARDRAILS: "permissive" }, { baseCwd: "/tmp" }),
+    )
+
+    assert.include(args, "--auto-approve")
+    assert.notInclude(args, "--tools")
+  })
+
+  it("omits unset knobs instead of sending empty flags", () => {
+    const config = ompConfigForRun(RUN_A, {}, { baseCwd: "/tmp/base" })
+
+    assert.deepStrictEqual(Object.keys(config).toSorted(), [
+      "approvalMode",
+      "cwd",
+      "extraArgs",
+      "sessionDir",
+      "tools",
+    ])
     assert.strictEqual(config["cwd"], "/tmp/base")
   })
 })

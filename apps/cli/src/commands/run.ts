@@ -1,4 +1,11 @@
-import type { CreateRunInput, RunDto, RunStatus } from "@worca-next/contracts"
+import {
+  GUARDRAIL_MODES,
+  isGuardrailsMode,
+  type CreateRunInput,
+  type GuardrailsMode,
+  type RunDto,
+  type RunStatus,
+} from "@worca-next/contracts"
 import { Command } from "effect/cli"
 import { Console, Effect, Option, Ref, Stdio } from "effect"
 import type { FileSystem } from "effect"
@@ -9,6 +16,7 @@ import {
   ApiUrlFlag,
   EngineFlag,
   FileFlag,
+  GuardrailsFlag,
   JsonFlag,
   MockFlag,
   NonInteractiveFlag,
@@ -40,6 +48,7 @@ interface RunInput {
   readonly file: Option.Option<string>
   readonly mock: boolean
   readonly engine: Option.Option<string>
+  readonly guardrails: Option.Option<string>
   readonly yes: boolean
   readonly nonInteractive: boolean
 }
@@ -99,9 +108,32 @@ const mockFlag = (
       )
 }
 
-const createInput = (prompt: string, mock: boolean): CreateRunInput => ({
+/** The per-run guardrail override: `undefined` lets the server env default
+ *  apply; an unrecognized value is a usage error (exit 2, no request). */
+const guardrailsMode = (
+  flag: Option.Option<string>,
+): Effect.Effect<GuardrailsMode | undefined, UsageError> => {
+  if (Option.isNone(flag)) {
+    return Effect.undefined
+  }
+
+  return isGuardrailsMode(flag.value)
+    ? Effect.succeed(flag.value)
+    : Effect.fail(
+        new UsageError({
+          message: `invalid --guardrails ${JSON.stringify(flag.value)}; expected one of: ${GUARDRAIL_MODES.join(", ")}`,
+        }),
+      )
+}
+
+export const createInput = (
+  prompt: string,
+  mock: boolean,
+  guardrails: GuardrailsMode | undefined,
+): CreateRunInput => ({
   prompt,
   ...(mock ? { mock: true } : {}),
+  ...(guardrails === undefined ? {} : { guardrails }),
 })
 
 const createError = <E>(error: E): Effect.Effect<never, E> =>
@@ -178,6 +210,7 @@ const runSetup = (input: RunInput) =>
       polling,
       interactive: tty && !input.yes && !input.nonInteractive,
       mock: yield* mockFlag(input.mock, input.engine),
+      guardrails: yield* guardrailsMode(input.guardrails),
       prompt: yield* taskText({ prompt: input.prompt, file: input.file }),
     }
   })
@@ -231,7 +264,7 @@ const runHandler = (input: RunInput) =>
     const created = yield* createRunApi(
       setup.options.apiUrl,
       setup.options.timeoutMillis,
-      createInput(setup.prompt, setup.mock),
+      createInput(setup.prompt, setup.mock, setup.guardrails),
     ).pipe(
       Effect.onInterrupt(() => interruptedBeforeCreate),
       Effect.result,
@@ -281,6 +314,7 @@ export const runCommand = Command.make(
     file: FileFlag,
     mock: MockFlag,
     engine: EngineFlag,
+    guardrails: GuardrailsFlag,
     yes: YesFlag,
     nonInteractive: NonInteractiveFlag,
   },

@@ -1,6 +1,6 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type RefObject } from "react"
-import { CreateRunInputSchema } from "@worca-next/contracts"
+import { CreateRunInputSchema, type GuardrailsMode } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { useNavigate } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
@@ -14,6 +14,7 @@ const decodeCreateInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunI
 const parseCreateInput = (
   prompt: string,
   engine: "mock" | "real",
+  guardrails: GuardrailsMode,
 ): typeof CreateRunInputSchema.Type | null => {
   const trimmed = prompt.trim()
 
@@ -22,7 +23,7 @@ const parseCreateInput = (
   }
 
   try {
-    return decodeCreateInput({ prompt: trimmed, mock: engine === "mock" })
+    return decodeCreateInput({ prompt: trimmed, mock: engine === "mock", guardrails })
   } catch {
     return null
   }
@@ -72,6 +73,7 @@ export const useNewRunForm = (
   const [fieldError, setFieldError] = useState<string | undefined>()
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [engine, setEngine] = useState<"mock" | "real">("mock")
+  const [guardrails, setGuardrails] = useState<GuardrailsMode>("normal")
   const submittingRef = useRef(false)
 
   useNewRunEffects({ promptRef, confirmRef, failure, confirmOpen })
@@ -84,7 +86,7 @@ export const useNewRunForm = (
     clearFailure()
     setConfirmOpen(false)
 
-    const input = parseCreateInput(prompt, engine)
+    const input = parseCreateInput(prompt, engine, guardrails)
 
     if (input === null) {
       setFieldError("Enter a task.")
@@ -139,6 +141,8 @@ export const useNewRunForm = (
     canSubmit: prompt.trim() !== "" && !isSubmitting,
     engine,
     changeEngine: setEngine,
+    guardrails,
+    changeGuardrails: setGuardrails,
     isSubmitting,
     failure,
     confirmOpen,

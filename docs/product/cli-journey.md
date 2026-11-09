@@ -120,7 +120,7 @@ worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
 | `--json` | final `RunDto` on stdout | yes |
 | `--yes`, `--non-interactive` | accepted for parity; M1 has no interactive questions, and a parked run under this flag exits `3` | yes |
 | `--workflow <path\|name>` | pick a workflow template | gap G-CLI-4 (T3.4) |
-| `--guardrails <mode>` | guardrail set | gap G-CLI-5 (T5.3) |
+| `--guardrails <mode>` | `permissive\|normal\|strict`, maps to `CreateRunInput.guardrails`; invalid value → exit 2 (T5.3) | yes |
 | `--project <dir>` | run inside a project | gap G-CLI-6 (T3.3) |
 | `--title <t>` | run title (not in `CreateRunInput`/`RunDto`) | gap G-CLI-7 (T3.2 contract) |
 | `--api-url <url>` | the server to talk to (global, §2.3; overrides `WORCA_API_URL`) | yes |
@@ -499,7 +499,7 @@ the web "Retry" button is the same `POST /api/runs`).
 | G-CLI-2 | no CLI command to start/stop the server | documented manual start for M1 | **candidate T4.8** (server lifecycle) — to be inserted in the follow-up docs PR |
 | G-CLI-3 | no machine-readable error body for CLI failures | scripts branch on exit codes + stderr; add a JSON error shape later (needs a decision) | T4.5 |
 | G-CLI-4 | `--workflow` needs workflow CRUD/validate | exit `2` with a named-ticket message in M1 | T3.4 |
-| G-CLI-5 | `--guardrails` needs the compiler | exit `2` with a named-ticket message | T5.3 |
+| G-CLI-5 | `--guardrails` needs the compiler | **implemented (T5.3)**: flag maps to `CreateRunInput.guardrails`; no server field defaults apply | T5.3 |
 | G-CLI-6 | `--project` needs projects endpoints/fields | exit `2`; list has no project column | T3.3 |
 | G-CLI-7 | `--title` is not in `CreateRunInput`/`RunDto` | not accepted in M1 | T3.2 contract |
 | G-CLI-8 | no idempotency key on `POST /api/runs` | create is at-most-once in the CLI, ambiguous failure is reported, not retried | T3.2 |

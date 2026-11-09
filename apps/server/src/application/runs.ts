@@ -10,6 +10,7 @@ import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
+import { recordGuardrails } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
 
@@ -43,6 +44,10 @@ export const createRun = (
     const backend = yield* ExecutionBackend
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
+
+    if (input.guardrails !== undefined) {
+      recordGuardrails(run.id, input.guardrails)
+    }
 
     yield* storage(repository.insertExecution({ run, engine, graphSnapshotHash: undefined }))
 

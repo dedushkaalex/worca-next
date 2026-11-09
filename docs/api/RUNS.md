@@ -11,10 +11,14 @@ never published directly.
 Request body (`CreateRunInputSchema`):
 
 ```json
-{ "prompt": "Add /search", "mock": false }
+{ "prompt": "Add /search", "mock": false, "guardrails": "strict" }
 ```
 
 - `prompt` — required, non-empty string.
+- `guardrails` — optional `"permissive" | "normal" | "strict"` (T5.3). Absent
+  means the server default (`WORCA_OMP_GUARDRAILS` or `normal`). Invalid values
+  are a `400 BAD_REQUEST`; the mode is compiled to OMP tools/approval at session
+  start (see `docs/domain/guardrails.md`). Mock runs accept it but ignore it.
 - `mock` — optional boolean. `mock: true` runs the deterministic mock engine;
   `mock: false`/omitted runs the real **OMP** engine (`runs.engine = "omp"`).
   A non-mock create is preflighted: if `omp` is missing/too old the API answers

@@ -24,7 +24,7 @@ import { Api } from "./api/index.ts"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } from "./handlers.ts"
 import { InstanceIdentityLive } from "./identity.ts"
 import { OmpPreflight } from "./omp-preflight-service.ts"
-import { ompConfigForRun } from "./omp-run-config.ts"
+import { guardrailsFor, ompConfigForRun } from "./omp-run-config.ts"
 
 export const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
   Layer.provide([SystemHandlers, RunsHandlers, ProjectsHandlers, WorkflowsHandlers]),
@@ -57,7 +57,11 @@ export const executionLive = <RE, RA>(options: {
 const EngineRouterLive = engineRouterLive({
   mock: MockEngineLive,
   omp: OmpEngineLive,
-  ompConfig: (runId) => ompConfigForRun(runId),
+  ompConfig: (runId) =>
+    ompConfigForRun(runId, process.env, {
+      baseCwd: process.cwd(),
+      guardrails: guardrailsFor(runId),
+    }),
 })
 
 export const ExecutionLive = executionLive({

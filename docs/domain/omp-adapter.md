@@ -127,11 +127,12 @@ re-runs the doctor minimum. Any frame the adapter cannot translate is ignored
 
 ## Guardrails hand-off (T5.3)
 
-T5.3 compiles guardrail profiles to: `--tools` / `--no-tools` (capability
-subset), `--approval-mode` (`always-ask|always-ask-cached|write|yolo`),
-`--config` overlay files and hook/extension paths (both via `extraArgs` today).
-The compiler must not need new adapter flags: pass a validated `OmpConfig` and
-the adapter owns argv construction.
+T5.3 compiles guardrail profiles to: `--tools` (capability allowlist),
+`--auto-approve`, `--approval-mode` (`always-ask|always-ask-cached|write|yolo`)
+and `--no-extensions`/`--no-skills` via `extraArgs`. The exact mode → argv
+mapping, precedence and the non-sandbox warning are in
+[`docs/domain/guardrails.md`](./guardrails.md). The compiler adds no new adapter
+flags: it produces a validated `OmpConfig` and the adapter still owns argv.
 
 ## Wiring into the execution path (T5.2b)
 
@@ -152,6 +153,7 @@ deterministic mock; every other create persists `runs.engine = "omp"`.
 | `WORCA_OMP_THINKING` | OMP default | `off\|minimal\|low\|medium\|high\|xhigh\|max\|auto` |
 | `WORCA_OMP_MAX_TIME` | none | OMP `--max-time` (e.g. `15m`) |
 | `WORCA_OMP_MAX_COST` | none | OMP `--max-cost` USD; reaching it exits 3 → typed `EngineError` |
+| `WORCA_OMP_GUARDRAILS` | `normal` | default guardrail set for runs that do not pass `CreateRunInput.guardrails` (`permissive\|normal\|strict`; unrecognized values fall back to `normal`) |
 
 Auth stays OMP-native: the server never reads or passes provider keys. A
 non-mock create is checked once against the cached `ompDoctor` (binary present,
