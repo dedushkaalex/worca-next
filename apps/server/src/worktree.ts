@@ -156,7 +156,21 @@ const existingWorktree = async (
 ): Promise<PrepareResult | undefined> => {
   const marker = await readMarker(workdir)
 
-  return marker === undefined ? undefined : reused(marker, input, workdir)
+  if (marker === undefined) {
+    return undefined
+  }
+
+  const result = reused(marker, input, workdir)
+
+  if (result.mode === "git" && !(await registeredWorktree(input.workspacePath, workdir))) {
+    // The marker survived but git's admin entry did not (crash / manual prune):
+    // rebuild instead of handing out a dangling worktree.
+    await rm(workdir, { recursive: true, force: true })
+
+    return undefined
+  }
+
+  return result
 }
 
 const prepareGit = async (input: PrepareInput, workdir: string): Promise<Marker> => {
