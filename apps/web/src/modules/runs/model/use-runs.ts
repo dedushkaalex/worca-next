@@ -4,13 +4,8 @@ import { fetchRuns } from "@/modules/http"
 import type { Run, RunStatus } from "../lib/run"
 import { isPollingRun } from "../lib/run-list"
 import { statusLabel } from "../lib/status"
-import {
-  RETRY_DELAYS_MS,
-  isStale,
-  isVisible,
-  retryDelayAt,
-  subscribeVisibility,
-} from "../lib/polling"
+import { RETRY_DELAYS_MS, isStale, retryDelayAt } from "../lib/polling"
+import { isVisible, subscribeVisibility } from "./polling-visibility"
 import { toRunsError } from "../lib/run-error"
 import type { RunsError } from "../lib/run-error"
 import { toRun } from "../lib/to-run"

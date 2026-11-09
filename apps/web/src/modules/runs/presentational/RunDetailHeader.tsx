@@ -1,7 +1,7 @@
 import type { RefObject } from "react"
 import { Link } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
-import { RunDetailHeadActions } from "../presentational/RunDetailHeadActions"
+import { RunDetailHeadActions } from "./RunDetailHeadActions"
 import type { Run } from "../lib/run"
 import { runHeadline } from "../lib/run-detail"
 

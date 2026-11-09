@@ -193,7 +193,7 @@ const writeFixture = (testCase) => {
 // ---------------------------------------------------------------------------
 const MODULE_LAYOUT_ROOT = join(SRC_ROOT, "modules", "__architecture_check__")
 
-const writeModuleFile = (relative, source = "export const x = 1\n") => {
+const writeModuleFile = (relative, source) => {
   const path = join(MODULE_LAYOUT_ROOT, relative)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, source)

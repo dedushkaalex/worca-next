@@ -41,11 +41,11 @@ feod-profile: 1
   with the frozen `@worca-next/contracts` Effect Schema and exposes a small
   public API (`fetchRuns`, `fetchHealth`, `HttpError`).
 - Each domain module maps wire DTOs to client types in an anti-corruption adapter
-  (`modules/runs/to-run.ts`); UI layers never import contract/wire types.
+  (`modules/runs/lib/to-run.ts`); UI layers never import contract/wire types.
 - Component style: arrow functions only, no `React.FC`, no `forwardRef` (see
   `docs/standards/FRONTEND_STANDARD.md` §4).
 - Shared React hooks come from `@siberiacancode/reactuse`; custom hooks are
-  reserved for domain behaviour (`use-runs.ts`).
+  reserved for domain behaviour (`model/use-runs.ts`).
 - `@/` is resolved by `tsconfig.json#paths` and Vite 8 `resolve.tsconfigPaths`
   (no `vite-tsconfig-paths` dependency); oxlint reads the same tsconfig.
 
@@ -63,7 +63,7 @@ modules/<module>/
   __tests__/  # colocated tests
 ```
 
-Dumb reusable layouts/shells (e.g. a slot-based `FormLayout`) live in
-`common/ui`; module-specific dumb parts live in the module's `presentational/`.
+Dumb reusable primitives/shells live in `common/ui` (e.g. `Field`, `Textarea`,
+`Table`); module-specific dumb parts live in the module's `presentational/`.
 `apps/web/scripts/check-architecture.mjs` fails on flat module roots and on
 hooks outside `model/`.

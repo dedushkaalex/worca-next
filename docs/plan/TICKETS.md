@@ -619,26 +619,17 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
-**T6.8 — frontend module layout (in progress):** модули `apps/web/src/modules/**`
-перестают быть плоскими: `index.ts` (public API) + `model/` (хуки/состояние),
-`ui/` (умные компоненты), `ui/dumb/` (глупые: только props/слоты), `lib/`
-(чистые функции + ACL), колокейтед `__tests__/`. Правило зафиксировано в
-`AGENTS.md` (root + `apps/web/AGENTS.md`), `docs/standards/FRONTEND_STANDARD.md`
-§2.1, `apps/web/feod.profile.md`; машинная проверка —
-`apps/web/scripts/check-module-layout.mjs` (плоский корень модуля и хуки вне
-`model/` — ошибка), подключённая к `check-architecture`. Рефакторинг существующих
-модулей (`runs`, `http`) + тесты + e2e без изменения поведения.
-
-**T6.8 — frontend module layout (in progress, refactor):** модули `runs` и
-`http` переведены из плоских файлов в обязательную раскладку (naming по
-user-фидбеку: `containers/` = «умные», `presentational/` = «глупые»):
+**T6.8 — frontend module layout (in progress, refactor):** было — плоские
+`modules/runs/*.tsx|ts` (40 файлов в корне) и `modules/http/client.ts`; стало —
+обязательная раскладка (naming по user-фидбеку: `containers/` = «умные»,
+`presentational/` = «глупые»):
 
 ```
 modules/runs/                       modules/http/
   index.ts        (public API)         index.ts      (public API)
   model/          (8 use-* hooks)      lib/client.ts (fetch+decode, infra exception:
-  containers/     (10 smart)                         no model/ui, documented)
-  presentational/ (11 dumb)            __tests__/client.test.ts
+  containers/     (10 smart)                         no model/containers/, documented)
+  presentational/ (13 dumb)            __tests__/client.test.ts
   lib/            (7 pure helpers/ACL)
   __tests__/      (13 test files)
 ```

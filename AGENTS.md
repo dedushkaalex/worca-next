@@ -163,7 +163,9 @@ safety net.
 
 ## Frontend module layout (apps/web, MANDATORY)
 
-`modules/<module>/` is a folder with fixed subfolders — never flat files:
+`modules/<module>/` is a folder with fixed subfolders — never flat files. This is a
+project override of FEOD's generic `ui/`: modules use `containers/` (smart) and
+`presentational/` (dumb), while `common/ui` stays the cross-module dumb kit:
 
 ```
 modules/<module>/
@@ -176,9 +178,9 @@ modules/<module>/
 ```
 
 - **Dumb vs smart.** A dumb component is a shared layout/shell in `common/ui`
-  (e.g. `FormLayout` with `title`/`children`/`footer` slots) that carries
-  almost no logic; login and registration forms in their own modules stay smart
-  and pass their fields through slots. A module-local presentational component
+  (e.g. `Field`/`Textarea`/`Table` primitives and any slot-based shells) that
+  carries almost no logic; concrete forms in their own modules stay smart and
+  pass their fields through slots. A module-local presentational component
   whose only input is props goes to `presentational/`; if two modules need it, it moves
   to `common/ui`.
 - **Hooks live in `model/`**, one hook per file (`use-<thing>.ts`), tests next
