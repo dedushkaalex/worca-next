@@ -155,3 +155,32 @@ describe("step contract surface", () => {
     ])
   })
 })
+
+describe("events and artifacts contract surface", () => {
+  it("decodes seeded events and artifacts through the shared schemas", async () => {
+    const { listArtifacts, listEvents, resetStore, seedRuns } = await import("../store")
+    const { wireArtifacts, wireEvents } = await import("../fixtures")
+    const { ArtifactDtoSchema, RunEventDtoSchema } = await import("@worca-next/contracts")
+    const { Schema: EffectSchema } = await import("effect")
+    const decodeEvents = EffectSchema.decodeUnknownSync(
+      EffectSchema.Array(EffectSchema.toCodecJson(RunEventDtoSchema)),
+    )
+    const decodeArtifacts = EffectSchema.decodeUnknownSync(
+      EffectSchema.Array(EffectSchema.toCodecJson(ArtifactDtoSchema)),
+    )
+
+    resetStore()
+    const [run] = seedRuns([{ prompt: "Evidence", status: "starting", workflow: true }])
+    const events = listEvents(run?.id ?? "")
+    const artifacts = listArtifacts(run?.id ?? "")
+
+    expect(decodeEvents(wireEvents(events ?? [])).map((event) => event.type)).toStrictEqual([
+      "created",
+      "started",
+      "step",
+    ])
+    expect(
+      decodeArtifacts(wireArtifacts(artifacts ?? [])).map((artifact) => artifact.kind),
+    ).toStrictEqual(["output", "verdict", "log", "diff", "session", "output"])
+  })
+})

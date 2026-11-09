@@ -831,6 +831,25 @@ Sych `deepseek_flash` — `NoBlockingFindingsInScope` / `CompleteForScope` (Find
 omitted-flag 422 case asserts only status, not error code — follow-up polish; gaps none).
 Тесты: web **134 / 16**, **29 Playwright**.
 
+**T6.2c-2 — in review (Timeline + Artifacts + Changes):** `/runs/:id` получил
+секции ниже Activity: **Timeline** (`GET /events` cursor append `after`,
+limit 200, typed payload summaries, `role="log"`/polite append-анонс, load/error/retry,
+cap note), **Artifacts** (`GET /artifacts` grouped by nodeExecutionId; content
+`GET /artifacts/:id/content` — text/json/diff в `<pre>`, JSON pretty, diff
+line-prefix tones, no `dangerouslySetInnerHTML`; >2 MiB/binary → download;
+per-artifact 404/500 + retry), **Changes** только при наличии `diff`-артефакта
+(без dead tab). Prompt-only runs скрывают Timeline/Artifacts/Changes.
+Instance: `model/use-run-events.ts`, `use-run-artifacts.ts`,
+`use-artifact-content.ts`, `containers/TimelineSection.tsx`,
+`RunEvidenceSections.tsx`, `WorkflowDetailSections.tsx`, `presentational/EventRow`,
+`ArtifactContentPanel`, `DiffPre`, `lib/run-event|artifact|artifact-content`.
+Mock: workflow seed events (created/started/step + cursor-appended warning через
+окно), artifacts (output/verdict/log/diff/session/binary) + raw content route;
+contract guard декодирует events/artifacts. Design `runs-ui.md` + TESTING.md
+обновлены. Contract gap: approval answer endpoint отсутствует — approval events
+показываются, ответ остаётся follow-up. Тесты: web **163 unit/19 файлов**,
+e2e **35** (timeline/artifacts/diff + prompt-only hide) — gates см. PR.
+
 **T6.2c-1 — in review (Activity steps + Pause/Resume):** `/runs/:id` получил
 Activity-секцию ниже Overview/actions: `GET /api/runs/:id/steps` через
 `modules/http.fetchRunSteps` (`StepDto[]` декодируется контрактной схемой,
@@ -905,7 +924,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10a/T3.10b) | M · **T6.2c-1 (steps+pause/resume) in review; events/artifacts T6.2c-2** |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10a/T3.10b) | M · **T6.2c-1 done; T6.2c-2 (timeline/artifacts/diff) in review; approval answer follow-up** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

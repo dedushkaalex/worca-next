@@ -58,13 +58,13 @@ devDependency) на `http://127.0.0.1:5176`; Vite получает
 - Состояние stateful: `POST /api/runs` → `GET /api/runs` → `GET /api/runs/:id`.
   Первый poll детали переводит `waiting → working` (аналог запуска движком),
   poll детали или списка после 3 s — `working → done` (окно
-  `MOCK_POLL_WINDOW_MS` в `apps/web/network.ts`). UI сам пока не поллит: список
-  видит переходы через запросы; клиентский polling появится с run page (T6.2),
-  specs при этом не меняются.
+  `MOCK_POLL_WINDOW_MS` в `apps/web/network.ts`). Workflow-seed также даёт
+  `GET /api/runs/:id/steps`, `/events` (cursor append) и `/artifacts`
+  (list + content), плюс pause/resume 409.
 - Mock-only control surface (не входит в продуктовый контракт):
   `POST /api/__mock/reset` — очистить состояние и toggles;
-  `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorCode? }` для
-  loading/error состояний. `runsErrorCode` — стабильный `ApiErrorCode` из
+  `POST /api/__mock/toggles` — `{ runsDelayMs?, runsErrorCode?,
+  createErrorCode?, controlErrorCode? }` для loading/error и 409-путей. `runsErrorCode` — стабильный `ApiErrorCode` из
   контракта; HTTP-статус выводится через `API_ERROR_STATUS_BY_CODE`, тело — тот
   же `ApiErrorEnvelope` (пара code↔status проверяется contract guard'ом).
   Сбрасывается в `test.beforeEach`.
@@ -126,13 +126,12 @@ Skip включается только в opt-in real-режиме, где до 
 
 ## 6. Явные пробелы mock API (без dead UI)
 
-Реализованы только контрактные endpoint'ы: `GET /api/health`,
-`GET /api/identity`, `GET /api/runs`, `GET /api/runs/:id`, `POST /api/runs`.
-**Не реализованы** и не используются UI: cancel/pause/resume,
-live-events (WS/SSE), пагинация списка, артефакты/diff. Это осознанные пробелы
-до T3.2/T3.5/T6.2 (run page) — новый UI под них не добавляется, пока нет
-контракта и endpoint'а. При добавлении endpoint'а — см. §3 (контракт → mock →
-contract-test → e2e).
+Реализованы контрактные endpoint'ы: `GET /api/health`, `GET /api/identity`,
+`GET/POST /api/runs`, `GET /api/runs/:id`, `/steps`, `/events` (after/limit),
+`/artifacts`, `/artifacts/:artifactId/content`, `POST …/cancel|pause|resume`.
+**Не реализованы** и не используются UI: live-events (WS/SSE), approval answer,
+server-side пагинация списка. Это осознанные пробелы; при добавлении endpoint'а —
+см. §3 (контракт → mock → contract-test → e2e).
 
 ## 7. Чек-лист
 

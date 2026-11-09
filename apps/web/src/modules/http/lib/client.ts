@@ -1,5 +1,20 @@
-import { ApiErrorEnvelope, HealthSchema, RunDtoSchema, StepDtoSchema } from "@worca-next/contracts"
-import type { ApiErrorBody, CreateRunInput, Health, RunDto, StepDto } from "@worca-next/contracts"
+import {
+  ApiErrorEnvelope,
+  ArtifactDtoSchema,
+  HealthSchema,
+  RunDtoSchema,
+  RunEventDtoSchema,
+  StepDtoSchema,
+} from "@worca-next/contracts"
+import type {
+  ApiErrorBody,
+  ArtifactDto,
+  CreateRunInput,
+  Health,
+  RunDto,
+  RunEventDto,
+  StepDto,
+} from "@worca-next/contracts"
 import { Schema } from "effect"
 import { getWebEnv } from "@/common/config/env"
 
@@ -33,9 +48,16 @@ const REQUEST_HEADERS = { accept: "application/json" } as const
 /** The contract schemas describe the in-memory shape, so the wire payload
  *  goes through the canonical JSON codec: it turns ISO date strings back into
  *  `DateTime.Utc` and keeps the decoded value inside the contract type. */
+
 const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const decodeRun = Schema.decodeUnknownSync(Schema.toCodecJson(RunDtoSchema))
 const decodeSteps = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(StepDtoSchema)))
+const decodeEvents = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunEventDtoSchema)))
+
+const decodeArtifacts = Schema.decodeUnknownSync(
+  Schema.toCodecJson(Schema.Array(ArtifactDtoSchema)),
+)
+
 const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
 const decodeErrorEnvelope = Schema.decodeUnknownSync(Schema.toCodecJson(ApiErrorEnvelope))
 
@@ -169,3 +191,86 @@ export const resumeRun = async (id: string): Promise<RunDto> =>
 
 /** Reads the API health probe used by deployment checks. */
 export const fetchHealth = async (): Promise<Health> => decodeHealth(await requestJson("/health"))
+
+/** One page of persisted events after a cursor (ascending sequence). */
+export const fetchRunEvents = async (
+  id: string,
+  options?: { readonly after?: number; readonly limit?: number; readonly signal?: AbortSignal },
+): Promise<ReadonlyArray<RunEventDto>> => {
+  const query = new URLSearchParams()
+
+  if (options?.after !== undefined) {
+    query.set("after", String(options.after))
+  }
+
+  if (options?.limit !== undefined) {
+    query.set("limit", String(options.limit))
+  }
+
+  const suffix = query.size === 0 ? "" : `?${query.toString()}`
+
+  return decodeEvents(
+    await requestJson(`/runs/${encodeURIComponent(id)}/events${suffix}`, {
+      signal: options?.signal,
+    }),
+  )
+}
+
+/** Artifact metadata list, newest-first by the API contract. */
+export const fetchRunArtifacts = async (
+  id: string,
+  options?: { readonly signal?: AbortSignal },
+): Promise<ReadonlyArray<ArtifactDto>> =>
+  decodeArtifacts(
+    await requestJson(`/runs/${encodeURIComponent(id)}/artifacts`, { signal: options?.signal }),
+  )
+
+export type ArtifactContent = {
+  readonly text: string
+  readonly contentType: string
+  readonly sha256: string | undefined
+}
+
+/** Raw artifact bytes (text-decoded). The caller decides whether to render or
+ *  offer a download based on media type and size. */
+export const fetchArtifactContent = async (
+  id: string,
+  artifactId: string,
+  options?: { readonly signal?: AbortSignal },
+): Promise<ArtifactContent> => {
+  const response = await fetchOrThrow(
+    `${getWebEnv().apiBaseUrl}/runs/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(artifactId)}/content`,
+    { signal: options?.signal },
+  )
+
+  if (!response.ok) {
+    throw errorForResponse(response, await parseBody(response))
+  }
+
+  const raw = await response.text()
+  // mock-config-server always JSON-encodes its `data`, so a raw text/JSON body
+  // arrives as a quoted JSON string; the real server sends the bytes raw.
+  let text = raw
+
+  if (raw.startsWith('"')) {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+
+      if (typeof parsed === "string") {
+        text = parsed
+      }
+    } catch {
+      // Not a quoted JSON string — keep the raw bytes.
+    }
+  }
+
+  return {
+    text,
+    contentType: response.headers.get("content-type") ?? "text/plain",
+    sha256: response.headers.get("x-worca-sha256") ?? undefined,
+  }
+}
+
+/** Same-origin content URL for a download link (`download` attr). */
+export const artifactContentUrl = (id: string, artifactId: string): string =>
+  `${getWebEnv().apiBaseUrl}/runs/${encodeURIComponent(id)}/artifacts/${encodeURIComponent(artifactId)}/content`

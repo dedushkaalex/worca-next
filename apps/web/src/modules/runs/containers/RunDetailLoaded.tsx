@@ -2,7 +2,7 @@ import type { RefObject } from "react"
 import type { RunActionError as RunActionErrorState } from "../model/use-run-detail-actions"
 import { Button } from "@/common/ui/button"
 import { RunFacts } from "./RunFacts"
-import { ActivitySection } from "./ActivitySection"
+import { WorkflowDetailSections } from "./WorkflowDetailSections"
 import { RunActionError } from "../presentational/RunActionError"
 import { RunDetailActions } from "../presentational/RunDetailActions"
 import { RunStatusLine } from "../presentational/RunStatusLine"
@@ -155,12 +155,12 @@ export const RunDetailLoaded = ({
         onPause={onPause}
         onResume={onResume}
       />
-      <ActivitySection
+      <WorkflowDetailSections
         runId={run.id}
         active={!isTerminalStatus(run.status)}
+        now={now}
         hasWorkflow={run.workflowId !== undefined}
         runPollPaused={paused}
-        now={now}
       />
     </div>
   )
