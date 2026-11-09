@@ -383,12 +383,46 @@ export const InProcessExecutionBackendLive = Layer.effect(
         }
       })
 
+    /** Graph resume is symmetric with start: claim + track a session and fork
+     *  the executor, so the API returns immediately and a following pause can
+     *  await the settled done-deferred. */
+    const resumeGraph = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+      Effect.gen(function* () {
+        const claim = yield* tracker.claim(runId)
+
+        if (!claim) {
+          const settled = yield* tracker.awaitDone(runId)
+
+          if (!settled) {
+            yield* Effect.logWarning("execution.resume-noop").pipe(
+              Effect.annotateLogs({ runId, reason: "session-still-active" }),
+            )
+
+            return
+          }
+
+          const again = yield* tracker.claim(runId)
+
+          if (!again) {
+            return
+          }
+        }
+
+        const done = yield* Deferred.make<void>()
+
+        yield* tracker.track(runId, done)
+
+        const resumed = executor.resume(runId).pipe(Effect.ensuring(tracker.settle(runId)))
+
+        yield* Effect.forkDetach(resumed)
+      })
+
     const resume = (runId: RunId): Effect.Effect<void, ExecutionError> =>
       Effect.gen(function* () {
         const snapshot = yield* runs.snapshotOf(runId).pipe(Effect.orDie)
 
         if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
-          yield* executor.resume(runId)
+          yield* resumeGraph(runId)
           return
         }
 
