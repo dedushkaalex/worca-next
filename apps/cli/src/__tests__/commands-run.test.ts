@@ -124,6 +124,10 @@ layer(TestEnv)("worca run", (suite) => {
 
       assert.strictEqual(result.code, EXIT_CODES.failure)
       assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/runs"])
+      assert.deepStrictEqual(JSON.parse(result.bodies[0] ?? "{}"), {
+        prompt: "x",
+        guardrails: "strict",
+      })
     }),
   )
 

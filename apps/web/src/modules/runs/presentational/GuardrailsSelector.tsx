@@ -3,7 +3,7 @@ import { GUARDRAIL_MODES, type GuardrailsMode } from "@worca-next/contracts"
 export type GuardrailsSelectorProps = {
   /** `undefined` = inherit the server default (field absent from the request). */
   readonly value: GuardrailsMode | undefined
-  readonly onChange: (value: GuardrailsMode | undefined) => void
+  readonly onChange: (value?: GuardrailsMode) => void
 }
 
 const DESCRIPTION: Readonly<Record<GuardrailsMode, string>> = {
@@ -32,9 +32,7 @@ export const GuardrailsSelector = ({ value, onChange }: GuardrailsSelectorProps)
         value="default"
         checked={value === undefined}
         onChange={() => {
-          const unset: GuardrailsMode | undefined = undefined
-
-          onChange(unset)
+          onChange()
         }}
         aria-describedby="guardrails-description"
       />

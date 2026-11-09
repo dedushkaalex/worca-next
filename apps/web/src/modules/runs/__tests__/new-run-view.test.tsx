@@ -241,6 +241,20 @@ describe("NewRunView", () => {
     expect(promptField().value).toBe("Do the thing")
   })
 
+  it("clears the guardrail selection back to the server default", async () => {
+    renderNewRun()
+    typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Strict" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Server default" }))
+    clickStart()
+    await flush()
+
+    expect(createRun).toHaveBeenCalledWith(
+      { prompt: "Do the thing", mock: true },
+      expect.anything(),
+    )
+  })
+
   it("submits mock:false when the real OMP engine is selected", async () => {
     renderNewRun()
     typePrompt("Do the thing")
