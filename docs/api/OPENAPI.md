@@ -43,7 +43,7 @@ is for third-party consumers, tooling and review, not for our own callers.
    changes — the test failing is the reminder, not a formality.
 
 The inventory currently covers: system (`/api/health`, `/api/identity`), runs
-(create/list/get/cancel/pause/resume), projects (create/list/get/delete), workflows
+(create/list/get/steps/events/cancel/pause/resume), projects (create/list/get/delete), workflows
 (project-scoped create/list, item get/patch/delete, `/api/workflows/validate`).
 
 ## Consuming it

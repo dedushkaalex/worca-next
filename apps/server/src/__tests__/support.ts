@@ -181,10 +181,11 @@ export const executionTestLayer = (
   options: {
     readonly omp?: Layer.Layer<EngineAdapter> | undefined
     readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+    readonly events?: Layer.Layer<RunEventsRepository> | undefined
   } = {},
 ) =>
   executionLive({
-    events: RunEventsRepository.layerMemory,
+    events: options.events ?? RunEventsRepository.layerMemory,
     engine: engineRouterLive({
       mock: engine,
       omp: options.omp ?? mockEngineLive(),
@@ -204,6 +205,7 @@ export const runsTestApp = (
     readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
     readonly registry?: Layer.Layer<AgentRegistry>
     readonly artifacts?: Layer.Layer<ArtifactsRepository>
+    readonly events?: Layer.Layer<RunEventsRepository> | undefined
     readonly artifactStore?: Layer.Layer<ArtifactStore>
   } = {},
 ) => {
@@ -216,6 +218,7 @@ export const runsTestApp = (
       executionTestLayer(engine, {
         omp: options.ompEngine,
         ompConfig: options.ompConfig,
+        events: options.events,
       }),
     ),
     Layer.provide(modes.layer),

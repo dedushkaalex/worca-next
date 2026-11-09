@@ -167,7 +167,7 @@ payload-полировку; producer не зависит от consumer.
 | `POST /api/runs` (+`workflowId`/`projectId`) | **201** `RunDto` | 400 decode; 404 project/workflow; **422** unsupported feature/invalid graph `{code:"UNPROCESSABLE", issues[]}`; 422 OMP unavailable (существующий) |
 | `GET /api/runs/:id` | **200** `RunDto` | 404 |
 | `GET /api/runs/:id/steps` | **200** `StepDto[]` (oldest-first `created_at, id`) | 404 run |
-| `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventEnvelope[]` (`sequence ASC`) | 400 decode; 404 run |
+| `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventDto[]` (`sequence ASC`; default limit 50) | 400 decode; 404 run |
 | `GET /api/runs/:id/artifacts` | **200** `ArtifactDto[]` (newest-first) | 404 run |
 | `GET /api/runs/:id/artifacts/:artifactId/content` | **200** bytes, `Content-Type`, `Content-Length`, `X-Worca-Sha256` | 404 run/artifact; missing bytes — 404 в v0 (410 зарезервирован для retention) |
 | `POST /api/runs/:id/answer` | **200** `RunDto` (`needs-you → working`) | 404 run; **409** gate неизвестен/уже отвечен/не ждёт (`CONFLICT`, D-M2-4); 400 decode |
@@ -419,7 +419,9 @@ of the frozen M1 table (documented gap in `docs/domain/artifacts.md`).
   готовности выходов) → `step done|failed|cancelled`, плюс `status` при переходах
   run и `done` при терминале. Flow-узлы: только `step` (running/done/skipped).
 - `GET /api/runs/:id/events` отдаёт по `sequence ASC`, фильтр `after`/`limit`
-  (1–200, default 200) — polling UI/CLI; 404 на неизвестный run.
+  (1–200, default 50) — polling UI/CLI; 404 на неизвестный run.
+  **Реализовано в T3.9** (read-API через `RunEventsRepository.listByRunPage`;
+  `RunEventDto` без внутреннего `schemaVersion`); WS/UI — T3.5/T6.2c.
 - Идемпотентность: `eventId` уникален; повторная запись того же события (retry
   после ошибки записи) невозможна по `event_id`, повторный шаг пишет новое событие с
   новым `nodeExecutionId`/`attempt`.
@@ -788,8 +790,8 @@ run-level diff-артефакта просто нет — это не блоке
 - [ ] Читает словарь, расширенный в T5.5a (§4.2), и не меняет его без
   forward-compatible решения; read-API отдаёт все типы, включая `step/artifact/
   approval/loop/warning`.
-- [ ] `GET /api/runs/:id/events?after&limit` → `RunEventEnvelope[]` `sequence ASC`,
-  `after` exclusive, `limit` 1–200 (default 200), 400 на плохой query, 404 run.
+- [x] `GET /api/runs/:id/events?after&limit` → `RunEventDto[]` `sequence ASC`,
+  `after` exclusive, `limit` 1–200 (default 50), 400 на плохой query, 404 run (T3.9).
 - [ ] `nodeExecutionId` присутствует в событиях шага; `sequence` gap-free;
   конкурентная запись (параллельные волокна исполнителя) не теряет события
   (ретрай unique уже есть — тест).

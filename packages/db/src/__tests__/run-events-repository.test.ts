@@ -58,6 +58,56 @@ layer(DbTestLayer)("RunEventsRepository (PGlite)", (it) => {
     }),
   )
 
+  it.effect("keeps the step event's nodeExecutionId on the paged read", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const events = yield* RunEventsRepository
+      const run = newRun("step events", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined })
+      yield* events.appendNext({
+        ...eventOf("ev-step-0001", run.id),
+        type: "step",
+        nodeExecutionId: "node-exec-1",
+        payload: { nodeId: "n_a", state: "running" },
+      })
+
+      const page = yield* events.listByRunPage(run.id, { limit: 10 })
+
+      assert.strictEqual(page[0]?.nodeExecutionId, "node-exec-1")
+      assert.strictEqual(page[0]?.type, "step")
+    }),
+  )
+
+  it.effect("pages by the exclusive sequence cursor in ascending order", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const events = yield* RunEventsRepository
+      const run = newRun("paged events", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined })
+
+      for (let index = 0; index < 5; index += 1) {
+        yield* events.appendNext(eventOf(`ev-page${index}`, run.id))
+      }
+
+      const first = yield* events.listByRunPage(run.id, { limit: 2 })
+      const next = yield* events.listByRunPage(run.id, { after: 1, limit: 2 })
+      const tail = yield* events.listByRunPage(run.id, { after: 3, limit: 10 })
+
+      assert.deepStrictEqual(idSequences(first), [
+        ["ev-page0", 0],
+        ["ev-page1", 1],
+      ])
+      assert.deepStrictEqual(idSequences(next), [
+        ["ev-page2", 2],
+        ["ev-page3", 3],
+      ])
+      assert.deepStrictEqual(idSequences(tail), [["ev-page4", 4]])
+      assert.deepStrictEqual(yield* events.listByRunPage(run.id, { after: 4, limit: 2 }), [])
+    }),
+  )
+
   it.effect("allocates gap-free sequences and rejects a duplicate event id", () =>
     Effect.gen(function* () {
       const runs = yield* RunsRepository

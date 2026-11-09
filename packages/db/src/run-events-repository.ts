@@ -52,6 +52,13 @@ const decodeEvent = (row: unknown): Effect.Effect<RunEventEnvelope, MappedSqlErr
     ),
   )
 
+/** `sequence` starts at 0 (SequenceSchema); "from the beginning" is the strict
+ *  lower bound below every valid sequence, never a magic `after=0` (which would
+ *  drop the first event). */
+const AFTER_START = -1
+
+const eventsAfter = (after: number | undefined): number => after ?? AFTER_START
+
 const decodeRows = (
   rows: ReadonlyArray<unknown>,
 ): Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError> =>
@@ -68,12 +75,22 @@ export class RunEventsRepository extends Context.Service<
     readonly listByRun: (
       runId: RunId,
     ) => Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError>
+    /** One page after the exclusive `after` sequence, ascending. */
+    readonly listByRunPage: (
+      runId: RunId,
+      query: { readonly after?: number | undefined; readonly limit: number },
+    ) => Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError>
   }
 >()("worca-next/db/RunEventsRepository") {
   static readonly layer = Layer.effect(
     RunEventsRepository,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
+      /** One projection both reads share: a column added to one query cannot
+       *  drift from the envelope decoder. */
+      const eventColumns =
+        sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
+            type, payload, ${isoTimestampProjection("occurred_at")}`)
 
       const appendNext = Effect.fn("RunEventsRepository.appendNext")(
         (event: Omit<RunEventEnvelope, "sequence">) =>
@@ -98,46 +115,74 @@ export class RunEventsRepository extends Context.Service<
       )
 
       const listByRun = Effect.fn("RunEventsRepository.listByRun")((runId: RunId) =>
-        sql`SELECT ${sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
-              type, payload, ${isoTimestampProjection("occurred_at")}`)}
+        sql`SELECT ${eventColumns}
             FROM run_events WHERE run_id = ${runId} ORDER BY sequence`.pipe(
           Effect.mapError(mapSqlError),
           Effect.flatMap(decodeRows),
         ),
       )
 
-      return RunEventsRepository.of({ appendNext, listByRun })
+      const listByRunPage = Effect.fn("RunEventsRepository.listByRunPage")(
+        (runId: RunId, query: { readonly after?: number | undefined; readonly limit: number }) =>
+          sql`SELECT ${eventColumns}
+              FROM run_events
+              WHERE run_id = ${runId} AND sequence > ${eventsAfter(query.after)}
+              ORDER BY sequence
+              LIMIT ${query.limit}`.pipe(Effect.mapError(mapSqlError), Effect.flatMap(decodeRows)),
+      )
+
+      return RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
     }),
   )
 
-  /** In-memory event log for HTTP/CLI tests. */
-  static readonly layerMemory = Layer.effect(
+  /** A fresh in-memory event log + its layer (HTTP/CLI tests and the default
+   *  test app share the same implementation). */
+  static readonly makeMemory = (): {
+    readonly service: RunEventsRepository["Service"]
+    readonly layer: Layer.Layer<RunEventsRepository>
+  } => {
+    const events = new Map<string, RunEventEnvelope[]>()
+    const eventIds = new Set<string>()
+
+    const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
+      Effect.gen(function* () {
+        const current = events.get(event.runId) ?? []
+
+        if (eventIds.has(event.eventId)) {
+          return yield* new UniqueViolationError({
+            sqlState: "23505",
+            constraint: "run_events_pkey",
+            message: `duplicate run event id ${event.eventId}`,
+          })
+        }
+
+        eventIds.add(event.eventId)
+        events.set(event.runId, [...current, { ...event, sequence: current.length }])
+
+        return yield* Effect.void
+      })
+
+    const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
+
+    const listByRunPage = (
+      runId: RunId,
+      query: { readonly after?: number | undefined; readonly limit: number },
+    ) =>
+      Effect.sync(() =>
+        (events.get(runId) ?? [])
+          .filter((event) => event.sequence > eventsAfter(query.after))
+          .slice(0, query.limit),
+      )
+
+    const service = RunEventsRepository.of({ appendNext, listByRun, listByRunPage })
+
+    return { service, layer: Layer.succeed(RunEventsRepository, service) }
+  }
+
+  /** In-memory event log for HTTP/CLI tests: a FRESH store per layer build, so
+   *  test apps never share one process-wide event log. */
+  static readonly layerMemory = Layer.sync(
     RunEventsRepository,
-    Effect.gen(function* () {
-      const events = yield* Effect.sync(() => new Map<string, RunEventEnvelope[]>())
-      const eventIds = yield* Effect.sync(() => new Set<string>())
-
-      const appendNext = (event: Omit<RunEventEnvelope, "sequence">) =>
-        Effect.gen(function* () {
-          const current = events.get(event.runId) ?? []
-
-          if (eventIds.has(event.eventId)) {
-            return yield* new UniqueViolationError({
-              sqlState: "23505",
-              constraint: "run_events_pkey",
-              message: `duplicate run event id ${event.eventId}`,
-            })
-          }
-
-          eventIds.add(event.eventId)
-          events.set(event.runId, [...current, { ...event, sequence: current.length }])
-
-          return yield* Effect.void
-        })
-
-      const listByRun = (runId: RunId) => Effect.sync(() => [...(events.get(runId) ?? [])])
-
-      return RunEventsRepository.of({ appendNext, listByRun })
-    }),
+    () => RunEventsRepository.makeMemory().service,
   )
 }

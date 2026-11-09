@@ -3,14 +3,22 @@ import type {
   ArtifactDto,
   ArtifactId,
   RunDto,
+  RunEventDto,
+  RunEventEnvelope,
   RunNotFound,
   RunStaleWrite,
   StepDto,
 } from "@worca-next/contracts"
-import { API_ERROR_CODES, ARTIFACT_KINDS, apiError } from "@worca-next/contracts"
+import {
+  API_ERROR_CODES,
+  ARTIFACT_KINDS,
+  RUN_EVENTS_DEFAULT_LIMIT,
+  apiError,
+} from "@worca-next/contracts"
 import {
   ArtifactsRepository,
   ProjectsRepository,
+  RunEventsRepository,
   RunCommandsRepository,
   RunsRepository,
   StepsRepository,
@@ -91,6 +99,21 @@ const toStepDto = (step: PipelineStep): StepDto => ({
 const stepsToDtos = (steps: ReadonlyArray<PipelineStep>): ReadonlyArray<StepDto> =>
   steps.map((step) => toStepDto(step))
 
+/** The wire event DTO drops the internal `schemaVersion`; everything else is
+ *  the persisted envelope unchanged (append-only, ascending sequence). */
+const toRunEventDto = (event: RunEventEnvelope): RunEventDto => ({
+  eventId: event.eventId,
+  runId: event.runId,
+  ...(event.nodeExecutionId === undefined ? {} : { nodeExecutionId: event.nodeExecutionId }),
+  sequence: event.sequence,
+  type: event.type,
+  occurredAt: event.occurredAt,
+  payload: event.payload,
+})
+
+const eventsToDtos = (events: ReadonlyArray<RunEventEnvelope>): ReadonlyArray<RunEventDto> =>
+  events.map((event) => toRunEventDto(event))
+
 const ArtifactKindSchema = Schema.Literals(ARTIFACT_KINDS)
 
 const artifactKindOf = (kind: string): ArtifactDto["kind"] =>
@@ -139,6 +162,7 @@ type RunHandlersServices =
   | RunCommandDispatcher
   | ExecutionIds
   | StepsRepository
+  | RunEventsRepository
   | WorkflowsRepository
   | ProjectsRepository
   | ArtifactsRepository
@@ -157,6 +181,7 @@ const provideRunServices = <A, E>(
     readonly dispatcher: RunCommandDispatcher["Service"]
     readonly ids: ExecutionIds["Service"]
     readonly steps: StepsRepository["Service"]
+    readonly runEvents: RunEventsRepository["Service"]
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
     readonly artifacts: ArtifactsRepository["Service"]
@@ -176,6 +201,7 @@ const provideRunServices = <A, E>(
     Effect.provideService(ExecutionIds, services.ids),
     Effect.provideService(GuardrailModes, services.guardrails),
     Effect.provideService(StepsRepository, services.steps),
+    Effect.provideService(RunEventsRepository, services.runEvents),
     Effect.provideService(WorkflowsRepository, services.workflows),
     Effect.provideService(ProjectsRepository, services.projects),
     Effect.provideService(ArtifactsRepository, services.artifacts),
@@ -264,6 +290,30 @@ const controlHandler = (
     Effect.flatMap((run) => dtoEffect(services, run)),
   )
 
+const readEventPage = (
+  services: Services,
+  id: Run["id"],
+  query: { readonly after?: number | undefined; readonly limit?: number | undefined },
+) =>
+  provideRunServices(
+    services,
+    services.runEvents.listByRunPage(id, {
+      after: query.after,
+      limit: query.limit ?? RUN_EVENTS_DEFAULT_LIMIT,
+    }),
+  ).pipe(Effect.catch(storageFault))
+
+const eventsHandler = (
+  services: Services,
+  id: Run["id"],
+  query: { readonly after?: number | undefined; readonly limit?: number | undefined },
+) =>
+  provideRunServices(services, getRun(id)).pipe(
+    Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
+    Effect.flatMap(() => readEventPage(services, id, query)),
+    Effect.map(eventsToDtos),
+  )
+
 const cancelHandler = (services: Services, id: Run["id"]) =>
   controlHandler(services, id, cancelRun(id))
 
@@ -287,6 +337,7 @@ export const RunsHandlers = HttpApiBuilder.group(
     const ids = yield* ExecutionIds
     const guardrails = yield* GuardrailModes
     const steps = yield* StepsRepository
+    const runEvents = yield* RunEventsRepository
     const workflows = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const artifacts = yield* ArtifactsRepository
@@ -304,6 +355,7 @@ export const RunsHandlers = HttpApiBuilder.group(
       ids,
       guardrails,
       steps,
+      runEvents,
       workflows,
       projects,
       artifacts,
@@ -317,6 +369,7 @@ export const RunsHandlers = HttpApiBuilder.group(
       getById: ({ params }) => getHandler(services, params.id),
       list: () => listHandler(services),
       steps: ({ params }) => stepsHandler(services, params.id),
+      events: ({ params, query }) => eventsHandler(services, params.id, query),
       artifacts: ({ params }) =>
         provideRunServices(services, getRun(params.id)).pipe(
           Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),

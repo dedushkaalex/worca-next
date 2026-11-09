@@ -1,5 +1,5 @@
-import { Schema } from "effect"
-import { RunIdSchema } from "./run.ts"
+import { Schema, Struct } from "effect"
+import { RunIdSchema, RunStatusSchema } from "./run.ts"
 import { StepStateSchema } from "./step.ts"
 
 /** The projection event log version (T5.1b fixes the shape; T3.9 exposes it
@@ -48,6 +48,10 @@ export const RunEventEnvelopeSchema = Schema.Struct({
   occurredAt: Schema.DateTimeUtc,
 })
 export type RunEventEnvelope = typeof RunEventEnvelopeSchema.Type
+
+/** The `created` event payload (T3.9 removed the whole prompt from it; legacy
+ *  rows written before T3.9 may still contain `prompt`). */
+export const CREATED_EVENT_PAYLOAD_SCHEMA = Schema.Struct({ status: RunStatusSchema })
 
 /** T5.5a payload contracts: T5.5c writes these shapes, T3.9 reads them. The
  *  envelope `payload` stays a JSON record; these schemas are the typed go-to. */
@@ -100,3 +104,32 @@ export const WARNING_EVENT_PAYLOAD_SCHEMA = Schema.Struct({
   nodeId: Schema.optional(Schema.String),
 })
 export type WarningEventPayload = typeof WARNING_EVENT_PAYLOAD_SCHEMA.Type
+
+/** The wire DTO (T3.9): the persisted envelope without the internal
+ *  `schemaVersion` bookkeeping. Additive: clients may ignore unknown payload
+ *  keys, the envelope shape itself is frozen by T5.1b. */
+export const RunEventDtoSchema = Schema.Struct({
+  ...Struct.omit(RunEventEnvelopeSchema.fields, ["schemaVersion"]),
+  /** The wire carries the timestamp as an ISO string (the envelope keeps the
+   *  DateTime type internally; this is the JSON-facing codec). */
+  occurredAt: Schema.DateTimeUtcFromString,
+})
+export type RunEventDto = typeof RunEventDtoSchema.Type
+
+/** Default page size for `GET /api/runs/:id/events`. */
+export const RUN_EVENTS_DEFAULT_LIMIT = 50
+export const RUN_EVENTS_MAX_LIMIT = 200
+
+/** The read query: `after` is the exclusive sequence cursor (a client stores the
+ *  last seen `sequence`), `limit` is bounded. Invalid values are a 400 at the
+ *  API edge. */
+const LimitSchema = Schema.Int.pipe(
+  Schema.check(Schema.isGreaterThanOrEqualTo(1)),
+  Schema.check(Schema.isLessThanOrEqualTo(RUN_EVENTS_MAX_LIMIT)),
+)
+
+export const RunEventsQuerySchema = Schema.Struct({
+  after: Schema.optional(SequenceSchema),
+  limit: Schema.optional(LimitSchema),
+})
+export type RunEventsQuery = typeof RunEventsQuerySchema.Type
