@@ -106,7 +106,7 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
 
       assert.isTrue(Option.isSome(secondClaim))
 
-      yield* commands.complete(claimed.commandId, at)
+      yield* commands.complete({ commandId: claimed.commandId, claimedBy: "worker", now: at })
 
       const done = yield* commands.findById(claimed.commandId)
 
@@ -158,6 +158,7 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
 
       yield* commands.retry({
         commandId,
+        claimedBy: "worker",
         availableAt: DateTime.makeUnsafe("2026-03-01T00:10:00.000Z"),
         lastError: "boom",
         now,
@@ -174,7 +175,7 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
 
       assert.isTrue(Option.isNone(blocked))
 
-      yield* commands.fail({ commandId, lastError: "final", now })
+      yield* commands.fail({ commandId, claimedBy: "worker", lastError: "final", now })
 
       const afterFail = yield* commands.findById(commandId)
 
@@ -184,6 +185,49 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
 })
 
 layer(memoryLayer)("RunCommandsRepository (memory) parity", (it) => {
+  it.effect("rejects a duplicate command id and leaves no orphan run", () =>
+    Effect.gen(function* () {
+      const commands = yield* RunCommandsRepository
+      const runs = yield* RunsRepository
+      const commandId = "00000000-0000-4000-8000-0000000000e2"
+      const firstRun = freshRun()
+      const orphanRun = freshRun()
+
+      yield* commands.createWithRun(createInput(commandId, firstRun))
+
+      const failure = yield* Effect.flip(commands.createWithRun(createInput(commandId, orphanRun)))
+
+      assert.isTrue(failure instanceof UniqueViolationError)
+      assert.isTrue(Option.isNone(yield* runs.findById(orphanRun)))
+    }),
+  )
+
+  it.effect("a stale claimant cannot complete a command another worker re-claimed", () =>
+    Effect.gen(function* () {
+      const commands = yield* RunCommandsRepository
+      const commandId = "00000000-0000-4000-8000-0000000000e3"
+
+      yield* commands.createWithRun(createInput(commandId, freshRun()))
+      yield* commands.claimNext(claimAt("worker-a", "2026-03-01T00:00:10.000Z"))
+      yield* commands.requeueExpiredLeases(DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"))
+      yield* commands.claimNext(
+        claimAt(
+          "worker-b",
+          "2026-03-01T00:02:00.000Z",
+          DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"),
+        ),
+      )
+
+      yield* commands.complete({
+        commandId,
+        claimedBy: "worker-a",
+        now: DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"),
+      })
+
+      assert.strictEqual(Option.getOrThrow(yield* commands.findById(commandId)).state, "claimed")
+    }),
+  )
+
   it.effect("createWithRun + claim follow the SQL transitions", () =>
     Effect.gen(function* () {
       const commands = yield* RunCommandsRepository

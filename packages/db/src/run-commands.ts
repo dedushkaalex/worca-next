@@ -17,8 +17,15 @@ export interface CreateWithRunInput {
   readonly command: NewRunCommand
 }
 
+export interface CompleteInput {
+  readonly commandId: string
+  readonly claimedBy: string
+  readonly now: DateTime.Utc
+}
+
 export interface RetryInput {
   readonly commandId: string
+  readonly claimedBy: string
   readonly availableAt: DateTime.Utc
   readonly lastError: string
   readonly now: DateTime.Utc
@@ -26,6 +33,7 @@ export interface RetryInput {
 
 export interface FailInput {
   readonly commandId: string
+  readonly claimedBy: string
   readonly lastError: string
   readonly now: DateTime.Utc
 }
@@ -42,7 +50,7 @@ export class RunCommandsRepository extends Context.Service<
     readonly claimNext: (
       options: ClaimOptions,
     ) => Effect.Effect<Option.Option<RunCommand>, MappedSqlError>
-    readonly complete: (commandId: string, now: DateTime.Utc) => Effect.Effect<void, MappedSqlError>
+    readonly complete: (input: CompleteInput) => Effect.Effect<void, MappedSqlError>
     /** Put a claimed command back with a later `available_at` (attempts kept). */
     readonly retry: (input: RetryInput) => Effect.Effect<void, MappedSqlError>
     /** Terminal failure; the command is never claimed again. */

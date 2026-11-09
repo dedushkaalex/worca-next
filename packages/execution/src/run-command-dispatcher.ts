@@ -47,12 +47,19 @@ const failCommand = (deps: DispatcherDeps) => (command: RunCommand, error: Execu
     const message = error.message ?? error.reason
 
     if (isPermanent(error) || command.attempts >= deps.options.maxAttempts) {
-      yield* deps.commands.fail({ commandId: command.commandId, lastError: message, now })
+      yield* deps.commands.fail({
+        commandId: command.commandId,
+        claimedBy: deps.options.dispatcherId,
+        lastError: message,
+        now,
+      })
+
       return false
     }
 
     yield* deps.commands.retry({
       commandId: command.commandId,
+      claimedBy: deps.options.dispatcherId,
       availableAt: after(now, deps.options.retryDelay),
       lastError: message,
       now,
@@ -79,7 +86,13 @@ const dispatchOne = (deps: DispatcherDeps) => (command: RunCommand) =>
     )
 
     if (outcome === "completed") {
-      yield* deps.commands.complete(command.commandId, yield* DateTime.now).pipe(Effect.orDie)
+      yield* deps.commands
+        .complete({
+          commandId: command.commandId,
+          claimedBy: deps.options.dispatcherId,
+          now: yield* DateTime.now,
+        })
+        .pipe(Effect.orDie)
     }
 
     return outcome

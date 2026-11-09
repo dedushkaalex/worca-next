@@ -1,10 +1,12 @@
 import type { RunId } from "@worca-next/contracts"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { RunsRepository } from "./runs-repository.ts"
+import { UniqueViolationError } from "./rows.ts"
 import type { RunCommand } from "./run-commands-row.ts"
 import {
   RunCommandsRepository,
   type ClaimOptions,
+  type CompleteInput,
   type CreateWithRunInput,
   type FailInput,
   type RetryInput,
@@ -42,6 +44,15 @@ interface MemoryState {
 
 const createWithRun = (state: MemoryState) => (input: CreateWithRunInput) =>
   Effect.gen(function* () {
+    if (state.commands.has(input.command.commandId)) {
+      return yield* new UniqueViolationError({
+        sqlState: "23505",
+        message: "duplicate key value violates unique constraint run_commands_pkey",
+        constraint: "run_commands_pkey",
+        table: "run_commands",
+      })
+    }
+
     const now = yield* DateTime.now
 
     yield* state.runs
@@ -66,6 +77,8 @@ const createWithRun = (state: MemoryState) => (input: CreateWithRunInput) =>
       createdAt: now,
       updatedAt: now,
     })
+
+    return yield* Effect.void
   })
 
 const claimNext = (state: MemoryState) => (options: ClaimOptions) =>
@@ -90,18 +103,30 @@ const claimNext = (state: MemoryState) => (options: ClaimOptions) =>
     return Option.some(claimed)
   })
 
-const complete = (state: MemoryState) => (commandId: string, now: DateTime.Utc) =>
+const owned = (state: MemoryState, commandId: string, claimedBy: string): boolean => {
+  const command = state.commands.get(commandId)
+
+  return command !== undefined && command.state === "claimed" && command.claimedBy === claimedBy
+}
+
+const complete = (state: MemoryState) => (input: CompleteInput) =>
   Effect.sync(() => {
-    changed(state.commands, commandId, {
-      state: "done",
-      claimedBy: undefined,
-      leaseUntil: undefined,
-      updatedAt: now,
-    })
+    if (owned(state, input.commandId, input.claimedBy)) {
+      changed(state.commands, input.commandId, {
+        state: "done",
+        claimedBy: undefined,
+        leaseUntil: undefined,
+        updatedAt: input.now,
+      })
+    }
   })
 
 const retry = (state: MemoryState) => (input: RetryInput) =>
   Effect.sync(() => {
+    if (!owned(state, input.commandId, input.claimedBy)) {
+      return
+    }
+
     changed(state.commands, input.commandId, {
       state: "queued",
       claimedBy: undefined,
@@ -114,6 +139,10 @@ const retry = (state: MemoryState) => (input: RetryInput) =>
 
 const fail = (state: MemoryState) => (input: FailInput) =>
   Effect.sync(() => {
+    if (!owned(state, input.commandId, input.claimedBy)) {
+      return
+    }
+
     changed(state.commands, input.commandId, {
       state: "failed",
       claimedBy: undefined,

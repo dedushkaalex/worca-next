@@ -11,6 +11,7 @@ import {
 import {
   RunCommandsRepository,
   type ClaimOptions,
+  type CompleteInput,
   type CreateWithRunInput,
   type FailInput,
   type RetryInput,
@@ -65,16 +66,18 @@ const claimNext = (sql: SqlClient.SqlClient) => (options: ClaimOptions) =>
     Effect.map((rows) => Option.map(Option.fromUndefinedOr(rows[0]), decodeCommand)),
   )
 
-const complete = (sql: SqlClient.SqlClient) => (commandId: string, now: DateTime.Utc) =>
+const complete = (sql: SqlClient.SqlClient) => (input: CompleteInput) =>
   sql`UPDATE run_commands SET state = 'done', claimed_by = NULL, lease_until = NULL,
-      updated_at = ${DateTime.formatIso(now)}
-    WHERE command_id = ${commandId}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
+      updated_at = ${DateTime.formatIso(input.now)}
+    WHERE command_id = ${input.commandId} AND claimed_by = ${input.claimedBy}
+      AND state = 'claimed'`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
 
 const retry = (sql: SqlClient.SqlClient) => (input: RetryInput) =>
   sql`UPDATE run_commands SET state = 'queued', claimed_by = NULL, lease_until = NULL,
       available_at = ${DateTime.formatIso(input.availableAt)}, last_error = ${input.lastError},
       updated_at = ${DateTime.formatIso(input.now)}
-    WHERE command_id = ${input.commandId}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
+    WHERE command_id = ${input.commandId} AND claimed_by = ${input.claimedBy}
+      AND state = 'claimed'`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
 
 const fail = (sql: SqlClient.SqlClient) => (input: FailInput) =>
   sql`UPDATE run_commands SET state = 'failed', claimed_by = NULL, lease_until = NULL,
