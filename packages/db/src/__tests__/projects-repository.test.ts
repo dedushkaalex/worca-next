@@ -8,12 +8,12 @@ import type { Project } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import { PgliteLive } from "../client.ts"
+import { dbLiveForTests } from "./db-backend.ts"
 import { ProjectWorkspacePathConflict, ProjectsRepository } from "../projects-repository.ts"
 import { UnexpectedSqlError, UniqueViolationError, type MappedSqlError } from "../rows.ts"
 import { millisOf } from "./sql-error-fixtures.ts"
 
-const DbTestLayer = ProjectsRepository.layer.pipe(Layer.provideMerge(PgliteLive()))
+const DbTestLayer = ProjectsRepository.layer.pipe(Layer.provideMerge(dbLiveForTests))
 
 const at = (iso: string): DateTime.Utc => Schema.decodeSync(Schema.DateTimeUtcFromString)(iso)
 const fixedId = (value: string): ProjectId => Schema.decodeSync(ProjectIdSchema)(value)

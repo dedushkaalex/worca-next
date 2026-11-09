@@ -3,13 +3,13 @@ import { RUN_EVENT_SCHEMA_VERSION, type RunId } from "@worca-next/contracts"
 import { newRun } from "@worca-next/domain"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
-import { PgliteLive } from "../client.ts"
+import { dbLiveForTests } from "./db-backend.ts"
 import { RunEventsRepository } from "../run-events-repository.ts"
 import { RunsRepository } from "../runs-repository.ts"
 import { UniqueViolationError } from "../rows.ts"
 
 const DbTestLayer = Layer.mergeAll(RunsRepository.layer, RunEventsRepository.layer).pipe(
-  Layer.provideMerge(PgliteLive()),
+  Layer.provideMerge(dbLiveForTests),
 )
 
 const at = DateTime.makeUnsafe("2026-03-01T00:00:00.000Z")

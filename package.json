@@ -32,7 +32,8 @@
     "e2e:web": "pnpm --filter @worca-next/web e2e",
     "mock:web": "pnpm --filter @worca-next/web mock:server",
     "test:cli": "vitest run apps/cli",
-    "ci:local": "sh scripts/ci-local.sh"
+    "ci:local": "sh scripts/ci-local.sh",
+    "test:db:postgres": "sh -c 'test -n \"$WORCA_POSTGRES_URL\" || { echo \"set WORCA_POSTGRES_URL (see docs/db/dual-db.md)\"; exit 1; }; vitest run --no-file-parallelism packages/db/src/__tests__'"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",

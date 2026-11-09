@@ -27,7 +27,7 @@ const toArtifact = (row: ArtifactRow): Artifact => ({
   nodeExecutionId: row.node_execution_id,
   kind: row.kind,
   mediaType: row.media_type,
-  byteSize: row.byte_size,
+  byteSize: typeof row.byte_size === "bigint" ? Number(row.byte_size) : row.byte_size,
   sha256: row.sha256,
   storageRef: row.storage_ref,
   createdAt: row.created_at,
