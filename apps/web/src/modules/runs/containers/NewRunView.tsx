@@ -5,6 +5,7 @@ import { Field } from "@/common/ui/field"
 import { Textarea } from "@/common/ui/textarea"
 import { DiscardPromptConfirm } from "../presentational/DiscardPromptConfirm"
 import { EngineSelector } from "../presentational/EngineSelector"
+import { GuardrailsSelector } from "../presentational/GuardrailsSelector"
 import { NewRunHeader } from "../presentational/NewRunHeader"
 import { useNewRunForm } from "../model/use-new-run-form"
 
@@ -50,6 +51,7 @@ export const NewRunView = () => {
           />
         </Field>
         <EngineSelector value={form.engine} onChange={form.changeEngine} />
+        <GuardrailsSelector value={form.guardrails} onChange={form.changeGuardrails} />
         {form.failure === undefined || form.failure.kind === "field" ? null : (
           <ErrorState
             role="alert"

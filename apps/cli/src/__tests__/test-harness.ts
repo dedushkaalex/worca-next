@@ -1,5 +1,6 @@
 import {
   Array as EffectArray,
+  Predicate,
   Console,
   Deferred,
   Effect,
@@ -148,6 +149,9 @@ const stdioService = (input: { readonly stdin?: string; readonly stdoutIsTermina
     stderr: () => Sink.drain,
     stdoutIsTerminal: Effect.succeed(input.stdoutIsTerminal ?? false),
   })
+const bodyText = (body: unknown): string | undefined =>
+  Predicate.hasProperty(body, "text") && typeof body["text"] === "string" ? body["text"] : undefined
+
 /** Run the real command tree against a mocked `HttpClient` (never the network). */
 export const runCase = (
   args: ReadonlyArray<string>,
@@ -156,6 +160,7 @@ export const runCase = (
 ) =>
   Effect.gen(function* () {
     const requests = yield* Ref.make<ReadonlyArray<string>>([])
+    const bodies = yield* Ref.make<ReadonlyArray<string | undefined>>([])
     const hits = yield* Ref.make<Readonly<Record<string, number>>>({})
     const hangs = new Set(options.hangRoutes ?? [])
     const interrupt =
@@ -163,6 +168,7 @@ export const runCase = (
     const client = HttpClient.make((request, url) =>
       Effect.gen(function* () {
         yield* Ref.update(requests, EffectArray.append(url.toString()))
+        yield* Ref.update(bodies, EffectArray.append(bodyText(request.body)))
 
         if (interrupt !== undefined && options.interruptAfterRequest === url.pathname) {
           Deferred.doneUnsafe(interrupt, Effect.void)
@@ -226,6 +232,7 @@ export const runCase = (
       stdout: stdout.join("\n"),
       stderr: stderr.join("\n"),
       requests: yield* Ref.get(requests),
+      bodies: yield* Ref.get(bodies),
     }
   })
 

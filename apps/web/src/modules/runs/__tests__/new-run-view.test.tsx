@@ -62,6 +62,8 @@ describe("NewRunView", () => {
     expect(screen.getByRole("radio", { name: "Mock engine" })).toBeChecked()
     expect(screen.getByRole("radio", { name: "Real engine (OMP)" })).toBeEnabled()
     expect(screen.getByText("Mock engine — deterministic, no provider calls.")).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Server default" })).toBeChecked()
+    expect(screen.getByRole("radio", { name: "Strict" })).toBeEnabled()
     expect(screen.getByText("0 characters")).toBeInTheDocument()
     expect(promptField()).toHaveAttribute("aria-required", "true")
     expect(document.title).toBe("New run · Runs · Worca")
@@ -106,11 +108,12 @@ describe("NewRunView", () => {
     renderNewRun()
 
     typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Strict" }))
     clickStart()
     await flush()
 
     expect(createRun).toHaveBeenCalledWith(
-      { prompt: "Do the thing", mock: true },
+      { prompt: "Do the thing", mock: true, guardrails: "strict" },
       expect.anything(),
     )
     expect(screen.getByText("detail page")).toBeInTheDocument()
@@ -236,6 +239,20 @@ describe("NewRunView", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not start the run.")
     expect(screen.getByRole("alert")).toHaveTextContent("OMP engine unavailable")
     expect(promptField().value).toBe("Do the thing")
+  })
+
+  it("clears the guardrail selection back to the server default", async () => {
+    renderNewRun()
+    typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Strict" }))
+    fireEvent.click(screen.getByRole("radio", { name: "Server default" }))
+    clickStart()
+    await flush()
+
+    expect(createRun).toHaveBeenCalledWith(
+      { prompt: "Do the thing", mock: true },
+      expect.anything(),
+    )
   })
 
   it("submits mock:false when the real OMP engine is selected", async () => {

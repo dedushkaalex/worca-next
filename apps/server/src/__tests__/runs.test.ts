@@ -1,11 +1,4 @@
-import {
-  ApiErrorEnvelope,
-  EngineError,
-  RunIdSchema,
-  RunNotFound,
-  RunStatusSchema,
-  type ApiErrorBody,
-} from "@worca-next/contracts"
+import { EngineError, RunIdSchema, RunNotFound, type ApiErrorBody } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { mockEngineLive } from "@worca-next/engines"
 import { Run } from "@worca-next/domain"
@@ -20,38 +13,30 @@ import {
   errorLogs,
   executionTestLayer,
   preflightTestLayer,
+  decodeEnvelope,
+  decodeRun,
+  decodeRuns,
   getJson,
+  jsonOf,
   postJson,
   releaseApp,
   requestLogs,
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
+  type RawRun,
+  guardrailTestLayer,
 } from "./support.ts"
 
 const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(executionTestLayer()),
+  Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
-
-/** The run wire shape decoded from response text. */
-const RawRunSchema = Schema.Struct({
-  id: Schema.String,
-  prompt: Schema.String,
-  status: RunStatusSchema,
-  createdAt: Schema.String,
-  updatedAt: Schema.String,
-  startedAt: Schema.optional(Schema.String),
-  finishedAt: Schema.optional(Schema.String),
-})
-
-const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
-const decodeRuns = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(RawRunSchema)))
-const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
 
 const DOCTOR_RUN_ID = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
 
@@ -100,12 +85,6 @@ const loggingApp = (
     ),
   )
 
-const jsonOf = <A>(response: Response, decode: (input: string) => A): Effect.Effect<A> =>
-  Effect.map(
-    Effect.promise(() => response.text()),
-    decode,
-  )
-
 const envelopeOf = (response: Response): Effect.Effect<ApiErrorBody> =>
   jsonOf(response, decodeEnvelope)
 
@@ -113,8 +92,6 @@ const createRun = (
   handler: (request: Request) => Promise<Response>,
   body: unknown,
 ): Effect.Effect<Response> => postJson(handler, "/api/runs", body)
-
-type RawRun = typeof RawRunSchema.Type
 
 /** Poll one run (bounded, real-time) until `done`; the mock session is a
  *  background fiber the API can only observe. */

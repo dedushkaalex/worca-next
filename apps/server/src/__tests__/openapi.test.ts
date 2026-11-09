@@ -9,6 +9,7 @@ import { ApiFoundationLayer, DocsRoute } from "../server.ts"
 import {
   executionTestLayer,
   getJson,
+  guardrailTestLayer,
   makeWebApp,
   preflightTestLayer,
   runsTestApp,
@@ -107,6 +108,7 @@ const assertDocsPage = (html: string): void => {
 const docsApp = () =>
   Layer.mergeAll(ApiFoundationLayer, DocsRoute).pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),

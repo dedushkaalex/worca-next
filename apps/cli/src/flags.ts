@@ -45,6 +45,10 @@ export const NonInteractiveFlag = Flag.Boolean("non-interactive").pipe(
   Flag.withDescription("same as --yes"),
 )
 
+export const GuardrailsFlag = Flag.optional(Flag.String("guardrails")).pipe(
+  Flag.withDescription("guardrail set: permissive | normal | strict"),
+)
+
 /** `worca runs list` client-side filters (the server list is unpaginated in M1). */
 export const StatusFlag = Flag.optional(Flag.String("status")).pipe(
   Flag.withDescription("exact status filter (case-insensitive)"),

@@ -11,17 +11,23 @@ never published directly.
 Request body (`CreateRunInputSchema`):
 
 ```json
-{ "prompt": "Add /search", "mock": false }
+{ "prompt": "Add /search", "mock": false, "guardrails": "strict" }
 ```
 
 - `prompt` — required, non-empty string.
+- `guardrails` — optional `"permissive" | "normal" | "strict"` (T5.3). Absent
+  means the server default (`WORCA_OMP_GUARDRAILS` or `normal`). Invalid values
+  are a `400 BAD_REQUEST`; the mode is compiled to OMP tools/approval at session
+  start (see `docs/domain/guardrails.md`). Mock runs accept it but ignore it.
 - `mock` — optional boolean. `mock: true` runs the deterministic mock engine;
   `mock: false`/omitted runs the real **OMP** engine (`runs.engine = "omp"`).
   A non-mock create is preflighted: if `omp` is missing/too old the API answers
   `422 UNPROCESSABLE` with the doctor hint (`OMP engine unavailable: …`) and
   creates nothing. See `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` for server env.
 
-Response: **201 Created**, `RunDto` body, `x-request-id` header.
+Response: **201 Created**, `RunDto` body, `x-request-id` header. The DTO's
+optional `guardrails` field echoes the effective guardrail mode (T5.3) for runs
+created by this server process; it is absent for legacy rows / after a restart.
 
 ```json
 {
