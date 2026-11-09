@@ -179,6 +179,10 @@ export class RunEventsRepository extends Context.Service<
     return { service, layer: Layer.succeed(RunEventsRepository, service) }
   }
 
-  /** In-memory event log for HTTP/CLI tests. */
-  static readonly layerMemory = RunEventsRepository.makeMemory().layer
+  /** In-memory event log for HTTP/CLI tests: a FRESH store per layer build, so
+   *  test apps never share one process-wide event log. */
+  static readonly layerMemory = Layer.sync(
+    RunEventsRepository,
+    () => RunEventsRepository.makeMemory().service,
+  )
 }
