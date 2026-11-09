@@ -233,7 +233,7 @@ Postgres при `WORCA_POSTGRES_URL` (+ per-suite TRUNCATE, `--no-file-paralleli
 test:db:postgres`. Проверено: 18 файлов / 88 тестов на PostgreSQL 16; PGlite-путь
 не изменён.
 
-**T5.5b — review (PR #47):** v0 agent registry (`packages/execution/src/agent-registry.ts`
+**T5.5b — review (PR #48):** v0 agent registry (`packages/execution/src/agent-registry.ts`
 — seed/`WORCA_AGENTS_DIR` loader, `AgentMeta`/`ScriptMeta` ports, typed load errors,
 memory layer) + единая таблица flow-портов `packages/domain/src/graph/flow-ports.ts`
 (oracle-паритет task/end/gates; расхождение с упрощённой формулировкой спеки —
@@ -242,7 +242,7 @@ validation: create/PATCH/validate теперь исполняют V4/V5/V12, н�
 → структурный 422 V4; пустой реестр без `WORCA_AGENTS_DIR` — осознанный preflight.
 Тесты: flow-ports parity, registry load/lookup/ports, route 201/422, parity
 `inspectGraph` ↔ `validateGraph`; docs `docs/domain/agent-registry.md` +
-`docs/api/WORKFLOWS.md`. `pnpm verify` зелёный. ARM review: PR #47.
+`docs/api/WORKFLOWS.md`. `pnpm verify` зелёный. ARM review: PR #48.
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
@@ -581,7 +581,7 @@ web **32**.
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
-| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для validateGraph | T1.5, T1.6a, T1.7 | S · **review (PR #47)** |
+| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для validateGraph | T1.5, T1.6a, T1.7 | S · **review (PR #48)** |
 
 ## Epic 6 — UI
 
