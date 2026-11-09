@@ -1,5 +1,5 @@
 /* eslint-disable max-classes-per-file -- the module owns the registry service and its typed load error */
-import type { AgentMeta, GraphNode, Port } from "@worca-next/contracts"
+import type { AgentMeta, GraphNode, Port, ScriptInputPort } from "@worca-next/contracts"
 import {
   flowPorts,
   normalizeAgentMeta,
@@ -94,6 +94,14 @@ const agentOf = (
   })
 }
 
+const scriptInputPortOf = (port: ScriptInputPort): Port => ({
+  id: port.id,
+  type: port.type,
+  ...(port.required === true ? { required: true } : {}),
+  ...(port.loop === true ? { loop: true } : {}),
+  ...(port.synthetic === true ? { synthetic: true } : {}),
+})
+
 const scriptOf = (key: string, raw: unknown): Effect.Effect<RegistryScript, AgentRegistryError> => {
   const normalized = normalizeScriptMeta(raw)
   const meta = normalized.meta
@@ -117,7 +125,7 @@ const scriptOf = (key: string, raw: unknown): Effect.Effect<RegistryScript, Agen
   }
 
   const declared = meta.ports === "config" ? meta.defaultPorts : meta
-  const inputs = (declared?.inputs ?? []).map((port) => ({ id: port.id, type: port.type }))
+  const inputs = (declared?.inputs ?? []).map((port) => scriptInputPortOf(port))
 
   const outputs = (declared?.outputs ?? []).map((port) =>
     "when" in port && port.when !== undefined

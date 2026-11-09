@@ -8,7 +8,6 @@ import type { PortsResolution } from "./types.ts"
 export const FLOW_KINDS = Object.freeze(["task", "end", "and", "or", "combine"] as const)
 export type FlowKind = (typeof FLOW_KINDS)[number]
 
-const GATE_KINDS: ReadonlySet<string> = new Set(["and", "or", "combine"])
 /** A gate without a usable `config.arity` still resolves two inputs, so the
  *  wiring rules (V5/V12) can run; V12 itself reports the invalid arity. */
 const DEFAULT_GATE_ARITY = 2
@@ -69,5 +68,4 @@ export const flowPorts = (node: GraphNode): PortsResolution | undefined => {
 }
 
 /** A node's kind is a flow card (its ports are engine-owned, not registry-owned). */
-export const isFlowNode = (node: GraphNode): boolean =>
-  GATE_KINDS.has(node.kind) || node.kind === "task" || node.kind === "end"
+export const isFlowNode = (node: GraphNode): boolean => isFlowKind(node.kind)

@@ -18,7 +18,7 @@ const SCRIPT_META = {
   key: "report",
   runtime: "node",
   file: "run.mjs",
-  inputs: [],
+  inputs: [{ id: "ctx", type: "md", required: true }],
   outputs: [],
 }
 
@@ -31,6 +31,7 @@ const end: GraphNode = { id: "n_end", kind: "end", x: 10, y: 0 }
 const planner: GraphNode = { id: "n_agent", kind: "agent", key: "planner", x: 5, y: 0 }
 const ghost: GraphNode = { id: "n_agent", kind: "agent", key: "ghost", x: 5, y: 0 }
 const andNode: GraphNode = { id: "n_and", kind: "and", config: { arity: 2 }, x: 5, y: 0 }
+const report: GraphNode = { id: "n_script", kind: "script", key: "report", x: 5, y: 0 }
 
 interface WireInput {
   readonly id: string
@@ -53,8 +54,10 @@ const TRUNK: GraphTemplate = {
   ],
 }
 
-const validateWith = (graph: unknown, registryPortsFn: PortsFn) =>
-  validateGraph(graph, registryPortsFn)
+const validateWith = (graph: unknown, portsFn: PortsFn) => validateGraph(graph, portsFn)
+
+const hasCode = (issues: ReadonlyArray<{ readonly code: string }>, code: string): boolean =>
+  issues.some((issue) => issue.code === code)
 
 it.effect("fromSeed normalizes agents/scripts and exposes lookup", () =>
   Effect.gen(function* () {
@@ -92,18 +95,19 @@ it.effect("fromSeed rejects duplicate keys and invalid sidecars with a typed err
   }),
 )
 
-it.effect("ports resolve flow cards, agent ports, script ports and unknown keys", () =>
+it.effect("ports resolve flow cards, agent/script ports and unknown keys", () =>
   Effect.gen(function* () {
     const registry = yield* fromSeed({
       ...AGENT_SEED,
       scripts: [{ key: "report", meta: SCRIPT_META }],
     })
-    const fn = registry.portsFnFor([task, planner, end, andNode])
+    const fn = registry.portsFnFor([task, planner, end, andNode, report])
 
     assert.deepStrictEqual(fn("n_task")?.outputs, [{ id: "task", type: "md" }])
     assert.deepStrictEqual(fn("n_agent")?.inputs, [{ id: "task", type: "md", required: true }])
     assert.deepStrictEqual(fn("n_agent")?.outputs, [{ id: "plan", type: "md", when: "always" }])
     assert.strictEqual(fn("n_and")?.inputs.length, 2)
+    assert.deepStrictEqual(fn("n_script")?.inputs, [{ id: "ctx", type: "md", required: true }])
 
     const ghostFn = registry.portsFnFor([ghost])
 
@@ -113,27 +117,25 @@ it.effect("ports resolve flow cards, agent ports, script ports and unknown keys"
       inputs: [],
       outputs: [],
     })
-
-    const scriptFn = registry.portsFnFor([{ id: "n_s", kind: "script", key: "report", x: 0, y: 0 }])
-
-    assert.isTrue(scriptFn("n_s")?.known === true)
-    assert.isTrue(scriptFn("n_s")?.ported === true)
-    assert.deepStrictEqual(scriptFn("n_s")?.inputs, [])
-    assert.deepStrictEqual(scriptFn("n_s")?.outputs, [])
   }),
 )
 
-it.effect("validateGraph with registry ports passes the trunk and reports V4/V5/V12", () =>
+it.effect("validateGraph with registry ports: trunk ok, V4/V5/V9/V12 report", () =>
   Effect.gen(function* () {
-    const registry = yield* fromSeed(AGENT_SEED)
-    const trunk = validateWith(TRUNK, registry.portsFnFor(TRUNK.nodes))
+    const registry = yield* fromSeed({
+      ...AGENT_SEED,
+      scripts: [{ key: "report", meta: SCRIPT_META }],
+    })
 
-    assert.isTrue(trunk.ok)
+    const trunkFn = registry.portsFnFor(TRUNK.nodes)
+
+    assert.isTrue(validateWith(TRUNK, trunkFn).ok)
 
     const ghostGraph: GraphTemplate = { ...TRUNK, nodes: [task, ghost, end] }
-    const ghostResult = validateWith(ghostGraph, registry.portsFnFor(ghostGraph.nodes))
+    const ghostFn = registry.portsFnFor(ghostGraph.nodes)
+    const ghostErrors = validateWith(ghostGraph, ghostFn).errors
 
-    assert.isTrue(ghostResult.errors.some((issue) => issue.code === "V4"))
+    assert.isTrue(hasCode(ghostErrors, "V4"))
 
     const badPort: GraphTemplate = {
       ...TRUNK,
@@ -142,17 +144,43 @@ it.effect("validateGraph with registry ports passes the trunk and reports V4/V5/
         wire({ id: "w2", from: ["n_agent", "nope"], to: ["n_end", "result"] }),
       ],
     }
-    const badPortResult = validateWith(badPort, registry.portsFnFor(badPort.nodes))
 
-    assert.isTrue(badPortResult.errors.some((issue) => issue.code === "V5"))
+    const badPortFn = registry.portsFnFor(badPort.nodes)
+    const badPortErrors = validateWith(badPort, badPortFn).errors
+
+    assert.isTrue(hasCode(badPortErrors, "V5"))
 
     const unwiredGate: GraphTemplate = {
       version: 2,
       nodes: [task, andNode, end],
       wires: [wire({ id: "w1", from: ["n_task", "task"], to: ["n_and", "in1"] })],
     }
-    const gateResult = validateWith(unwiredGate, registry.portsFnFor(unwiredGate.nodes))
 
-    assert.isTrue(gateResult.errors.some((issue) => issue.code === "V12"))
+    const gateFn = registry.portsFnFor(unwiredGate.nodes)
+    const gateErrors = validateWith(unwiredGate, gateFn).errors
+
+    assert.isTrue(hasCode(gateErrors, "V12"))
+
+    const scriptGraph: GraphTemplate = {
+      version: 2,
+      nodes: [task, report, end],
+      wires: [wire({ id: "w1", from: ["n_task", "task"], to: ["n_end", "result"] })],
+    }
+
+    const scriptFn = registry.portsFnFor(scriptGraph.nodes)
+    const scriptErrors = validateWith(scriptGraph, scriptFn).errors
+
+    assert.isTrue(hasCode(scriptErrors, "V9"))
+  }),
+)
+
+it.effect("V15 still fires for an unreachable node (rule coverage after the route change)", () =>
+  Effect.gen(function* () {
+    const registry = yield* fromSeed(AGENT_SEED)
+    const isolated: GraphNode = { id: "n_iso", kind: "agent", key: "planner", x: 30, y: 30 }
+    const graph: GraphTemplate = { ...TRUNK, nodes: [...TRUNK.nodes, isolated] }
+    const result = validateWith(graph, registry.portsFnFor(graph.nodes))
+
+    assert.isTrue(hasCode(result.warnings, "V15"))
   }),
 )

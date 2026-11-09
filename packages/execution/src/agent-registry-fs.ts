@@ -130,7 +130,8 @@ const loadSeed = (
  *  (+ `<key>.md` prompt bodies) and `WORCA_AGENTS_DIR/scripts/*.meta.json`.
  *  Unset/empty → an empty registry (every keyed node then fails V4 with a
  *  structured issue). Broken sidecars are typed `AgentRegistryError`s naming
- *  the file; nothing throws. */
+ *  the file for I/O/JSON faults; sidecar-normalization faults name the key
+ *  (the normalize error sentences), never a throw. */
 export const agentRegistryLayer = Layer.effect(
   AgentRegistry,
   Effect.gen(function* () {
