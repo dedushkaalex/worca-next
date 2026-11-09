@@ -140,6 +140,18 @@ const violations = (moduleDir) => {
     }
 
     if (
+      folder === "model" &&
+      specifiers.some(
+        (specifier) =>
+          // oxlint-disable-next-line prefer-nullish-coalescing -- boolean OR of two checks
+          importsFolder(file, specifier, moduleRoot, "containers") ||
+          importsFolder(file, specifier, moduleRoot, "presentational"),
+      )
+    ) {
+      report()
+    }
+
+    if (
       folder === "lib" &&
       specifiers.some(
         (specifier) =>

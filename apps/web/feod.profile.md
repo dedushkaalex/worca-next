@@ -56,7 +56,7 @@ Modules are folders, never flat file lists:
 ```
 modules/<module>/
   index.ts    # public API only
-  model/      # hooks/controllers/state (no JSX), one hook per file
+  model/      # hooks/controllers/state + browser-effect modules (no JSX)
   containers/ # smart components (domain props, call model/)
   presentational/ # dumb components (props/slots only, no hooks/fetch)
   lib/        # pure helpers + ACL mappers (no React)

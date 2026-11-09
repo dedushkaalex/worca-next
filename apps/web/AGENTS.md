@@ -21,7 +21,7 @@ A module is a folder, never a flat file list:
 ```
 modules/<module>/
   index.ts        # public API only (re-exports)
-  model/          # hooks, controllers, state, polling — no JSX
+  model/          # hooks, controllers, state, polling/effect helpers — no JSX
   containers/     # smart components: domain props, call model/ hooks
   presentational/ # dumb components: props/slots only, no hooks/effects/fetch
   lib/            # pure helpers + wire→client ACL mappers — no React

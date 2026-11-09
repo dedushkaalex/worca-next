@@ -68,7 +68,7 @@ src/
 ```
 modules/<module>/
   index.ts        # публичный API модуля: только реэкспорт
-  model/          # хуки, контроллеры, состояние, polling; без JSX
+  model/          # хуки, контроллеры, состояние, polling/browser-эффекты; без JSX
   containers/     # «умные» компоненты: доменные props, вызовы model/
   presentational/ # «глупые» компоненты: только props/слоты, без хуков
   lib/            # чистые функции и ACL-маппинг wire→client; без React
