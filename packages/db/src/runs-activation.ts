@@ -16,6 +16,7 @@ const decodeActivation = (row: unknown): Effect.Effect<RunActivation, MappedSqlE
       ? {}
       : { graphSnapshotHash: decoded.graph_snapshot_hash }),
     ...(decoded.engine === null ? {} : { engine: decoded.engine }),
+    ...(decoded.workdir_path === null ? {} : { workdirPath: decoded.workdir_path }),
   }))
 
 const activationPair = (row: Readonly<Record<string, unknown>>) =>

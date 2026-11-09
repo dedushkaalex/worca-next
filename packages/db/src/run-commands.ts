@@ -18,6 +18,8 @@ export interface CreateWithRunInput {
   readonly workflowId?: WorkflowId | undefined
   readonly projectId?: ProjectId | undefined
   readonly graphSnapshot?: unknown
+  /** Isolated worktree/copy path (T5.6); DB-internal. */
+  readonly workdirPath?: string | undefined
   readonly command: NewRunCommand
 }
 

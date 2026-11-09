@@ -26,6 +26,7 @@ import { EngineRouterLive, GuardrailModesLive, GuardrailsEnvWarning } from "./en
 import { ApiErrorMiddleware } from "./api/errors.ts"
 import { ObservabilityMiddleware } from "./api/observability.ts"
 import { Api } from "./api/index.ts"
+import { WorktreeService } from "./worktree.ts"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } from "./handlers.ts"
 import { InstanceIdentityLive } from "./identity.ts"
 import { OmpPreflight } from "./omp-preflight-service.ts"
@@ -82,8 +83,10 @@ const StartupLive = Layer.effectDiscard(
   Effect.gen(function* () {
     const recovery = yield* ExecutionRecovery
     const dispatcher = yield* RunCommandDispatcher
+    const worktrees = yield* WorktreeService
 
     yield* recovery.runOnce
+    yield* worktrees.sweep
     yield* dispatcher.start
   }),
 )
@@ -97,6 +100,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(ExecutionLive),
     Layer.provide(OmpPreflight.layer()),
     Layer.provide(GuardrailModesLive),
+    Layer.provide(WorktreeService.layer()),
     Layer.provide(RunsRepository.layer),
     Layer.provide(StepsRepository.layer),
     Layer.provide(ProjectsRepository.layer),

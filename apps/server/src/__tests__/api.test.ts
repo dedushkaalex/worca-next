@@ -34,6 +34,7 @@ import {
   stepsMemoryRuntime,
   executionTestLayer,
   outboxTestLayer,
+  worktreeTestLayer,
   preflightTestLayer,
   guardrailTestLayer,
 } from "./support.ts"
@@ -47,6 +48,7 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(outboxTestLayer),
+  Layer.provide(worktreeTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),

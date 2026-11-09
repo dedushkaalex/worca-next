@@ -20,10 +20,12 @@ import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import { GuardrailModes } from "./guardrail-registry.ts"
+import { WorktreeService } from "./worktree.ts"
 import { Api } from "./api/index.ts"
 import { reject } from "./api/reject.ts"
 import {
   projectNotFound,
+  unprocessable,
   rejectWorkflowIssues,
   staleRunWrite,
   toApiError,
@@ -90,6 +92,7 @@ type RunHandlersServices =
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
+  | WorktreeService
 
 const provideRunServices = <A, E>(
   services: {
@@ -105,6 +108,7 @@ const provideRunServices = <A, E>(
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
     readonly registry: AgentRegistry["Service"]
+    readonly worktrees: WorktreeService["Service"]
   },
   effect: Effect.Effect<A, E, RunHandlersServices>,
 ): Effect.Effect<A, E> =>
@@ -121,6 +125,7 @@ const provideRunServices = <A, E>(
     Effect.provideService(WorkflowsRepository, services.workflows),
     Effect.provideService(ProjectsRepository, services.projects),
     Effect.provideService(AgentRegistry, services.registry),
+    Effect.provideService(WorktreeService, services.worktrees),
   )
 
 type Services = Parameters<typeof provideRunServices>[0]
@@ -149,6 +154,7 @@ const createHandler = (services: Services, payload: Parameters<typeof createRun>
           message: `OMP engine unavailable: ${error.reason}`,
           issues: [{ code: "ENGINE_UNAVAILABLE", message: error.reason }],
         }),
+      RunWorktreeFailed: (error) => reject(unprocessable(`worktree unavailable: ${error.reason}`)),
       WorkflowNotFound: (error) => reject(workflowNotFound(error.id)),
       ProjectNotFound: (error) => reject(projectNotFound(error.id)),
       WorkflowGraphInvalid: (error) => rejectWorkflowIssues(workflowGraphInvalid(error.issues)),
@@ -227,6 +233,7 @@ export const RunsHandlers = HttpApiBuilder.group(
     const workflows = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const registry = yield* AgentRegistry
+    const worktrees = yield* WorktreeService
 
     const services = {
       repository,
@@ -241,6 +248,7 @@ export const RunsHandlers = HttpApiBuilder.group(
       workflows,
       projects,
       registry,
+      worktrees,
     }
 
     return handlers.handleAll({

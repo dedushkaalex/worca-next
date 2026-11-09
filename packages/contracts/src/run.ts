@@ -114,3 +114,12 @@ export class RunEngineUnavailable extends Schema.TaggedError<
 >()("RunEngineUnavailable", {
   reason: Schema.String,
 }) {}
+
+/** The isolated worktree/copy for a run could not be prepared (T5.6): the API
+ *  answers 422 and nothing is persisted. */
+export class RunWorktreeFailed extends Schema.TaggedError<
+  RunWorktreeFailed,
+  { readonly brand: unique symbol }
+>()("RunWorktreeFailed", {
+  reason: Schema.String,
+}) {}

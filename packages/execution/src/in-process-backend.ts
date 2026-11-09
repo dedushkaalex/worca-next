@@ -197,33 +197,41 @@ const runSession = (input: {
     }
 
     const prompt = Option.isSome(found) ? found.value.prompt : ""
+    const activation = yield* input.runs.activationOf(input.runId).pipe(Effect.orDie)
+    const workdir = Option.isSome(activation) ? activation.value.workdirPath : undefined
 
-    yield* input.engine.start({ runId: input.runId, prompt }).pipe(
-      Stream.runForEach((event) =>
-        handleEvent({ runId: input.runId, event, writer: input.writer, runs: input.runs }),
-      ),
-      Effect.catchTag("EngineError", (error) =>
-        failLive({
-          runs: input.runs,
-          writer: input.writer,
-          runId: input.runId,
-          message: error.message ?? error.reason,
-        }),
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logError("execution.session-failed").pipe(
-          Effect.annotateLogs({ runId: input.runId, cause: String(cause) }),
-          Effect.andThen(
-            failLive({
-              runs: input.runs,
-              writer: input.writer,
-              runId: input.runId,
-              message: "execution session interrupted",
-            }),
+    yield* input.engine
+      .start({
+        runId: input.runId,
+        prompt,
+        ...(workdir === undefined ? {} : { config: { cwd: workdir } }),
+      })
+      .pipe(
+        Stream.runForEach((event) =>
+          handleEvent({ runId: input.runId, event, writer: input.writer, runs: input.runs }),
+        ),
+        Effect.catchTag("EngineError", (error) =>
+          failLive({
+            runs: input.runs,
+            writer: input.writer,
+            runId: input.runId,
+            message: error.message ?? error.reason,
+          }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logError("execution.session-failed").pipe(
+            Effect.annotateLogs({ runId: input.runId, cause: String(cause) }),
+            Effect.andThen(
+              failLive({
+                runs: input.runs,
+                writer: input.writer,
+                runId: input.runId,
+                message: "execution session interrupted",
+              }),
+            ),
           ),
         ),
-      ),
-    )
+      )
   }).pipe(Effect.ensuring(input.tracker.settle(input.runId)))
 
 /** Resume re-arms through the start path; when a settling session still holds
