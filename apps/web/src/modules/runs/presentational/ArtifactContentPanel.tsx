@@ -1,6 +1,6 @@
 import { Button } from "@/common/ui/button"
 import type { Artifact } from "../lib/artifact"
-import { ARTIFACT_TEXT_LIMIT, formatBytes, isDiffArtifact, isJsonArtifact } from "../lib/artifact"
+import { formatBytes, isDiffArtifact, isJsonArtifact } from "../lib/artifact"
 import type { ArtifactContentState } from "../lib/artifact-content"
 import { DiffPre } from "./DiffPre"
 
@@ -24,13 +24,15 @@ const Pre = ({ text, label }: { readonly text: string; readonly label: string })
 const DownloadArtifact = ({
   artifact,
   url,
+  reason,
 }: {
   readonly artifact: Artifact
   readonly url: string
+  readonly reason: "binary" | "too-large"
 }) => (
   <div className="flex flex-col gap-2">
     <p className="text-meta text-muted-foreground">
-      {artifact.byteSize > ARTIFACT_TEXT_LIMIT
+      {reason === "too-large"
         ? "This artifact is larger than 2 MiB — download it instead of viewing."
         : "This artifact is binary — download it to inspect."}
     </p>
@@ -60,7 +62,7 @@ export const ArtifactContentPanel = ({
   onRetry,
 }: ArtifactContentPanelProps) => {
   if (state.kind === "download") {
-    return <DownloadArtifact artifact={artifact} url={downloadUrl} />
+    return <DownloadArtifact artifact={artifact} url={downloadUrl} reason={state.reason} />
   }
 
   if (state.kind === "idle") {

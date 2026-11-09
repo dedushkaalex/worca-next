@@ -103,7 +103,7 @@ const loadEventPages = async ({
 
   const next = dtos.at(-1)?.sequence
 
-  const drained = !initial || next === undefined || dtos.length < EVENTS_RENDER_CAP || pages >= 20
+  const drained = !initial || next === undefined || dtos.length < EVENTS_PAGE_SIZE || pages >= 20
 
   if (drained) {
     return dtos.map((dto) => toRunEvent(dto))
