@@ -3,9 +3,9 @@ import { RunIdSchema, RunWorktreeFailed, type RunId } from "@worca-next/contract
 import { ProjectsRepository, RunsRepository } from "@worca-next/db"
 import type { Run } from "@worca-next/domain"
 import { execFile } from "node:child_process"
-import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { cp, mkdir, readdir, readFile, realpath, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { join, resolve } from "node:path"
 import { Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 
 const MARKER = ".worca-run.json"
@@ -213,11 +213,23 @@ const prepareCopy = async (input: PrepareInput, workdir: string): Promise<Marker
   return marker
 }
 
+const canonical = (path: string): Promise<string> => realpath(path).catch(() => resolve(path))
+
 const registeredWorktree = async (workspacePath: string, workdir: string): Promise<boolean> => {
   try {
     const listing = await run("git", ["-C", workspacePath, "worktree", "list", "--porcelain"])
+    const expected = await canonical(workdir)
 
-    return listing.split("\n").some((line) => line === `worktree ${workdir}`)
+    const paths = listing
+      .split("\n")
+      .filter((line) => line.startsWith("worktree "))
+      .map((line) => line.slice("worktree ".length))
+
+    const matches = await Promise.all(
+      paths.map(async (path) => (await canonical(path)) === expected),
+    )
+
+    return matches.includes(true)
   } catch {
     return false
   }
