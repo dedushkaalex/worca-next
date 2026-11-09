@@ -1,5 +1,10 @@
 import { RunIdSchema } from "@worca-next/contracts"
-import { RunsRepository, UnexpectedSqlError } from "@worca-next/db"
+import {
+  ProjectsRepository,
+  RunsRepository,
+  StepsRepository,
+  UnexpectedSqlError,
+} from "@worca-next/db"
 import { Run, newRun, transitionRun } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
@@ -10,13 +15,23 @@ import { cancelRun } from "../application/runs.ts"
 import { storage } from "../application/storage-defects.ts"
 import { RunsHandlers, SystemHandlers } from "../handlers.ts"
 import { InstanceIdentityLive } from "../identity.ts"
-import { executionTestLayer, preflightTestLayer, guardrailTestLayer } from "./support.ts"
+import {
+  agentRegistryMemory,
+  executionTestLayer,
+  guardrailTestLayer,
+  preflightTestLayer,
+  workflowsMemoryRuntime,
+} from "./support.ts"
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provideMerge(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
+  Layer.provide(StepsRepository.layerMemory),
   Layer.provideMerge(InstanceIdentityLive),
 )
 

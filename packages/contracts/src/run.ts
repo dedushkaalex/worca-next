@@ -1,6 +1,8 @@
 /* eslint-disable max-classes-per-file -- the run contracts (entity, not-found, stale-write, engine refusal) are one unit */
 import { Schema } from "effect"
 import { GuardrailsModeSchema } from "./guardrails.ts"
+import { ProjectIdSchema } from "./project.ts"
+import { WorkflowIdSchema } from "./workflow.ts"
 
 /** Branded run id: a UUID string that cannot be confused with other strings. */
 export const RunIdSchema = Schema.String.pipe(Schema.brand("RunId"))
@@ -41,8 +43,14 @@ export const RUN_EVENTS = Object.freeze([
 export const RunEventSchema = Schema.Literals(RUN_EVENTS)
 export type RunEvent = typeof RunEventSchema.Type
 
+/** The engine pinned at create time (T5.5a exposes it additively). */
+export const RunEngineNameSchema = Schema.Literals(["mock", "omp"])
+export type RunEngineName = typeof RunEngineNameSchema.Type
+
 /** The HTTP wire shape of a run: the domain entity is mapped to this DTO at the
- *  server edge, so persisted lifecycle bookends never leak storage concerns. */
+ *  server edge, so persisted lifecycle bookends never leak storage concerns.
+ *  The M2 fields are additive/optional: M1 clients keep working, and a
+ *  prompt-only run simply has no workflow/project/snapshot. */
 export const RunDtoSchema = Schema.Struct({
   id: RunIdSchema,
   prompt: Schema.NonEmptyString,
@@ -54,12 +62,22 @@ export const RunDtoSchema = Schema.Struct({
   /** The guardrail set chosen at create time (T5.3). Omitted when the run was
    *  created without it or after a server restart lost the in-memory record. */
   guardrails: Schema.optional(GuardrailsModeSchema),
+  /** Present when the run was created from a workflow (frozen plan). */
+  workflowId: Schema.optional(WorkflowIdSchema),
+  projectId: Schema.optional(ProjectIdSchema),
+  /** `sha256` of the canonical frozen graph JSON (present with workflowId). */
+  graphSnapshotHash: Schema.optional(Schema.String),
+  engine: Schema.optional(RunEngineNameSchema),
 })
 export type RunDto = typeof RunDtoSchema.Type
 
 export const CreateRunInputSchema = Schema.Struct({
   prompt: Schema.NonEmptyString,
   mock: Schema.optional(Schema.Boolean),
+  /** M2: run the workflow's frozen graph (T5.5a freezes snapshot + hash). */
+  workflowId: Schema.optional(WorkflowIdSchema),
+  /** M2: project context for a prompt-only run (worktree/base later). */
+  projectId: Schema.optional(ProjectIdSchema),
   /** T5.3 per-run guardrail set; absent means the server default
    *  (`WORCA_OMP_GUARDRAILS` or `normal`). */
   guardrails: Schema.optional(GuardrailsModeSchema),

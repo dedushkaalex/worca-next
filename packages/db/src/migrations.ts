@@ -253,4 +253,39 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
       ON artifacts (run_id, created_at)
     `
   }),
+  "0008_workflow_runs": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // T5.5a: a run can start from a frozen workflow graph. `project_id` and
+    // `workflow_id` are provenance TEXT without FKs (D-M2-7 frozen, known gap;
+    // deletion rules are a later migration). `graph_snapshot` is the canonical
+    // GraphTemplate JSON frozen at create and never updated — the hash column
+    // (0006) carries its sha256. `workdir_path` is DB-internal (worktree/copy,
+    // T5.6) and never leaves the server.
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS project_id TEXT`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS workflow_id TEXT`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS graph_snapshot JSONB`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS workdir_path TEXT`
+
+    // D-M2-6: `cycle` is the graph visit of a step (0-based); `cancelled` is a
+    // step state, not a synonym of failed/skipped (resume semantics differ).
+    yield* sql`ALTER TABLE pipeline_steps ADD COLUMN IF NOT EXISTS cycle INTEGER NOT NULL DEFAULT 0`
+
+    yield* sql`
+      ALTER TABLE pipeline_steps
+      ADD CONSTRAINT pipeline_steps_cycle_nonnegative CHECK (cycle >= 0)
+    `
+
+    yield* sql`ALTER TABLE pipeline_steps DROP CONSTRAINT IF EXISTS pipeline_steps_state_check`
+
+    yield* sql`
+      ALTER TABLE pipeline_steps ADD CONSTRAINT pipeline_steps_state_check CHECK (
+        state IN ('pending', 'running', 'done', 'failed', 'skipped', 'cancelled')
+      )
+    `
+
+    // D-M2-6: artifacts of one step attempt are distinguishable (attempt 0 is
+    // the first try; the executor bumps it with the step retry).
+    yield* sql`ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS attempt INTEGER NOT NULL DEFAULT 0`
+  }),
 }

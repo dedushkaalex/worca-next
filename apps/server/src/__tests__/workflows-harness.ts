@@ -17,6 +17,7 @@ import {
   scopedAppOf,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -85,7 +86,9 @@ export const TestLayer = Layer.mergeAll(
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provideMerge(workflowsMemoryRuntime),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

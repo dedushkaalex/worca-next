@@ -15,6 +15,7 @@ import {
   runsTestApp,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
 } from "./support.ts"
 
 /** The frozen M1 surface: adding/removing a route updates this list, the
@@ -25,6 +26,7 @@ const EXPECTED_OPERATIONS = [
   "post /api/runs",
   "get /api/runs",
   "get /api/runs/{id}",
+  "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
   "post /api/projects",
   "get /api/projects",
@@ -114,7 +116,9 @@ const docsApp = () =>
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )

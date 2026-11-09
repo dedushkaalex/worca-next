@@ -20,6 +20,8 @@ import {
   executionTestLayer,
   preflightTestLayer,
   guardrailTestLayer,
+  agentRegistryMemory,
+  stepsMemoryRuntime,
 } from "./support.ts"
 
 /** The projects wire shape decoded from response text (timestamps stay strings;
@@ -127,9 +129,10 @@ const TestLayer = Layer.mergeAll(
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
-  Layer.provide(workflowsMemoryRuntime),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(stepsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
   Layer.provide(InstanceIdentityLive),
 )
 
