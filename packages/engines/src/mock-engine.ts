@@ -138,15 +138,15 @@ const failureOf = (request: EngineRequest, options: MockEngineOptions): EngineEr
 
 const removeRun = (
   runs: ReadonlyMap<string, MockRun>,
-  runId: string,
+  key: string,
   run: MockRun,
 ): ReadonlyMap<string, MockRun> => {
-  if (runs.get(runId) !== run) {
+  if (runs.get(key) !== run) {
     return runs
   }
 
   const next = new Map(runs)
-  next.delete(runId)
+  next.delete(key)
 
   return next
 }

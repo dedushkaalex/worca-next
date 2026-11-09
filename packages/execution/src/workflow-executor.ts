@@ -376,6 +376,13 @@ export class WorkflowExecutor extends Context.Service<
       const resume = (runId: RunId): Effect.Effect<void> =>
         Effect.gen(function* () {
           yield* setControl(runId, { paused: false, aborted: false })
+
+          const current = yield* runs.findById(runId).pipe(Effect.orDie)
+
+          if (Option.isSome(current) && current.value.status === "paused") {
+            yield* writer.transition({ runId, event: "resume" }).pipe(Effect.ignore)
+          }
+
           const existing = yield* steps.listByRun(runId).pipe(Effect.orDie)
           const at = yield* DateTime.now
 

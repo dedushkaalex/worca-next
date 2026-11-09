@@ -3,7 +3,7 @@
 Status: **M2.0** (T5.5c). Loops, human gates, approval wiring and OMP `--restore`
 are T5.5d/T3.10; artifact storage/read API is T5.5e; worktree-per-run is T5.6.
 Source: `packages/execution/src/workflow-executor.ts` (service),
-`packages/execution/src/workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store}.ts`
+`packages/execution/src/workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store,outcome}.ts`
 (pure scheduler + protocols). Contract: `docs/product/executor-contract.md` §5–§7, §10–§13.
 
 ## 1. Entry point

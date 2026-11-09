@@ -202,9 +202,9 @@ export const InProcessExecutionBackendLive = Layer.effect(
         Option.isNone(found) ? Effect.void : launch(found.value),
       )
 
-    /** Abort only: the session's own finalizer releases the active claim once
-     *  the stream settles. Releasing here would let a concurrent `start` fork a
-     *  second session while the aborted one may still append events. */
+    /** Graph runs settle through `WorkflowExecutor.cancel` (step states + run
+     *  cancel); prompt-only runs abort the engine. The session finalizer releases
+     *  the active claim, so a concurrent start cannot fork a second session. */
     const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> =>
       Effect.gen(function* () {
         yield* executor

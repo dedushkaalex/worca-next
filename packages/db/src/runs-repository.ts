@@ -109,6 +109,20 @@ const decodeRow = (row: unknown): Effect.Effect<Run, MappedSqlError> =>
     ),
   )
 
+const memorySnapshotOf = (input: {
+  readonly graphSnapshot?: unknown
+  readonly workdirPath?: string | undefined
+  readonly workflowId?: WorkflowId | undefined
+  readonly projectId?: ProjectId | undefined
+  readonly engine?: string | undefined
+}): RunSnapshot => ({
+  ...(input.graphSnapshot === undefined ? {} : { graphSnapshot: input.graphSnapshot }),
+  ...(input.workdirPath === undefined ? {} : { workdirPath: input.workdirPath }),
+  ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
+  ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+  ...(input.engine === undefined ? {} : { engine: input.engine }),
+})
+
 export class RunsRepository extends Context.Service<
   RunsRepository,
   {
@@ -249,12 +263,7 @@ export class RunsRepository extends Context.Service<
               engines.set(input.run.id, input.engine)
             }
 
-            snapshots.set(input.run.id, {
-              ...(input.graphSnapshot === undefined ? {} : { graphSnapshot: input.graphSnapshot }),
-              ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
-              ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
-              ...(input.engine === undefined ? {} : { engine: input.engine }),
-            })
+            snapshots.set(input.run.id, memorySnapshotOf(input))
 
             activations.set(input.run.id, {
               ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),

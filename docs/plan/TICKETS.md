@@ -265,7 +265,7 @@ layer, tests use `WorkflowExecutor.disabledLayer`; engine router merges per-node
 one live session per node (OMP/mock abort by run prefix). Steps materialised for all
 nodes per §5.2, outcome-block routing + `when`/verdict + or/and/combine gates,
 fail/cancel/pause, concurrency (`WORCA_EXECUTOR_MAX_PARALLEL`), restart replay from
-`run_events`, warning codes `QUIESCED_WITHOUT_END`/`STEP_FAILED`. Tests: scheduler
+`run_events`, warning codes `QUIESCED_WITHOUT_END`/`STEP_FAILED`/`UNSUPPORTED_GRAPH`/`EXECUTOR_CRASHED`. Tests: scheduler
 7 unit cases, fake-engine 3-node E2E to done + steps/events/artifacts/prompts, missing
 outcome, cancel, pause seam, bounded parallelism (5 executor tests). `pnpm verify`
 green: 692 passed / 2 skipped + 68 CLI + 136 web. Deferred: loops/gates/approval,
