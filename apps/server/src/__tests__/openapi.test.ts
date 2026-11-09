@@ -52,12 +52,16 @@ const disposeAll = (apps: ReadonlyArray<{ readonly dispose: () => Promise<void> 
     Effect.ignore,
   )
 
-const specOperations = (): ReadonlyArray<string> =>
-  Object.entries(specPaths())
+const operationsOf = (
+  paths: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
+): ReadonlyArray<string> =>
+  Object.entries(paths)
     .flatMap(([path, item]) =>
       METHODS.filter((method) => item[method] !== undefined).map((method) => `${method} ${path}`),
     )
     .toSorted()
+
+const specOperations = (): ReadonlyArray<string> => operationsOf(specPaths())
 
 const operationIdOf = (operation: unknown): string | undefined => {
   if (typeof operation !== "object" || operation === null) {
@@ -76,7 +80,7 @@ const operationIds = (): ReadonlyArray<string> =>
 
 const ServedSpec = Schema.Struct({
   openapi: Schema.String,
-  paths: Schema.Record(Schema.String, Schema.Unknown),
+  paths: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)),
 })
 
 const assertServedSpec = (served: unknown): void => {
@@ -89,10 +93,11 @@ const assertServedSpec = (served: unknown): void => {
   }
 
   assert.match(decoded.value.openapi, /^3\.1/u)
-  assert.deepStrictEqual(
-    Object.keys(decoded.value.paths).toSorted(),
-    Object.keys(specPaths()).toSorted(),
-  )
+  const servedPaths = decoded.value.paths as Readonly<
+    Record<string, Readonly<Record<string, unknown>>>
+  >
+
+  assert.deepStrictEqual(operationsOf(servedPaths), specOperations())
 }
 
 const assertDocsPage = (html: string): void => {
