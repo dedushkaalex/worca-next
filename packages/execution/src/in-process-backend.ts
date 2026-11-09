@@ -15,6 +15,7 @@ import {
   type ExecutionSignal,
 } from "./execution-backend.ts"
 import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
+import { WorkflowExecutor } from "./workflow-executor.ts"
 
 /** Test-and-set the active claim for a run (atomic, so concurrent starts cannot
  *  both fork a session). */
@@ -85,10 +86,12 @@ const handleEvent = (input: {
  *  are forked fibers (never exposed); `start` is idempotent by run id. */
 export const InProcessExecutionBackendLive = Layer.effect(
   ExecutionBackend,
+  // eslint-disable-next-line max-lines-per-function -- one backend layer wires start/session/cancel; splitting hides the claim invariants
   Effect.gen(function* () {
     const runs = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const engine = yield* EngineAdapter
+    const executor = yield* WorkflowExecutor
     const active = yield* Ref.make(new Set<string>())
 
     const forget = (runId: RunId): Effect.Effect<void> =>
@@ -109,8 +112,26 @@ export const InProcessExecutionBackendLive = Layer.effect(
         yield* ignoreDomain(writer.transition({ runId, event: "fail" }))
       })
 
+    /** A workflow-backed run is executed by the graph scheduler (T5.5c); every
+     *  other run keeps the M1 single-session path. */
+    const workflowRun = (runId: RunId): Effect.Effect<boolean> =>
+      Effect.gen(function* () {
+        const snapshot = yield* runs.snapshotOf(runId).pipe(Effect.orDie)
+
+        if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
+          yield* executor.run(runId)
+          return true
+        }
+
+        return false
+      })
+
     const session = (runId: RunId): Effect.Effect<void> =>
       Effect.gen(function* () {
+        if (yield* workflowRun(runId)) {
+          return
+        }
+
         const found = yield* runs.findById(runId).pipe(Effect.orDie)
         const prompt = Option.isSome(found) ? found.value.prompt : ""
 
@@ -184,7 +205,20 @@ export const InProcessExecutionBackendLive = Layer.effect(
     /** Abort only: the session's own finalizer releases the active claim once
      *  the stream settles. Releasing here would let a concurrent `start` fork a
      *  second session while the aborted one may still append events. */
-    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> => engine.abort(runId)
+    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+      Effect.gen(function* () {
+        yield* executor
+          .cancel(runId)
+          .pipe(
+            Effect.catchCause((cause) =>
+              Effect.logWarning("execution.executor-cancel-failed").pipe(
+                Effect.annotateLogs({ runId, cause: String(cause) }),
+              ),
+            ),
+          )
+
+        yield* engine.abort(runId)
+      })
 
     const signal = (runId: RunId, value: ExecutionSignal): Effect.Effect<void, ExecutionError> =>
       value === "cancel"

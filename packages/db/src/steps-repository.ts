@@ -1,5 +1,5 @@
 import type { RunId } from "@worca-next/contracts"
-import { Context, Effect, Layer, Option } from "effect"
+import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
 import {
   decodeRowEffect,
@@ -17,6 +17,7 @@ import {
   type PipelineStep,
   type StepDraft,
   type StepId,
+  type StepState,
 } from "./steps-row.ts"
 
 const SELECT_COLUMNS = selectColumnsOf(STEP_FIELDS, new Set(STEP_TIMESTAMP_COLUMNS))
@@ -59,6 +60,13 @@ export class StepsRepository extends Context.Service<
     readonly insert: (draft: StepDraft) => Effect.Effect<void, MappedSqlError>
     readonly findById: (id: StepId) => Effect.Effect<Option.Option<PipelineStep>, MappedSqlError>
     readonly listByRun: (runId: RunId) => Effect.Effect<ReadonlyArray<PipelineStep>, MappedSqlError>
+    /** Advance one step's state (and optional attempt). */
+    readonly transition: (input: {
+      readonly id: StepId
+      readonly state: StepState
+      readonly attempt?: number
+      readonly updatedAt: DateTime.Utc
+    }) => Effect.Effect<void, MappedSqlError>
   }
 >()("worca-next/db/StepsRepository") {
   static readonly layer = Layer.effect(
@@ -94,7 +102,21 @@ export class StepsRepository extends Context.Service<
         ),
       )
 
-      return StepsRepository.of({ insert, findById, listByRun })
+      const transition = Effect.fn("StepsRepository.transition")(
+        (input: {
+          readonly id: StepId
+          readonly state: StepState
+          readonly attempt?: number
+          readonly updatedAt: DateTime.Utc
+        }) =>
+          sql`UPDATE pipeline_steps
+            SET state = ${input.state},
+                attempt = COALESCE(${input.attempt ?? null}, attempt),
+                updated_at = ${DateTime.formatIso(input.updatedAt)}
+            WHERE id = ${input.id}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError)),
+      )
+
+      return StepsRepository.of({ insert, findById, listByRun, transition })
     }),
   )
 
@@ -152,7 +174,30 @@ export class StepsRepository extends Context.Service<
           [...store.values()].filter((step) => step.runId === runId).toSorted(oldestFirst),
         )
 
-      return StepsRepository.of({ insert, findById, listByRun })
+      const transition = (input: {
+        readonly id: StepId
+        readonly state: StepState
+        readonly attempt?: number
+        readonly updatedAt: DateTime.Utc
+      }) =>
+        Effect.gen(function* () {
+          const step = store.get(input.id)
+
+          if (step === undefined) {
+            return yield* duplicateError("pipeline_steps_pkey", `unknown step ${input.id}`)
+          }
+
+          store.set(input.id, {
+            ...step,
+            state: input.state,
+            attempt: input.attempt ?? step.attempt,
+            updatedAt: input.updatedAt,
+          })
+
+          return yield* Effect.void
+        })
+
+      return StepsRepository.of({ insert, findById, listByRun, transition })
     }),
   )
 }

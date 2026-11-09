@@ -5,6 +5,7 @@ import {
   RunCommandsSqlLive,
   RunEventsRepository,
   RunsRepository,
+  ArtifactsRepository,
   StepsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
@@ -15,6 +16,7 @@ import {
   ExecutionIds,
   ExecutionRecovery,
   RunCommandDispatcher,
+  WorkflowExecutor,
   InProcessExecutionBackendLive,
   RunStatusWriter,
 } from "@worca-next/execution"
@@ -47,19 +49,28 @@ export const ApiFoundationLayer = apiPipeline(ApiRoutes)
 /** The execution layer factory: one writer + one in-process backend over one
  *  event store and engine. Production uses the SQL store + the per-run engine
  *  router (mock or OMP by `runs.engine`); tests swap either. */
-export const executionLive = <RE, RA>(options: {
+export const executionLive = <RE, RA, RW = never>(options: {
   readonly events: Layer.Layer<RunEventsRepository, never, RE>
   readonly engine: Layer.Layer<EngineAdapter, never, RA>
+  /** The graph scheduler (T5.5c); omitted by tests that only exercise prompt runs. */
+  readonly workflow?: Layer.Layer<WorkflowExecutor, never, RW> | undefined
 }) => {
   const base = Layer.mergeAll(options.events, options.engine, ExecutionIds.layer)
   const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
 
-  return InProcessExecutionBackendLive.pipe(Layer.provideMerge(writer))
+  const workflowLayer = options.workflow ?? WorkflowExecutor.disabledLayer
+
+  const workflow = workflowLayer.pipe(Layer.provide(writer))
+
+  const runtime = Layer.mergeAll(writer, workflow)
+
+  return InProcessExecutionBackendLive.pipe(Layer.provideMerge(runtime))
 }
 
 export const ExecutionLive = executionLive({
   events: RunEventsRepository.layer,
   engine: EngineRouterLive,
+  workflow: WorkflowExecutor.layer,
 })
 
 const dispatcherOptions = {
@@ -99,6 +110,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(GuardrailModesLive),
     Layer.provide(RunsRepository.layer),
     Layer.provide(StepsRepository.layer),
+    Layer.provide(ArtifactsRepository.layer),
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),
     Layer.provide(WorkflowsCasRepository.layer),

@@ -137,10 +137,10 @@ const failureOf = (request: EngineRequest, options: MockEngineOptions): EngineEr
 }
 
 const removeRun = (
-  runs: ReadonlyMap<RunId, MockRun>,
-  runId: RunId,
+  runs: ReadonlyMap<string, MockRun>,
+  runId: string,
   run: MockRun,
-): ReadonlyMap<RunId, MockRun> => {
+): ReadonlyMap<string, MockRun> => {
   if (runs.get(runId) !== run) {
     return runs
   }
@@ -152,34 +152,35 @@ const removeRun = (
 }
 
 const admitRun = (
-  runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>,
-  runId: RunId,
+  runs: Ref.Ref<ReadonlyMap<string, MockRun>>,
+  key: string,
   run: MockRun,
 ): Effect.Effect<boolean> =>
-  Ref.modify(runs, (current): readonly [boolean, ReadonlyMap<RunId, MockRun>] =>
-    current.has(runId) ? [false, current] : [true, new Map(current).set(runId, run)],
+  Ref.modify(runs, (current): readonly [boolean, ReadonlyMap<string, MockRun>] =>
+    current.has(key) ? [false, current] : [true, new Map(current).set(key, run)],
   )
 
-const sessionInUse = (runId: RunId): EngineError =>
+const sessionInUse = (runId: RunId, key: string): EngineError =>
   new EngineError({
     runId,
     reason: "protocol",
-    message: `a mock session for run '${runId}' is already running`,
+    message: `a mock session for '${key}' is already running`,
   })
 
 const startOf =
-  (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
+  (runs: Ref.Ref<ReadonlyMap<string, MockRun>>, options: MockEngineOptions) =>
   (request: EngineRequest): Stream.Stream<EngineEvent, EngineError> =>
     Stream.unwrap(
       Effect.gen(function* () {
         const queue = yield* Queue.unbounded<EngineEvent, EngineError | Cause.Done>()
         const cancelled = yield* Deferred.make<void>()
         const run: MockRun = { queue, cancelled }
+        const key = request.sessionKey ?? request.runId
 
-        if (yield* admitRun(runs, request.runId, run)) {
+        if (yield* admitRun(runs, key, run)) {
           // Admitted atomically; the session below owns the registry entry.
         } else {
-          return yield* sessionInUse(request.runId)
+          return yield* sessionInUse(request.runId, key)
         }
 
         yield* Effect.forkScoped(
@@ -192,28 +193,31 @@ const startOf =
         )
 
         return Stream.fromQueue(queue).pipe(
-          Stream.ensuring(Ref.update(runs, (current) => removeRun(current, request.runId, run))),
+          Stream.ensuring(Ref.update(runs, (current) => removeRun(current, key, run))),
         )
       }),
     )
 
 const abortOf =
-  (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>) =>
+  (runs: Ref.Ref<ReadonlyMap<string, MockRun>>) =>
   (runId: RunId): Effect.Effect<void> =>
     Effect.gen(function* () {
-      const run = (yield* Ref.get(runs)).get(runId)
+      const all = yield* Ref.get(runs)
+      const keys = [...all.keys()].filter((key) => key === runId || key.startsWith(`${runId}#`))
 
-      if (run === undefined) {
-        return
+      for (const key of keys) {
+        const run = all.get(key)
+
+        if (run !== undefined) {
+          yield* Deferred.done(run.cancelled, Exit.void)
+        }
       }
-
-      yield* Deferred.done(run.cancelled, Exit.void)
     })
 
 /** The mock engine service. Deterministic: the same options and request always
  *  produce the same event sequence, and every wait goes through the injected
  *  `Clock` (tests drive it with `TestClock`). */
-const mockEngineOf = (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockEngineOptions) =>
+const mockEngineOf = (runs: Ref.Ref<ReadonlyMap<string, MockRun>>, options: MockEngineOptions) =>
   EngineAdapter.of({
     name: "mock",
     capabilities: capabilitiesOf(options),
@@ -223,7 +227,7 @@ const mockEngineOf = (runs: Ref.Ref<ReadonlyMap<RunId, MockRun>>, options: MockE
 
 /** A fresh mock engine per layer build; options configure the script. */
 export const mockEngineLive = (options: MockEngineOptions = {}): Layer.Layer<EngineAdapter> => {
-  const runs = Ref.make<ReadonlyMap<RunId, MockRun>>(new Map())
+  const runs = Ref.make<ReadonlyMap<string, MockRun>>(new Map())
 
   return Layer.effect(
     EngineAdapter,

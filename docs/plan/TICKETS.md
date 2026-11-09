@@ -256,6 +256,21 @@ roleReview/ask/expands → 422 `UNSUPPORTED_FEATURE`), frozen canonical snapshot
 snapshot/hash immutability, route 201/422/404, steps 200/404/[], prompt-only без изменений,
 wire round-trips. `pnpm verify` зелёный. ARM review: PR #52.
 
+**T5.5c — review (PR #53):** executor v1. `packages/execution/src/workflow-executor.ts`
+(`WorkflowExecutor.run/cancel/pause/resume`) + pure modules `workflow/{scheduler,prompt,
+agent-session,node-runner,lifecycle,store}.ts`; `InProcessExecutionBackend` branches
+snapshot runs to the executor (prompt-only stays M1); `ExecutionLive` wires the real
+layer, tests use `WorkflowExecutor.disabledLayer`; engine router merges per-node
+`EngineRequest.config` over the per-run OMP config; `sessionKey` lets adapters keep
+one live session per node (OMP/mock abort by run prefix). Steps materialised for all
+nodes per §5.2, outcome-block routing + `when`/verdict + or/and/combine gates,
+fail/cancel/pause, concurrency (`WORCA_EXECUTOR_MAX_PARALLEL`), restart replay from
+`run_events`, warning codes `QUIESCED_WITHOUT_END`/`STEP_FAILED`. Tests: scheduler
+7 unit cases, fake-engine 3-node E2E to done + steps/events/artifacts/prompts, missing
+outcome, cancel, pause seam, bounded parallelism (5 executor tests). `pnpm verify`
+green: 692 passed / 2 skipped + 68 CLI + 136 web. Deferred: loops/gates/approval,
+OMP restore, artifact API (T5.5d/e).
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -622,7 +637,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 | T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция **0009** (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M · **review (PR #52)** |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
-| T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
+| T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M · **review (PR #53)** |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
 | T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M |

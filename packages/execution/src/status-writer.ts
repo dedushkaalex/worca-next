@@ -94,7 +94,16 @@ export class RunStatusWriter extends Context.Service<
           }
 
           const current = found.value
-          const next = yield* transitionRun(current, input.event, yield* DateTime.now)
+          const now = yield* DateTime.now
+          // Same-millisecond transitions must still advance the CAS timestamp:
+          // the lifecycle guards `now > updatedAt`, and CLI/API actions can be
+          // faster than the clock resolution.
+          const at =
+            DateTime.toEpochMillis(now) > DateTime.toEpochMillis(current.updatedAt)
+              ? now
+              : DateTime.add(current.updatedAt, { milliseconds: 1 })
+
+          const next = yield* transitionRun(current, input.event, at)
 
           const stored = yield* runs
             .update(next, {
