@@ -113,30 +113,6 @@ const showHandler = (id: string) =>
     return yield* printJson(found.success)
   })
 
-const cancelHandler = (id: string) =>
-  Effect.gen(function* () {
-    const json = yield* JsonFlag
-    const options = yield* requestOptions
-
-    const cancelled = yield* cancelRunApi(options.apiUrl, options.timeoutMillis, id).pipe(
-      Effect.result,
-    )
-
-    if (cancelled["_tag"] === "Failure") {
-      if (cancelled.failure instanceof ServerResponseError && cancelled.failure.status === 404) {
-        return yield* noRun(id)
-      }
-
-      return yield* cancelled.failure
-    }
-
-    if (json) {
-      return yield* printJson(cancelled.success)
-    }
-
-    return yield* Console.log(`Run ${cancelled.success.id} cancelled`)
-  })
-
 /** One run-control command shape (`cancel`/`pause`/`resume`): the API call, the
  *  404 data-miss line and the human past-tense confirmation. */
 const controlHandler =
@@ -172,23 +148,25 @@ const controlHandler =
       return yield* Console.log(`Run ${outcome.success.id} ${input.past}`)
     })
 
-const pauseCommand = Command.make("pause", { id: IdArgument }, (config) =>
-  controlHandler({ action: pauseRunApi, past: "paused" })(config.id),
-)
+const controlCommand = (
+  name: "cancel" | "pause" | "resume",
+  action: (
+    apiUrl: string,
+    timeoutMillis: number,
+    id: string,
+  ) => Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient>,
+  past: string,
+) => Command.make(name, { id: IdArgument }, (config) => controlHandler({ action, past })(config.id))
 
-const resumeCommand = Command.make("resume", { id: IdArgument }, (config) =>
-  controlHandler({ action: resumeRunApi, past: "resumed" })(config.id),
-)
+const cancelCommand = controlCommand("cancel", cancelRunApi, "cancelled")
+const pauseCommand = controlCommand("pause", pauseRunApi, "paused")
+const resumeCommand = controlCommand("resume", resumeRunApi, "resumed")
 
 const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag }, (config) =>
   listHandler(config),
 )
 
 const showCommand = Command.make("show", { id: IdArgument }, (config) => showHandler(config.id))
-
-const cancelCommand = Command.make("cancel", { id: IdArgument }, (config) =>
-  cancelHandler(config.id),
-)
 
 /** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` are the
  *  rest of the frozen M1 surface. */

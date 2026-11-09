@@ -105,6 +105,9 @@ continuation is T5.5d. Returns **200** `RunDto` (`status: "waiting"`).
 
 - **409 CONFLICT** when the run is not paused:
   `{ "error": "conflict", "message": "run '<id>' cannot resume from status '<status>'", "code": "CONFLICT" }`
+  (M1 ships the strict paused-only rule from the T3.10a task; the §4.4 M2 table
+  also lists `interrupted → working`, which the executor wiring will enable with
+  T5.5d.)
 - **404 NOT_FOUND** for an unknown id.
 
 ## Error envelope

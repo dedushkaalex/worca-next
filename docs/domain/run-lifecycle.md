@@ -45,6 +45,11 @@ rewrites them to `waiting`/`working` (and rejects new rows carrying them).
 - `paused` is not a live status: a paused run has no running session and must be
   excluded from stale-active recovery when the outbox recovery scan (T5.1b-2)
   lands (`listStaleActive` takes the status set; callers pass only live statuses).
+  **Deferred to T5.1b-2**: there is no recovery scan on this base yet, so the
+  exclusion is a documented requirement for that ticket, not code here.
+- The API resume endpoint is **paused-only** (strict D-M2-4, T3.10a). The domain
+  table also allows `interrupted --resume--> working`; that path is not exposed by
+  the M1 endpoint and stays for the T5.5d executor wiring.
 
 ## Transition table
 

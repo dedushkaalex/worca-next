@@ -59,7 +59,7 @@ interface SessionTracker {
   readonly claim: (runId: RunId) => Effect.Effect<boolean>
   readonly forget: (runId: RunId) => Effect.Effect<void>
   readonly settle: (runId: RunId) => Effect.Effect<void>
-  readonly awaitDone: (runId: RunId) => Effect.Effect<void>
+  readonly awaitDone: (runId: RunId) => Effect.Effect<boolean>
   readonly track: (runId: RunId, done: Deferred.Deferred<void>) => Effect.Effect<void>
 }
 
@@ -96,21 +96,25 @@ const makeSessionTracker = Effect.gen(function* () {
       Effect.gen(function* () {
         const done = (yield* Ref.get(sessions)).get(runId)
 
+        // Release the claim BEFORE waking the pause waiter: a resume that wakes
+        // up must see the claim free, otherwise its `start` is a silent no-op.
+        yield* forget(runId)
+
         if (done !== undefined) {
           Deferred.doneUnsafe(done, Effect.void)
         }
-
-        yield* forget(runId)
       }),
     awaitDone: (runId) =>
       Effect.gen(function* () {
         const done = (yield* Ref.get(sessions)).get(runId)
 
-        if (done !== undefined) {
-          yield* Deferred.await(done).pipe(
-            Effect.timeoutOrElse({ duration: Duration.seconds(5), orElse: () => Effect.void }),
-          )
+        if (done === undefined) {
+          return true
         }
+
+        const settled = yield* Deferred.await(done).pipe(Effect.timeoutOption(Duration.seconds(5)))
+
+        return Option.isSome(settled)
       }),
     track: (runId, done) =>
       Ref.update(sessions, (map) => new Map(map).set(runId, done)).pipe(Effect.asVoid),
@@ -151,13 +155,27 @@ const handleEvent = (input: {
     yield* ignoreDomain(input.writer.transition({ runId: input.runId, event: runEvent }))
   })
 
-const failLive = (writer: RunStatusWriter["Service"], runId: RunId, message: string) =>
+const failLive = (input: {
+  readonly runs: RunsRepository["Service"]
+  readonly writer: RunStatusWriter["Service"]
+  readonly runId: RunId
+  readonly message: string
+}) =>
   Effect.gen(function* () {
     yield* Effect.logWarning("execution.engine-failed").pipe(
-      Effect.annotateLogs({ runId, message }),
+      Effect.annotateLogs({ runId: input.runId, message: input.message }),
     )
 
-    yield* ignoreDomain(writer.transition({ runId, event: "fail" }))
+    // A paused run is a tombstone for its dying session: the pause already owns
+    // the lifecycle, so a protocol error during the abort must not turn paused
+    // into failed behind the API's back.
+    const current = yield* input.runs.findById(input.runId).pipe(Effect.orDie)
+
+    if (Option.isSome(current) && current.value.status === "paused") {
+      return
+    }
+
+    yield* ignoreDomain(input.writer.transition({ runId: input.runId, event: "fail" }))
   })
 
 /** One forked session: fold the engine stream, then release the claim. */
@@ -170,6 +188,13 @@ const runSession = (input: {
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
     const found = yield* input.runs.findById(input.runId).pipe(Effect.orDie)
+
+    // Paused in the launch window (between `start` and the fork): the session is
+    // a tombstone, never spawn the engine for a paused run.
+    if (Option.isSome(found) && found.value.status === "paused") {
+      return
+    }
+
     const prompt = Option.isSome(found) ? found.value.prompt : ""
 
     yield* input.engine.start({ runId: input.runId, prompt }).pipe(
@@ -177,16 +202,47 @@ const runSession = (input: {
         handleEvent({ runId: input.runId, event, writer: input.writer, runs: input.runs }),
       ),
       Effect.catchTag("EngineError", (error) =>
-        failLive(input.writer, input.runId, error.message ?? error.reason),
+        failLive({
+          runs: input.runs,
+          writer: input.writer,
+          runId: input.runId,
+          message: error.message ?? error.reason,
+        }),
       ),
       Effect.catchCause((cause) =>
         Effect.logError("execution.session-failed").pipe(
           Effect.annotateLogs({ runId: input.runId, cause: String(cause) }),
-          Effect.andThen(failLive(input.writer, input.runId, "execution session interrupted")),
+          Effect.andThen(
+            failLive({
+              runs: input.runs,
+              writer: input.writer,
+              runId: input.runId,
+              message: "execution session interrupted",
+            }),
+          ),
         ),
       ),
     )
   }).pipe(Effect.ensuring(input.tracker.settle(input.runId)))
+
+/** Resume re-arms through the start path; when a settling session still holds
+ *  the claim, wait (bounded) and retry once instead of silently staying waiting. */
+const resumeSession = (input: {
+  readonly runId: RunId
+  readonly start: (runId: RunId) => Effect.Effect<boolean, ExecutionError>
+  readonly tracker: SessionTracker
+}): Effect.Effect<void, ExecutionError> =>
+  input
+    .start(input.runId)
+    .pipe(
+      Effect.flatMap((launched) =>
+        launched
+          ? Effect.void
+          : input.tracker
+              .awaitDone(input.runId)
+              .pipe(Effect.andThen(input.start(input.runId)), Effect.asVoid),
+      ),
+    )
 
 /** The in-process backend: one layer, one backend for the whole app. Sessions
  *  are forked fibers (never exposed); `start` is idempotent by run id. */
@@ -239,7 +295,7 @@ export const InProcessExecutionBackendLive = Layer.effect(
         return yield* failure(runId, "unsupported-engine", UNKNOWN_ENGINE_PIN_MESSAGE)
       })
 
-    const launch = (run: Run): Effect.Effect<void> =>
+    const launch = (run: Run): Effect.Effect<boolean> =>
       Effect.gen(function* () {
         if (run.status === "waiting") {
           yield* ignoreDomain(writer.transition({ runId: run.id, event: "start" }))
@@ -249,11 +305,13 @@ export const InProcessExecutionBackendLive = Layer.effect(
 
         yield* tracker.track(run.id, done)
         yield* Effect.forkDetach(runSession({ runId: run.id, runs, writer, engine, tracker }))
+
+        return true
       }).pipe(Effect.onError(() => tracker.forget(run.id)))
 
-    const start = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+    const start = (runId: RunId): Effect.Effect<boolean, ExecutionError> =>
       Effect.flatMap(begin(runId), (found) =>
-        Option.isNone(found) ? Effect.void : launch(found.value),
+        Option.isNone(found) ? Effect.succeed(false) : launch(found.value),
       )
 
     /** Abort only: the session's own finalizer releases the active claim once
@@ -267,20 +325,35 @@ export const InProcessExecutionBackendLive = Layer.effect(
     const pause = (runId: RunId): Effect.Effect<void, ExecutionError> =>
       Effect.gen(function* () {
         yield* engine.abort(runId)
-        yield* tracker.awaitDone(runId)
+
+        const settled = yield* tracker.awaitDone(runId)
+
+        if (!settled) {
+          yield* Effect.logWarning("execution.pause-timeout").pipe(
+            Effect.annotateLogs({ runId, waitSeconds: 5 }),
+          )
+        }
       })
 
+    const resume = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+      resumeSession({ runId, start, tracker })
+
     const signal = (runId: RunId, value: ExecutionSignal): Effect.Effect<void, ExecutionError> => {
-      if (value === "cancel") {
-        return cancel(runId)
-      }
+      switch (value) {
+        case "cancel":
+          return cancel(runId)
+        case "pause":
+          return pause(runId)
+        case "resume":
+          return resume(runId)
+        default: {
+          const exhaustive: never = value
 
-      if (value === "pause") {
-        return pause(runId)
+          return Effect.fail(
+            failure(runId, "signal-unsupported", `unknown signal ${String(exhaustive)}`),
+          )
+        }
       }
-
-      // Resume re-arms through the same start path (idempotent by run id).
-      return start(runId)
     }
 
     return ExecutionBackend.of({ start, signal, cancel })

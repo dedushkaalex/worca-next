@@ -612,7 +612,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
-| T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
+| T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10a, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
 | T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M |
 
@@ -831,7 +831,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10 для approval/pause — M2.1) | M |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10a/T3.10b для approval/pause — M2.1) | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

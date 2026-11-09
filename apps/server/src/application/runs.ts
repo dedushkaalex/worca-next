@@ -6,7 +6,7 @@ import {
   type RunStaleWrite,
 } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { newRun, RunTransitionError, type Run } from "@worca-next/domain"
 import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
@@ -159,11 +159,28 @@ export const resumeRun = (
 ): Effect.Effect<
   Run,
   RunNotFound | RunStaleWrite | RunTransitionError,
-  RunStatusWriter | ExecutionBackend
+  RunStatusWriter | ExecutionBackend | RunsRepository
 > =>
   Effect.gen(function* () {
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
+    const repository = yield* RunsRepository
+    const current = yield* storage(repository.findById(id))
+
+    if (Option.isNone(current)) {
+      return yield* new RunNotFound({ id })
+    }
+
+    // D-M2-4 strict resume: only a paused run re-arms. The lifecycle table also
+    // has interrupted → working, but the M1 endpoint is paused-only by ticket.
+    if (current.value.status !== "paused") {
+      return yield* new RunTransitionError({
+        status: current.value.status,
+        event: "resume",
+        reason: "forbidden",
+      })
+    }
+
     const resumed = yield* writer.transition({ runId: id, event: "resume" })
 
     yield* backend.signal(id, "resume").pipe(
