@@ -2,7 +2,7 @@
 
 Decision: [Sych](https://github.com/bondiano/sych) (Apache-2.0) as the review
 engine, plus the repo's own CI. We work in the DeepSeek Harness, so the review
-gate runs in three layers.
+gate runs in four layers.
 
 ## Layers
 
