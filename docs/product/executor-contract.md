@@ -354,10 +354,11 @@ output>"}` — план показать человеку до продолже�
   `approve` → шаг `done`, планировщик продолжает;
   `reject` → шаг `failed` (`REJECTED`), run `failed`, feedback сохраняется
   артефактом (`approval-feedback.md`) — повторный прогон = retry нового run (§11).
-- Ответ доставляется живому исполнителю in-memory waiter-ом; если процесс
-  перезапускался (run был `interrupted`, §11), endpoint сначала пишет transition и
-  событие, затем `ExecutionBackend.start` поднимает executor, который читает
-  последний `approval`-ответ из `run_events` и продолжает.
+- Ответ доставляется живому исполнителю in-memory waiter-ом. Если executor уже не
+  жив (рестарт процесса — run при этом остаётся `needs-you`, §11.2 его не трогает),
+  endpoint сначала пишет transition и `approval`-событие, затем
+  `ExecutionBackend.start` поднимает executor, который читает последний
+  `approval`-ответ из `run_events` и продолжает с того же шага.
 - Loop-исчерпание использует ту же таблицу (`kind:"loop-exhausted"`, §6.4).
 - Таймаута ответа в M2 нет: `needs-you` может висеть долго; recovery его не трогает
   (`needs-you` — не stale live-статус).
@@ -683,8 +684,9 @@ Scope `packages/execution/src/*`, `packages/domain/src/graph/*`, `docs/domain/*`
 fake-engine E2E артефактов, docs `docs/api/RUNS.md`/`docs/db/steps-artifacts.md`,
 verify/review/Sych.
 
-**Deps / write scope:** Deps T5.5a, T5.5c; T5.6 — только для `diff.patch` (без
-него diff-артефакта нет, остальные артефакты работают). Scope
+**Deps / write scope:** Deps T5.5a, T5.5c. Хранилище/эндпоинты и все node-артефакты
+от T5.6 **не зависят**; `diff.patch` включается, когда T5.6 смержен (до этого
+run-level diff-артефакта просто нет — это не блокер тикета). Scope
 `packages/execution/src/*`, `apps/server/src/*`, `docs/*`.
 
 ### T5.6 — Worktree-per-run isolation (S–M)
