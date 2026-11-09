@@ -540,7 +540,7 @@ web **32**.
 |---|---|---|---|
 | T5.1 | Интерфейс engine adapter + mock (детерминированный) | T1.9 | M · **done (PR #31)** |
 | T5.1b-1 | ExecutionBackend порт + in-process backend + single status writer + run_events envelope/store + engine/graph/hash columns | T3.2, T5.1 | M · **done (PR #35)** |
-| T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
+| T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan — **in review** | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M |

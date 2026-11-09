@@ -1,6 +1,7 @@
 import {
   ProjectWorkspacePathConflict,
   ProjectsRepository,
+  RunCommandsMemoryLive,
   RunEventsRepository,
   RunsRepository,
   WorkflowsCasRepository,
@@ -12,10 +13,10 @@ import {
   type EngineAdapter,
   type OmpDoctorReport,
 } from "@worca-next/engines"
-import { engineRouterLive } from "@worca-next/execution"
+import { engineRouterLive, ExecutionIds, RunCommandDispatcher } from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import type { Project } from "@worca-next/domain"
-import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
+import { Effect, Layer, Logger, Option, References, type Scope, Duration } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -97,6 +98,19 @@ export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngi
     engine: engineRouterLive({ mock: engine, omp: mockEngineLive() }),
   })
 
+/** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
+ *  backend and runs repository come from outer layers. */
+export const outboxTestLayer = Layer.mergeAll(
+  RunCommandDispatcher.layer({
+    dispatcherId: "test-dispatcher",
+    lease: Duration.seconds(5),
+    maxAttempts: 2,
+    retryDelay: Duration.zero,
+    batchSize: 4,
+  }),
+  ExecutionIds.layer,
+).pipe(Layer.provideMerge(RunCommandsMemoryLive))
+
 /** The production API pipeline with the in-memory repositories — the one app
  *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 export const runsTestApp = (
@@ -106,6 +120,7 @@ export const runsTestApp = (
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
   const app = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(preflight),
     Layer.provide(repository),
@@ -124,6 +139,7 @@ export const projectsTestApp = (
   repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
 ) => {
   const app = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
@@ -149,6 +165,7 @@ export const runsLoggingTestApp = (
   const preflight = options.preflight ?? preflightTestLayer()
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(preflight),
     Layer.provide(repository),
@@ -202,6 +219,7 @@ export const projectsLoggingTestApp = (
 ) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),

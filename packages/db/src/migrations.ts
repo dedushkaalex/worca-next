@@ -170,6 +170,55 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
       ON workflows (project_id, created_at, id)
     `
   }),
+  "0008_run_commands": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Transactional outbox (T5.1b-2, ADR 0002 addendum §4): the create
+    // transaction writes the run and its start command together, so a crash
+    // cannot leave a waiting run with no session. A dispatcher claims queued
+    // commands with SKIP LOCKED and a lease; an expired lease is requeued by
+    // the recovery scan (crash-safe at-least-once).
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS run_commands (
+        command_id UUID PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        state TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        available_at TIMESTAMPTZ NOT NULL,
+        claimed_by TEXT,
+        lease_until TIMESTAMPTZ,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT run_commands_type_check CHECK (type IN ('start', 'cancel')),
+        CONSTRAINT run_commands_state_check CHECK (state IN ('queued', 'claimed', 'done', 'failed')),
+        CONSTRAINT run_commands_attempts_nonnegative CHECK (attempts >= 0),
+        CONSTRAINT run_commands_lease_pair CHECK ((claimed_by IS NULL) = (lease_until IS NULL)),
+        CONSTRAINT run_commands_times_ordered CHECK (updated_at >= created_at)
+      )
+    `
+
+    // Claim scan: queued + due. The partial index keeps done/failed rows out of
+    // the hot path; the run index serves "commands of one run" (cancel path and
+    // tests).
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_claim_idx
+      ON run_commands (available_at, created_at)
+      WHERE state = 'queued'
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_expired_lease_idx
+      ON run_commands (lease_until)
+      WHERE state = 'claimed'
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_run_idx ON run_commands (run_id, created_at)
+    `
+  }),
   "0007_pipeline_steps_artifacts": Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient
 

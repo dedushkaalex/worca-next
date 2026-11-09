@@ -18,6 +18,7 @@ import {
   releaseApp,
   workflowsMemoryRuntime,
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
 } from "./support.ts"
 
@@ -122,6 +123,7 @@ const TestLayer = Layer.mergeAll(
   ProjectsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),

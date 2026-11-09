@@ -5,9 +5,14 @@ import {
   type RunId,
   type RunStaleWrite,
 } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { RunCommandsRepository, RunsRepository } from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
-import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
+import {
+  ExecutionBackend,
+  ExecutionIds,
+  RunCommandDispatcher,
+  RunStatusWriter,
+} from "@worca-next/execution"
 import { engineSelectionFor } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { DateTime, Effect, Option } from "effect"
@@ -23,7 +28,13 @@ export const createRun = (
 ): Effect.Effect<
   Run,
   RunEngineUnavailable,
-  RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight
+  | RunsRepository
+  | RunStatusWriter
+  | ExecutionBackend
+  | OmpPreflight
+  | RunCommandsRepository
+  | RunCommandDispatcher
+  | ExecutionIds
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
@@ -38,13 +49,29 @@ export const createRun = (
       )
     }
 
-    const repository = yield* RunsRepository
+    const commands = yield* RunCommandsRepository
+    const dispatcher = yield* RunCommandDispatcher
+    const ids = yield* ExecutionIds
     const writer = yield* RunStatusWriter
-    const backend = yield* ExecutionBackend
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
+    const commandId = yield* ids.nextId
 
-    yield* storage(repository.insertExecution({ run, engine, graphSnapshotHash: undefined }))
+    // ONE transaction: the waiting run and its start command are written
+    // together, so a crash can never leave a run that no dispatcher will start.
+    yield* storage(
+      commands.createWithRun({
+        run,
+        engine,
+        graphSnapshotHash: undefined,
+        command: {
+          commandId,
+          type: "start",
+          payload: {},
+          availableAt: run.createdAt,
+        },
+      }),
+    )
 
     yield* writer
       .record({
@@ -54,14 +81,9 @@ export const createRun = (
       })
       .pipe(Effect.orDie)
 
-    yield* backend.start(run.id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.start-failed").pipe(
-          Effect.annotateLogs({ runId: run.id, reason: error.reason }),
-        ),
-      ),
-      Effect.orDie,
-    )
+    // Inline dispatch keeps the create response deterministic; the daemon
+    // retries anything this pass misses (or that crashes later).
+    yield* dispatcher.runOnce.pipe(Effect.orDie)
 
     return run
   })
