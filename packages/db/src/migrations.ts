@@ -253,4 +253,89 @@ export const migrations: Record<string, Effect.Effect<void, SqlError, SqlClient.
       ON artifacts (run_id, created_at)
     `
   }),
+  "0008_run_commands": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // Transactional outbox (T5.1b-2, ADR 0002 addendum §4): the create
+    // transaction writes the run and its start command together, so a crash
+    // cannot leave a waiting run with no session. A dispatcher claims queued
+    // commands with SKIP LOCKED and a lease; an expired lease is requeued by
+    // the recovery scan (crash-safe at-least-once).
+    yield* sql`
+      CREATE TABLE IF NOT EXISTS run_commands (
+        command_id UUID PRIMARY KEY,
+        run_id TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        type TEXT NOT NULL,
+        payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+        state TEXT NOT NULL,
+        attempts INTEGER NOT NULL DEFAULT 0,
+        available_at TIMESTAMPTZ NOT NULL,
+        claimed_by TEXT,
+        lease_until TIMESTAMPTZ,
+        last_error TEXT,
+        created_at TIMESTAMPTZ NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL,
+        CONSTRAINT run_commands_type_check CHECK (type IN ('start', 'cancel')),
+        CONSTRAINT run_commands_state_check CHECK (state IN ('queued', 'claimed', 'done', 'failed')),
+        CONSTRAINT run_commands_attempts_nonnegative CHECK (attempts >= 0),
+        CONSTRAINT run_commands_lease_pair CHECK ((claimed_by IS NULL) = (lease_until IS NULL)),
+        CONSTRAINT run_commands_times_ordered CHECK (updated_at >= created_at)
+      )
+    `
+
+    // Claim scan: queued + due. The partial index keeps done/failed rows out of
+    // the hot path; the run index serves "commands of one run" (cancel path and
+    // tests).
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_claim_idx
+      ON run_commands (available_at, created_at)
+      WHERE state = 'queued'
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_expired_lease_idx
+      ON run_commands (lease_until)
+      WHERE state = 'claimed'
+    `
+
+    yield* sql`
+      CREATE INDEX IF NOT EXISTS run_commands_run_idx ON run_commands (run_id, created_at)
+    `
+  }),
+
+  "0009_workflow_runs": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient
+
+    // T5.5a: a run can start from a frozen workflow graph. `project_id` and
+    // `workflow_id` are provenance TEXT without FKs (D-M2-7 frozen, known gap;
+    // deletion rules are a later migration). `graph_snapshot` is the canonical
+    // GraphTemplate JSON frozen at create and never updated — the hash column
+    // (0006) carries its sha256. `workdir_path` is DB-internal (worktree/copy,
+    // T5.6) and never leaves the server.
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS project_id TEXT`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS workflow_id TEXT`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS graph_snapshot JSONB`
+    yield* sql`ALTER TABLE runs ADD COLUMN IF NOT EXISTS workdir_path TEXT`
+
+    // D-M2-6: `cycle` is the graph visit of a step (0-based); `cancelled` is a
+    // step state, not a synonym of failed/skipped (resume semantics differ).
+    yield* sql`ALTER TABLE pipeline_steps ADD COLUMN IF NOT EXISTS cycle INTEGER NOT NULL DEFAULT 0`
+
+    yield* sql`
+      ALTER TABLE pipeline_steps
+      ADD CONSTRAINT pipeline_steps_cycle_nonnegative CHECK (cycle >= 0)
+    `
+
+    yield* sql`ALTER TABLE pipeline_steps DROP CONSTRAINT IF EXISTS pipeline_steps_state_check`
+
+    yield* sql`
+      ALTER TABLE pipeline_steps ADD CONSTRAINT pipeline_steps_state_check CHECK (
+        state IN ('pending', 'running', 'done', 'failed', 'skipped', 'cancelled')
+      )
+    `
+
+    // D-M2-6: artifacts of one step attempt are distinguishable (attempt 0 is
+    // the first try; the executor bumps it with the step retry).
+    yield* sql`ALTER TABLE artifacts ADD COLUMN IF NOT EXISTS attempt INTEGER NOT NULL DEFAULT 0`
+  }),
 }

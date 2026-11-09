@@ -6,6 +6,42 @@ T1.8 error contract in `@worca-next/contracts`. Wire shapes live in
 `packages/contracts/src/run.ts` (`RunDtoSchema`, `CreateRunInputSchema`); the domain `Run` is mapped to the DTO at the server edge,
 never published directly.
 
+## Workflow-run activation (T5.5a, additive)
+
+`POST /api/runs` accepts two optional M2 fields next to `prompt`/`mock`/`guardrails`:
+
+| field | meaning |
+|---|---|
+| `workflowId` | run the workflow's **frozen graph**; project is derived from the workflow |
+| `projectId` | project context for a prompt-only run (must exist → otherwise 404) |
+
+With `workflowId` the create:
+
+1. loads the workflow (404 unknown), validates the canonical graph with the agent
+   registry ports (`validateGraph`, including V4/V5/V10/V12) — invalid graph →
+   **422** with `issues[]`;
+2. refuses M2.0-unsupported features (`script` nodes, sessions, `roleReview`,
+   `ask` forms, `expands` ports) → **422** `issues[]` with code `UNSUPPORTED_FEATURE`
+   and `nodeId`;
+3. freezes the canonical graph JSON into `runs.graph_snapshot` and its sha256 into
+   `runs.graph_snapshot_hash`; **neither changes after create**, even if the
+   workflow is edited or deleted (provenance columns have no FK, D-M2-7);
+4. writes the waiting run + its start command in one transaction (T5.1b-2 outbox)
+   and dispatches inline.
+
+`RunDto` gains optional `workflowId`, `projectId`, `graphSnapshotHash` and `engine`
+(`mock|omp`); prompt-only responses keep their M1 shape (no new fields).
+
+`GET /api/runs/:id/steps` → **200** `StepDto[]` (oldest-first `created_at, id`;
+404 unknown run; `[]` until the executor materialises steps in T5.5c). `StepDto`:
+`{id, runId, nodeExecutionId, nodeId, state pending|running|done|failed|skipped|cancelled,
+attempt, cycle, availableAt, createdAt, updatedAt}` — lease fields never leave the
+server.
+
+`run_events.type` vocabulary is extended (contract only, producers in T5.5c):
+`step | artifact | approval | loop | warning` with typed payload schemas
+(`STEP_EVENT_PAYLOAD_SCHEMA`, … in `packages/contracts/src/run-event.ts`).
+
 ## `POST /api/runs` — create
 
 Request body (`CreateRunInputSchema`):

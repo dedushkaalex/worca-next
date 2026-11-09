@@ -83,7 +83,7 @@ layer(PgliteClient.layer({}))("execution seam schema: fresh install", (it) => {
       const sql = yield* SqlClient.SqlClient
       const applied = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7])
+      assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8, 9])
       yield* assertExecutionColumns(sql)
       yield* assertEventStore(sql)
     }).pipe(Effect.orDie),
@@ -105,7 +105,7 @@ layer(PgliteClient.layer({}))("execution seam schema: 0005 upgrade", (it) => {
 
       const second = yield* runMigrations(migrations)
 
-      assert.deepStrictEqual(migrationIdsOf(second), [6, 7])
+      assert.deepStrictEqual(migrationIdsOf(second), [6, 7, 8, 9])
 
       const rows = yield* sql`
         SELECT engine, graph_snapshot_hash, heartbeat_at = updated_at AS backfilled

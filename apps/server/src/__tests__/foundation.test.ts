@@ -18,6 +18,7 @@ import { ApiFoundationLayer } from "../server.ts"
 import {
   captureLogger,
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
   errorLogs,
   getJson,
@@ -27,6 +28,7 @@ import {
   type CapturedLog,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -34,12 +36,15 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -62,12 +67,15 @@ const FoundationHandlersLayer = Layer.mergeAll(
   ProjectsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(Execution),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )

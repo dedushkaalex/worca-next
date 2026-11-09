@@ -10,11 +10,13 @@ import {
   executionTestLayer,
   getJson,
   guardrailTestLayer,
+  outboxTestLayer,
   makeWebApp,
   preflightTestLayer,
   runsTestApp,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
 } from "./support.ts"
 
 /** The frozen M1 surface: adding/removing a route updates this list, the
@@ -25,6 +27,7 @@ const EXPECTED_OPERATIONS = [
   "post /api/runs",
   "get /api/runs",
   "get /api/runs/{id}",
+  "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
   "post /api/runs/{id}/pause",
   "post /api/runs/{id}/resume",
@@ -110,13 +113,16 @@ const assertDocsPage = (html: string): void => {
 
 const docsApp = () =>
   Layer.mergeAll(ApiFoundationLayer, DocsRoute).pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )

@@ -58,6 +58,10 @@ const FRESH_COLUMNS: readonly ColumnFact[] = [
   { name: "engine", type: "text", nullable: "YES" },
   { name: "graph_snapshot_hash", type: "text", nullable: "YES" },
   { name: "heartbeat_at", type: "timestamp with time zone", nullable: "YES" },
+  { name: "project_id", type: "text", nullable: "YES" },
+  { name: "workflow_id", type: "text", nullable: "YES" },
+  { name: "graph_snapshot", type: "jsonb", nullable: "YES" },
+  { name: "workdir_path", type: "text", nullable: "YES" },
 ]
 
 const FINAL_INDEX_NAMES = ["runs_created_at_idx", "runs_pkey", "runs_status_created_at_idx"]
@@ -231,7 +235,7 @@ const assertFreshSchema = (sql: SqlClient.SqlClient) =>
   Effect.gen(function* () {
     const applied = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7])
+    assert.deepStrictEqual(migrationIdsOf(applied), [1, 2, 3, 4, 5, 6, 7, 8, 9])
     assert.deepStrictEqual(yield* readColumns(sql, "runs"), FRESH_COLUMNS)
 
     yield* assertTimestampTypes(sql)
@@ -262,7 +266,7 @@ const assertUpgradePath = (sql: SqlClient.SqlClient) =>
 
     const second = yield* runMigrations(migrations)
 
-    assert.deepStrictEqual(migrationIdsOf(second), [4, 5, 6, 7])
+    assert.deepStrictEqual(migrationIdsOf(second), [4, 5, 6, 7, 8, 9])
 
     const rows = yield* sql`SELECT id, status FROM runs WHERE id = 'r-upgraded'`
 

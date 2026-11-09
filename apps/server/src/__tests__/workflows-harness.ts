@@ -11,12 +11,14 @@ import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } fro
 import { InstanceIdentityLive } from "../identity.ts"
 import {
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
   postJson,
   projectsTestApp,
   scopedAppOf,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -79,13 +81,16 @@ export const TestLayer = Layer.mergeAll(
   WorkflowsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provideMerge(workflowsMemoryRuntime),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

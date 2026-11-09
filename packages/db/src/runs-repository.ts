@@ -1,4 +1,10 @@
-import { RunIdSchema, type RunId, type RunStatus } from "@worca-next/contracts"
+import {
+  RunIdSchema,
+  type ProjectId,
+  type RunId,
+  type RunStatus,
+  type WorkflowId,
+} from "@worca-next/contracts"
 import { Run } from "@worca-next/domain"
 import { Context, DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
@@ -9,7 +15,9 @@ import {
   selectColumnsOf,
   type MappedSqlError,
 } from "./rows.ts"
-import { RUN_FIELDS, RUN_TIMESTAMP_COLUMNS, RunRow } from "./runs-row.ts"
+import { RUN_FIELDS, RUN_TIMESTAMP_COLUMNS, RunRow, type RunActivation } from "./runs-row.ts"
+import { activationOfFor, listActivationsFor } from "./runs-activation.ts"
+import { insertExecutionFor } from "./runs-execution-insert.ts"
 
 /** Both lists derive from `RUN_FIELDS`, so they cannot drift from the row schema. */
 const SELECT_COLUMNS = selectColumnsOf(RUN_FIELDS, new Set(RUN_TIMESTAMP_COLUMNS))
@@ -118,7 +126,16 @@ export class RunsRepository extends Context.Service<
       readonly run: Run
       readonly engine: string | undefined
       readonly graphSnapshotHash: string | undefined
+      readonly workflowId?: WorkflowId | undefined
+      readonly projectId?: ProjectId | undefined
+      /** Canonical GraphTemplate JSON to freeze; already validated. */
+      readonly graphSnapshot?: unknown
     }) => Effect.Effect<void, MappedSqlError>
+    /** The M2 activation metadata of one run (workflow/project/hash/engine). */
+    readonly activationOf: (
+      id: RunId,
+    ) => Effect.Effect<Option.Option<RunActivation>, MappedSqlError>
+    readonly listActivations: Effect.Effect<ReadonlyMap<RunId, RunActivation>, MappedSqlError>
     /** The engine pinned at create time (`mock` in T5.1b-1), if any. */
     readonly engineOf: (id: RunId) => Effect.Effect<Option.Option<string>, MappedSqlError>
     /** Active runs whose heartbeat is older than `before` (recovery scan). */
@@ -172,20 +189,6 @@ export class RunsRepository extends Context.Service<
           ),
       )
 
-      const insertExecution = Effect.fn("RunsRepository.insertExecution")(
-        (input: {
-          readonly run: Run
-          readonly engine: string | undefined
-          readonly graphSnapshotHash: string | undefined
-        }) =>
-          sql`INSERT INTO runs ${sql.insert({
-            ...insertRecord(input.run),
-            engine: input.engine ?? null,
-            graph_snapshot_hash: input.graphSnapshotHash ?? null,
-            heartbeat_at: DateTime.formatIso(input.run.updatedAt),
-          })}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError)),
-      )
-
       const engineOf = Effect.fn("RunsRepository.engineOf")((id: RunId) =>
         sql`SELECT engine FROM runs WHERE id = ${id}`.pipe(
           Effect.mapError(mapSqlError),
@@ -196,7 +199,7 @@ export class RunsRepository extends Context.Service<
       const listStaleActive = Effect.fn("RunsRepository.listStaleActive")(
         (statuses: ReadonlyArray<RunStatus>, before: DateTime.Utc) =>
           sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM runs
-            WHERE status = ANY(${statuses})
+            WHERE ${sql.in("status", [...statuses])}
               AND COALESCE(heartbeat_at, updated_at) < ${DateTime.formatIso(before)}`.pipe(
             Effect.mapError(mapSqlError),
             Effect.flatMap(decodeRows),
@@ -208,7 +211,9 @@ export class RunsRepository extends Context.Service<
         findById,
         list,
         update,
-        insertExecution,
+        insertExecution: insertExecutionFor(sql),
+        activationOf: activationOfFor(sql),
+        listActivations: listActivationsFor(sql),
         engineOf,
         listStaleActive,
       })
@@ -222,6 +227,7 @@ export class RunsRepository extends Context.Service<
       const store = yield* Effect.sync(() => new Map<string, Run>())
       const engines = yield* Effect.sync(() => new Map<string, string>())
       const heartbeats = yield* Effect.sync(() => new Map<string, number>())
+      const activations = yield* Effect.sync(() => new Map<RunId, RunActivation>())
 
       return RunsRepository.of({
         insertExecution: (input) =>
@@ -232,8 +238,19 @@ export class RunsRepository extends Context.Service<
             if (input.engine !== undefined) {
               engines.set(input.run.id, input.engine)
             }
+
+            activations.set(input.run.id, {
+              ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
+              ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+              ...(input.graphSnapshotHash === undefined
+                ? {}
+                : { graphSnapshotHash: input.graphSnapshotHash }),
+              ...(input.engine === undefined ? {} : { engine: input.engine }),
+            })
           }),
         engineOf: (id) => Effect.sync(() => Option.fromUndefinedOr(engines.get(id))),
+        activationOf: (id) => Effect.sync(() => Option.fromUndefinedOr(activations.get(id))),
+        listActivations: Effect.sync(() => new Map(activations)),
         listStaleActive: (statuses, before) =>
           Effect.sync(() =>
             [...store.values()].filter((run) => {

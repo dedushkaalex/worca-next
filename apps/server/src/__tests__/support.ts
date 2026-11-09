@@ -1,8 +1,10 @@
 import {
   ProjectWorkspacePathConflict,
   ProjectsRepository,
+  RunCommandsMemoryLive,
   RunEventsRepository,
   RunsRepository,
+  StepsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
@@ -14,11 +16,16 @@ import {
   type OmpDoctorReport,
 } from "@worca-next/engines"
 import { ApiErrorEnvelope, RunStatusSchema, type RunId } from "@worca-next/contracts"
-import { AgentRegistry, engineRouterLive } from "@worca-next/execution"
+import {
+  AgentRegistry,
+  ExecutionIds,
+  engineRouterLive,
+  RunCommandDispatcher,
+} from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
 import type { Project } from "@worca-next/domain"
-import { Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
+import { Duration, Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -28,6 +35,10 @@ import { InstanceIdentityLive } from "../identity.ts"
 export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
   Layer.provideMerge(WorkflowsRepository.layerMemory),
 )
+
+/** The step registry for HTTP tests (T5.5a read endpoint); executor writes land
+ *  in T5.5c. */
+export const stepsMemoryRuntime = StepsRepository.layerMemory
 
 /** The v0 agent registry for HTTP tests: empty by default (keyed nodes then get
  *  a structured V4), overridable with a seed for registry-port tests. */
@@ -45,6 +56,19 @@ export const makeWebApp = (
 
 /** One in-test guardrail store with a known default; no process-global state. */
 export const guardrailTestLayer = makeGuardrailModes("normal").layer
+
+/** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
+ *  backend and runs repository come from outer layers. */
+export const outboxTestLayer = Layer.mergeAll(
+  RunCommandDispatcher.layer({
+    dispatcherId: "test-dispatcher",
+    lease: Duration.seconds(5),
+    maxAttempts: 2,
+    retryDelay: Duration.zero,
+    batchSize: 4,
+  }),
+  ExecutionIds.layer,
+).pipe(Layer.provideMerge(RunCommandsMemoryLive))
 
 /** The run wire shape decoded from response text (one copy for every server test). */
 export const RawRunSchema = Schema.Struct({
@@ -190,11 +214,13 @@ export const runsTestApp = (
     readonly modes?: GuardrailModesState
     readonly ompEngine?: Layer.Layer<EngineAdapter>
     readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+    readonly registry?: Layer.Layer<AgentRegistry>
   } = {},
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
   const modes = options.modes ?? makeGuardrailModes("normal")
   const app = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(
       executionTestLayer(engine, {
         omp: options.ompEngine,
@@ -206,7 +232,8 @@ export const runsTestApp = (
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
-    Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
+    Layer.provide(options.registry ?? agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -221,12 +248,14 @@ export const projectsTestApp = (
   registry: Layer.Layer<AgentRegistry> = agentRegistryMemory,
 ) => {
   const app = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(registry),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -248,12 +277,14 @@ export const runsLoggingTestApp = (
   const preflight = options.preflight ?? preflightTestLayer()
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -303,12 +334,14 @@ export const projectsLoggingTestApp = (
 ) => {
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),

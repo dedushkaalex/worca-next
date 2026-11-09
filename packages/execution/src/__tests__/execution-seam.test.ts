@@ -302,6 +302,8 @@ const staleRepositoryLayer = (): Layer.Layer<RunsRepository> =>
         update: () => Effect.succeed(false),
         engineOf: () => Effect.succeedNone,
         listStaleActive: () => Effect.succeed([]),
+        activationOf: () => Effect.succeedNone,
+        listActivations: Effect.succeed(new Map()),
       })
     }),
   )

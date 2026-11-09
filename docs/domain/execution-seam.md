@@ -51,10 +51,10 @@ inside the backend logic).
    after the run is terminal are ignored (their transition is refused); the
    stream is not explicitly cut, so the adapter may finish its script.
 
-Limits: sessions live in this process only; a process restart loses them (the
-run stays live until T5.1b-2 recovery). There are no leases/fencing tokens yet,
-which is acceptable for the single-process mock backend and is called out in
-"not durable yet" below.
+Limits: sessions live in this process only; a process restart loses them. The
+startup recovery scan (T5.1b-2) marks runs whose heartbeat went stale as
+`interrupted`; there are no leases/fencing tokens for engine sessions yet, which
+is acceptable for the single-process backend and is called out below.
 
 ## Single status writer
 
@@ -107,22 +107,30 @@ accept-and-park). The response body is the pre-engine `waiting` snapshot (the
 session proceeds in the background); clients poll `GET /api/runs/:id`. `POST /api/runs/:id/cancel` goes through the writer plus
 `backend.cancel`, so 404/409 semantics are unchanged.
 
-## What is NOT durable yet (T5.1b-2)
+## Durability level 1: transactional outbox (T5.1b-2)
 
-- **No transactional outbox**: create inserts the run, records `created`, then
-  starts the backend; a crash between those steps leaves a `waiting` run with no
-  session. `run_commands` + atomic run+command insert + dispatcher is T5.1b-2.
-- **No recovery scan**: stale live runs are not marked `interrupted` on startup;
-  `heartbeat_at` and `RunsRepository.listStaleActive` are the groundwork.
-- **No leases/fencing**: one in-process backend; a second process would race on
-  the same run (the writer CAS still prevents double status writes).
-- **CAS write and event append are separate statements**: a crash between the
-  run update and the `run_events` insert loses the projection event (the run
-  state itself is committed). T5.1b-2 makes the pair atomic with the outbox.
-- **Cancel after a lost CAS**: `cancelRun` stops the engine only when the
-  transition succeeds; a 409 leaves the live session running (the client can
-  retry).
-- Sessions, streams and timers are in-memory; engine events are not replayed.
+- **Atomic create**: `POST /api/runs` writes the `waiting` run and its `start`
+  command (`run_commands`, migration `0008`) in ONE transaction. A refused
+  create (preflight 422) writes neither. A crash can never leave a run no
+  dispatcher will start.
+- **Dispatcher**: in-process, started with the server. It claims due commands
+  with `FOR UPDATE SKIP LOCKED` + a lease (memory twin for tests), calls
+  `ExecutionBackend.start`, then marks the command `done`; transient backend
+  failures are retried with `available_at` backoff up to `maxAttempts`, permanent
+  ones (`run-not-found`, `unsupported-engine`) fail terminally. Create also runs
+  one dispatch pass inline so the response stays deterministic.
+- **Recovery scan** (on startup): claimed commands whose lease expired go back
+  to `queued`; runs in `starting|working` whose `heartbeat_at` is older than
+  two minutes are transitioned to `interrupted` through the single writer
+  (event appended). At-least-once, crash-safe at the command level.
+- **Cancel stays direct**: cancel is a single CAS status write + in-process
+  `backend.cancel`, not a multi-step create; there is no lost-work window worth
+  an outbox row. A 409 leaves the session running (client retries).
+
+Still **not durable**: the in-flight OMP process itself dies with the server;
+recovery cannot resume it. Continuing a run from its OMP session
+(`--resume`/`--restore`) is the next ticket; worktree-per-run and stronger
+fencing also remain.
 
 ## Migration path to a durable backend
 
