@@ -40,6 +40,9 @@ export const worktreeDiff = async (workdir: string): Promise<string | undefined>
       return undefined
     }
 
+    // Intent-to-add makes new agent-created files visible to `git diff`.
+    await git(workdir, ["add", "-N", "-A"])
+
     const patch = await git(workdir, ["diff", "--no-color", baseRef])
 
     return patch.length > MAX_PATCH_BYTES

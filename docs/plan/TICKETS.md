@@ -271,7 +271,7 @@ outcome, cancel, pause seam, bounded parallelism (5 executor tests). `pnpm verif
 green: 692 passed / 2 skipped + 68 CLI + 136 web. Deferred: loops/gates/approval,
 OMP restore, artifact API (T5.5d/e).
 
-**T5.5e — review (PR #56):** local-FS `ArtifactStore` в `packages/execution`:
+**T5.5e — review (PR #57):** local-FS `ArtifactStore` в `packages/execution`:
 корень `WORCA_STORE_DIR` (default `~/.worca/store`), relative `storage_ref`,
 atomic temp+rename, sha256/byte_size, отказ traversal/absolute, memory-реализация
 для тестов. Layout: `runs/<runId>/task.md`, `runs/<runId>/diff.patch` (только git

@@ -271,7 +271,7 @@ const resumeHandler = (services: Services, id: Run["id"]) =>
 export const RunsHandlers = HttpApiBuilder.group(
   Api,
   "runs",
-  // eslint-disable-next-line max-statements -- one group captures the run services and wires the endpoint helpers
+  // eslint-disable-next-line max-statements, max-lines-per-function -- one group captures the run services and wires the endpoint helpers
   Effect.fn(function* (handlers) {
     const repository = yield* RunsRepository
     const writer = yield* RunStatusWriter
@@ -334,8 +334,16 @@ export const RunsHandlers = HttpApiBuilder.group(
               services.artifactStore
                 .read(artifact.storageRef)
                 .pipe(
-                  Effect.catchTag("ArtifactStoreError", () =>
-                    reject(noArtifact(params.artifactId)),
+                  Effect.catchTag("ArtifactStoreError", (error) =>
+                    error.reason === "not-found"
+                      ? reject(noArtifact(params.artifactId))
+                      : reject(
+                          apiError(
+                            API_ERROR_CODES.internal,
+                            "internal error",
+                            `artifact '${params.artifactId}' storage is unavailable`,
+                          ),
+                        ),
                   ),
                 ),
               (bytes) =>

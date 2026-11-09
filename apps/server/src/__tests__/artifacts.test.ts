@@ -15,6 +15,7 @@ const MISSING_ID = Schema.decodeSync(RunIdSchema)("22222222-2222-4222-8222-22222
 const TASK_ID = Schema.decodeSync(ArtifactIdSchema)("33333333-3333-4333-8333-333333333333")
 const OUTPUT_ID = Schema.decodeSync(ArtifactIdSchema)("44444444-4444-4444-8444-444444444444")
 const FOREIGN_ID = Schema.decodeSync(ArtifactIdSchema)("55555555-5555-4555-8555-555555555555")
+const MISSING_BYTES_ID = Schema.decodeSync(ArtifactIdSchema)("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 
 const TASK_BYTES = new Uint8Array(Buffer.from("# Task\nbuild it", "utf8"))
 const OUTPUT_BYTES = new Uint8Array(Buffer.from("# Plan\nstep 1", "utf8"))
@@ -186,6 +187,21 @@ const seededArtifacts = Layer.effect(
 
     yield* artifacts
       .insert({
+        id: MISSING_BYTES_ID,
+        runId: RUN_ID,
+        nodeExecutionId: null,
+        kind: "log",
+        mediaType: null,
+        byteSize: 1,
+        sha256: "0".repeat(64),
+        attempt: 0,
+        storageRef: `runs/${RUN_ID}/missing.log`,
+        createdAt,
+      })
+      .pipe(Effect.orDie)
+
+    yield* artifacts
+      .insert({
         id: FOREIGN_ID,
         runId: OTHER_ID,
         nodeExecutionId: null,
@@ -259,7 +275,7 @@ layer(Layer.empty)("artifacts API", (test) => {
       const body = parsed
       const task = findTaskOf(body)
 
-      assert.strictEqual(body.length, 5)
+      assert.strictEqual(body.length, 6)
       assert.isFalse(anyStorageRefOf(body))
       assert.isDefined(task)
       assert.strictEqual(task?.id, TASK_ID, JSON.stringify(body))
@@ -291,6 +307,11 @@ layer(Layer.empty)("artifacts API", (test) => {
       assert.match(diffResponse.headers.get("content-disposition") ?? "", /\.patch"/u)
       assert.match(rawResponse.headers.get("content-type") ?? "", /octet-stream/u)
       assert.match(rawResponse.headers.get("content-disposition") ?? "", /\.txt"/u)
+
+      // A known row whose bytes are gone: v0 contract is 404 (410 reserved for retention).
+      const missingBytes = yield* get(`/api/runs/${RUN_ID}/artifacts/${MISSING_BYTES_ID}/content`)
+
+      assert.strictEqual(missingBytes.status, 404)
     }),
   )
 

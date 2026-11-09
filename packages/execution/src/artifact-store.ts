@@ -182,10 +182,7 @@ export class ArtifactStore extends Context.Service<
                 String(error).includes("ENOENT")
                   ? errorOf("not-found", `artifact not found: ${storageRef}`)
                   : errorOf("io", `artifact read failed: ${String(error)}`),
-            }).pipe(
-              Effect.map((buffer) => new Uint8Array(buffer)),
-              Effect.catchTag("ArtifactStoreError", (error) => Effect.fail(error)),
-            )
+            }).pipe(Effect.map((buffer) => new Uint8Array(buffer)))
           })
 
         const statOf = (
@@ -245,7 +242,7 @@ export class ArtifactStore extends Context.Service<
                 ? `runs/${input.runId}/${fileName}${extensionOf(input.mediaType, fileName)}`
                 : `runs/${input.runId}/nodes/${input.nodeExecutionId}/${attempt}/${fileName}${extensionOf(input.mediaType, fileName)}`
 
-            files.set(ref, input.bytes)
+            files.set(ref, new Uint8Array(input.bytes))
 
             return {
               storageRef: ref,
@@ -261,7 +258,7 @@ export class ArtifactStore extends Context.Service<
               return yield* errorOf("not-found", `artifact not found: ${storageRef}`)
             }
 
-            return bytes
+            return new Uint8Array(bytes)
           }),
         stat: (storageRef) =>
           Effect.gen(function* () {

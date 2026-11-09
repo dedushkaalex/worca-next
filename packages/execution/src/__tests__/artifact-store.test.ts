@@ -123,6 +123,35 @@ describe("ArtifactStore (memory)", () => {
         expect(missing.reason).toBe("not-found")
       }).pipe(Effect.provide(ArtifactStore.layerMemory)),
     ))
+
+  it("copies bytes on write and read (no shared mutable buffers)", () =>
+    Effect.runPromise(
+      Effect.gen(function* () {
+        const service = yield* ArtifactStore
+        const input = bytesOf("immutable")
+        const stored = yield* service.write({
+          runId: RUN_ID,
+          nodeExecutionId: null,
+          attempt: 0,
+          kind: "task",
+          filename: "task",
+          mediaType: "text/markdown",
+          bytes: input,
+        })
+
+        input[0] = 0x58
+
+        const first = yield* service.read(stored.storageRef)
+
+        expect(Buffer.from(first).toString("utf8")).toBe("immutable")
+
+        first[0] = 0x59
+
+        const second = yield* service.read(stored.storageRef)
+
+        expect(Buffer.from(second).toString("utf8")).toBe("immutable")
+      }).pipe(Effect.provide(ArtifactStore.layerMemory)),
+    ))
 })
 
 describe("worktree diff (T5.6)", () => {
@@ -144,10 +173,13 @@ describe("worktree diff (T5.6)", () => {
       )
       writeFileSync(join(repo, "change.txt"), "after\n")
 
+      writeFileSync(join(repo, "new-file.txt"), "created by the agent\n")
+
       const patch = await worktreeDiff(repo)
 
       expect(patch).toContain("change.txt")
       expect(patch).toContain("+after")
+      expect(patch).toContain("new-file.txt")
 
       writeFileSync(join(repo, ".worca-run.json"), JSON.stringify({ runId: RUN_ID, mode: "copy" }))
 

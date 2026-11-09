@@ -98,7 +98,15 @@ export const boundedLogBytes = (lines: ReadonlyArray<string>): Uint8Array => {
   }
 
   const marker = Buffer.from(TRUNCATION_MARKER, "utf8")
-  const head = buffer.subarray(0, Math.max(0, MAX_LOG_BYTES - marker.byteLength))
+  let cut = Math.max(0, MAX_LOG_BYTES - marker.byteLength)
+
+  // Never cut inside a UTF-8 code point: back up over continuation bytes and
+  // exclude the lead byte that would otherwise become an invalid sequence.
+  while (cut > 0 && ((buffer[cut] ?? 0) & 0xc0) === 0x80) {
+    cut -= 1
+  }
+
+  const head = buffer.subarray(0, cut)
 
   return new Uint8Array(Buffer.concat([head, marker]))
 }

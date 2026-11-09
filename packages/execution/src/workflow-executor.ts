@@ -57,7 +57,12 @@ const captureDiff = (
           return
         }
 
-        const bytes = new Uint8Array(Buffer.from(patch, "utf8"))
+        const bounded =
+          patch.length > 2 * 1024 * 1024
+            ? `${patch.slice(0, 2 * 1024 * 1024)}\n[worca: diff.patch truncated at 2 MiB]\n`
+            : patch
+
+        const bytes = new Uint8Array(Buffer.from(bounded, "utf8"))
 
         const stored = yield* storeService
           .write({
