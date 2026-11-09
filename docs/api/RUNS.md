@@ -82,7 +82,9 @@ It returns the **updated run**, not an empty acknowledgement:
     (pinned by the server test and used by `docs/product/cli-journey.md`).
 - **404 NOT_FOUND** when the id does not exist.
 
-The cancel instant comes from the server clock; the client sends no body.
+The cancel instant comes from the server clock; the client sends no body. As
+with pause, a session-abort failure after the status transition is logged and the
+`cancelled` state stands (never a 500 for an applied control action).
 
 ## `POST /api/runs/:id/pause` — pause (T3.10a)
 
@@ -111,6 +113,11 @@ continuation is T5.5d. Returns **200** `RunDto` (`status: "waiting"`).
   also lists `interrupted → working`, which the executor wiring will enable with
   T5.5d.)
 - **404 NOT_FOUND** for an unknown id.
+
+M1 best-effort fallback: if re-arming the engine fails (or the bounded settle
+still holds the claim), the `waiting` transition stands, the failure is logged,
+and the response reports the applied state; the executor retry policy for that
+window is T5.5d work.
 
 ## Error envelope
 

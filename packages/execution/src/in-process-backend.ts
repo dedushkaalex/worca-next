@@ -132,23 +132,24 @@ const handleEvent = (input: {
   readonly runs: RunsRepository["Service"]
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
-    // A paused run's engine session is being aborted: its trailing events
-    // (including the adapter's `done`) must not move the paused lifecycle.
-    const current = yield* input.runs.findById(input.runId).pipe(Effect.orDie)
-
-    if (Option.isSome(current) && current.value.status === "paused") {
-      return
-    }
-
     const runEvent: RunEvent | undefined = runEventOf(input.event)
 
     if (runEvent === undefined) {
+      // Telemetry (`log`/`artifact`) never moves the lifecycle; skip the read.
       return
     }
 
     if (input.event["_tag"] === "status" && input.event.status === "starting") {
       // The backend already claimed waiting→starting; the adapter's own first
       // starting status is a duplicate, not an illegal transition.
+      return
+    }
+
+    // A paused run's engine session is being aborted: its trailing events
+    // (including the adapter's `done`) must not move the paused lifecycle.
+    const current = yield* input.runs.findById(input.runId).pipe(Effect.orDie)
+
+    if (Option.isSome(current) && current.value.status === "paused") {
       return
     }
 
