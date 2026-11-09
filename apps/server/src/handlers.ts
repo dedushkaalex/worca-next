@@ -5,7 +5,7 @@ import {
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
+import { AgentRegistry, ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import type { Project, Run } from "@worca-next/domain"
 import type { Workflow } from "@worca-next/db"
@@ -33,6 +33,7 @@ import { Api } from "./api/index.ts"
 import { createProject, deleteProject, getProject, listProjects } from "./application/projects.ts"
 import {
   createWorkflow,
+  portsFnForGraph,
   deleteWorkflow,
   getWorkflow,
   listWorkflows,
@@ -207,23 +208,27 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
     const workflowRepository = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const cas = yield* WorkflowsCasRepository
+    const registry = yield* AgentRegistry
 
     const provide = <A, E>(
       effect: Effect.Effect<
         A,
         E,
-        ProjectsRepository | WorkflowsRepository | WorkflowsCasRepository
+        ProjectsRepository | WorkflowsRepository | WorkflowsCasRepository | AgentRegistry
       >,
     ) =>
       effect.pipe(
         Effect.provideService(WorkflowsRepository, workflowRepository),
         Effect.provideService(ProjectsRepository, projects),
         Effect.provideService(WorkflowsCasRepository, cas),
+        Effect.provideService(AgentRegistry, registry),
       )
 
     return handlers.handleAll({
       create: ({ params, payload }) =>
-        provide(createWorkflow(params.projectId, payload)).pipe(
+        provide(
+          createWorkflow(params.projectId, payload, portsFnForGraph(registry, payload.graph)),
+        ).pipe(
           Effect.catchTags({
             ProjectNotFound: (error) => reject(projectNotFound(error.id)),
             WorkflowGraphInvalid: (error) =>
@@ -244,7 +249,7 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
           Effect.map(toWorkflowDto),
         ),
       update: ({ params, payload }) =>
-        provide(updateWorkflow(params.id, payload)).pipe(
+        provide(updateWorkflow(params.id, payload, portsFnForGraph(registry, payload.graph))).pipe(
           Effect.catchTags({
             WorkflowNotFound: (error) => reject(workflowNotFound(error.id)),
             WorkflowGraphInvalid: (error) =>
@@ -256,7 +261,10 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
           Effect.map(toWorkflowDto),
         ),
       delete: ({ params }) => provide(deleteWorkflow(params.id)),
-      validate: ({ payload }) => Effect.succeed(validateWorkflowGraph(payload.graph)),
+      validate: ({ payload }) =>
+        Effect.succeed(
+          validateWorkflowGraph(payload.graph, portsFnForGraph(registry, payload.graph)),
+        ),
     })
   }),
 )

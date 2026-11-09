@@ -8,7 +8,12 @@ import {
   WorkflowsRepository,
 } from "@worca-next/db"
 import type { EngineAdapter } from "@worca-next/engines"
-import { ExecutionIds, InProcessExecutionBackendLive, RunStatusWriter } from "@worca-next/execution"
+import {
+  agentRegistryLayer,
+  ExecutionIds,
+  InProcessExecutionBackendLive,
+  RunStatusWriter,
+} from "@worca-next/execution"
 import { Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
@@ -63,6 +68,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),
     Layer.provide(WorkflowsCasRepository.layer),
+    Layer.provide(agentRegistryLayer),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(
       options.pgliteDataDir === undefined

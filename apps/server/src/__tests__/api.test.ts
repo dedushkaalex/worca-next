@@ -30,6 +30,7 @@ import {
   releaseApp,
   runsTestApp,
   workflowsMemoryRuntime,
+  agentRegistryMemory,
   executionTestLayer,
   preflightTestLayer,
   guardrailTestLayer,
@@ -48,8 +49,8 @@ const TestLayer = Layer.mergeAll(
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
   Layer.provide(ProjectsRepository.layerMemory),
-  Layer.provide(workflowsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

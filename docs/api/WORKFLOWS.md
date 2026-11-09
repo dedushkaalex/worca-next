@@ -66,17 +66,25 @@ logged storage fault (**500**), not a client-fixable 422.
 validator output as **200** `{ok, errors, warnings}` (warnings included) so the
 composer can lint a draft before saving.
 
-### Registry seam (V4/V10 and friends)
+### Registry-aware validation (agent/script nodes)
 
-`validateGraph` accepts an optional `portsFn` (the engine/script registry's port
-resolution). The HTTP surface has no registry yet, so it runs every rule that
-does not need resolved sidecars: structural rules, flow-card arity (V12), cycles
-where liveness is decidable without ports, and all config/session rules. Rules
-that need port resolution (e.g. V4 sidecar checks and cycles whose liveness
-depends on declared ports — V10) are exercised through the application seam
-(`inspectGraph(graph, portsFn)`, covered by `workflows-v10.test.ts`) and will be
-enabled on the HTTP path when the engine registry lands (T5.x). The 422 shape is
-already forward-compatible: it is the same `issues[]`.
+`validateGraph` receives a **registry-backed `portsFn`** on every create/patch/
+validate call (`portsFnForGraph` in the application layer, v0 registry in
+`docs/domain/agent-registry.md`):
+
+- `task/end/and/or/combine` ports come from the shared domain flow-port table;
+- keyed `agent`/`script` nodes resolve their sidecar ports from the registry
+  (`WORCA_AGENTS_DIR`); an unknown key resolves as `{known:false}` and becomes a
+  structured **V4** issue in the same 422 envelope;
+- V5 (undeclared ports) and V12 (gate arity/unwired inputs) therefore run on the
+  HTTP path, where earlier revisions only checked the port-independent rules;
+- the validate endpoint is registry-aware as well (200 + `{ok, errors, warnings}`).
+
+With no `WORCA_AGENTS_DIR` configured the registry is empty, so graphs using
+`agent`/`script` nodes are refused with V4 until the deployment ships its
+agents; a `task → end` trunk is unaffected. Fixing the old no-ports expectation
+in the route tests is part of T5.5b (the V15 "unreachable" warning no longer
+applies to a correctly ported trunk).
 
 ## Other errors
 

@@ -5,7 +5,6 @@ import {
   V5_GRAPH,
   V12_GRAPH,
   VALID_GRAPH,
-  hasWarningCode,
   idsOf,
   createWorkflowAt,
   createWorkflowRequest,
@@ -104,7 +103,9 @@ layer(TestLayer)("workflows API", (test) => {
 
       assert.isTrue(validBody.ok)
       assert.deepStrictEqual(validBody.errors, [])
-      assert.isTrue(hasWarningCode(validBody.warnings, "V15"))
+      // Registry-aware validation resolves the flow ports, so the old
+      // no-ports V15 "unreachable" warning no longer applies to this trunk.
+      assert.deepStrictEqual(validBody.warnings, [])
     }),
   )
 

@@ -233,6 +233,17 @@ Postgres при `WORCA_POSTGRES_URL` (+ per-suite TRUNCATE, `--no-file-paralleli
 test:db:postgres`. Проверено: 18 файлов / 88 тестов на PostgreSQL 16; PGlite-путь
 не изменён.
 
+**T5.5b — review (PR #48):** v0 agent registry (`packages/execution/src/agent-registry.ts`
+— seed/`WORCA_AGENTS_DIR` loader, `AgentMeta`/`ScriptMeta` ports, typed load errors,
+memory layer) + единая таблица flow-портов `packages/domain/src/graph/flow-ports.ts`
+(oracle-паритет task/end/gates; расхождение с упрощённой формулировкой спеки —
+`end`/gate-типы — зафиксировано в docs) + `portsFnForGraph` в server workflow
+validation: create/PATCH/validate теперь исполняют V4/V5/V12, неизвестный agent key
+→ структурный 422 V4; пустой реестр без `WORCA_AGENTS_DIR` — осознанный preflight.
+Тесты: flow-ports parity, registry load/lookup/ports, route 201/422, parity
+`inspectGraph` ↔ `validateGraph`; docs `docs/domain/agent-registry.md` +
+`docs/api/WORKFLOWS.md`. `pnpm verify` зелёный. ARM review: PR #48.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -598,7 +609,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M · **done (PR #50)** |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 | T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
-| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S |
+| T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |

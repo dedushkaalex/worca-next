@@ -21,6 +21,7 @@ import {
   type Workflow,
   type WorkflowsRepositoryError,
 } from "@worca-next/db"
+import type { AgentRegistry } from "@worca-next/execution"
 import { validateGraph, type Issue, type PortsFn } from "@worca-next/domain"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { storage, storageFault } from "./storage-defects.ts"
@@ -100,12 +101,28 @@ export const validateWorkflowGraph = (
   portsFn?: PortsFn,
 ): WorkflowValidationResult => inspectGraph(graph, portsFn).validation
 
+/** The registry-backed ports seam for one graph: decode the canonical template
+ *  and let the agent registry resolve every node (flow ports + sidecars). An
+ *  undecodable graph has no nodes to resolve; the validator reports its shape
+ *  issue instead. */
+export const portsFnForGraph = (
+  registry: AgentRegistry["Service"],
+  graph: unknown,
+): PortsFn | undefined => {
+  const decoded = Schema.decodeUnknownOption(GraphTemplateSchema)(graph)
+
+  return Option.isSome(decoded) ? registry.portsFnFor(decoded.value.nodes) : undefined
+}
+
 const graphInvalid = (issues: ReadonlyArray<GraphIssue>): WorkflowGraphInvalid =>
   new WorkflowGraphInvalid({ issues })
 
 /** Graph for a write: refuse with the structured issues before any persistence. */
-const requireValidGraph = (graph: unknown): Effect.Effect<GraphTemplate, WorkflowGraphInvalid> => {
-  const inspected = inspectGraph(graph)
+const requireValidGraph = (
+  graph: unknown,
+  portsFn?: PortsFn,
+): Effect.Effect<GraphTemplate, WorkflowGraphInvalid> => {
+  const inspected = inspectGraph(graph, portsFn)
 
   return inspected.validation.ok && inspected.graph !== undefined
     ? Effect.succeed(inspected.graph)
@@ -200,6 +217,7 @@ const updateFailure = (
 export const createWorkflow = (
   projectId: ProjectId,
   input: CreateWorkflowInput,
+  portsFn?: PortsFn,
 ): Effect.Effect<
   Workflow,
   ProjectNotFound | WorkflowGraphInvalid | WorkflowNameConflict,
@@ -211,7 +229,7 @@ export const createWorkflow = (
 
     yield* requireProject(projectId)
 
-    const graph = yield* requireValidGraph(input.graph)
+    const graph = yield* requireValidGraph(input.graph, portsFn)
 
     const draft = {
       id: mintWorkflowId(),
@@ -261,6 +279,7 @@ export const getWorkflow = (
 export const updateWorkflow = (
   id: WorkflowId,
   input: UpdateWorkflowInput,
+  portsFn?: PortsFn,
 ): Effect.Effect<
   Workflow,
   WorkflowNotFound | WorkflowGraphInvalid | WorkflowNameConflict | WorkflowStale,
@@ -270,7 +289,10 @@ export const updateWorkflow = (
     const repository = yield* WorkflowsRepository
     const cas = yield* WorkflowsCasRepository
     const existing = yield* getWorkflow(id)
-    const graph = input.graph === undefined ? existing.graph : yield* requireValidGraph(input.graph)
+
+    const graph =
+      input.graph === undefined ? existing.graph : yield* requireValidGraph(input.graph, portsFn)
+
     const at = yield* DateTime.now
 
     const draft = {
