@@ -271,6 +271,23 @@ outcome, cancel, pause seam, bounded parallelism (5 executor tests). `pnpm verif
 green: 692 passed / 2 skipped + 68 CLI + 136 web. Deferred: loops/gates/approval,
 OMP restore, artifact API (T5.5d/e).
 
+**T5.5e — review (PR #57):** local-FS `ArtifactStore` в `packages/execution`:
+корень `WORCA_STORE_DIR` (default `~/.worca/store`), relative `storage_ref`,
+atomic temp+rename, sha256/byte_size, отказ traversal/absolute, memory-реализация
+для тестов. Layout: `runs/<runId>/task.md`, `runs/<runId>/diff.patch` (только git
+worktree с baseRef из T5.6 marker; copy-mode — без diff), `runs/<runId>/nodes/
+<nodeExecutionId>/<attempt>/{<port>.<md|json|txt>,verdict.json,stdout.log,session.json}`;
+`stdout.log`/`diff.patch` bounded 2 MiB с маркером; session ref — JSON-метаданные,
+OMP-файл не копируется. Executor пишет rows с `kind/mediaType/byteSize/sha256/
+attempt` и relative ref; API `GET /api/runs/:id/artifacts` (newest-first, без
+storageRef) + `/:artifactId/content` (Content-Type/Content-Disposition/
+X-Worca-Sha256, 404 unknown/foreign run-artifact), OpenAPI frozen surface обновлён.
+Тесты: store (atomic/digest/traversal/bounded log/memory/diff) + fake-OMP E2E
+(task/output/log/session rows, relative refs, readable bytes) + API 200/404/headers.
+CLI не добавлен: в frozen M1 таблице команд артефактов нет (gap в docs/domain/
+artifacts.md). `pnpm verify` зелёный; `docs/domain/artifacts.md` + contract §9 +
+RUNS.md.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -640,7 +657,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence — done (PR #54) | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10a, T5.1b-2 | M |
-| T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
+| T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S · **review (PR #57)** |
 | T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M · **done (PR #55)** |
 | T5.6a | Harden worktree tests against mutating the enclosing repo (TMPDIR outside checkout, fixtures outside, repo-state guard) | T5.6 | XS · **in review** |
 
