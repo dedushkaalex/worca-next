@@ -114,7 +114,7 @@ echo "  curl -s ${BASE}/runs/${RUN_ID}/steps | jq '.[] | {nodeExecutionId,state,
 echo "  curl -s ${BASE}/runs/${RUN_ID}/events?limit=50 | jq '.[] | {sequence,type,payload}'"
 echo "  curl -s ${BASE}/runs/${RUN_ID}/artifacts | jq '.[] | {kind,nodeExecutionId,byteSize}'"
 echo ""
-echo "UI:  VITE_API_BASE_URL=${BASE} pnpm dev:web  ->  http://127.0.0.1:5175/runs/${RUN_ID}"
+echo "UI:  WORCA_API_URL=${BASE} VITE_API_BASE_URL=/api pnpm dev:web  ->  http://127.0.0.1:5175/runs/${RUN_ID}"
 echo ""
 echo "Однострочный статус:"
 echo "  watch -n 2 \"curl -s ${BASE}/runs/${RUN_ID} | jq -r .status\""

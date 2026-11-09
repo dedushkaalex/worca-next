@@ -269,8 +269,20 @@ curl -s -X POST localhost:4317/api/runs/$RUN_ID/cancel  # 200 + RunDto (cancelle
 
 ```sh
 cd ~/coding/worca-cc/worca-next
-VITE_API_BASE_URL=http://127.0.0.1:4317/api pnpm dev:web
+VITE_API_BASE_URL=/api pnpm dev:web
 ```
+
+Браузер обращается к `/api` на том же порту `5175`, а Vite проксирует запросы
+на API `http://127.0.0.1:4317`. Это не требует CORS на сервере.
+Если API запущен на другом порту, передай его адрес веб-серверу:
+
+```sh
+WORCA_API_URL=http://127.0.0.1:4318/api VITE_API_BASE_URL=/api pnpm dev:web
+```
+
+Vite использует только origin из `WORCA_API_URL`: суффикс `/api` можно оставить,
+а любой другой путь (и credentials/query/fragment) — ошибка старта с именем
+переменной. Пустое значение равно дефолту `http://127.0.0.1:4317/api`.
 
 Открой `http://127.0.0.1:5175/runs` → нужный run. На странице run:
 
@@ -300,7 +312,7 @@ UI обновляется опросом каждые 3 секунды, пока
 | Run `failed`, `QUIESCED_WITHOUT_END` | в графе нет достижимого `end` или отстрелились не те `outcome`-ветки |
 | Pause/Resume → `409` | статус уже изменился; обнови run (`GET /runs/:id`) — это штатное поведение |
 | Повторный setup даёт `409` на проект | PGlite в памяти уже содержит проект с этим путём: перезапусти сервер |
-| UI пустой / ошибки сети | неверный `VITE_API_BASE_URL`; должен оканчиваться на `/api` |
+| UI пустой / ошибки сети | используй `VITE_API_BASE_URL=/api`; проверь API и `WORCA_API_URL` для Vite (по умолчанию `http://127.0.0.1:4317/api`). Прямой адрес API в `VITE_API_BASE_URL` (не через прокси) требует CORS |
 | Артефакт `404` | артефакт принадлежит другому run или ещё не создан |
 | OMP пишет «нет доступа к пути» | проверь, что `WORCA_STORE_DIR` выставлен (сервер добавит `--add-dir`) и обнови `main` (фикс #64) |
 
