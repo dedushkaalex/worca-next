@@ -659,6 +659,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10a, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S · **review (PR #57)** |
 | T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M · **done (PR #55)** |
+| T5.6a | Harden worktree tests against mutating the enclosing repo (TMPDIR outside checkout, fixtures outside, repo-state guard) | T5.6 | XS · **in review** |
 
 ## Epic 6 — UI
 

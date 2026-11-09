@@ -141,3 +141,16 @@ contract-test → e2e).
 - [ ] Новый payload добавлен в `mock-contract.test.ts` и декодируется.
 - [ ] Mock-only сценарий помечен `test.skip(IS_REAL_API, …)`.
 - [ ] `pnpm test:web` и `pnpm e2e:web` зелёные; mock-код не импортируется из `src`.
+
+## 8. Temp-каталоги в тестах (T5.6a)
+
+`TMPDIR` (и любой temp-корень, передаваемый тесту) **не должен находиться внутри checkout**:
+worktree/copy-fixtures запускают `git init`/`git commit`; если temp-путь оказался внутри
+репозитория, git-команды могут задеть вложенный/родительский репозиторий (rogue `init`
+commit, удаление `.dsh/skills/**`). Правило:
+
+- fixtures создаются через `mkdtemp(join(os.tmpdir(), ...))` и **явно проверяются**:
+  resolved fixture root не лежит внутри `git rev-parse --show-toplevel`;
+- тест, который подменяет `TMPDIR`, обязан восстановить env и проверить, что
+  `HEAD`/`git status --porcelain` enclosing-репозитория не изменились;
+- прогон в CI: `TMPDIR` вне checkout (обычный `/tmp`), `pnpm ci:local` — дефолт.

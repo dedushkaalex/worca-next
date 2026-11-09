@@ -66,3 +66,14 @@ root it removes `<runId>` directories whose run is missing from the DB or is
 orphan directories (swept next start), a `working` run with a dead session
 (recovery marks `interrupted`), and OMP sessions that cannot be resumed by this
 process. Nothing else is promised; the worktree itself is not an artifact store.
+
+## Test/fixture safety (T5.6a)
+
+Worktree and copy-fallback fixtures run `git init`/`git commit`; their temp roots must
+never be inside the repository checkout. A repo-internal `TMPDIR` can make git resolve
+against an enclosing repository (rogue `init` commit). The tests assert every fixture
+root is outside `git rev-parse --show-toplevel`, guard the enclosing repo's
+`HEAD`/`status --porcelain` before/after the suite, and a regression test proves a
+repo-internal `TMPDIR` is rejected before any git command runs. Operators should keep
+`TMPDIR` outside the checkout (see `docs/standards/TESTING.md` §8), and the service
+rejects a resolved workdir that equals the source workspace.
