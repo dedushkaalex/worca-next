@@ -111,14 +111,15 @@ export const cancelRun = (
     // comes from that load, so no extra pre-read is needed here.
     const cancelled = yield* writer.transition({ runId: id, event: "cancel" })
 
-    yield* backend.cancel(id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.cancel-failed").pipe(
-          Effect.annotateLogs({ runId: id, reason: error.reason }),
+    yield* backend
+      .cancel(id)
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.cancel-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
         ),
-      ),
-      Effect.orDie,
-    )
+      )
 
     return cancelled
   })
@@ -138,14 +139,15 @@ export const pauseRun = (
     const backend = yield* ExecutionBackend
     const paused = yield* writer.transition({ runId: id, event: "pause" })
 
-    yield* backend.signal(id, "pause").pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.pause-failed").pipe(
-          Effect.annotateLogs({ runId: id, reason: error.reason }),
+    yield* backend
+      .signal(id, "pause")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.pause-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
         ),
-      ),
-      Effect.orDie,
-    )
+      )
 
     return paused
   })
@@ -183,14 +185,15 @@ export const resumeRun = (
 
     const resumed = yield* writer.transition({ runId: id, event: "resume" })
 
-    yield* backend.signal(id, "resume").pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.resume-failed").pipe(
-          Effect.annotateLogs({ runId: id, reason: error.reason }),
+    yield* backend
+      .signal(id, "resume")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.resume-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
         ),
-      ),
-      Effect.orDie,
-    )
+      )
 
     return resumed
   })

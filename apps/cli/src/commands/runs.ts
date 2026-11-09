@@ -168,8 +168,8 @@ const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag 
 
 const showCommand = Command.make("show", { id: IdArgument }, (config) => showHandler(config.id))
 
-/** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` are the
- *  rest of the frozen M1 surface. */
+/** `worca runs` = `worca runs list` (legacy parity); `show`/`cancel` plus the
+ *  T3.10a control commands (`pause`/`resume`) complete the CLI surface. */
 export const runsCommand = Command.make("runs", {}, () =>
   listHandler({ status: Option.none(), limit: Option.none() }),
 ).pipe(

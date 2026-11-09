@@ -88,7 +88,9 @@ The cancel instant comes from the server clock; the client sends no body.
 
 Pause is a lifecycle event (`starting|working|needs-you → paused`); the current
 engine session is aborted and its trailing events are discarded. Returns **200**
-`RunDto` with `status: "paused"`.
+`RunDto` with `status: "paused"`. If the session abort itself fails after the
+status transition, the `paused` state stands and the failure is logged (the
+control action is not reported as a 500).
 
 - **409 CONFLICT** when the run is not in a pausable status (D-M2-4, strict):
   `{ "error": "conflict", "message": "run '<id>' cannot pause from status '<status>'", "code": "CONFLICT" }`
