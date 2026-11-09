@@ -132,3 +132,26 @@ describe("mock API payloads satisfy @worca-next/contracts", () => {
     }
   })
 })
+
+describe("step contract surface", () => {
+  it("decodes the seeded workflow steps through StepDtoSchema", async () => {
+    const { listSteps, resetStore, seedRuns } = await import("../store")
+    const { wireSteps } = await import("../fixtures")
+    const { StepDtoSchema } = await import("@worca-next/contracts")
+    const { Schema: EffectSchema } = await import("effect")
+    const decode = EffectSchema.decodeUnknownSync(
+      EffectSchema.Array(EffectSchema.toCodecJson(StepDtoSchema)),
+    )
+
+    resetStore()
+    const [run] = seedRuns([{ prompt: "Workflow", status: "working", workflow: true }])
+    const steps = listSteps(run?.id ?? "")
+
+    expect(steps?.length).toBe(3)
+    expect(decode(wireSteps(steps ?? [])).map((step) => step.nodeId)).toStrictEqual([
+      "plan",
+      "implement",
+      "review",
+    ])
+  })
+})

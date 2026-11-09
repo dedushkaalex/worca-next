@@ -830,6 +830,35 @@ Sych `deepseek_flash` — `NoBlockingFindingsInScope` / `CompleteForScope` (Find
 omitted-flag 422 case asserts only status, not error code — follow-up polish; gaps none).
 Тесты: web **134 / 16**, **29 Playwright**.
 
+**T6.2c-1 — in review (Activity steps + Pause/Resume):** `/runs/:id` получил
+Activity-секцию ниже Overview/actions: `GET /api/runs/:id/steps` через
+`modules/http.fetchRunSteps` (`StepDto[]` декодируется контрактной схемой,
+ACL `lib/to-step.ts`), упорядоченный `<ol aria-label="Run steps">`:
+state mark+word по всем 6 состояниям шага, `nodeId`/`nodeExecutionId`, `Attempt`,
+`Cycle` при >1, `Created`/`Updated` relative + `title` absolute, duration для
+терминальных шагов; empty-state `No steps — this run has no workflow.` для
+prompt-only; loading/load-error/retry/poll-pause, poll 3 s на интервале детали с
+паузой скрытой вкладки, polite-анонс изменений шагов раз на poll. Instance:
+`model/use-run-steps.ts`, `containers/ActivitySection.tsx`,
+`presentational/StepRow.tsx`/`StepStateMark.tsx`, `lib/step.ts`/`to-step.ts`.
+Pause/Resume: `POST /runs/:id/pause|resume` через `modules/http`; кнопки только
+для `starting|working|needs-you`/`paused` (dead controls отсутствуют), pending/loading,
+authoritative DTO → `applyRun`; `409` → neutral «This run already changed —
+refreshed.» + refetch, `404` → not-found; ошибки в едином action-error канале.
+Mock: `GET /runs/:id/steps` (seeded 3-node workflow run прогрессирует по окну),
+`POST pause/resume` с 409 на нелегальный переход + `controlErrorCode` toggle;
+contract guard декодирует steps. Contract gap (не выдумывали): `StepDto` не
+содержит step `startedAt/finishedAt`, поэтому duration = created → последний
+переход и только для терминальных состояний; event timeline/artifacts остаются
+T6.2c-2. Design `runs-ui.md` обновлён (§Activity, actions matrix, G4/G5).
+Тесты: **153 unit/component (17 файлов)** + **33 Playwright** (workflow steps
+progress/pause/resume, prompt-only + workflow-waiting empty, 409 notice,
+mock illegal-transition 409 API) — gates см. PR.
+Fallback: `StepDto` не содержит `workflowId`; клиентский `Run` теперь несёт
+optional `workflowId` (ACL), чтобы отличать «нет workflow» от «workflow ещё не
+started»; docs/standards/TESTING.md (toggle list/cancel-pause-resume wording)
+остаётся follow-up — вне write-scope тикета.
+
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
 `apps/web`) + `apps/web/mock-server.config.ts` с контрактными маршрутами
@@ -875,7 +904,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10a/T3.10b для approval/pause — M2.1) | M |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10a/T3.10b) | M · **T6.2c-1 (steps+pause/resume) in review; events/artifacts T6.2c-2** |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

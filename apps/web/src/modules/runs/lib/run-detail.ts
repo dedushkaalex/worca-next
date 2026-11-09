@@ -40,6 +40,13 @@ export const canCancelRun = (status: RunStatus): boolean => CANCELLABLE.has(stat
 /** Retry is create-only and appears for `failed` (frozen matrix / Flow C). */
 export const canRetryRun = (status: RunStatus): boolean => status === "failed"
 
+/** Pause is offered only for the live statuses the product matrix allows. */
+export const canPauseRun = (status: RunStatus): boolean =>
+  status === "starting" || status === "working" || status === "needs-you"
+
+/** M1 resume is strict paused-only (docs/api/RUNS.md, T3.10a). */
+export const canResumeRun = (status: RunStatus): boolean => status === "paused"
+
 /**
  * Duration follows product S2-2: finished − started when both exist, now −
  * started while live, now − created for a waiting run, and nothing when the run

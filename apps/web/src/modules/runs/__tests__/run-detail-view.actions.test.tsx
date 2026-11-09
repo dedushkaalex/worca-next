@@ -7,11 +7,14 @@ import { makeRunDto } from "./test-dto"
 const fetchRun = vi.hoisted(() => vi.fn())
 const createRun = vi.hoisted(() => vi.fn())
 const cancelRun = vi.hoisted(() => vi.fn())
+const fetchRunSteps = vi.hoisted(() => vi.fn())
+const pauseRun = vi.hoisted(() => vi.fn())
+const resumeRun = vi.hoisted(() => vi.fn())
 
 vi.mock("@/modules/http", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
 
-  return { ...actual, fetchRun, createRun, cancelRun }
+  return { ...actual, fetchRun, createRun, cancelRun, fetchRunSteps, pauseRun, resumeRun }
 })
 
 const writeText = vi.fn()
@@ -28,6 +31,10 @@ beforeEach(() => {
   fetchRun.mockReset()
   createRun.mockReset()
   cancelRun.mockReset()
+  fetchRunSteps.mockReset()
+  fetchRunSteps.mockResolvedValue([])
+  pauseRun.mockReset()
+  resumeRun.mockReset()
   writeText.mockReset().mockReturnValue(Promise.resolve())
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
@@ -256,6 +263,67 @@ describe("RunDetailView actions", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Could not cancel the run.")
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Cancel run" })).toBeEnabled()
+  })
+
+  it("pauses a live run and swaps the action to Resume", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    pauseRun.mockResolvedValue(makeRunDto("one", { status: "paused", prompt: "Live run" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }))
+    await flush()
+
+    expect(pauseRun).toHaveBeenCalledWith("run-0one")
+    expect(screen.getAllByText("Paused", { exact: true }).length).toBeGreaterThan(0)
+    expect(screen.getByRole("button", { name: "Resume" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Pause" })).toBeNull()
+  })
+
+  it("resumes a paused run with the authoritative DTO", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "paused", prompt: "Paused run" }))
+    resumeRun.mockResolvedValue(makeRunDto("one", { status: "waiting", prompt: "Paused run" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }))
+    await flush()
+
+    expect(resumeRun).toHaveBeenCalledWith("run-0one")
+    expect(screen.getAllByText("Waiting", { exact: true }).length).toBeGreaterThan(0)
+  })
+
+  it("maps a 404 pause to the not-found state", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    pauseRun.mockRejectedValue(new HttpError(404, "not found", { code: "NOT_FOUND" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }))
+    await flush()
+
+    expect(screen.getByRole("heading", { name: "Run not found." })).toBeInTheDocument()
+  })
+
+  it("shows the neutral notice and refetches on a 409 pause", async () => {
+    fetchRun
+      .mockResolvedValueOnce(makeRunDto("one", { status: "working", prompt: "Live run" }))
+      .mockResolvedValueOnce(makeRunDto("one", { status: "done", prompt: "Live run" }))
+    pauseRun.mockRejectedValue(
+      new HttpError(409, "conflict", { code: "CONFLICT", detail: "cannot pause" }),
+    )
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }))
+    await flush()
+
+    expect(screen.getByText("This run already changed — refreshed.")).toBeInTheDocument()
+    expect(fetchRun).toHaveBeenCalledTimes(2)
   })
 
   it("copies the full run id and confirms it", async () => {
