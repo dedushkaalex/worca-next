@@ -42,7 +42,7 @@ export const canRetryRun = (status: RunStatus): boolean => status === "failed"
 
 /** Pause is offered only for the live statuses the product matrix allows. */
 export const canPauseRun = (status: RunStatus): boolean =>
-  status === "starting" || status === "working"
+  status === "starting" || status === "working" || status === "needs-you"
 
 /** M1 resume is strict paused-only (docs/api/RUNS.md, T3.10a). */
 export const canResumeRun = (status: RunStatus): boolean => status === "paused"

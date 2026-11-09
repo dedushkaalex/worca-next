@@ -37,10 +37,3 @@ export const STEP_META: Readonly<Record<StepState, StepMeta>> = {
 }
 
 export const stepMeta = (state: StepState): StepMeta => STEP_META[state]
-
-/** Duration uses the only bookends the wire has today (created → last
- *  transition); a step has no separate startedAt/finishedAt (T5.5c gap). */
-export const stepDurationMs = (step: Step): number | undefined =>
-  step.state === "pending" || step.state === "running"
-    ? undefined
-    : Math.max(0, step.updatedAt.getTime() - step.createdAt.getTime())

@@ -3,11 +3,18 @@ import type { RunActionError as RunActionErrorState } from "../model/use-run-det
 import { Button } from "@/common/ui/button"
 import { RunFacts } from "./RunFacts"
 import { ActivitySection } from "./ActivitySection"
+import { RunActionError } from "../presentational/RunActionError"
 import { RunDetailActions } from "../presentational/RunDetailActions"
 import { RunStatusLine } from "../presentational/RunStatusLine"
 import type { Run } from "../lib/run"
 import { isTerminalStatus } from "../lib/run"
-import { runDetailNote } from "../lib/run-detail"
+import {
+  canCancelRun,
+  canPauseRun,
+  canResumeRun,
+  canRetryRun,
+  runDetailNote,
+} from "../lib/run-detail"
 
 const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
   <output className="flex items-center gap-3 text-meta text-muted-foreground">
@@ -16,34 +23,6 @@ const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
       Retry now
     </Button>
   </output>
-)
-
-type RunActionErrorProps = {
-  readonly title: string
-  readonly message: string
-  readonly actionLabel: string
-  readonly isPending: boolean
-  readonly onAction: () => void
-}
-
-const RunActionError = ({
-  title,
-  message,
-  actionLabel,
-  isPending,
-  onAction,
-}: RunActionErrorProps) => (
-  <div
-    role="alert"
-    className="flex flex-col items-start gap-2 rounded-sm border border-status-danger-line bg-status-danger-bg px-3 py-2"
-  >
-    <p className="text-body-strong text-status-danger-ink">{title}</p>
-    <p className="text-meta text-muted-foreground">{message}</p>
-    <p className="text-meta text-muted-foreground">Nothing changed.</p>
-    <Button variant="secondary" size="sm" onClick={onAction} loading={isPending}>
-      {actionLabel}
-    </Button>
-  </div>
 )
 
 export type RunDetailLoadedProps = {
@@ -64,12 +43,45 @@ export type RunDetailLoadedProps = {
   readonly onRefresh: () => void
 }
 
+type ActionErrorHandlers = {
+  readonly isCancelling: boolean
+  readonly isRetrying: boolean
+  readonly isPausing: boolean
+  readonly isResuming: boolean
+  readonly onCancelRequest: () => void
+  readonly onRetry: () => void
+  readonly onPause: () => void
+  readonly onResume: () => void
+}
+
 const ACTION_ERROR_TITLES = {
   cancel: "Could not cancel the run.",
   retry: "Could not start the run.",
   pause: "Could not pause the run.",
   resume: "Could not resume the run.",
 } as const
+
+const resolveActionError = (
+  error: RunActionErrorState | undefined,
+  handlers: ActionErrorHandlers,
+): { title: string; message: string; isPending: boolean; onAction: () => void } | null => {
+  if (error === undefined) {
+    return null
+  }
+
+  const config = {
+    cancel: { isPending: handlers.isCancelling, onAction: handlers.onCancelRequest },
+    retry: { isPending: handlers.isRetrying, onAction: handlers.onRetry },
+    pause: { isPending: handlers.isPausing, onAction: handlers.onPause },
+    resume: { isPending: handlers.isResuming, onAction: handlers.onResume },
+  }[error.action]
+
+  return {
+    title: ACTION_ERROR_TITLES[error.action],
+    message: error.message,
+    ...config,
+  }
+}
 
 /** Loaded detail body: status line, truthful note, facts `<dl>`, full prompt
  *  and only the actions the frozen matrix allows. */
@@ -92,6 +104,17 @@ export const RunDetailLoaded = ({
 }: RunDetailLoadedProps) => {
   const note = runDetailNote(run.status)
 
+  const actionErrorView = resolveActionError(actionError, {
+    isCancelling,
+    isRetrying,
+    isPausing,
+    isResuming,
+    onCancelRequest,
+    onRetry,
+    onPause,
+    onResume,
+  })
+
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -108,33 +131,20 @@ export const RunDetailLoaded = ({
           {run.title}
         </p>
       </section>
-      {actionError === undefined ? null : (
+      {actionErrorView === null ? null : (
         <RunActionError
-          title={ACTION_ERROR_TITLES[actionError.action]}
-          message={actionError.message}
+          title={actionErrorView.title}
+          message={actionErrorView.message}
           actionLabel="Try again"
-          isPending={
-            actionError.action === "retry"
-              ? isRetrying
-              : actionError.action === "cancel"
-                ? isCancelling
-                : actionError.action === "pause"
-                  ? isPausing
-                  : isResuming
-          }
-          onAction={
-            actionError.action === "retry"
-              ? onRetry
-              : actionError.action === "cancel"
-                ? onCancelRequest
-                : actionError.action === "pause"
-                  ? onPause
-                  : onResume
-          }
+          isPending={actionErrorView.isPending}
+          onAction={actionErrorView.onAction}
         />
       )}
       <RunDetailActions
-        status={run.status}
+        canRetry={canRetryRun(run.status)}
+        canPause={canPauseRun(run.status)}
+        canResume={canResumeRun(run.status)}
+        canCancel={canCancelRun(run.status)}
         isCancelling={isCancelling}
         isRetrying={isRetrying}
         isPausing={isPausing}
@@ -145,7 +155,12 @@ export const RunDetailLoaded = ({
         onPause={onPause}
         onResume={onResume}
       />
-      <ActivitySection runId={run.id} active={!isTerminalStatus(run.status)} now={now} />
+      <ActivitySection
+        runId={run.id}
+        active={!isTerminalStatus(run.status)}
+        hasWorkflow={run.workflowId !== undefined}
+        now={now}
+      />
     </div>
   )
 }

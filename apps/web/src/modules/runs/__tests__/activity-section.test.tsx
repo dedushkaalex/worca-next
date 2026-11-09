@@ -42,8 +42,8 @@ const flush = async (): Promise<void> => {
   })
 }
 
-const renderActivity = (active = true) =>
-  render(<ActivitySection runId="run-1" active={active} now={NOW} />)
+const renderActivity = (active = true, hasWorkflow = true) =>
+  render(<ActivitySection runId="run-1" active={active} hasWorkflow={hasWorkflow} now={NOW} />)
 
 beforeEach(() => {
   fetchRunSteps.mockReset()
@@ -52,6 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.useRealTimers()
+  Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" })
 })
 
 describe("ActivitySection", () => {
@@ -67,10 +68,19 @@ describe("ActivitySection", () => {
   it("shows the workflow-less empty state for a prompt-only run", async () => {
     fetchRunSteps.mockResolvedValue([])
 
-    renderActivity()
+    renderActivity(true, false)
 
     expect(await screen.findByText("No steps — this run has no workflow.")).toBeInTheDocument()
     expect(screen.queryByRole("list", { name: "Run steps" })).toBeNull()
+  })
+
+  it("does not announce the initial step snapshot", async () => {
+    fetchRunSteps.mockResolvedValue([makeStep("plan", "running")])
+
+    const { container } = render(<ActivitySection runId="run-1" active hasWorkflow now={NOW} />)
+
+    expect(await screen.findByRole("list")).toBeInTheDocument()
+    expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe("")
   })
 
   it("renders ordered steps with state, node, attempt/cycle and duration", async () => {

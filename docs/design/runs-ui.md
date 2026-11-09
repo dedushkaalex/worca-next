@@ -213,7 +213,7 @@ affordance (row action `…` is not planned in v1).
 | `Refresh` | always | refetch this run now | yes |
 | `Copy run ID` | always | clipboard + `Copied` confirmation in a `role="status"` region | yes |
 | `Cancel` | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel`; confirm dialog; authoritative DTO | yes (T3.2) |
-| `Pause` | `starting`, `working` | `POST /api/runs/:id/pause`; button pending/disabled while in flight; `409` → neutral "already changed" notice + refetch | yes (T3.10a) |
+| `Pause` | `starting`, `working`, `needs-you` | `POST /api/runs/:id/pause`; button pending/disabled while in flight; `409` → neutral "already changed" notice + refetch | yes (T3.10a) |
 | `Resume` | `paused` | `POST /api/runs/:id/resume`; same pending/409 handling; response is the pre-start `waiting` DTO | yes (T3.10a) |
 | `Stop` | — | **not rendered** — no endpoint exists | no |
 

@@ -74,7 +74,8 @@ const scheduleNext = (controller: Controller, update: Update, delayMs: number): 
 }
 
 const applySuccess = (controller: Controller, update: Update, steps: ReadonlyArray<Step>): void => {
-  const announcement = stepChangesAnnouncement(controller.steps, steps)
+  // No announcement on the first snapshot: only later state changes are news.
+  const announcement = controller.hasData ? stepChangesAnnouncement(controller.steps, steps) : ""
 
   controller.steps = steps
   controller.hasData = true
@@ -161,7 +162,8 @@ const loadSteps = async (
   } catch (cause) {
     if (!request.signal.aborted && controller.mounted) {
       applyFailure(controller, update, cause)
-      scheduleNext(controller, update, retryDelayAt(controller.retryIndex))
+      controller.retryIndex += 1
+      scheduleNext(controller, update, retryDelayAt(controller.retryIndex - 1))
     }
   } finally {
     settle(controller, request)

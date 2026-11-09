@@ -2,45 +2,10 @@ import { useEvent } from "@siberiacancode/reactuse"
 import { useState } from "react"
 import type { Run } from "../lib/run"
 import type { CancelOutcome, ControlOutcome, RetryOutcome } from "./use-run-actions"
+import { useRunCancelDialog } from "./use-run-cancel-dialog"
+import type { RunActionError } from "./use-run-cancel-dialog"
 
-export type RunActionError = {
-  readonly action: "cancel" | "retry" | "pause" | "resume"
-  readonly message: string
-}
-
-type CancelFailureHandlers = {
-  readonly onRefresh: () => void
-  readonly onRestoreHeading: () => void
-  readonly onNotFound: () => void
-  readonly setNotice: (value: string) => void
-  readonly setActionError: (value: RunActionError | undefined) => void
-}
-
-const handleCancelFailure = (
-  outcome:
-    | { readonly kind: "conflict" }
-    | { readonly kind: "conflict-stale" }
-    | { readonly kind: "not-found" }
-    | { readonly kind: "error"; readonly message: string },
-  handlers: CancelFailureHandlers,
-): void => {
-  if (outcome.kind === "conflict") {
-    handlers.setNotice("This run already finished.")
-    handlers.onRefresh()
-  } else if (outcome.kind === "conflict-stale") {
-    handlers.setNotice("The run changed on the server — refreshed.")
-    handlers.onRefresh()
-  } else if (outcome.kind === "not-found") {
-    handlers.onNotFound()
-    handlers.onRestoreHeading()
-
-    return
-  } else {
-    handlers.setActionError({ action: "cancel", message: outcome.message })
-  }
-
-  handlers.onRestoreHeading()
-}
+export type { RunActionError } from "./use-run-cancel-dialog"
 
 type ControlKind = "pause" | "resume"
 
@@ -59,6 +24,7 @@ const handleControlOutcome = (
   handlers: ControlHandlers,
 ): void => {
   if (outcome.kind === "updated") {
+    handlers.setNotice("")
     handlers.onChanged(outcome.run)
 
     return
@@ -183,7 +149,6 @@ export type RunDetailActionsParams = {
 }
 
 /** Owns the cancel dialog + retry navigation so the view stays a renderer. */
-// oxlint-disable-next-line max-lines-per-function -- one hook owns the detail action state machine
 export const useRunDetailActions = ({
   run,
   cancel,
@@ -210,42 +175,17 @@ export const useRunDetailActions = ({
 } => {
   const [notice, setNotice] = useState("")
   const [actionError, setActionError] = useState<RunActionError | undefined>()
-  const [dialogOpen, setDialogOpen] = useState(false)
 
-  const closeDialog = useEvent((): void => {
-    setDialogOpen(false)
-    onRestoreFocus()
-  })
-
-  const requestCancel = useEvent((): void => {
-    setActionError(undefined)
-    setDialogOpen(true)
-  })
-
-  const confirmCancel = useEvent(async (): Promise<void> => {
-    if (run === null) {
-      return
-    }
-
-    setActionError(undefined)
-
-    const outcome = await cancel(run.id)
-
-    setDialogOpen(false)
-
-    if (outcome.kind === "cancelled") {
-      onCancelled(outcome.run)
-
-      return
-    }
-
-    handleCancelFailure(outcome, {
-      onRefresh,
-      onRestoreHeading,
-      onNotFound,
-      setNotice,
-      setActionError,
-    })
+  const cancelDialog = useRunCancelDialog({
+    run,
+    cancel,
+    onCancelled,
+    onRefresh,
+    onRestoreFocus,
+    onRestoreHeading,
+    onNotFound,
+    setNotice,
+    setActionError,
   })
 
   const confirmRetry = useEvent(async (): Promise<void> => {
@@ -281,10 +221,10 @@ export const useRunDetailActions = ({
   return {
     notice,
     actionError,
-    dialogOpen,
-    requestCancel,
-    closeDialog,
-    confirmCancel,
+    dialogOpen: cancelDialog.dialogOpen,
+    requestCancel: cancelDialog.requestCancel,
+    closeDialog: cancelDialog.closeDialog,
+    confirmCancel: cancelDialog.confirmCancel,
     confirmRetry,
     requestPause: controls.requestPause,
     requestResume: controls.requestResume,

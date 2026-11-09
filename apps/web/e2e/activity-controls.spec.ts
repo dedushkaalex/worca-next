@@ -1,5 +1,6 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
 import { IS_REAL_API, resetMock, seedRuns, setMockToggles } from "./helpers"
+import { E2E_API_BASE_URL } from "../network"
 
 test.beforeEach(async ({ request }) => {
   await resetMock(request)
@@ -22,6 +23,7 @@ const expectWorkflowSteps = async (page: Page): Promise<void> => {
   await expect(rows.nth(0)).toContainText("plan")
   await expect(rows.nth(1)).toContainText("implement")
   await expect(rows.nth(2)).toContainText("review")
+
   await expect(rows.nth(0)).toContainText("Running")
 }
 
@@ -44,6 +46,12 @@ test("workflow run shows ordered Activity steps and pause/resume controls", asyn
 
   await openWorkflowRun(page, request)
   await expectWorkflowSteps(page)
+
+  await expect(page.getByRole("list", { name: "Run steps" }).locator("li").nth(0)).toContainText(
+    "Done",
+    { timeout: 8000 },
+  )
+
   await pauseAndResume(page)
 })
 
@@ -78,4 +86,14 @@ test("a 409 from pause keeps the run and shows the neutral notice", async ({ pag
   await page.getByRole("button", { name: "Pause" }).click()
 
   await expect(page.getByText("Paused", { exact: true }).first()).toBeVisible()
+})
+
+test("the mock rejects an illegal pause transition with 409", async ({ request }) => {
+  test.skip(IS_REAL_API, "mock API contract check")
+
+  const [run] = await seedRuns(request, [{ prompt: "Paused run", status: "paused" }])
+  const response = await request.post(`${E2E_API_BASE_URL}/runs/${run?.id}/pause`)
+
+  expect(response.status()).toBe(409)
+  await expect(response.json()).resolves.toMatchObject({ code: "CONFLICT" })
 })

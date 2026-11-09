@@ -295,6 +295,19 @@ describe("RunDetailView actions", () => {
     expect(screen.getAllByText("Waiting", { exact: true }).length).toBeGreaterThan(0)
   })
 
+  it("maps a 404 pause to the not-found state", async () => {
+    fetchRun.mockResolvedValue(makeRunDto("one", { status: "working", prompt: "Live run" }))
+    pauseRun.mockRejectedValue(new HttpError(404, "not found", { code: "NOT_FOUND" }))
+
+    renderDetail()
+    await flush()
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }))
+    await flush()
+
+    expect(screen.getByRole("heading", { name: "Run not found." })).toBeInTheDocument()
+  })
+
   it("shows the neutral notice and refetches on a 409 pause", async () => {
     fetchRun
       .mockResolvedValueOnce(makeRunDto("one", { status: "working", prompt: "Live run" }))

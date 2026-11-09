@@ -7,6 +7,7 @@ import {
   InstanceIdentitySchema,
   RunDtoSchema,
   RunIdSchema,
+  WorkflowIdSchema,
   StepDtoSchema,
   StepIdSchema,
   apiError,
@@ -19,12 +20,16 @@ import type {
   InstanceIdentity,
   RunDto,
   RunStatus,
+  WorkflowId,
 } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "../network"
 
 const decodeRunId = Schema.decodeSync(RunIdSchema)
 const decodeStepId = Schema.decodeSync(StepIdSchema)
+const decodeWorkflowId = Schema.decodeSync(WorkflowIdSchema)
+
+export const newWorkflowId = (): WorkflowId => decodeWorkflowId(crypto.randomUUID())
 const decodeInstanceId = Schema.decodeSync(InstanceIdSchema)
 
 const encodeRun = Schema.encodeSync(Schema.toCodecJson(RunDtoSchema))
@@ -51,6 +56,8 @@ export type BuildRunInput = {
   readonly updatedAt?: DateTime.Utc
   readonly startedAt?: DateTime.Utc
   readonly finishedAt?: DateTime.Utc
+  readonly workflowId?: WorkflowId | undefined
+  readonly graphSnapshotHash?: string | undefined
 }
 
 /** Builds a contract-typed run DTO; the wire encoder below produces the ISO
@@ -62,6 +69,8 @@ export const buildRunDto = ({
   updatedAt = createdAt,
   startedAt,
   finishedAt,
+  workflowId,
+  graphSnapshotHash,
 }: BuildRunInput): RunDto => ({
   id: decodeRunId(crypto.randomUUID()),
   prompt,
@@ -70,6 +79,8 @@ export const buildRunDto = ({
   updatedAt,
   ...(startedAt === undefined ? {} : { startedAt }),
   ...(finishedAt === undefined ? {} : { finishedAt }),
+  ...(workflowId === undefined ? {} : { workflowId }),
+  ...(graphSnapshotHash === undefined ? {} : { graphSnapshotHash }),
 })
 
 export const errorBody = (code: ApiErrorCode, error: string, message?: string): ApiErrorBody =>

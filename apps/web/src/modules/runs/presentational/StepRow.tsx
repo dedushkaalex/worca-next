@@ -1,25 +1,15 @@
-import { formatAbsoluteTime, formatRelativeTime } from "@/common/libs/time-format"
-import { stepDurationMs } from "../lib/step"
+import { formatAbsoluteTime, formatDuration, formatRelativeTime } from "@/common/libs/time-format"
 import type { Step } from "../lib/step"
 import { StepStateMark } from "./StepStateMark"
-
-const formatDurationMs = (ms: number): string => {
-  const totalSeconds = Math.floor(ms / 1000)
-  const seconds = totalSeconds % 60
-  const minutes = Math.floor(totalSeconds / 60)
-
-  if (minutes > 0) {
-    return `${minutes}m ${String(seconds).padStart(2, "0")}s`
-  }
-
-  return `${seconds}s`
-}
 
 /** One step row: state, node, attempt/cycle, created/updated and duration. The
  *  wire has no step bookends, so the terminal duration is created → last
  *  transition (docs/api/RUNS.md StepDto). */
 export const StepRow = ({ step, now }: { readonly step: Step; readonly now: Date }) => {
-  const duration = stepDurationMs(step)
+  const duration =
+    step.state === "pending" || step.state === "running"
+      ? undefined
+      : formatDuration(step.createdAt, step.updatedAt)
 
   return (
     <li className="flex flex-col gap-1 border-b border-border py-3 last:border-b-0">
@@ -30,7 +20,7 @@ export const StepRow = ({ step, now }: { readonly step: Step; readonly now: Date
           </span>
           <span className="text-caption text-muted-foreground">
             Attempt {step.attempt}
-            {step.cycle > 1 ? ` · Cycle ${step.cycle}` : ""}
+            {step.cycle > 0 ? ` · Cycle ${step.cycle}` : ""}
           </span>
         </span>
         <StepStateMark state={step.state} />
@@ -48,7 +38,7 @@ export const StepRow = ({ step, now }: { readonly step: Step; readonly now: Date
             {formatRelativeTime(step.updatedAt, now)}
           </time>
         </span>
-        <span>Duration {duration === undefined ? "—" : formatDurationMs(duration)}</span>
+        <span>Duration {duration ?? "—"}</span>
       </div>
     </li>
   )

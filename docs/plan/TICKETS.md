@@ -810,7 +810,7 @@ prompt-only; loading/load-error/retry/poll-pause, poll 3 s на интервал
 `model/use-run-steps.ts`, `containers/ActivitySection.tsx`,
 `presentational/StepRow.tsx`/`StepStateMark.tsx`, `lib/step.ts`/`to-step.ts`.
 Pause/Resume: `POST /runs/:id/pause|resume` через `modules/http`; кнопки только
-для `starting|working`/`paused` (dead controls отсутствуют), pending/loading,
+для `starting|working|needs-you`/`paused` (dead controls отсутствуют), pending/loading,
 authoritative DTO → `applyRun`; `409` → neutral «This run already changed —
 refreshed.» + refetch, `404` → not-found; ошибки в едином action-error канале.
 Mock: `GET /runs/:id/steps` (seeded 3-node workflow run прогрессирует по окну),
@@ -819,8 +819,13 @@ contract guard декодирует steps. Contract gap (не выдумывал
 содержит step `startedAt/finishedAt`, поэтому duration = created → последний
 переход и только для терминальных состояний; event timeline/artifacts остаются
 T6.2c-2. Design `runs-ui.md` обновлён (§Activity, actions matrix, G4/G5).
-Тесты: **151 unit/component (17 файлов)** + **32 Playwright** (workflow steps
-progress/pause/resume, prompt-only empty, 409 notice) — gates см. PR.
+Тесты: **153 unit/component (17 файлов)** + **33 Playwright** (workflow steps
+progress/pause/resume, prompt-only + workflow-waiting empty, 409 notice,
+mock illegal-transition 409 API) — gates см. PR.
+Fallback: `StepDto` не содержит `workflowId`; клиентский `Run` теперь несёт
+optional `workflowId` (ACL), чтобы отличать «нет workflow» от «workflow ещё не
+started»; docs/standards/TESTING.md (toggle list/cancel-pause-resume wording)
+остаётся follow-up — вне write-scope тикета.
 
 **T6.2-mock — done:** PR #29 (squash `d709331`, final head `41e1e2d`, merge-гейт
 main `17c8494`); `mock-config-server` 4.0.3 (devDependency
