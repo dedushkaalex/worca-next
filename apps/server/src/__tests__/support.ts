@@ -12,7 +12,7 @@ import {
   type EngineAdapter,
   type OmpDoctorReport,
 } from "@worca-next/engines"
-import { engineRouterLive } from "@worca-next/execution"
+import { AgentRegistry, engineRouterLive } from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import type { Project } from "@worca-next/domain"
 import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
@@ -25,6 +25,10 @@ import { InstanceIdentityLive } from "../identity.ts"
 export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
   Layer.provideMerge(WorkflowsRepository.layerMemory),
 )
+
+/** The v0 agent registry for HTTP tests: empty by default (keyed nodes then get
+ *  a structured V4), overridable with a seed for registry-port tests. */
+export const agentRegistryMemory = AgentRegistry.layerMemory()
 
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
@@ -111,6 +115,7 @@ export const runsTestApp = (
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -122,6 +127,7 @@ export const runsTestApp = (
  *  in-memory; the projects routes are what these tests drive). */
 export const projectsTestApp = (
   repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
+  registry: Layer.Layer<AgentRegistry> = agentRegistryMemory,
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
@@ -129,6 +135,7 @@ export const projectsTestApp = (
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(registry),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -154,6 +161,7 @@ export const runsLoggingTestApp = (
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),
@@ -207,6 +215,7 @@ export const projectsLoggingTestApp = (
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),

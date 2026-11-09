@@ -13,6 +13,7 @@ import {
   preflightTestLayer,
   runsTestApp,
   workflowsMemoryRuntime,
+  agentRegistryMemory,
 } from "./support.ts"
 
 /** The frozen M1 surface: adding/removing a route updates this list, the
@@ -111,6 +112,7 @@ const docsApp = () =>
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )

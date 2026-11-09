@@ -9,6 +9,7 @@ import {
 } from "@worca-next/db"
 import { MockEngineLive, OmpEngineLive, type EngineAdapter } from "@worca-next/engines"
 import {
+  agentRegistryLayer,
   engineRouterLive,
   ExecutionIds,
   InProcessExecutionBackendLive,
@@ -74,6 +75,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),
     Layer.provide(WorkflowsCasRepository.layer),
+    Layer.provide(agentRegistryLayer),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(
       options.pgliteDataDir === undefined

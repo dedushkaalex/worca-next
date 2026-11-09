@@ -26,6 +26,7 @@ import {
   requestLogs,
   type CapturedLog,
   workflowsMemoryRuntime,
+  agentRegistryMemory,
 } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -36,8 +37,10 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),
@@ -63,6 +66,7 @@ const FoundationHandlersLayer = Layer.mergeAll(
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
