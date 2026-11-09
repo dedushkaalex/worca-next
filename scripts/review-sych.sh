@@ -6,10 +6,17 @@ set -e
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 
+# Explicit caller values win over the shared env file below.
+_saved_db=${SYCH_DATABASE_URL-}
+_saved_config=${SYCH_CONFIG-}
+
 if [ -f "${HOME}/.config/sych/env" ]; then
   # shellcheck disable=SC1091
   . "${HOME}/.config/sych/env"
 fi
+
+[ -n "${_saved_db}" ] && SYCH_DATABASE_URL=${_saved_db}
+[ -n "${_saved_config}" ] && SYCH_CONFIG=${_saved_config}
 
 : "${SYCH_CONFIG:=${HOME}/.config/sych/sych.yaml}"
 : "${SYCH_MODELS:=deepseek_flash}"

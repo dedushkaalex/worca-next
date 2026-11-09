@@ -192,6 +192,26 @@ modules/<module>/
 - The canonical rule with examples is `docs/standards/FRONTEND_STANDARD.md`
   §2.1 — read it before adding files to `apps/web/src/modules/**`.
 
+## Local CI gate (when GitHub Actions is unavailable)
+
+GitHub Actions for this private repo is metered; when included minutes or the
+spending limit block it, every job fails in seconds without starting. The local
+gate runs the same checks on this machine:
+
+```sh
+pnpm ci:local                 # verify + web e2e + Sych (base: origin/main)
+pnpm ci:local -- origin/main  # explicit Sych base ref
+```
+
+- It runs `pnpm verify`, `pnpm e2e:web`, then `scripts/review-sych.sh` (real
+  Sych profile; keys from `~/.config/sych/env` or the environment).
+- Sych's DB/artifacts stay under `.tools/sych-data` / `.tools/sych-config`, not
+  `$HOME` (a read-only `HOME` must not break it); `SYCH_DATABASE_URL` /
+  `SYCH_CONFIG` provided by the caller win over the shared env file.
+- `PLAYWRIGHT_BROWSERS_PATH` defaults to `.tools/ms-playwright`.
+- Local-gate merges are Lead-approved exceptions only when CI is unavailable;
+  record the evidence (verify/e2e/Sych verdict at the head) in the PR.
+
 ## Repo rules
 
 - Pinned versions only; no floating `latest`.

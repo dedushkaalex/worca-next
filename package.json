@@ -31,7 +31,8 @@
     "build:cli": "pnpm --filter @worca-next/cli build",
     "e2e:web": "pnpm --filter @worca-next/web e2e",
     "mock:web": "pnpm --filter @worca-next/web mock:server",
-    "test:cli": "vitest run apps/cli"
+    "test:cli": "vitest run apps/cli",
+    "ci:local": "sh scripts/ci-local.sh"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.2",
