@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck (tsc 7)
+        run: pnpm run typecheck
+      - name: Effect diagnostics (strict)
+        run: pnpm run lint:effect
+      - name: Lint (oxlint + zero-warning gate)
+        run: pnpm run lint
+      - name: Format check (oxfmt)
+        run: pnpm run format:check
+      - name: Test (vitest)
+        run: pnpm run test
+      - name: Web typecheck (tsc 7, apps/web)
+        run: pnpm run typecheck:web
+      - name: Web tests (vitest + RTL + architecture check)
+        run: pnpm run test:web
+      - name: Web build (vite)
+        run: pnpm run build:web
+      - name: Build
+        run: pnpm run build
+
+  web-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --filter @worca-next/web exec playwright install --with-deps chromium
+      - name: E2E smoke (Playwright against mock-config-server)
+        run: pnpm run e2e:web

@@ -1,0 +1,20 @@
+worca-next
+==========
+
+This project is a from-scratch rewrite of the Worca product
+(https://github.com/SinishaDjukic/worca-cc), which is licensed under the MIT
+License:
+
+    Copyright (c) Sinisha Djukic and worca-cc contributors
+    Licensed under the MIT License.
+
+No source code is copied from worca-cc. Its behavior, public contracts and
+test suite are used as the reference oracle for parity verification; the
+original MIT license and copyright notice are retained here as attribution.
+
+The modernization methodology in docs/methodology/code-modernization is
+adapted from the Anthropic "code-modernization" plugin
+(https://github.com/anthropics/claude-plugins-official), licensed under the
+Apache License 2.0. The adaptation is a rewritten workflow description for the
+DeepSeek Harness; the Apache-2.0 license text applies to the adapted
+methodology text.

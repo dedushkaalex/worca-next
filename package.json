@@ -1,0 +1,68 @@
+{
+  "name": "worca-next",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
+    "lint": "node scripts/lint-gate.mjs",
+    "lint:fix": "effect-tsgo oxlint --fix .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "mutation": "stryker run",
+    "build": "pnpm -r --if-present build",
+    "typecheck:vanilla": "tsc -p tsconfig.json",
+    "check:file": "node scripts/check-file.mjs",
+    "prepare": "lefthook install",
+    "lint:effect": "effect-tsgo diagnostics --project tsconfig.json --strict",
+    "lint:raw": "effect-tsgo oxlint .",
+    "verify": "pnpm typecheck && pnpm typecheck:web && pnpm lint && pnpm lint:effect && pnpm test && pnpm test:cli && pnpm test:web && pnpm check:single-source",
+    "review:sych": "sh scripts/review-sych.sh",
+    "check:single-source": "node scripts/check-single-source.mjs",
+    "parity:graph": "node packages/parity/scripts/graph-differential.mjs",
+    "parity:script-meta": "node packages/parity/scripts/script-meta-differential.mjs",
+    "parity:agent-meta": "node packages/parity/scripts/agent-meta-differential.mjs",
+    "dev:web": "pnpm --filter @worca-next/web dev",
+    "build:web": "pnpm --filter @worca-next/web build",
+    "typecheck:web": "pnpm --filter @worca-next/web typecheck",
+    "test:web": "pnpm --filter @worca-next/web test && pnpm --filter @worca-next/web test:architecture",
+    "cli": "node --experimental-strip-types apps/cli/src/main.ts",
+    "build:cli": "pnpm --filter @worca-next/cli build",
+    "e2e:web": "pnpm --filter @worca-next/web e2e",
+    "mock:web": "pnpm --filter @worca-next/web mock:server",
+    "test:cli": "vitest run apps/cli",
+    "ci:local": "sh scripts/ci-local.sh",
+    "test:db:postgres": "sh -c 'test -n \"$WORCA_POSTGRES_URL\" || { echo \"set WORCA_POSTGRES_URL (see docs/db/dual-db.md)\"; exit 1; }; vitest run --no-file-parallelism packages/db/src/__tests__'"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.2",
+    "@effect/sql-pg": "4.1.2",
+    "@effect/sql-pglite": "4.1.2",
+    "effect": "4.1.2"
+  },
+  "devDependencies": {
+    "@effect/language-service": "0.87.5",
+    "@effect/tsgo": "0.67.5",
+    "@effect/vitest": "4.1.2",
+    "@playwright/test": "1.65.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
+    "@types/node": "24.13.3",
+    "lefthook": "2.1.10",
+    "oxfmt": "0.77.0",
+    "oxlint": "1.92.0",
+    "oxlint-tsgolint": "7.0.2006",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "packageManager": "pnpm@10.33.0",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "lefthook"
+    ]
+  }
+}

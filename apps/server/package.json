@@ -1,0 +1,23 @@
+{
+  "name": "@worca-next/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./src/main.ts",
+  "scripts": {
+    "dev": "node --experimental-strip-types src/main.ts",
+    "start": "node --experimental-strip-types src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@worca-next/contracts": "workspace:*",
+    "@worca-next/db": "workspace:*",
+    "@worca-next/domain": "workspace:*",
+    "@worca-next/engines": "workspace:*",
+    "@worca-next/execution": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:"
+  }
+}

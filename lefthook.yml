@@ -1,0 +1,18 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: oxlint
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"
+      run: pnpm exec effect-tsgo oxlint {staged_files}
+
+    - name: oxfmt
+      glob: "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,json,yaml,yml}"
+      exclude: "pnpm-lock.yaml"
+      run: pnpm exec oxfmt {staged_files}
+      stage_fixed: true
+
+pre-push:
+  parallel: false
+  jobs:
+    - name: verify
+      run: pnpm verify

@@ -1,0 +1,668 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "extends": ["./node_modules/@effect/tsgo/oxlint-presets/recommended.json"],
+  "plugins": ["typescript", "oxc", "import", "unicorn", "promise"],
+  "jsPlugins": ["./tools/oxlint-plugin/src/index.js"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error",
+    "perf": "error",
+    "pedantic": "warn"
+  },
+  "rules": {
+    "worca/padding-around-multiline-statements": "error",
+    "curly": ["error", "all"],
+    "eqeqeq": ["error", "always"],
+    "no-console": [
+      "error",
+      {
+        "allow": ["warn", "error"]
+      }
+    ],
+    "no-param-reassign": "error",
+    "no-unused-vars": [
+      "error",
+      {
+        "argsIgnorePattern": "^_",
+        "varsIgnorePattern": "^_",
+        "caughtErrorsIgnorePattern": "^_",
+        "ignoreRestSiblings": true
+      }
+    ],
+    "no-var": "error",
+    "object-shorthand": "error",
+    "prefer-const": "error",
+    "prefer-template": "error",
+    "complexity": [
+      "error",
+      {
+        "max": 10
+      }
+    ],
+    "max-depth": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-lines": [
+      "error",
+      {
+        "max": 300,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 80,
+        "skipBlankLines": true,
+        "skipComments": true
+      }
+    ],
+    "max-nested-callbacks": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "max-statements": [
+      "error",
+      {
+        "max": 15
+      }
+    ],
+    "import/first": "error",
+    "import/newline-after-import": "error",
+    "import/max-dependencies": [
+      "error",
+      {
+        "max": 15,
+        "ignoreTypeImports": true
+      }
+    ],
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "prefer": "type-imports",
+        "fixStyle": "separate-type-imports"
+      }
+    ],
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-import-type-side-effects": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-require-imports": "error",
+    "unicorn/max-nested-calls": [
+      "error",
+      {
+        "max": 3
+      }
+    ],
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/prefer-module": "error",
+    "unicorn/prefer-node-protocol": "error",
+    "typescript/prefer-readonly-parameter-types": "off"
+  },
+  "ignorePatterns": [
+    "**/dist/**",
+    "**/node_modules/**",
+    "**/.tools/**",
+    "**/.sych-data/**",
+    "**/coverage/**"
+  ],
+  "overrides": [
+    {
+      "files": ["**/__tests__/**/*.ts", "**/__tests__/**/*.tsx", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "max-lines-per-function": "off",
+        "max-statements": "off",
+        "unicorn/consistent-function-scoping": "off",
+        "worca/padding-around-multiline-statements": "off"
+      }
+    },
+    {
+      "files": ["tools/oxlint-plugin/**/*.{js,ts}"],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/prefer-readonly-parameter-types": "off",
+        "typescript/strict-void-return": "off"
+      }
+    },
+    {
+      "files": ["packages/domain/src/**/*.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@worca-next/db",
+                  "@worca-next/server",
+                  "effect/http",
+                  "effect/http/*",
+                  "effect/sql",
+                  "effect/sql/*",
+                  "node:*"
+                ],
+                "message": "domain is pure: no SQL/HTTP/Node imports; put the adapter in apps/server or packages/db"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/*/scripts/**/*.{js,mjs}"],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "max-params": "off",
+        "no-console": "off",
+        "worca/padding-around-multiline-statements": "off"
+      }
+    },
+    {
+      "files": ["apps/web/**/*.{ts,tsx}"],
+      "plugins": ["react", "jsx-a11y"],
+      "rules": {
+        "react/hooks": "off",
+        "react/exhaustive-effect-dependencies": "off",
+        "react/rules-of-hooks": "error",
+        "react/exhaustive-deps": "error",
+        "react/react-in-jsx-scope": "off",
+        "react/function-component-definition": [
+          "error",
+          {
+            "namedComponents": "arrow-function",
+            "unnamedComponents": "arrow-function"
+          }
+        ],
+        "react/prefer-function-component": "error",
+        "react/button-has-type": "error",
+        "react/hook-use-state": "error",
+        "react/jsx-boolean-value": "error",
+        "react/jsx-curly-brace-presence": "error",
+        "react/jsx-fragments": ["error", "syntax"],
+        "react/jsx-max-depth": [
+          "error",
+          {
+            "max": 6
+          }
+        ],
+        "react/jsx-pascal-case": "error",
+        "react/no-danger": "error",
+        "react/only-export-components": [
+          "error",
+          {
+            "allowConstantExport": true
+          }
+        ],
+        "react/self-closing-comp": "error",
+        "import/no-relative-parent-imports": "error",
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "fetch",
+            "message": "fetch is allowed only in apps/web/src/modules/http. Add a method to that module instead."
+          }
+        ],
+        "typescript/no-restricted-types": [
+          "error",
+          {
+            "types": {
+              "FC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.FC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "FunctionComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.FunctionComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "SFC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.SFC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "StatelessComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.StatelessComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "VFC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.VFC": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "VoidFunctionComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ...",
+              "React.VoidFunctionComponent": "Type the props parameter instead: const Button = (props: ButtonProps) => ..."
+            }
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "FC",
+                  "FunctionComponent",
+                  "SFC",
+                  "StatelessComponent",
+                  "VFC",
+                  "VoidFunctionComponent",
+                  "forwardRef"
+                ],
+                "message": "React 19: declare components as arrow functions (const Name = (props: Props) => ...) and take `ref` as a normal prop."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/modules/*/**"],
+                "message": "Import the module public API (@/modules/<Name>), not its internals."
+              },
+              {
+                "group": ["@/common/**/index", "@/common"],
+                "message": "common has no barrels; import the concrete file instead."
+              },
+              {
+                "group": ["@/global/**", "@/global"],
+                "message": "src/global is ambient (d.ts/tsconfig); it is never imported."
+              },
+              {
+                "group": ["@/app/**", "@/app"],
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
+              },
+              {
+                "group": [
+                  "@mui/*",
+                  "@chakra-ui/*",
+                  "@mantine/*",
+                  "antd",
+                  "antd/*",
+                  "react-bootstrap",
+                  "bootstrap",
+                  "@blueprintjs/*",
+                  "semantic-ui-react",
+                  "styled-components",
+                  "@emotion/*",
+                  "@linaria/*",
+                  "@stylexjs/*"
+                ],
+                "message": "Styling is Tailwind + shadcn/ui primitives only; do not add a UI kit or a CSS-in-JS runtime."
+              },
+              {
+                "group": ["axios", "ky", "node-fetch", "got", "superagent"],
+                "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
+              }
+            ]
+          }
+        ],
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/anchor-has-content": "error",
+        "jsx-a11y/anchor-is-valid": "error",
+        "jsx-a11y/aria-props": "error",
+        "jsx-a11y/aria-role": "error",
+        "jsx-a11y/click-events-have-key-events": "error",
+        "jsx-a11y/heading-has-content": "error",
+        "jsx-a11y/html-has-lang": "error",
+        "jsx-a11y/label-has-associated-control": "error",
+        "jsx-a11y/no-autofocus": "error",
+        "jsx-a11y/no-redundant-roles": "error",
+        "jsx-a11y/no-static-element-interactions": "error",
+        "jsx-a11y/role-has-required-aria-props": "error",
+        "jsx-a11y/role-supports-aria-props": "error",
+        "jsx-a11y/tabindex-no-positive": "error"
+      }
+    },
+    {
+      "files": ["apps/web/src/common/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "FC",
+                  "FunctionComponent",
+                  "SFC",
+                  "StatelessComponent",
+                  "VFC",
+                  "VoidFunctionComponent",
+                  "forwardRef"
+                ],
+                "message": "React 19: declare components as arrow functions (const Name = (props: Props) => ...) and take `ref` as a normal prop."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/modules/*/**"],
+                "message": "Import the module public API (@/modules/<Name>), not its internals."
+              },
+              {
+                "group": ["@/common/**/index", "@/common"],
+                "message": "common has no barrels; import the concrete file instead."
+              },
+              {
+                "group": ["@/global/**", "@/global"],
+                "message": "src/global is ambient (d.ts/tsconfig); it is never imported."
+              },
+              {
+                "group": ["@/app/**", "@/app"],
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
+              },
+              {
+                "group": ["@/modules/**", "@/modules"],
+                "message": "common must not depend on modules; use IoC (interface in common, implementation wired in app)."
+              },
+              {
+                "group": ["@/pages/**", "@/pages"],
+                "message": "common must not depend on pages."
+              },
+              {
+                "group": ["@/common/config/**", "@/common/config"],
+                "message": "common/ui renders tokens, not configuration: keep primitives free of env/router/query config."
+              },
+              {
+                "group": [
+                  "@mui/*",
+                  "@chakra-ui/*",
+                  "@mantine/*",
+                  "antd",
+                  "antd/*",
+                  "react-bootstrap",
+                  "bootstrap",
+                  "@blueprintjs/*",
+                  "semantic-ui-react",
+                  "styled-components",
+                  "@emotion/*",
+                  "@linaria/*",
+                  "@stylexjs/*"
+                ],
+                "message": "Styling is Tailwind + shadcn/ui primitives only; do not add a UI kit or a CSS-in-JS runtime."
+              },
+              {
+                "group": ["axios", "ky", "node-fetch", "got", "superagent"],
+                "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/common/config/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "message": "common/config is pure configuration: no React."
+              },
+              {
+                "name": "react-dom",
+                "message": "common/config is pure configuration: no React DOM."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/common/**", "@/modules/**", "@/pages/**", "@/app/**", "@/global/**"],
+                "message": "common/config is a leaf layer: import sibling config files relatively and nothing from other layers."
+              },
+              {
+                "group": [
+                  "@mui/*",
+                  "@chakra-ui/*",
+                  "@mantine/*",
+                  "antd",
+                  "antd/*",
+                  "react-bootstrap",
+                  "bootstrap",
+                  "@blueprintjs/*",
+                  "semantic-ui-react",
+                  "styled-components",
+                  "@emotion/*",
+                  "@linaria/*",
+                  "@stylexjs/*"
+                ],
+                "message": "Styling is Tailwind + shadcn/ui primitives only; do not add a UI kit or a CSS-in-JS runtime."
+              },
+              {
+                "group": ["axios", "ky", "node-fetch", "got", "superagent"],
+                "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/modules/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "FC",
+                  "FunctionComponent",
+                  "SFC",
+                  "StatelessComponent",
+                  "VFC",
+                  "VoidFunctionComponent",
+                  "forwardRef"
+                ],
+                "message": "React 19: declare components as arrow functions (const Name = (props: Props) => ...) and take `ref` as a normal prop."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/modules/*/**"],
+                "message": "Import the module public API (@/modules/<Name>), not its internals."
+              },
+              {
+                "group": ["@/common/**/index", "@/common"],
+                "message": "common has no barrels; import the concrete file instead."
+              },
+              {
+                "group": ["@/global/**", "@/global"],
+                "message": "src/global is ambient (d.ts/tsconfig); it is never imported."
+              },
+              {
+                "group": ["@/app/**", "@/app"],
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
+              },
+              {
+                "group": ["@/pages/**", "@/pages"],
+                "message": "Modules do not depend on pages; move shared behaviour into a module or use IoC."
+              },
+              {
+                "group": [
+                  "@mui/*",
+                  "@chakra-ui/*",
+                  "@mantine/*",
+                  "antd",
+                  "antd/*",
+                  "react-bootstrap",
+                  "bootstrap",
+                  "@blueprintjs/*",
+                  "semantic-ui-react",
+                  "styled-components",
+                  "@emotion/*",
+                  "@linaria/*",
+                  "@stylexjs/*"
+                ],
+                "message": "Styling is Tailwind + shadcn/ui primitives only; do not add a UI kit or a CSS-in-JS runtime."
+              },
+              {
+                "group": ["axios", "ky", "node-fetch", "got", "superagent"],
+                "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/pages/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "react",
+                "importNames": [
+                  "FC",
+                  "FunctionComponent",
+                  "SFC",
+                  "StatelessComponent",
+                  "VFC",
+                  "VoidFunctionComponent",
+                  "forwardRef"
+                ],
+                "message": "React 19: declare components as arrow functions (const Name = (props: Props) => ...) and take `ref` as a normal prop."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@/modules/*/**"],
+                "message": "Import the module public API (@/modules/<Name>), not its internals."
+              },
+              {
+                "group": ["@/common/**/index", "@/common"],
+                "message": "common has no barrels; import the concrete file instead."
+              },
+              {
+                "group": ["@/global/**", "@/global"],
+                "message": "src/global is ambient (d.ts/tsconfig); it is never imported."
+              },
+              {
+                "group": ["@/app/**", "@/app"],
+                "message": "The app layer is top-level and never imported below itself; inside app/ use relative imports."
+              },
+              {
+                "group": ["@/pages/**", "@/pages"],
+                "message": "Pages are thin and independent; import modules instead of other pages."
+              },
+              {
+                "group": [
+                  "@mui/*",
+                  "@chakra-ui/*",
+                  "@mantine/*",
+                  "antd",
+                  "antd/*",
+                  "react-bootstrap",
+                  "bootstrap",
+                  "@blueprintjs/*",
+                  "semantic-ui-react",
+                  "styled-components",
+                  "@emotion/*",
+                  "@linaria/*",
+                  "@stylexjs/*"
+                ],
+                "message": "Styling is Tailwind + shadcn/ui primitives only; do not add a UI kit or a CSS-in-JS runtime."
+              },
+              {
+                "group": ["axios", "ky", "node-fetch", "got", "superagent"],
+                "message": "Network access goes through @/modules/http; it is the only module allowed to call fetch."
+              },
+              {
+                "group": ["mock-config-server", "**/mock/**"],
+                "message": "The mock API is dev/e2e tooling: app source must not import it (it would leak into the bundle)."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["apps/web/src/modules/http/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-globals": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/modules/**/*.{ts,tsx}"],
+      "rules": {
+        "import/no-relative-parent-imports": "off"
+      }
+    },
+    {
+      "files": ["apps/web/**/__tests__/**/*.{ts,tsx}", "apps/web/**/*.test.{ts,tsx}"],
+      "rules": {
+        "import/no-relative-parent-imports": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/common/ui/button.tsx"],
+      "plugins": ["react", "jsx-a11y"],
+      "rules": {
+        "react/button-has-type": "off"
+      }
+    },
+    {
+      "files": ["apps/web/src/app/main.tsx", "apps/web/vitest.setup.ts"],
+      "rules": {
+        "import/no-unassigned-import": "off"
+      }
+    },
+    {
+      "files": [
+        "scripts/**/*.{js,mjs}",
+        "tools/**/*.{js,mjs,ts}",
+        "apps/web/scripts/**/*.{js,mjs}"
+      ],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "no-console": "off",
+        "typescript/strict-boolean-expressions": "off",
+        "typescript/strict-void-return": "off"
+      }
+    },
+    {
+      "files": [
+        "apps/web/mock/**/*.ts",
+        "apps/web/mock-server.config.ts",
+        "apps/web/e2e/**/*.ts",
+        "apps/web/playwright.config.ts"
+      ],
+      "rules": {
+        "typescript/no-unsafe-member-access": "off",
+        "typescript/no-unsafe-call": "off",
+        "typescript/no-unsafe-assignment": "off",
+        "typescript/no-unsafe-return": "off",
+        "typescript/no-unsafe-argument": "off",
+        "no-restricted-imports": "off",
+        "import/no-relative-parent-imports": "off"
+      }
+    }
+  ]
+}
