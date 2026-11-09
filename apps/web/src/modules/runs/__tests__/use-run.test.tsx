@@ -2,9 +2,9 @@ import { DateTime } from "effect"
 import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@/modules/http"
-import { DETAIL_POLL_INTERVAL_MS, DETAIL_RETRY_DELAYS_MS, useRun } from "../use-run"
+import { DETAIL_POLL_INTERVAL_MS, DETAIL_RETRY_DELAYS_MS, useRun } from "../model/use-run"
 import { makeRunDto } from "./test-dto"
-import { toRun } from "../to-run"
+import { toRun } from "../lib/to-run"
 
 const fetchRun = vi.hoisted(() => vi.fn())
 

@@ -57,13 +57,13 @@ Modules are folders, never flat file lists:
 modules/<module>/
   index.ts    # public API only
   model/      # hooks/controllers/state (no JSX), one hook per file
-  ui/         # smart components (domain props, call model/)
-  ui/dumb/    # dumb components (props/slots only, no hooks/fetch)
+  containers/ # smart components (domain props, call model/)
+  presentational/ # dumb components (props/slots only, no hooks/fetch)
   lib/        # pure helpers + ACL mappers (no React)
   __tests__/  # colocated tests
 ```
 
 Dumb reusable layouts/shells (e.g. a slot-based `FormLayout`) live in
-`common/ui`; module-specific dumb parts live in the module's `ui/dumb/`.
+`common/ui`; module-specific dumb parts live in the module's `presentational/`.
 `apps/web/scripts/check-architecture.mjs` fails on flat module roots and on
 hooks outside `model/`.

@@ -67,17 +67,17 @@ src/
 modules/<module>/
   index.ts        # публичный API модуля: только реэкспорт
   model/          # хуки, контроллеры, состояние, polling; без JSX
-  ui/             # «умные» компоненты: доменные props, вызовы model/
-  ui/dumb/        # «глупые» компоненты: только props/слоты, без хуков
+  containers/     # «умные» компоненты: доменные props, вызовы model/
+  presentational/ # «глупые» компоненты: только props/слоты, без хуков
   lib/            # чистые функции и ACL-маппинг wire→client; без React
   __tests__/      # тесты модуля (исключение из запрета `../`)
 ```
 
-- **Умный компонент** (`ui/`) знает домен: принимает доменные типы, вызывает
+- **Умный компонент** (`containers/`) знает домен: принимает доменные типы, вызывает
   хуки из `model/`, собирает dumb-компоненты и `common/ui`. Сам fetch не
   вызывает — только через `model/`. Пример: `RunDetailView` = `useRunDetail`
   + `RunFacts` + `common/ui`.
-- **Глупый компонент** (`ui/dumb/`) — почти без логики: только props, слоты
+- **Глупый компонент** (`presentational/`) — почти без логики: только props, слоты
   (`children`/render-props), стили и разметка; никаких хуков, эффектов,
   запросов и доменного состояния. Если он нужен двум и более модулям — он
   переезжает в `common/ui`.
@@ -87,14 +87,14 @@ modules/<module>/
   компоненты своих модулей, передающие поля слотами. Дублировать каркас или
   копировать разметку формы в двух модулях запрещено.
 - **Хуки — только в `model/`**, файл `use-<thing>.ts`, один хук на файл, тест
-  рядом (`__tests__` внутри модуля). В `ui/` — только вызовы хуков, не
+  рядом (`__tests__` внутри модуля). В `containers/` — только вызовы хуков, не
   определения.
 - `lib/` — чистые функции без React и побочных эффектов: ACL-маппинг
   (`to-run.ts`), форматтеры, предикаты, сортировки.
 - `index.ts` реэкспортирует только нужное снаружи; внутренние папки приватны,
   глубокие импорты запрещены lint'ом.
 - Инфраструктурный модуль без UI (например `modules/http`) может не иметь
-  `model/` и `ui/`, но `lib/` и `index.ts` обязательны; отклонение
+  `model/` и `containers/`, но `lib/` и `index.ts` обязательны; отклонение
   фиксируется в PR.
 
 Раскладку проверяет `apps/web/scripts/check-architecture.mjs`: файлы в корне
@@ -157,7 +157,7 @@ export const RunCard = ({ run }: RunCardProps) => <article>{run.title}</article>
   (`react/purity`, `immutability`, `set-state-in-effect`, `error-boundaries`,
   `refs`, …).
 - Кастомные хуки — `useX`, лежат только в `modules/<Name>/model/`
-  (`modules/runs/model/use-runs.ts`); в `ui/` — вызовы, не определения.
+  (`modules/runs/model/use-runs.ts`); в `containers/` — вызовы, не определения.
 - Перед своим хуком проверить библиотеку
   [`@siberiacancode/reactuse`](https://github.com/siberiacancode/reactuse):
   если там есть подходящий хук (`useEvent`, `useDebounce`, `useToggle`,

@@ -9,7 +9,7 @@ import {
   parseRunStatus,
   runSortToParam,
   showMoreLabel,
-} from "../run-list"
+} from "../lib/run-list"
 
 const runs = [
   makeRun({

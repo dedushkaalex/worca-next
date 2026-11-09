@@ -193,7 +193,7 @@ const writeFixture = (testCase) => {
 // ---------------------------------------------------------------------------
 const MODULE_LAYOUT_ROOT = join(SRC_ROOT, "modules", "__architecture_check__")
 
-const writeModuleFile = (relative, source) => {
+const writeModuleFile = (relative, source = "export const x = 1\n") => {
   const path = join(MODULE_LAYOUT_ROOT, relative)
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, source)
@@ -204,17 +204,27 @@ const writeModuleFile = (relative, source) => {
 const LAYOUT_CASES = [
   { name: "module-root component", relative: "flat/Foo.tsx", shouldFail: true },
   { name: "module-root hook", relative: "flat/use-foo.ts", shouldFail: true },
-  { name: "hook outside model", relative: "nested/ui/use-foo.ts", shouldFail: true },
+  { name: "hook outside model", relative: "nested/containers/use-foo.ts", shouldFail: true },
   { name: "model hook", relative: "nested/model/use-foo.ts", shouldFail: false },
-  { name: "ui smart component", relative: "nested/ui/Foo.tsx", shouldFail: false },
-  { name: "ui dumb component", relative: "nested/ui/dumb/Foo.tsx", shouldFail: false },
+  { name: "smart container", relative: "nested/containers/Foo.tsx", shouldFail: false },
+  {
+    name: "presentational component",
+    relative: "nested/presentational/Foo.tsx",
+    shouldFail: false,
+  },
+  {
+    name: "escaping relative import",
+    relative: "nested/lib/escape.ts",
+    source: 'import { x } from "../../outside"\n',
+    shouldFail: true,
+  },
   { name: "lib mapper", relative: "nested/lib/to-foo.ts", shouldFail: false },
   { name: "module public API", relative: "nested/index.ts", shouldFail: false },
 ]
 
 const checkModuleLayout = () => {
   for (const testCase of LAYOUT_CASES) {
-    writeModuleFile(testCase.relative, "export const x = 1\n")
+    writeModuleFile(testCase.relative, testCase.source ?? "export const x = 1\n")
   }
 
   const result = spawnSync(
@@ -286,12 +296,12 @@ try {
     throw realLayout.error
   }
 
-  if (realLayout.status !== 0) {
-    failures.push(
-      `module layout: real modules violate FRONTEND_STANDARD §2.1: ${String(realLayout.stdout).trim().split("\n").join(", ")}`,
-    )
-  } else {
+  if (realLayout.status === 0) {
     console.log("ok: real module layout matches FRONTEND_STANDARD §2.1")
+  } else {
+    failures.push(
+      `module layout: real modules violate FRONTEND_STANDARD §2.1: ${realLayout.stdout.trim().split("\n").join(", ")}`,
+    )
   }
 
   for (const testCase of ALLOWED_CASES) {

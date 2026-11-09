@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom"
 import { formatAbsoluteTime, formatDuration, formatRelativeTime } from "@/common/libs/time-format"
 import { TableCell, TableRow } from "@/common/ui/table"
-import { isTerminalStatus } from "./run"
-import type { Run } from "./run"
+import { isTerminalStatus } from "../lib/run"
+import type { Run } from "../lib/run"
 import { RunStatusMark } from "./RunStatusMark"
 
 const shortId = (id: string): string => id.slice(0, 8)

@@ -1,6 +1,6 @@
 import { formatAbsoluteTime, formatClockTime, formatRelativeTime } from "@/common/libs/time-format"
 import { RunStatusMark } from "./RunStatusMark"
-import type { Run } from "./run"
+import type { Run } from "../lib/run"
 
 /** Detail status line: mark + word (the word carries the meaning) and the only
  *  freshness claim the DTO supports, `Updated <relative>`. */

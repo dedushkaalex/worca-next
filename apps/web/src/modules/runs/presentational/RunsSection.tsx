@@ -9,8 +9,8 @@ import {
   TableRow,
 } from "@/common/ui/table"
 import { RunRow } from "./RunRow"
-import { showMoreLabel } from "./run-list"
-import type { RunSection as RunSectionData, RunSort, RunSortKey } from "./run-list"
+import { showMoreLabel } from "../lib/run-list"
+import type { RunSection as RunSectionData, RunSort, RunSortKey } from "../lib/run-list"
 
 const SORT_LABEL: Readonly<Record<RunSortKey, string>> = {
   started: "Started",

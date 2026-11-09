@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from "react"
 import { API_ERROR_CODES } from "@worca-next/contracts"
 import { createRun } from "@/modules/http"
 import type { CreateRunInput } from "@worca-next/contracts"
-import type { Run } from "./run"
-import { toRunsError } from "./run-error"
-import { toRun } from "./to-run"
+import type { Run } from "../lib/run"
+import { toRunsError } from "../lib/run-error"
+import { toRun } from "../lib/to-run"
 
 export type CreateRunFailure = {
   readonly kind: "field" | "engine" | "general"

@@ -169,8 +169,8 @@ safety net.
 modules/<module>/
   index.ts        # public API only (re-exports)
   model/          # hooks, controllers, state, polling — no JSX
-  ui/             # smart components: domain props, calls model/ hooks
-  ui/dumb/        # dumb components: props/slots only, no hooks/effects/fetch
+  containers/     # smart components: domain props, calls model/ hooks
+  presentational/ # dumb components: props/slots only, no hooks/effects/fetch
   lib/            # pure helpers + wire→client ACL mappers — no React
   __tests__/      # colocated module tests
 ```
@@ -179,10 +179,10 @@ modules/<module>/
   (e.g. `FormLayout` with `title`/`children`/`footer` slots) that carries
   almost no logic; login and registration forms in their own modules stay smart
   and pass their fields through slots. A module-local presentational component
-  whose only input is props goes to `ui/dumb/`; if two modules need it, it moves
+  whose only input is props goes to `presentational/`; if two modules need it, it moves
   to `common/ui`.
 - **Hooks live in `model/`**, one hook per file (`use-<thing>.ts`), tests next
-  to the module. `ui/` may call hooks, never define them.
+  to the module. `containers/` may call hooks, never define them.
 - `lib/` is pure (no React, no side effects): ACL mapping (`to-run.ts`),
   formatting, predicates, sorting.
 - Deep imports into a module are forbidden; only `index.ts` is public

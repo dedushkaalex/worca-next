@@ -4,7 +4,7 @@ import { ROUTES } from "@/common/config/routes"
 import { buttonVariants } from "@/common/ui/button-variants"
 import { ErrorState } from "@/common/ui/error-state"
 import { cn } from "@/common/libs/cn"
-import type { RunsError } from "./run-error"
+import type { RunsError } from "../lib/run-error"
 
 const LOADING_TEXT_DELAY_MS = 300
 

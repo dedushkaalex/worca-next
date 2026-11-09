@@ -1,9 +1,9 @@
 import type { RefObject } from "react"
 import { Link } from "react-router-dom"
 import { ROUTES } from "@/common/config/routes"
-import { RunDetailHeadActions } from "./RunDetailLoaded"
-import type { Run } from "./run"
-import { runHeadline } from "./run-detail"
+import { RunDetailHeadActions } from "../presentational/RunDetailHeadActions"
+import type { Run } from "../lib/run"
+import { runHeadline } from "../lib/run-detail"
 
 export type RunDetailHeaderProps = {
   readonly run: Run | null

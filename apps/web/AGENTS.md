@@ -22,8 +22,8 @@ A module is a folder, never a flat file list:
 modules/<module>/
   index.ts        # public API only (re-exports)
   model/          # hooks, controllers, state, polling — no JSX
-  ui/             # smart components: domain props, call model/ hooks
-  ui/dumb/        # dumb components: props/slots only, no hooks/effects/fetch
+  containers/     # smart components: domain props, call model/ hooks
+  presentational/ # dumb components: props/slots only, no hooks/effects/fetch
   lib/            # pure helpers + wire→client ACL mappers — no React
   __tests__/      # colocated module tests
 ```
@@ -31,9 +31,9 @@ modules/<module>/
 - **Dumb vs smart:** a dumb component is a props/slots-only shell (reusable ones
   live in `common/ui`, e.g. `FormLayout` with `title`/`children`/`footer`; login
   and registration forms stay smart in their modules and pass fields via slots).
-  Module-local presentational components go to `ui/dumb/`; if two modules need
+  Module-local presentational components go to `presentational/`; if two modules need
   one, it moves to `common/ui`.
-- **Hooks only in `model/`**, one per file (`use-<thing>.ts`); `ui/` calls them,
+- **Hooks only in `model/`**, one per file (`use-<thing>.ts`); `containers/` calls them,
   never defines them.
 - `lib/` is pure (no React, no side effects): ACL mapping (`to-run.ts`),
   formatting, predicates, sorting.

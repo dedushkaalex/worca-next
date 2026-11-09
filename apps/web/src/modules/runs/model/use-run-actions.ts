@@ -1,9 +1,9 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useState } from "react"
 import { cancelRun, createRun, HttpError } from "@/modules/http"
-import { toRunsError } from "./run-error"
-import { toRun } from "./to-run"
-import type { Run } from "./run"
+import { toRunsError } from "../lib/run-error"
+import { toRun } from "../lib/to-run"
+import type { Run } from "../lib/run"
 
 export type CancelOutcome =
   | { readonly kind: "cancelled"; readonly run: Run }

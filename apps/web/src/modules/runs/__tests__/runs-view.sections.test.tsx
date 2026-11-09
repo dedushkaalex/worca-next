@@ -2,9 +2,9 @@ import { DateTime } from "effect"
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { RUN_STATUSES } from "../run"
+import { RUN_STATUSES } from "../lib/run"
 import type * as HttpModule from "@/modules/http"
-import { RunsView } from "../RunsView"
+import { RunsView } from "../containers/RunsView"
 import { makeRunDto } from "./test-dto"
 
 const fetchRuns = vi.hoisted(() => vi.fn())

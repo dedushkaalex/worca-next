@@ -2,8 +2,8 @@ import { RUN_STATUSES as SERVER_RUN_STATUSES, RunIdSchema } from "@worca-next/co
 import type { RunDto } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { RUN_STATUSES as CLIENT_RUN_STATUSES } from "../run"
-import { toRun, toRunStatus } from "../to-run"
+import { RUN_STATUSES as CLIENT_RUN_STATUSES } from "../lib/run"
+import { toRun, toRunStatus } from "../lib/to-run"
 
 const dto: RunDto = {
   id: Schema.decodeSync(RunIdSchema)("3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10"),
