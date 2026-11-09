@@ -1,4 +1,4 @@
-import type { Run, RunStatus } from "../run"
+import type { Run, RunStatus } from "../lib/run"
 
 const BASE = new Date("2026-11-08T10:00:00.000Z")
 

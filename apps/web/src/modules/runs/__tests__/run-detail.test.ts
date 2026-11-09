@@ -8,7 +8,7 @@ import {
   newestTimestamp,
   runDurationLabel,
   runHeadline,
-} from "../run-detail"
+} from "../lib/run-detail"
 
 const NOW = new Date("2026-11-08T12:00:00.000Z")
 

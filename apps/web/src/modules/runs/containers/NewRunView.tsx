@@ -3,10 +3,10 @@ import { Button } from "@/common/ui/button"
 import { ErrorState } from "@/common/ui/error-state"
 import { Field } from "@/common/ui/field"
 import { Textarea } from "@/common/ui/textarea"
-import { DiscardPromptConfirm } from "./DiscardPromptConfirm"
-import { EngineSelector } from "./EngineSelector"
-import { NewRunHeader } from "./NewRunHeader"
-import { useNewRunForm } from "./use-new-run-form"
+import { DiscardPromptConfirm } from "../presentational/DiscardPromptConfirm"
+import { EngineSelector } from "../presentational/EngineSelector"
+import { NewRunHeader } from "../presentational/NewRunHeader"
+import { useNewRunForm } from "../model/use-new-run-form"
 
 /** `/runs/new`: the minimal T6.3a form — prompt + the engine selector (mock default).
  *  Create is one POST; success replaces the route with the new run's detail. */

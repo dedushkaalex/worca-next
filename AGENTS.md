@@ -161,6 +161,37 @@ safety net.
 - For multi-step work, keep a short plan and update it as the work progresses.
 - Finish by running the most relevant available checks, or clearly state why they could not be run.
 
+## Frontend module layout (apps/web, MANDATORY)
+
+`modules/<module>/` is a folder with fixed subfolders — never flat files. This is a
+project override of FEOD's generic `ui/`: modules use `containers/` (smart) and
+`presentational/` (dumb), while `common/ui` stays the cross-module dumb kit:
+
+```
+modules/<module>/
+  index.ts        # public API only (re-exports)
+  model/          # hooks, controllers, state, polling/effect helpers — no JSX
+  containers/     # smart components: domain props, calls model/ hooks
+  presentational/ # dumb components: props/slots only, no hooks/effects/fetch
+  lib/            # pure helpers + wire→client ACL mappers — no React
+  __tests__/      # colocated module tests
+```
+
+- **Dumb vs smart.** A dumb component is a shared layout/shell in `common/ui`
+  (e.g. `Field`/`Textarea`/`Table` primitives and any slot-based shells) that
+  carries almost no logic; concrete forms in their own modules stay smart and
+  pass their fields through slots. A module-local presentational component
+  whose only input is props goes to `presentational/`; if two modules need it, it moves
+  to `common/ui`.
+- **Hooks live in `model/`**, one hook per file (`use-<thing>.ts`), tests next
+  to the module. `containers/` may call hooks, never define them.
+- `lib/` is pure (no React, no side effects): ACL mapping (`to-run.ts`),
+  formatting, predicates, sorting.
+- Deep imports into a module are forbidden; only `index.ts` is public
+  (`apps/web/scripts/check-architecture.mjs` also enforces the folder layout).
+- The canonical rule with examples is `docs/standards/FRONTEND_STANDARD.md`
+  §2.1 — read it before adding files to `apps/web/src/modules/**`.
+
 ## Repo rules
 
 - Pinned versions only; no floating `latest`.

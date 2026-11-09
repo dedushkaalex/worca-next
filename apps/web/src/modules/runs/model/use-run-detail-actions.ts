@@ -1,6 +1,6 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useState } from "react"
-import type { Run } from "./run"
+import type { Run } from "../lib/run"
 import type { CancelOutcome, RetryOutcome } from "./use-run-actions"
 
 export type RunActionError = {

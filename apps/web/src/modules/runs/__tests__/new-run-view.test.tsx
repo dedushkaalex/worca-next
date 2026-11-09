@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { HttpError } from "@/modules/http"
-import { NewRunView } from "../NewRunView"
+import { NewRunView } from "../containers/NewRunView"
 import { makeRunDto } from "./test-dto"
 
 const createRun = vi.hoisted(() => vi.fn())

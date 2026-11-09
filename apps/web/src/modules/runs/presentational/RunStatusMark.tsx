@@ -1,6 +1,6 @@
 import { StatusDot } from "@/common/ui/status-dot"
-import type { RunStatus } from "./run"
-import { statusMeta } from "./status"
+import type { RunStatus } from "../lib/run"
+import { statusMeta } from "../lib/status"
 
 export type RunStatusMarkProps = {
   readonly status: RunStatus

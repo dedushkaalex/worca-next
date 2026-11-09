@@ -1,13 +1,14 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { fetchRuns } from "@/modules/http"
-import type { Run, RunStatus } from "./run"
-import { isPollingRun } from "./run-list"
-import { statusLabel } from "./status"
-import { RETRY_DELAYS_MS, isStale, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
-import { toRunsError } from "./run-error"
-import type { RunsError } from "./run-error"
-import { toRun } from "./to-run"
+import type { Run, RunStatus } from "../lib/run"
+import { isPollingRun } from "../lib/run-list"
+import { statusLabel } from "../lib/status"
+import { RETRY_DELAYS_MS, isStale, retryDelayAt } from "../lib/polling"
+import { isVisible, subscribeVisibility } from "./polling-visibility"
+import { toRunsError } from "../lib/run-error"
+import type { RunsError } from "../lib/run-error"
+import { toRun } from "../lib/to-run"
 
 export const LIST_POLL_INTERVAL_MS = 5000
 

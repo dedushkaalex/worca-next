@@ -14,13 +14,3 @@ export const retryDelayAt = (index: number): number =>
  *  interval has elapsed since the last successful fetch. */
 export const isStale = (lastSuccessAt: number | undefined, intervalMs: number): boolean =>
   lastSuccessAt !== undefined && Date.now() - lastSuccessAt >= intervalMs
-
-export const isVisible = (): boolean => document.visibilityState !== "hidden"
-
-export const subscribeVisibility = (onChange: () => void): (() => void) => {
-  document.addEventListener("visibilitychange", onChange)
-
-  return () => {
-    document.removeEventListener("visibilitychange", onChange)
-  }
-}

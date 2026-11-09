@@ -1,17 +1,18 @@
 import { useEvent } from "@siberiacancode/reactuse"
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { fetchRun, HttpError } from "@/modules/http"
-import { isTerminalStatus } from "./run"
-import type { Run } from "./run"
-import { isStale, isVisible, retryDelayAt, subscribeVisibility } from "./polling"
-import { toRunsError } from "./run-error"
-import type { RunsError } from "./run-error"
-import { statusLabel } from "./status"
-import { toRun } from "./to-run"
+import { isTerminalStatus } from "../lib/run"
+import type { Run } from "../lib/run"
+import { isStale, retryDelayAt } from "../lib/polling"
+import { isVisible, subscribeVisibility } from "./polling-visibility"
+import { toRunsError } from "../lib/run-error"
+import type { RunsError } from "../lib/run-error"
+import { statusLabel } from "../lib/status"
+import { toRun } from "../lib/to-run"
 
 /** Detail polling is faster than the list (docs/design/flows.md). */
 export const DETAIL_POLL_INTERVAL_MS = 3000
-export { RETRY_DELAYS_MS as DETAIL_RETRY_DELAYS_MS } from "./polling"
+export { RETRY_DELAYS_MS as DETAIL_RETRY_DELAYS_MS } from "../lib/polling"
 
 export type RunDetailState =
   | { readonly kind: "loading" }

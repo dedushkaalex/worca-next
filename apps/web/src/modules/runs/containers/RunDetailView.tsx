@@ -1,8 +1,8 @@
 import { useParams } from "react-router-dom"
 import { RunCancelDialog } from "./RunCancelDialog"
 import { RunDetailContent } from "./RunDetailContent"
-import { RunDetailHeader } from "./RunDetailHeader"
-import { useRunDetailScreen } from "./use-run-detail-screen"
+import { RunDetailHeader } from "../presentational/RunDetailHeader"
+import { useRunDetailScreen } from "../model/use-run-detail-screen"
 
 /** `/runs/:id`: one run, its facts and prompt, the actions the frozen matrix
  *  allows, and 3 s polling with visibility pause/backoff. The state, effects and

@@ -5,7 +5,7 @@ import { act, cleanup, renderHook } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import type * as HttpModule from "@/modules/http"
 import { HttpError } from "@/modules/http"
-import { LIST_POLL_INTERVAL_MS, RETRY_DELAYS_MS, useRuns } from "../use-runs"
+import { LIST_POLL_INTERVAL_MS, RETRY_DELAYS_MS, useRuns } from "../model/use-runs"
 
 const fetchRuns = vi.hoisted(() => vi.fn())
 

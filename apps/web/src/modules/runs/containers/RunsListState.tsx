@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from "react"
 import { Button } from "@/common/ui/button"
 import { EmptyState } from "@/common/ui/empty-state"
 import { ErrorState } from "@/common/ui/error-state"
-import { RunsSection } from "./RunsSection"
-import type { RunFilter, RunSectionKey, RunSort } from "./run-list"
-import { buildRunSections } from "./run-list"
-import type { RunsState } from "./use-runs"
+import { RunsSection } from "../presentational/RunsSection"
+import type { RunFilter, RunSectionKey, RunSort } from "../lib/run-list"
+import { buildRunSections } from "../lib/run-list"
+import type { RunsState } from "../model/use-runs"
 
 const LOADING_TEXT_DELAY_MS = 300
 

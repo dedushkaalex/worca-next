@@ -631,6 +631,39 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
+**T6.8 — frontend module layout (in progress, refactor):** было — плоские
+`modules/runs/*.tsx|ts` (40 файлов в корне) и `modules/http/client.ts`; стало —
+обязательная раскладка (naming по user-фидбеку: `containers/` = «умные»,
+`presentational/` = «глупые»):
+
+```
+modules/runs/                       modules/http/
+  index.ts        (public API)         index.ts      (public API)
+  model/          (8 use-* hooks)      lib/client.ts (fetch+decode, infra exception:
+  containers/     (10 smart)                         no model/containers/, documented)
+  presentational/ (13 dumb)            __tests__/client.test.ts
+  lib/            (7 pure helpers/ACL)
+  __tests__/      (13 test files)
+```
+
+- Classification: `RunRow/RunStatusMark/RunStatusLine/RunsSection/RunsHeader/
+  RunsToolbar/NewRunHeader/NewRunLink/EngineSelector/DiscardPromptConfirm/
+  RunDetailHeadActions` → `presentational/` (props/slots, no hooks); `RunsView/
+  RunDetailView/NewRunView/RunsListState/RunDetailContent/RunDetailLoaded/
+  RunDetailStates/RunFacts/RunDetailHeader/CopyRunId/RunCancelDialog` →
+  `containers/` (domain props, hooks/composition); 8 hooks → `model/`; pure
+  ACL/helpers → `lib/`. Behaviour unchanged.
+- Enforcement: `check-module-layout.mjs` теперь дополнительно запрещает
+  relative-import, выходящий за границу модуля; `check-architecture.mjs`
+  фикстуры обновлены на `containers/presentational` + escape-case. Т.к. мандатная
+  раскладка требует intra-module `../`, в `.oxlintrc.json` добавлен узкий
+  override `import/no-relative-parent-imports: off` **только** для
+  `apps/web/src/modules/**` — границу компенсирует layout-checker (scope
+  exception, отмечен в PR). Тексты правила (AGENTS root + apps/web,
+  FRONTEND_STANDARD §2.1, feod.profile.md) приведены к фактическим именам.
+- Тесты: **134 unit/component (16 файлов)** + **29 Playwright** зелёные,
+  `pnpm verify`/`e2e` — см. PR.
+
 **T6.3a — done (PR #40, squash `6b2743c`, final head `500f669`):** `/runs/new` по `docs/product/runs-experience.md` §S3 +
 `docs/design/flows.md` Flow A: страница с breadcrumb, `h1` `New run`, одним
 обязательным полем `What should the run do?` (`Textarea`, visible label,
@@ -716,6 +749,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |
 | T6.6 | Settings: guardrails/models/MCP | T6.1 | M |
 | T6.7 | Playwright visual parity по маршрутам | T6.2–T6.6 | L |
+| T6.8 | Frontend module layout: папки model/ui/ui/dumb/lib, dumb-vs-smart, enforcement + docs | T6.1 | M |
 
 **Дизайн-референс Runs UI (task-49, обязателен для T6.1–T6.3):**
 [`docs/design/runs-ui.md`](../design/runs-ui.md) — IA списка и страницы прогона, 9 статусов,

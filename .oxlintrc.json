@@ -606,6 +606,12 @@
       }
     },
     {
+      "files": ["apps/web/src/modules/**/*.{ts,tsx}"],
+      "rules": {
+        "import/no-relative-parent-imports": "off"
+      }
+    },
+    {
       "files": ["apps/web/**/__tests__/**/*.{ts,tsx}", "apps/web/**/*.test.{ts,tsx}"],
       "rules": {
         "import/no-relative-parent-imports": "off"

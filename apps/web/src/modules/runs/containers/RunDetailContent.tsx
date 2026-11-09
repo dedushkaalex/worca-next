@@ -1,9 +1,9 @@
 import type { RefObject } from "react"
 import { RunDetailLoaded } from "./RunDetailLoaded"
 import { RunDetailLoading, RunLoadError, RunNotFound } from "./RunDetailStates"
-import type { Run } from "./run"
-import type { RunDetailState } from "./use-run"
-import type { RunActionError } from "./use-run-detail-actions"
+import type { Run } from "../lib/run"
+import type { RunDetailState } from "../model/use-run"
+import type { RunActionError } from "../model/use-run-detail-actions"
 
 export type RunDetailContentProps = {
   readonly state: RunDetailState

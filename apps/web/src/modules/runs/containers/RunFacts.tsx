@@ -1,9 +1,9 @@
 import type { ReactNode } from "react"
 import { formatAbsoluteTime } from "@/common/libs/time-format"
 import { CopyRunId } from "./CopyRunId"
-import { runDurationLabel } from "./run-detail"
-import type { Run } from "./run"
-import { statusLabel } from "./status"
+import { runDurationLabel } from "../lib/run-detail"
+import type { Run } from "../lib/run"
+import { statusLabel } from "../lib/status"
 
 type Fact = {
   readonly label: string

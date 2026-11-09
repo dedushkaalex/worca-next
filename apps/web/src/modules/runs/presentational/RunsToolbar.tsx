@@ -1,11 +1,12 @@
 import { Button } from "@/common/ui/button"
 import { Spinner } from "@/common/ui/spinner"
 import { Input } from "@/common/ui/input"
-import { RUN_STATUSES } from "./run"
-import type { RunStatus } from "./run"
-import { parseRunStatus } from "./run-list"
-import type { RunStatusCounts } from "./run-list"
-import { statusLabel } from "./status"
+import { RefreshIcon } from "./RefreshIcon"
+import { RUN_STATUSES } from "../lib/run"
+import type { RunStatus } from "../lib/run"
+import { parseRunStatus } from "../lib/run-list"
+import type { RunStatusCounts } from "../lib/run-list"
+import { statusLabel } from "../lib/status"
 
 export type RunsToolbarProps = {
   readonly status: RunStatus | null
@@ -18,20 +19,6 @@ export type RunsToolbarProps = {
   readonly isRefreshing: boolean
   readonly onRefresh: () => void
 }
-
-const RefreshIcon = () => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 16 16"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.5"
-    className="size-4"
-  >
-    <path d="M13 8a5 5 0 1 1-1.5-3.6" strokeLinecap="round" />
-    <path d="M13 2.5V5h-2.5" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-)
 
 /** Filter sentence + search field. Only narrows the loaded array; nothing here
  *  issues a request or pretends server-side filtering exists (G1). */
