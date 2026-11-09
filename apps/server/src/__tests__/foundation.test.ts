@@ -39,7 +39,6 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
     Layer.provide(worktreeTestLayer),
-    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),

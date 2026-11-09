@@ -23,12 +23,12 @@ import {
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(outboxTestLayer),
-  Layer.provide(worktreeTestLayer),
+  Layer.provideMerge(worktreeTestLayer),
   Layer.provideMerge(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
-  Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),

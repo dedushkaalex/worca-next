@@ -93,10 +93,15 @@ export const engineRouterLive = (options: EngineRouterOptions) => {
 
             const base = port.value === omp ? options.ompConfig?.(request.runId) : undefined
 
+            const requestedCwd = request.config?.["cwd"]
+
             const config =
-              base === undefined && request.config === undefined
+              base === undefined && requestedCwd === undefined
                 ? undefined
-                : { ...base, ...request.config }
+                : {
+                    ...base,
+                    ...(typeof requestedCwd === "string" ? { cwd: requestedCwd } : {}),
+                  }
 
             return port.value.start(config === undefined ? request : { ...request, config })
           }),

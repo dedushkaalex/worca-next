@@ -50,8 +50,8 @@ the OMP config keeps `WORCA_OMP_CWD`.
 
 | Run outcome | Worktree/copy | Branch |
 |---|---|---|
-| `done` | removed after the diff/artifacts are captured (T5.5e); until then startup sweep removes it | kept |
-| `cancelled` | removed (cancel path / startup sweep) | kept |
+| `done` | removed after the diff/artifacts are captured (T5.5e); **until then it is kept** and the startup sweep removes it | kept |
+| `cancelled` | removed by the cancel path immediately (and by the startup sweep) | kept |
 | `failed` | **kept** for debugging (unless `WORCA_KEEP_WORKTREES=1`) | kept |
 | `interrupted`/crash | kept; resume re-prepares/reuses; startup sweep removes only if the run row is missing or terminal | kept |
 

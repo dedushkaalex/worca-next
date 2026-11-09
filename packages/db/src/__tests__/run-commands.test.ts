@@ -19,6 +19,7 @@ const createInput = (commandId: string, id: RunId = RUN_ID) => ({
   run: runOf(id),
   engine: "mock",
   graphSnapshotHash: undefined,
+  workdirPath: `/tmp/worca-worktrees/${id}`,
   command: { commandId, type: "start" as const, payload: {}, availableAt: at },
 })
 
@@ -50,6 +51,13 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
       yield* commands.createWithRun(createInput("00000000-0000-4000-8000-0000000000a1"))
 
       assert.isTrue(Option.isSome(yield* runs.findById(RUN_ID)))
+
+      const activation = yield* runs.activationOf(RUN_ID)
+
+      assert.strictEqual(
+        Option.isSome(activation) ? activation.value.workdirPath : undefined,
+        `/tmp/worca-worktrees/${RUN_ID}`,
+      )
 
       const listed = yield* commands.listForRun(RUN_ID)
 

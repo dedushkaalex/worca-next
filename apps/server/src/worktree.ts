@@ -1,26 +1,15 @@
+/* eslint-disable max-lines -- the worktree service keeps its git/copy/sweep contract in one unit */
 import { RunIdSchema, RunWorktreeFailed, type RunId } from "@worca-next/contracts"
 import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import type { Run } from "@worca-next/domain"
 import { execFile } from "node:child_process"
 import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
 
-const run = (command: string, args: ReadonlyArray<string>): Promise<string> =>
-  new Promise((resolvePromise, rejectPromise) => {
-    execFile(command, [...args], (error, stdout) => {
-      if (error !== null) {
-        rejectPromise(new Error("git command failed"))
-        return
-      }
-
-      resolvePromise(stdout)
-    })
-  })
-
 const MARKER = ".worca-run.json"
 
-/** Copy fallback exclusions (documented in docs/domain/worktree.md). */
 const COPY_EXCLUDES = new Set([
   ".git",
   "node_modules",
@@ -31,12 +20,31 @@ const COPY_EXCLUDES = new Set([
   ".turbo",
 ])
 
+const run = (command: string, args: ReadonlyArray<string>): Promise<string> =>
+  new Promise((resolvePromise, rejectPromise) => {
+    execFile(command, [...args], (error, stdout, stderr) => {
+      if (error !== null) {
+        rejectPromise(new Error(`git ${args.join(" ")} failed: ${error.message} ${stderr}`.trim()))
+        return
+      }
+
+      resolvePromise(stdout)
+    })
+  })
+
 interface Marker {
   readonly runId: string
   readonly mode: "git" | "copy"
   readonly repo?: string | undefined
   readonly baseRef?: string | undefined
 }
+
+const MarkerSchema = Schema.Struct({
+  runId: Schema.String,
+  mode: Schema.Literals(["git", "copy"]),
+  repo: Schema.optional(Schema.String),
+  baseRef: Schema.optional(Schema.String),
+})
 
 const envValue = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
   const raw = env[key]
@@ -47,44 +55,16 @@ const envValue = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
 const worktreesRoot = (workspacePath: string, env: NodeJS.ProcessEnv): string =>
   envValue(env, "WORCA_WORKTREES_DIR") ?? join(workspacePath, ".worca", "worktrees")
 
+const keepWorktrees = (env: NodeJS.ProcessEnv): boolean =>
+  envValue(env, "WORCA_KEEP_WORKTREES") === "1"
+
+const configuredMode = (env: NodeJS.ProcessEnv): "auto" | "git" | "copy" => {
+  const raw = envValue(env, "WORCA_RUN_WORKSPACE_MODE")
+
+  return raw === "git" || raw === "copy" ? raw : "auto"
+}
+
 const fail = (reason: string): RunWorktreeFailed => new RunWorktreeFailed({ reason })
-
-const isGitRepo = async (workspacePath: string): Promise<boolean> => {
-  try {
-    const stdout = await run("git", ["-C", workspacePath, "rev-parse", "--is-inside-work-tree"])
-
-    return stdout.trim() === "true"
-  } catch {
-    return false
-  }
-}
-
-const currentBranch = async (workspacePath: string): Promise<string | undefined> => {
-  try {
-    const stdout = await run("git", ["-C", workspacePath, "rev-parse", "--abbrev-ref", "HEAD"])
-
-    return stdout.trim() || undefined
-  } catch {
-    return undefined
-  }
-}
-
-const branchExists = async (workspacePath: string, branch: string): Promise<boolean> => {
-  try {
-    await run("git", ["-C", workspacePath, "rev-parse", "--verify", `refs/heads/${branch}`])
-
-    return true
-  } catch {
-    return false
-  }
-}
-
-const MarkerSchema = Schema.Struct({
-  runId: Schema.String,
-  mode: Schema.Literals(["git", "copy"]),
-  repo: Schema.optional(Schema.String),
-  baseRef: Schema.optional(Schema.String),
-})
 
 const readMarker = async (workdir: string): Promise<Marker | undefined> => {
   try {
@@ -102,99 +82,41 @@ const writeMarker = (workdir: string, marker: Marker): Promise<void> =>
 const listDir = (path: string): Effect.Effect<ReadonlyArray<string>> =>
   Effect.promise(() => readdir(path).catch(() => [] as string[]))
 
+const isGitRepo = async (workspacePath: string): Promise<boolean> => {
+  try {
+    return (
+      (await run("git", ["-C", workspacePath, "rev-parse", "--is-inside-work-tree"])).trim() ===
+      "true"
+    )
+  } catch {
+    return false
+  }
+}
+
+const baseCommit = async (workspacePath: string): Promise<string | undefined> => {
+  try {
+    return (await run("git", ["-C", workspacePath, "rev-parse", "HEAD"])).trim() || undefined
+  } catch {
+    return undefined
+  }
+}
+
+const branchExists = async (workspacePath: string, branch: string): Promise<boolean> => {
+  try {
+    await run("git", ["-C", workspacePath, "rev-parse", "--verify", `refs/heads/${branch}`])
+
+    return true
+  } catch {
+    return false
+  }
+}
+
 const copyWorkspace = async (source: string, target: string): Promise<void> => {
   await cp(source, target, {
     recursive: true,
-    filter: (path) => {
-      const name = path.split("/").at(-1) ?? ""
-
-      return !COPY_EXCLUDES.has(name)
-    },
+    filter: (path) => !COPY_EXCLUDES.has(path.split("/").at(-1) ?? ""),
   })
 }
-
-const prepareGit = async (input: {
-  readonly runId: RunId
-  readonly workspacePath: string
-  readonly workdir: string
-}): Promise<Marker> => {
-  const branch = `worca/${input.runId}`
-  const baseRef = await currentBranch(input.workspacePath)
-
-  const args = (await branchExists(input.workspacePath, branch))
-    ? ["-C", input.workspacePath, "worktree", "add", input.workdir, branch]
-    : ["-C", input.workspacePath, "worktree", "add", input.workdir, "-b", branch]
-
-  try {
-    await run("git", args)
-  } catch (error) {
-    throw fail(`git worktree add failed: ${String(error)}`)
-  }
-
-  const marker: Marker = {
-    runId: input.runId,
-    mode: "git",
-    repo: input.workspacePath,
-    ...(baseRef === undefined ? {} : { baseRef }),
-  }
-
-  await writeMarker(input.workdir, marker)
-
-  return marker
-}
-
-const prepareCopy = async (input: {
-  readonly runId: RunId
-  readonly workspacePath: string
-  readonly workdir: string
-}): Promise<Marker> => {
-  try {
-    await copyWorkspace(input.workspacePath, input.workdir)
-  } catch (error) {
-    throw fail(`workspace copy failed: ${String(error)}`)
-  }
-
-  const marker: Marker = { runId: input.runId, mode: "copy" }
-
-  await writeMarker(input.workdir, marker)
-
-  return marker
-}
-
-const removeWorkdir = async (workspacePath: string, workdir: string): Promise<void> => {
-  const marker = await readMarker(workdir)
-
-  if (marker?.mode === "git" && marker.repo !== undefined) {
-    try {
-      await run("git", ["-C", marker.repo, "worktree", "remove", "--force", workdir])
-      return
-    } catch {
-      // Fall through to a plain removal; a stale worktree is swept on restart.
-    }
-  }
-
-  await rm(workdir, { recursive: true, force: true })
-
-  if (marker?.mode === "git" && marker.repo !== undefined) {
-    try {
-      await run("git", ["-C", marker.repo, "worktree", "prune"])
-    } catch {
-      // best effort
-    }
-  }
-}
-
-const cleanupWorkdir =
-  (options: WorktreeOptions) =>
-  (input: { readonly runId: RunId; readonly workspacePath: string }): Effect.Effect<void> =>
-    Effect.tryPromise({
-      try: () =>
-        removeWorkdir(
-          input.workspacePath,
-          join(worktreesRoot(input.workspacePath, options.env ?? process.env), input.runId),
-        ),
-      catch: (cause) => fail(String(cause)),
-    }).pipe(Effect.ignore)
 
 export interface PrepareInput {
   readonly runId: RunId
@@ -212,11 +134,242 @@ export interface WorktreeOptions {
   readonly mode?: "auto" | "git" | "copy" | undefined
 }
 
-/** One worktree/copy per run (T5.6). git projects get `git worktree add
- *  <root>/<runId> -b worca/<runId>`; non-git projects get an isolated copy with
- *  documented exclusions. Prepares are serialized so two creates cannot collide
- *  on the same path; re-preparing an existing workdir reuses it when the marker
- *  matches (crash/resume). */
+const reused = (marker: Marker, input: PrepareInput, workdir: string): PrepareResult => {
+  if (marker.runId !== input.runId) {
+    throw fail(`worktree path is owned by another run: ${workdir}`)
+  }
+
+  if (marker.repo !== undefined && marker.repo !== input.workspacePath) {
+    throw fail(`worktree marker points at another workspace: ${marker.repo}`)
+  }
+
+  return {
+    workdir,
+    mode: marker.mode,
+    ...(marker.baseRef === undefined ? {} : { baseRef: marker.baseRef }),
+  }
+}
+
+const existingWorktree = async (
+  workdir: string,
+  input: PrepareInput,
+): Promise<PrepareResult | undefined> => {
+  const marker = await readMarker(workdir)
+
+  return marker === undefined ? undefined : reused(marker, input, workdir)
+}
+
+const prepareGit = async (input: PrepareInput, workdir: string): Promise<Marker> => {
+  const branch = `worca/${input.runId}`
+  const baseRef = await baseCommit(input.workspacePath)
+
+  const branchArgs = (await branchExists(input.workspacePath, branch))
+    ? ["-C", input.workspacePath, "worktree", "add", workdir, branch]
+    : ["-C", input.workspacePath, "worktree", "add", workdir, "-b", branch]
+
+  try {
+    await run("git", branchArgs)
+  } catch (error) {
+    throw fail(`git worktree add failed: ${String(error)}`)
+  }
+
+  const marker: Marker = {
+    runId: input.runId,
+    mode: "git",
+    repo: input.workspacePath,
+    ...(baseRef === undefined ? {} : { baseRef }),
+  }
+
+  await writeMarker(workdir, marker)
+
+  return marker
+}
+
+const prepareCopy = async (input: PrepareInput, workdir: string): Promise<Marker> => {
+  try {
+    await copyWorkspace(input.workspacePath, workdir)
+  } catch (error) {
+    throw fail(`workspace copy failed: ${String(error)}`)
+  }
+
+  const marker: Marker = { runId: input.runId, mode: "copy" }
+
+  await writeMarker(workdir, marker)
+
+  return marker
+}
+
+const prepareFresh = async (
+  options: WorktreeOptions,
+  input: PrepareInput,
+  workdir: string,
+): Promise<PrepareResult> => {
+  const env = options.env ?? process.env
+  const mode = options.mode ?? configuredMode(env)
+  const useGit = mode !== "copy" && (mode === "git" || (await isGitRepo(input.workspacePath)))
+  const marker = useGit ? await prepareGit(input, workdir) : await prepareCopy(input, workdir)
+
+  return {
+    workdir,
+    mode: marker.mode,
+    ...(marker.baseRef === undefined ? {} : { baseRef: marker.baseRef }),
+  }
+}
+
+const prepareWorktree = async (
+  options: WorktreeOptions,
+  input: PrepareInput,
+): Promise<PrepareResult> => {
+  const root = worktreesRoot(input.workspacePath, options.env ?? process.env)
+  const workdir = join(root, input.runId)
+  const existing = await existingWorktree(workdir, input)
+
+  if (existing !== undefined) {
+    return existing
+  }
+
+  await mkdir(root, { recursive: true })
+
+  return prepareFresh(options, input, workdir)
+}
+
+const forgedMarker = (marker: Marker | undefined, workspacePath: string): boolean =>
+  marker?.repo !== undefined && marker.repo !== workspacePath
+
+const removeGitWorktree = async (marker: Marker | undefined, workdir: string): Promise<boolean> => {
+  if (marker?.mode !== "git" || marker.repo === undefined) {
+    return false
+  }
+
+  try {
+    await run("git", ["-C", marker.repo, "worktree", "remove", "--force", workdir])
+
+    return true
+  } catch {
+    return false
+  }
+}
+
+const removeWorkdir = async (workspacePath: string, workdir: string): Promise<void> => {
+  const marker = await readMarker(workdir)
+
+  if (forgedMarker(marker, workspacePath)) {
+    // A forged/stale marker must never drive git against another checkout.
+    await rm(workdir, { recursive: true, force: true })
+    return
+  }
+
+  if (await removeGitWorktree(marker, workdir)) {
+    return
+  }
+
+  await rm(workdir, { recursive: true, force: true })
+
+  if (marker?.repo !== undefined) {
+    try {
+      await run("git", ["-C", marker.repo, "worktree", "prune"])
+    } catch {
+      // Best effort: a stale admin entry is pruned on the next sweep.
+    }
+  }
+}
+
+const cleanupWorkdir =
+  (options: WorktreeOptions) =>
+  (input: { readonly runId: RunId; readonly workspacePath: string }): Effect.Effect<void> =>
+    keepWorktrees(options.env ?? process.env)
+      ? Effect.void
+      : Effect.tryPromise({
+          try: () =>
+            removeWorkdir(
+              input.workspacePath,
+              join(worktreesRoot(input.workspacePath, options.env ?? process.env), input.runId),
+            ),
+          catch: (cause) => fail(String(cause)),
+        }).pipe(Effect.ignore)
+
+const markerRunId = async (
+  root: string,
+  entry: string,
+): Promise<{ readonly runId: RunId; readonly workdir: string } | undefined> => {
+  const runId = Option.getOrUndefined(Schema.decodeOption(RunIdSchema)(entry))
+  const marker = await readMarker(join(root, entry))
+
+  return runId === undefined || marker === undefined || marker.runId !== runId
+    ? undefined
+    : { runId, workdir: join(root, entry) }
+}
+
+const removable = (status: Run["status"] | undefined): boolean =>
+  status === undefined || status === "done" || status === "cancelled"
+
+const sweepEntry = async (
+  deps: { readonly runs: RunsRepository["Service"] },
+  target: {
+    readonly project: { readonly workspacePath: string }
+    readonly root: string
+    readonly entry: string
+  },
+): Promise<boolean> => {
+  const owned = await markerRunId(target.root, target.entry)
+
+  if (owned === undefined) {
+    return false
+  }
+
+  const found = await Effect.runPromise(deps.runs.findById(owned.runId).pipe(Effect.orDie))
+  const status = Option.isSome(found) ? found.value.status : undefined
+
+  if (!removable(status)) {
+    return false
+  }
+
+  await removeWorkdir(target.project.workspacePath, owned.workdir)
+
+  return true
+}
+
+const sweep = (
+  options: WorktreeOptions,
+  deps: {
+    readonly projects: ProjectsRepository["Service"]
+    readonly runs: RunsRepository["Service"]
+  },
+): Effect.Effect<{ readonly removed: number }> =>
+  Effect.gen(function* () {
+    if (keepWorktrees(options.env ?? process.env)) {
+      return { removed: 0 }
+    }
+
+    const projects = yield* deps.projects.list.pipe(Effect.orDie)
+    let removed = 0
+
+    for (const project of projects) {
+      const root = worktreesRoot(project.workspacePath, options.env ?? process.env)
+      const entries = yield* listDir(root)
+
+      for (const entry of entries) {
+        const target = { project, root, entry }
+
+        if (yield* Effect.promise(() => sweepEntry(deps, target))) {
+          removed += 1
+        }
+      }
+    }
+
+    return { removed }
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("worktree.sweep-failed").pipe(
+        Effect.annotateLogs({ cause: String(cause) }),
+        Effect.as({ removed: 0 }),
+      ),
+    ),
+  )
+
+/** One worktree/copy per run (T5.6). git projects get
+ *  `git worktree add <root>/<runId> -b worca/<runId>`; others get an isolated
+ *  copy. Prepares are serialized in-process; re-preparing reuses the marker. */
 export class WorktreeService extends Context.Service<
   WorktreeService,
   {
@@ -225,12 +378,9 @@ export class WorktreeService extends Context.Service<
       readonly runId: RunId
       readonly workspacePath: string
     }) => Effect.Effect<void>
-    /** Best-effort startup sweep: removes dirs of missing/terminal runs, keeps
-     *  failed (D-M2-3) and live ones. */
     readonly sweep: Effect.Effect<{ readonly removed: number }>
   }
 >()("worca-next/server/WorktreeService") {
-  /** Test/no-isolation double: predictable path, no filesystem writes. */
   static readonly layerMemory = Layer.succeed(
     WorktreeService,
     WorktreeService.of({
@@ -249,77 +399,18 @@ export class WorktreeService extends Context.Service<
         const projects = yield* ProjectsRepository
         const runs = yield* RunsRepository
 
-        const prepare = (input: PrepareInput): Effect.Effect<PrepareResult, RunWorktreeFailed> =>
-          lock.withPermits(1)(
-            Effect.tryPromise({
-              try: async (): Promise<PrepareResult> => {
-                const root = worktreesRoot(input.workspacePath, options.env ?? process.env)
-                const workdir = join(root, input.runId)
-                const existing = await readMarker(workdir)
-
-                if (existing?.runId === input.runId) {
-                  return {
-                    workdir,
-                    mode: existing.mode,
-                    ...(existing.baseRef === undefined ? {} : { baseRef: existing.baseRef }),
-                  }
-                }
-
-                await mkdir(root, { recursive: true })
-
-                const useGit =
-                  options.mode !== "copy" &&
-                  (options.mode === "git" || (await isGitRepo(input.workspacePath)))
-
-                const marker = useGit
-                  ? await prepareGit({ ...input, workdir })
-                  : await prepareCopy({ ...input, workdir })
-
-                return {
-                  workdir,
-                  mode: marker.mode,
-                  ...(marker.baseRef === undefined ? {} : { baseRef: marker.baseRef }),
-                }
-              },
-              catch: (error) => (error instanceof RunWorktreeFailed ? error : fail(String(error))),
-            }),
-          )
-
-        const cleanup = cleanupWorkdir(options)
-
-        const sweep = Effect.gen(function* () {
-          const allProjects = yield* projects.list.pipe(Effect.orDie)
-          let removed = 0
-
-          for (const project of allProjects) {
-            const root = worktreesRoot(project.workspacePath, options.env ?? process.env)
-
-            const entries = yield* listDir(root)
-
-            for (const entry of entries) {
-              const runId = Option.getOrUndefined(Schema.decodeOption(RunIdSchema)(entry))
-
-              if (runId === undefined) {
-                continue
-              }
-
-              const found = yield* runs.findById(runId).pipe(Effect.orDie)
-
-              const terminal =
-                Option.isSome(found) &&
-                (found.value.status === "done" || found.value.status === "cancelled")
-
-              if (Option.isNone(found) || terminal) {
-                yield* cleanup({ runId, workspacePath: project.workspacePath })
-                removed += 1
-              }
-            }
-          }
-
-          return { removed }
+        return WorktreeService.of({
+          prepare: (input) =>
+            lock.withPermits(1)(
+              Effect.tryPromise({
+                try: () => prepareWorktree(options, input),
+                catch: (error) =>
+                  error instanceof RunWorktreeFailed ? error : fail(String(error)),
+              }),
+            ),
+          cleanup: cleanupWorkdir(options),
+          sweep: sweep(options, { projects, runs }),
         })
-
-        return WorktreeService.of({ prepare, cleanup, sweep })
       }),
     )
 }

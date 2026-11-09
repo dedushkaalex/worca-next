@@ -283,12 +283,41 @@ export const listRuns: Effect.Effect<ReadonlyArray<Run>, never, RunsRepository> 
 /** Cancel one run through the single writer (CAS + projection event) and stop
  *  the engine session. A lost compare-and-set or a forbidden transition is the
  *  typed 409 the API maps; a missing run is the typed 404. */
+/** Remove the isolated worktree on a successful cancel (D-M2-3: failed runs
+ *  keep theirs; done runs are handled after the diff capture / startup sweep). */
+const cleanupCancelled = (
+  runId: RunId,
+): Effect.Effect<void, never, RunsRepository | ProjectsRepository | WorktreeService> =>
+  Effect.gen(function* () {
+    const runs = yield* RunsRepository
+    const projects = yield* ProjectsRepository
+    const worktrees = yield* WorktreeService
+    const activation = yield* runs.activationOf(runId).pipe(Effect.orDie)
+
+    if (Option.isNone(activation) || activation.value.projectId === undefined) {
+      return
+    }
+
+    const project = yield* projects.findById(activation.value.projectId).pipe(Effect.orDie)
+
+    if (Option.isSome(project)) {
+      yield* worktrees.cleanup({ runId, workspacePath: project.value.workspacePath })
+    }
+  }).pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("worktree.cancel-cleanup-failed").pipe(
+        Effect.annotateLogs({ runId, cause: String(cause) }),
+        Effect.asVoid,
+      ),
+    ),
+  )
+
 export const cancelRun = (
   id: RunId,
 ): Effect.Effect<
   Run,
   RunNotFound | RunStaleWrite | RunTransitionError,
-  RunStatusWriter | ExecutionBackend
+  RunStatusWriter | ExecutionBackend | RunsRepository | ProjectsRepository | WorktreeService
 > =>
   Effect.gen(function* () {
     const writer = yield* RunStatusWriter
@@ -305,6 +334,8 @@ export const cancelRun = (
       ),
       Effect.orDie,
     )
+
+    yield* cleanupCancelled(id)
 
     return cancelled
   })

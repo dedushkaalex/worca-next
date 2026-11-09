@@ -169,7 +169,7 @@ layer(testLayer(GIT, GIT_ROOT))("WorktreeService (git project)", (it) => {
 
       const result = yield* worktrees.sweep
 
-      assert.isAtLeast(result.removed, 1)
+      assert.strictEqual(result.removed, 1)
       assert.isFalse(yield* existsEffect(done.workdir))
       assert.isTrue(yield* existsEffect(failed.workdir))
     }),

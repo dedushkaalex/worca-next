@@ -108,18 +108,18 @@ export class RunStaleWrite extends Schema.TaggedError<
 
 /** The real engine cannot run right now (doctor failed): the API answers 422
  *  with the actionable operator reason. */
+export class RunEngineUnavailable extends Schema.TaggedError<
+  RunEngineUnavailable,
+  { readonly brand: unique symbol }
+>()("RunEngineUnavailable", {
+  reason: Schema.String,
+}) {}
+
 /** The isolated worktree/copy for a run could not be prepared (T5.6): the API
  *  answers 422 and nothing is persisted. */
 export class RunWorktreeFailed extends Schema.TaggedError<
   RunWorktreeFailed,
   { readonly brand: unique symbol }
 >()("RunWorktreeFailed", {
-  reason: Schema.String,
-}) {}
-
-export class RunEngineUnavailable extends Schema.TaggedError<
-  RunEngineUnavailable,
-  { readonly brand: unique symbol }
->()("RunEngineUnavailable", {
   reason: Schema.String,
 }) {}
