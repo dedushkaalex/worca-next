@@ -1,6 +1,6 @@
 import { Button } from "@/common/ui/button"
 import type { Artifact } from "../lib/artifact"
-import { formatBytes, isDiffArtifact, isJsonArtifact } from "../lib/artifact"
+import { ARTIFACT_TEXT_LIMIT, formatBytes, isDiffArtifact, isJsonArtifact } from "../lib/artifact"
 import type { ArtifactContentState } from "../lib/artifact-content"
 import { DiffPre } from "./DiffPre"
 
@@ -30,7 +30,7 @@ const DownloadArtifact = ({
 }) => (
   <div className="flex flex-col gap-2">
     <p className="text-meta text-muted-foreground">
-      {artifact.byteSize > 2 * 1024 * 1024
+      {artifact.byteSize > ARTIFACT_TEXT_LIMIT
         ? "This artifact is larger than 2 MiB — download it instead of viewing."
         : "This artifact is binary — download it to inspect."}
     </p>

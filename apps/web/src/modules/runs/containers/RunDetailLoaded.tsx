@@ -156,6 +156,7 @@ export const RunDetailLoaded = ({
         onResume={onResume}
       />
       <WorkflowDetailSections
+        key={run.id}
         runId={run.id}
         active={!isTerminalStatus(run.status)}
         now={now}

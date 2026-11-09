@@ -248,11 +248,12 @@ export const fetchArtifactContent = async (
   }
 
   const raw = await response.text()
-  // mock-config-server always JSON-encodes its `data`, so a raw text/JSON body
-  // arrives as a quoted JSON string; the real server sends the bytes raw.
+  // Only the mock server opts in with a marker: it JSON-encodes its `data`, so
+  // a raw body arrives as a quoted JSON string. A real artifact that happens to
+  // be a JSON string is returned byte-for-byte.
   let text = raw
 
-  if (raw.startsWith('"')) {
+  if (response.headers.get("x-worca-mock-encoded") === "1" && raw.startsWith('"')) {
     try {
       const parsed: unknown = JSON.parse(raw)
 

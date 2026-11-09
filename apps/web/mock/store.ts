@@ -21,6 +21,7 @@ const state = {
   artifacts: new Map<string, ArtifactDto[]>(),
   artifactContent: new Map<string, string>(),
   eventsAdvanced: new Set<string>(),
+  eventsStartedAt: new Map<string, DateTime.Utc>(),
   toggles: INITIAL_TOGGLES,
 }
 
@@ -34,6 +35,7 @@ export const resetStore = (): void => {
   state.artifacts.clear()
   state.artifactContent.clear()
   state.eventsAdvanced.clear()
+  state.eventsStartedAt.clear()
   state.toggles = INITIAL_TOGGLES
 }
 

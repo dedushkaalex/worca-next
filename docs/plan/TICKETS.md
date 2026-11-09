@@ -847,7 +847,7 @@ Mock: workflow seed events (created/started/step + cursor-appended warning че�
 окно), artifacts (output/verdict/log/diff/session/binary) + raw content route;
 contract guard декодирует events/artifacts. Design `runs-ui.md` + TESTING.md
 обновлены. Contract gap: approval answer endpoint отсутствует — approval events
-показываются, ответ остаётся follow-up. Тесты: web **163 unit/19 файлов**,
+показываются, ответ остаётся follow-up. Тесты: web **164 unit/19 файлов**,
 e2e **35** (timeline/artifacts/diff + prompt-only hide) — gates см. PR.
 
 **T6.2c-1 — in review (Activity steps + Pause/Resume):** `/runs/:id` получил

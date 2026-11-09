@@ -19,6 +19,10 @@ test("workflow run shows timeline events, artifacts and the diff", async ({ page
   await expect(page.getByRole("log", { name: "Run events" })).toContainText("created")
   await expect(page.getByRole("log", { name: "Run events" })).toContainText("step")
 
+  await expect(page.getByRole("log", { name: "Run events" })).toContainText("MOCK_PROGRESS", {
+    timeout: 8000,
+  })
+
   await expect(page.getByRole("heading", { level: 2, name: "Artifacts" })).toBeVisible()
   await page.getByRole("button", { name: /verdict · attempt 1/u }).click()
   await expect(page.getByLabel("verdict JSON")).toContainText('"verdict": "pass"')

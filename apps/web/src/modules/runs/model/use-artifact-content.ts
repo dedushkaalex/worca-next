@@ -34,6 +34,7 @@ export const useArtifactContent = (
   const [states, setStates] = useState<Record<string, ArtifactContentState>>({})
   const mountedRef = useRef(true)
   const artifactId = artifact?.id
+  const viewable = artifact === undefined ? false : canViewArtifact(artifact)
   const key = artifactId === undefined ? "" : `${artifactId}:${attempt}`
 
   const state =
@@ -42,7 +43,7 @@ export const useArtifactContent = (
   useEffect(() => {
     mountedRef.current = true
 
-    if (artifact === undefined || !canViewArtifact(artifact)) {
+    if (!viewable || artifactId === undefined) {
       return () => {}
     }
 
@@ -50,7 +51,7 @@ export const useArtifactContent = (
 
     void (async () => {
       try {
-        const content = await fetchArtifactContent(runId, artifact.id, { signal: request.signal })
+        const content = await fetchArtifactContent(runId, artifactId, { signal: request.signal })
 
         if (mountedRef.current && !request.signal.aborted) {
           setStates((current) => ({
@@ -77,7 +78,7 @@ export const useArtifactContent = (
       mountedRef.current = false
       request.abort()
     }
-  }, [artifact, key, runId])
+  }, [artifactId, attempt, key, runId, viewable])
 
   const retry = useEvent((): void => {
     setAttempt((value) => value + 1)

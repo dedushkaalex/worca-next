@@ -121,8 +121,19 @@ const ArtifactsBody = ({
   )
 }
 
-const ChangesBlock = ({ artifact }: { readonly artifact: Artifact | undefined }) => {
-  const content = useArtifactContent(artifact?.runId ?? "", artifact)
+const ChangesBlock = ({
+  artifact,
+  runId,
+  providedContent,
+}: {
+  readonly artifact: Artifact | undefined
+  readonly runId: string
+  readonly providedContent:
+    | { readonly state: ArtifactContentState; readonly retry: () => void }
+    | undefined
+}) => {
+  const own = useArtifactContent(runId, providedContent === undefined ? artifact : undefined)
+  const content = providedContent ?? own
 
   if (artifact === undefined) {
     return null
@@ -143,6 +154,20 @@ const ChangesBlock = ({ artifact }: { readonly artifact: Artifact | undefined })
           <Button variant="secondary" size="sm" onClick={content.retry}>
             Try again
           </Button>
+        </div>
+      ) : null}
+      {content.state.kind === "download" ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-meta text-muted-foreground">
+            The diff is too large to render inline — download it instead.
+          </p>
+          <a
+            href={artifactContentUrl(runId, artifact.id)}
+            download
+            className="inline-flex min-h-9 items-center justify-center rounded-sm border border-border px-3 text-body-strong text-foreground"
+          >
+            Download diff
+          </a>
         </div>
       ) : null}
       {content.state.kind === "ready" ? <DiffPre text={content.state.text} /> : null}
@@ -191,7 +216,11 @@ export const RunEvidenceSections = ({
           />
         </div>
       </section>
-      <ChangesBlock artifact={diff} />
+      <ChangesBlock
+        artifact={diff}
+        runId={runId}
+        providedContent={diff !== undefined && diff.id === selected?.id ? content : undefined}
+      />
     </>
   )
 }

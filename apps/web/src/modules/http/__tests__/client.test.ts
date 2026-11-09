@@ -229,7 +229,11 @@ describe("events and artifacts", () => {
     mockFetch().mockResolvedValue(
       new Response(JSON.stringify('{"verdict":"pass"}'), {
         status: 200,
-        headers: { "content-type": "application/json", "x-worca-sha256": "abc" },
+        headers: {
+          "content-type": "application/json",
+          "x-worca-sha256": "abc",
+          "x-worca-mock-encoded": "1",
+        },
       }),
     )
 
@@ -237,5 +241,17 @@ describe("events and artifacts", () => {
 
     expect(content.text).toBe('{"verdict":"pass"}')
     expect(content.sha256).toBe("abc")
+  })
+})
+
+describe("artifact content raw form", () => {
+  it("keeps a real body that starts with a quote byte-for-byte", async () => {
+    mockFetch().mockResolvedValue(
+      new Response('"quoted raw"', { status: 200, headers: { "content-type": "text/plain" } }),
+    )
+
+    const content = await fetchArtifactContent(RUN_ID, "00000000-0000-4000-8000-000000000011")
+
+    expect(content.text).toBe('"quoted raw"')
   })
 })

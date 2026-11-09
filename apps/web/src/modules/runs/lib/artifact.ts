@@ -62,9 +62,6 @@ export const shortSha = (sha256: string): string => sha256.slice(0, 12)
 export const artifactPreviewLabel = (artifact: Artifact): string =>
   canViewArtifact(artifact) ? "View" : "Download"
 
-export const artifactMeta = (artifact: Artifact): string =>
-  `${artifact.kind} · ${artifact.mediaType ?? "unknown type"} · ${formatBytes(artifact.byteSize)} · ${shortSha(artifact.sha256)}`
-
 export const formatBytes = (byteSize: number): string => {
   if (byteSize < 1024) {
     return `${byteSize} B`

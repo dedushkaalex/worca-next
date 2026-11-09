@@ -90,6 +90,7 @@ export const RUN_ARTIFACT_CONTENT: RestRequestConfig = {
           )
 
           setHeader("x-worca-sha256", data.artifact.sha256)
+          setHeader("x-worca-mock-encoded", "1")
 
           return data.text
         },

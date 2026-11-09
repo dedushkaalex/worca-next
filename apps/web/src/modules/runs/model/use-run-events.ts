@@ -19,6 +19,7 @@ export type RunEventsState =
       readonly lastSuccessAt: Date
       readonly sync: "idle" | "paused"
       readonly hasOlder: boolean
+      readonly announcement: string
     }
 
 type Controller = {
@@ -28,6 +29,9 @@ type Controller = {
   mounted: boolean
   events: RunEvent[]
   lastSequence: number | undefined
+  dropped: number
+  hasData: boolean
+  lastSuccessAt: number | undefined
 }
 
 const createController = (): Controller => ({
@@ -37,29 +41,77 @@ const createController = (): Controller => ({
   mounted: false,
   events: [],
   lastSequence: undefined,
+  dropped: 0,
+  hasData: false,
+  lastSuccessAt: undefined,
 })
 
-const appendEvents = (controller: Controller, incoming: ReadonlyArray<RunEvent>): void => {
+const appendEvents = (controller: Controller, incoming: ReadonlyArray<RunEvent>): number => {
   const known = new Set(controller.events.map((event) => event.id))
+  let appended = 0
 
   for (const event of incoming) {
     if (!known.has(event.id)) {
       controller.events.push(event)
+      appended += 1
     }
   }
 
   controller.events.sort((left, right) => left.sequence - right.sequence)
+
+  if (controller.events.length > EVENTS_RENDER_CAP) {
+    controller.dropped += controller.events.length - EVENTS_RENDER_CAP
+  }
+
   controller.events = controller.events.slice(-EVENTS_RENDER_CAP)
   controller.lastSequence = controller.events.at(-1)?.sequence
+
+  return appended
 }
 
-const readyState = (controller: Controller): RunEventsState => ({
+const readyState = (controller: Controller, appended: number): RunEventsState => ({
   kind: "ready",
   events: controller.events,
-  lastSuccessAt: new Date(),
+  lastSuccessAt: new Date(controller.lastSuccessAt ?? Date.now()),
   sync: "idle",
-  hasOlder: controller.events.length >= EVENTS_RENDER_CAP,
+  hasOlder: controller.dropped > 0,
+  announcement: controller.hasData && appended > 0 ? `${appended} new event(s).` : "",
 })
+
+type PageRequest = {
+  readonly runId: string
+  readonly initial: boolean
+  readonly signal: AbortSignal
+  readonly cursor: number | undefined
+  readonly pages?: number
+}
+
+const loadEventPages = async ({
+  runId,
+  initial,
+  signal,
+  cursor,
+  pages = 0,
+}: PageRequest): Promise<RunEvent[]> => {
+  const dtos = await fetchRunEvents(runId, {
+    signal,
+    limit: EVENTS_RENDER_CAP,
+    ...(cursor === undefined ? {} : { after: cursor }),
+  })
+
+  const next = dtos.at(-1)?.sequence
+
+  const drained = !initial || next === undefined || dtos.length < EVENTS_RENDER_CAP || pages >= 20
+
+  if (drained) {
+    return dtos.map((dto) => toRunEvent(dto))
+  }
+
+  return [
+    ...dtos.map((dto) => toRunEvent(dto)),
+    ...(await loadEventPages({ runId, initial, signal, cursor: next, pages: pages + 1 })),
+  ]
+}
 
 const failureState = (controller: Controller, cause: unknown): RunEventsState =>
   controller.events.length === 0
@@ -67,9 +119,10 @@ const failureState = (controller: Controller, cause: unknown): RunEventsState =>
     : {
         kind: "ready",
         events: controller.events,
-        lastSuccessAt: new Date(),
+        lastSuccessAt: new Date(controller.lastSuccessAt ?? Date.now()),
         sync: "paused",
-        hasOlder: controller.events.length >= EVENTS_RENDER_CAP,
+        hasOlder: controller.dropped > 0,
+        announcement: "",
       }
 
 /** Persistent event log: cursor append (`after=last sequence`), 3 s polling,
@@ -80,6 +133,15 @@ export const useRunEvents = (
 ): { readonly state: RunEventsState; readonly refresh: () => void } => {
   const [state, setState] = useState<RunEventsState>({ kind: "loading" })
   const controllerRef = useRef<Controller | null>(null)
+
+  const applyLoaded = useEvent((controller: Controller, events: RunEvent[]): void => {
+    const hadData = controller.hasData
+    const appended = appendEvents(controller, events)
+
+    controller.hasData = true
+    controller.lastSuccessAt = Date.now()
+    setState(readyState(controller, hadData ? appended : 0))
+  })
 
   const load = useEvent(async (controller: Controller, initial: boolean): Promise<void> => {
     if (controller.inFlight) {
@@ -93,24 +155,16 @@ export const useRunEvents = (
     controller.abort = request
 
     try {
-      const dtos = await fetchRunEvents(runId, {
+      const events = await loadEventPages({
+        runId,
+        initial,
         signal: request.signal,
-        limit: EVENTS_RENDER_CAP,
-        ...(initial || controller.lastSequence === undefined
-          ? {}
-          : { after: controller.lastSequence }),
+        cursor: controller.lastSequence,
       })
 
-      if (!controller.mounted || request.signal.aborted) {
-        return
+      if (controller.mounted && !request.signal.aborted) {
+        applyLoaded(controller, events)
       }
-
-      appendEvents(
-        controller,
-        dtos.map((dto) => toRunEvent(dto)),
-      )
-
-      setState(readyState(controller))
     } catch (cause) {
       if (controller.mounted && !request.signal.aborted) {
         setState(failureState(controller, cause))
