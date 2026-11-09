@@ -409,7 +409,7 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
 | T3.6 | OpenAPI + Scalar docs, контрактные тесты (клиент не генерируем — см. OPENAPI.md) — done (PR #46) | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
-| T3.9 | События run: словарь `step/artifact/approval/loop/warning` + `GET /api/runs/:id/events` (after/limit) | T5.5c, T5.1b-1 | M |
+| T3.9 | События run: read-API `GET /api/runs/:id/events` (after/limit); словарь расширяется в T5.5a | T5.5a, T5.1b-1 | M |
 | T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend` | T3.2, T5.1b-1 | M |
 
 **T3.6 — done (PR #46, squash `baff87e`):** `/openapi.json` (OpenAPI 3.1) + `/docs` (Scalar) контрактные
@@ -570,7 +570,7 @@ web **32**.
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
-| T5.5a | Workflow-run activation: контракты + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
+| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt`) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
 | T5.5d | Циклы + human gates + pause/resume/answer wiring + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |
@@ -794,7 +794,7 @@ PARTIAL — tool `REQUIRED_OVER_BUDGET`, только LOW/INFO polish); merge-г
 |---|---|---|---|
 | T6.1 | React/Vite shell, роутинг, дизайн-токены, shadcn | T3.6 | M · **done (PR #26)** |
 | T6.2 | Runs list + run page (overview/diff) | T6.1, T3.2 | M · **mock API + list + run detail done (PR #29/#33/#36); diff/events/logs — deferred (G7/G8)** |
-| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2b (+T3.10 для approval/pause — M2.1) | M |
+| T6.2c | Run detail: Activity (шаги+события), Changes (diff), Artifacts, Approval banner + Pause/Resume | T3.9, T5.5e, T6.2 (+T3.10 для approval/pause — M2.1) | M |
 | T6.3 | New run form (workflow, engine, guardrails) | T6.2, T3.4 | M · **T6.3a done (PR #40); rest deferred (engine T5.2, guardrails T5.3, editor T6.4)** |
 | T6.4 | Workflow editor (canvas, library) | T6.3 | L |
 | T6.5 | Chat (home, run cards, commands) | T6.2 | L |

@@ -114,6 +114,10 @@ Fresh 0001→0008 и upgrade 0007→0008 тесты обязательны; `run
 
 ### 4.2 `run_events` — расширение словаря (без миграции, JSONB payload)
 
+Расширение словаря — **часть контрактной работы T5.5a** (чтобы T5.5c писал уже
+типизированные события, а не untyped JSON). T3.9 добавляет только read-API и
+payload-полировку; producer не зависит от consumer.
+
 `RUN_EVENT_TYPES` += `step | artifact | approval | loop | warning`. Payload-схемы
 (контракт `packages/contracts/src/run-event.ts`, `payload` остаётся JSONB):
 
@@ -537,8 +541,9 @@ T5.2 smoke); CI-вариант того же сценария идёт с mock-a
   переводит run в `interrupted`; `POST resume` продолжает с `pending` шага
   (attempt+1 или OMP restore), run доходит до `done`.
 - [ ] Цикл (M2.1): `planner → reviewer(blocking) → planner` с `maxCycles=2`:
-  две доставки, затем `loop exhausted` (`clean` → run продолжается/`end`, `gate` →
-  `needs-you` + approve → третий цикл).
+  две доставки, затем `loop exhausted`; `gate` → `needs-you` + approve добавляет
+  **один** цикл (третья доставка — это и есть gate-семантика §6.4, не ошибка);
+  reject/`clean` → выход из цикла.
 - [ ] Approval (M2.1): `approve` на planner → `needs-you` с вопросом; approve →
   `working` и продолжение; reject → `failed`, feedback-артефакт; повторный
   `POST answer` → 409.
@@ -567,6 +572,8 @@ ID — из запроса Lead. Размеры/зависимости — ни�
   workflow: 404 неизвестный project; без обоих — prompt-only как в M1.
 - [ ] `GET /api/runs/:id/steps` → `StepDto[]` oldest-first, 404 неизвестный run;
   lease-поля не утекают; unique `(run_id, node_execution_id)` из T2.4 соблюдается.
+- [ ] `RUN_EVENT_TYPES` расширен до `step/artifact/approval/loop/warning` с
+  payload-схемами (§4.2), чтобы T5.5c сразу писал типизированные события.
 
 **Evidence:** миграционные/репозиторные/route-тесты, contract-тесты, `docs/db/steps-artifacts.md`
 + `docs/api/RUNS.md`, `pnpm verify`, review-change, Sych.
@@ -742,8 +749,9 @@ run-level diff-артефакта просто нет — это не блоке
 (если нужен list-фильтр), `apps/server/src/api/runs.ts`, tests, docs.
 
 **Acceptance criteria**
-- [ ] `RUN_EVENT_TYPES` += `step/artifact/approval/loop/warning` с payload-схемами
-  (§4.2); существующие типы совместимы.
+- [ ] Читает словарь, расширенный в T5.5a (§4.2), и не меняет его без
+  forward-compatible решения; read-API отдаёт все типы, включая `step/artifact/
+  approval/loop/warning`.
 - [ ] `GET /api/runs/:id/events?after&limit` → `RunEventEnvelope[]` `sequence ASC`,
   `after` exclusive, `limit` 1–200 (default 200), 400 на плохой query, 404 run.
 - [ ] `nodeExecutionId` присутствует в событиях шага; `sequence` gap-free;
@@ -782,8 +790,9 @@ run-level diff-артефакта просто нет — это не блоке
 **Evidence:** RTL всех состояний, Playwright happy-path+approval, screenshots,
 `docs/design/runs-ui.md` update, verify/e2e/review/Sych.
 
-**Deps / write scope:** Deps T3.9, T5.5e, T6.2b; T3.10 — только для
-approval/pause-части (M2.1). Scope `apps/web/src/**`, `e2e/web/**`, `docs/design/*`.
+**Deps / write scope:** Deps T3.9, T5.5e, T6.2 (run detail уже сделан в PR #36;
+отдельной строки T6.2b в TICKETS.md нет); T3.10 — только для approval/pause-части
+(M2.1). Scope `apps/web/src/**`, `e2e/web/**`, `docs/design/*`.
 
 ### Обязательность для M2
 
