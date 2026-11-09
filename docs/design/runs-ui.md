@@ -18,7 +18,7 @@ Anything not derivable from those is listed in [Known gaps](#known-gaps-deferred
 
 | In v1 | Deferred (tracked, never assumed) |
 |---|---|
-| Runs list + run detail from `RunDto` only; all 9 status words; empty/loading/error/404; **client-side** filter/search/sort with a 25-row-per-section cap; polling; `Retry` on `failed`; native table keyboard order | server-side list query (G1); run actions cancel/pause/resume (G4); failure reason (G3); events/steps/diff (G5); push channel (G6); derived PR words (G2); roving list focus + multi-select (T6.7 parity); toast/tabs/tooltip primitives (T6.2/T6.3) |
+| Runs list + run detail from `RunDto` only; all 9 status words; empty/loading/error/404; **client-side** filter/search/sort with a 25-row-per-section cap; polling; `Retry` on `failed`; Cancel/Pause/Resume; steps Activity; native table keyboard order | server-side list query (G1); failure reason (G3); event timeline/artifacts/diff (G5, T6.2c-2); push channel (G6); derived PR words (G2); roving list focus + multi-select (T6.7 parity); toast/tabs/tooltip primitives (T6.2/T6.3) |
 
 Rule: **a deferred item gets no UI affordance in v1** — no disabled button, no placeholder tab, no
 "coming soon". The list is a client-side cap until G1 exists; the moment a filter or the cap becomes
@@ -200,8 +200,9 @@ affordance (row action `…` is not planned in v1).
 - Facts are a `<dl>`: `Status`, `Created`, `Started` (`—` when absent), `Finished` (`—`), `Duration`
   (`—` while live), `Run ID` (full UUID in mono, 12px, wrapping, with a 28px `Copy` button).
 - Prompt is shown in full (wrapped, `white-space: pre-wrap`), never truncated on the detail page.
-- No tabs in v1: the only part is **Overview**. `Changes`/diff and `Activity` need artifact/event
-  contracts that do not exist yet ([Known gaps](#known-gaps-deferred-tickets-not-hidden-assumptions)).
+- No tabs in v1: the page is **Overview** + **Activity**. `Changes`/diff still needs the
+  artifact/event contracts ([Known gaps](#known-gaps-deferred-tickets-not-hidden-assumptions));
+  Activity renders the `GET /api/runs/:id/steps` snapshot (T6.2c-1).
 
 ### Actions
 
@@ -211,7 +212,10 @@ affordance (row action `…` is not planned in v1).
 | `Retry` | `status === "failed"` | `POST /api/runs { prompt }` with the same prompt → navigate to the **new** run; the failed run is unchanged (never an in-place mutation) | yes |
 | `Refresh` | always | refetch this run now | yes |
 | `Copy run ID` | always | clipboard + `Copied` confirmation in a `role="status"` region | yes |
-| `Cancel`, `Pause`, `Resume`, `Stop` | — | **not rendered** — no endpoint exists | no |
+| `Cancel` | `waiting`, `starting`, `working`, `needs-you`, `paused`, `interrupted` | `POST /api/runs/:id/cancel`; confirm dialog; authoritative DTO | yes (T3.2) |
+| `Pause` | `starting`, `working` | `POST /api/runs/:id/pause`; button pending/disabled while in flight; `409` → neutral "already changed" notice + refetch | yes (T3.10a) |
+| `Resume` | `paused` | `POST /api/runs/:id/resume`; same pending/409 handling; response is the pre-start `waiting` DTO | yes (T3.10a) |
+| `Stop` | — | **not rendered** — no endpoint exists | no |
 
 `Retry` guardrails: disabled while the previous POST is in flight; confirms nothing (it creates a
 new run, it does not destroy the failed one); the new run's page opens with a `role="status"` line
@@ -281,6 +285,21 @@ indicator. The only truthful label is `Updated <time ago>`.
 Capitalisation: sentence case, no trailing ellipsis in labels, an em dash `—` for "no value".
 `Run` is the noun for the entity, `New run` for the action; never `Pipeline`, `Job`, `Task`.
 
+### Activity (steps) — T6.2c-1
+
+- Section below Overview/actions: `h2 Activity`, an ordered `<ol aria-label="Run steps">` from
+  `GET /api/runs/:id/steps` (oldest-first). Each row: step-state mark + word
+  (`pending`/`running`/`done`/`failed`/`skipped`/`cancelled`, tone never colour-only), `nodeId`
+  (falling back to `nodeExecutionId`), `Attempt N`, `Cycle N` when >1, `Created`/`Updated`
+  relative `<time>` values, and a terminal duration.
+- `StepDto` has no step `startedAt`/`finishedAt`; the duration is created → last transition and is
+  shown only for terminal step states (`—` while pending/running). This is the T5.5c contract gap,
+  not invented data.
+- Empty state for a prompt-only run: `No steps — this run has no workflow.` Loading is a quiet
+  line; load/retry and poll-pause states mirror the Overview. Polling uses the same 3 s detail
+  cadence with hidden-tab pause; step changes are announced once per poll in a polite region.
+- No tabs/artifacts/logs here — the event timeline and artifacts stay T6.2c-2 (G5).
+
 ## Known gaps (deferred tickets, not hidden assumptions)
 
 Each gap below is a **deferred ticket target**, not an assumption baked into the UI. "No ticket yet"
@@ -291,8 +310,8 @@ means exactly that: it must be cut before the surface can be called complete.
 | G1 | `GET /api/runs` has no `limit`/`cursor`/`status`/`q`/`sort` params | filtering/sorting/paging are client-side; 25 rendered rows per section (hard cap) | **new ticket**: list query contract, Epic 3 — no ticket yet |
 | G2 | Derived words `ready`/`stopped`/`in-review`/`merged` need PR data absent from `RunDto` | only the 9 stored statuses are shown; no ship/merge language | PR/artifact fields on `RunDto`; parity scope of T6.4/T6.7 — no ticket yet. Note: `stopped` is now the UI word for `interrupted`, so a returning derived word needs a different label |
 | G3 | `RunDto` carries no failure reason or message | `failed` shows the generic word + `Retry`; `Details` cannot explain the failure | **new contract ticket** (`error`/`failureReason` field) — no ticket yet |
-| G4 | No cancel/pause/resume/stop endpoints | those buttons are not rendered (dead controls forbidden) | run action endpoints, Epic 3 (T3.2+) — no ticket yet |
-| G5 | No run events/steps/logs/diff endpoints | detail is Overview only; no timeline, no diff tab | events/artifacts contract (T6.2 diff, T6.4) — no ticket yet |
+| G4 | `Stop` has no endpoint | `Stop` is not rendered (dead controls forbidden); Cancel/Pause/Resume are wired | stop/abort nuance — no ticket yet |
+| G5 | No run events/artifacts/logs/diff endpoints | Activity shows the steps snapshot; no event timeline, artifacts or diff | events/artifacts contract (T6.2c-2, T6.4) — T6.2c-2 after T3.9/T5.5e |
 | G6 | No push channel (WS/SSE) | polling only, with the intervals above | evaluated post-v1; streaming contract — no ticket yet |
 | G7 | `CreateRunInput.mock` is not a user-facing choice | not surfaced in v1 | product decision in T6.3 |
 

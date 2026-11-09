@@ -12,10 +12,14 @@ export type RunDetailContentProps = {
   readonly refreshedAt: Date
   readonly isCancelling: boolean
   readonly isRetrying: boolean
+  readonly isPausing: boolean
+  readonly isResuming: boolean
   readonly actionError: RunActionError | undefined
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
+  readonly onPause: () => void
+  readonly onResume: () => void
   readonly onRefresh: () => void
 }
 
@@ -28,10 +32,14 @@ export const RunDetailContent = ({
   refreshedAt,
   isCancelling,
   isRetrying,
+  isPausing,
+  isResuming,
   actionError,
   cancelRef,
   onCancelRequest,
   onRetry,
+  onPause,
+  onResume,
   onRefresh,
 }: RunDetailContentProps) => (
   <div aria-busy={state.kind === "loading"} className="min-h-64">
@@ -46,10 +54,14 @@ export const RunDetailContent = ({
         paused={state.kind === "ready" && state.sync === "paused"}
         isCancelling={isCancelling}
         isRetrying={isRetrying}
+        isPausing={isPausing}
+        isResuming={isResuming}
         actionError={actionError}
         cancelRef={cancelRef}
         onCancelRequest={onCancelRequest}
         onRetry={onRetry}
+        onPause={onPause}
+        onResume={onResume}
         onRefresh={onRefresh}
       />
     )}

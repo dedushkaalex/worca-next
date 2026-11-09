@@ -2,9 +2,12 @@ import type { RefObject } from "react"
 import type { RunActionError as RunActionErrorState } from "../model/use-run-detail-actions"
 import { Button } from "@/common/ui/button"
 import { RunFacts } from "./RunFacts"
+import { ActivitySection } from "./ActivitySection"
+import { RunDetailActions } from "../presentational/RunDetailActions"
 import { RunStatusLine } from "../presentational/RunStatusLine"
 import type { Run } from "../lib/run"
-import { canCancelRun, canRetryRun, runDetailNote } from "../lib/run-detail"
+import { isTerminalStatus } from "../lib/run"
+import { runDetailNote } from "../lib/run-detail"
 
 const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
   <output className="flex items-center gap-3 text-meta text-muted-foreground">
@@ -50,12 +53,23 @@ export type RunDetailLoadedProps = {
   readonly paused: boolean
   readonly isCancelling: boolean
   readonly isRetrying: boolean
+  readonly isPausing: boolean
+  readonly isResuming: boolean
   readonly actionError: RunActionErrorState | undefined
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
+  readonly onPause: () => void
+  readonly onResume: () => void
   readonly onRefresh: () => void
 }
+
+const ACTION_ERROR_TITLES = {
+  cancel: "Could not cancel the run.",
+  retry: "Could not start the run.",
+  pause: "Could not pause the run.",
+  resume: "Could not resume the run.",
+} as const
 
 /** Loaded detail body: status line, truthful note, facts `<dl>`, full prompt
  *  and only the actions the frozen matrix allows. */
@@ -66,10 +80,14 @@ export const RunDetailLoaded = ({
   paused,
   isCancelling,
   isRetrying,
+  isPausing,
+  isResuming,
   actionError,
   cancelRef,
   onCancelRequest,
   onRetry,
+  onPause,
+  onResume,
   onRefresh,
 }: RunDetailLoadedProps) => {
   const note = runDetailNote(run.status)
@@ -92,42 +110,42 @@ export const RunDetailLoaded = ({
       </section>
       {actionError === undefined ? null : (
         <RunActionError
-          title={
-            actionError.action === "retry"
-              ? "Could not start the run."
-              : "Could not cancel the run."
-          }
+          title={ACTION_ERROR_TITLES[actionError.action]}
           message={actionError.message}
           actionLabel="Try again"
-          isPending={actionError.action === "retry" ? isRetrying : isCancelling}
-          onAction={actionError.action === "retry" ? onRetry : onCancelRequest}
+          isPending={
+            actionError.action === "retry"
+              ? isRetrying
+              : actionError.action === "cancel"
+                ? isCancelling
+                : actionError.action === "pause"
+                  ? isPausing
+                  : isResuming
+          }
+          onAction={
+            actionError.action === "retry"
+              ? onRetry
+              : actionError.action === "cancel"
+                ? onCancelRequest
+                : actionError.action === "pause"
+                  ? onPause
+                  : onResume
+          }
         />
       )}
-      {canRetryRun(run.status) ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            aria-label="Create a new run with the same prompt"
-            title="Create a new run with the same prompt"
-            onClick={onRetry}
-            loading={isRetrying}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {canCancelRun(run.status) ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            ref={cancelRef}
-            variant="destructive"
-            onClick={onCancelRequest}
-            loading={isCancelling}
-          >
-            Cancel run
-          </Button>
-        </div>
-      ) : null}
+      <RunDetailActions
+        status={run.status}
+        isCancelling={isCancelling}
+        isRetrying={isRetrying}
+        isPausing={isPausing}
+        isResuming={isResuming}
+        cancelRef={cancelRef}
+        onCancelRequest={onCancelRequest}
+        onRetry={onRetry}
+        onPause={onPause}
+        onResume={onResume}
+      />
+      <ActivitySection runId={run.id} active={!isTerminalStatus(run.status)} now={now} />
     </div>
   )
 }

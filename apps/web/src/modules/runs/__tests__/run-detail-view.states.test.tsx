@@ -8,11 +8,12 @@ import { makeRunDto } from "./test-dto"
 const fetchRun = vi.hoisted(() => vi.fn())
 const createRun = vi.hoisted(() => vi.fn())
 const cancelRun = vi.hoisted(() => vi.fn())
+const fetchRunSteps = vi.hoisted(() => vi.fn())
 
 vi.mock("@/modules/http", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
 
-  return { ...actual, fetchRun, createRun, cancelRun }
+  return { ...actual, fetchRun, createRun, cancelRun, fetchRunSteps }
 })
 
 const flush = async (): Promise<void> => {
@@ -27,6 +28,8 @@ beforeEach(() => {
   fetchRun.mockReset()
   createRun.mockReset()
   cancelRun.mockReset()
+  fetchRunSteps.mockReset()
+  fetchRunSteps.mockResolvedValue([])
 })
 
 afterEach(() => {

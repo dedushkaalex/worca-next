@@ -1,6 +1,6 @@
 import { DateTime } from "effect"
-import type { RunDto, RunStatus } from "@worca-next/contracts"
-import { buildRunDto } from "./fixtures"
+import type { RunDto, RunStatus, StepDto } from "@worca-next/contracts"
+import { buildRunDto, buildStepDto } from "./fixtures"
 import { INITIAL_TOGGLES } from "./toggles"
 import type { MockToggles } from "./toggles"
 
@@ -13,12 +13,16 @@ const state = {
   runs: new Map<string, StoredRun>(),
   /** When a poll first observed the run working, per run id. */
   pollStartedAt: new Map<string, DateTime.Utc>(),
+  steps: new Map<string, StepDto[]>(),
+  stepsStartedAt: new Map<string, DateTime.Utc>(),
   toggles: INITIAL_TOGGLES,
 }
 
 export const resetStore = (): void => {
   state.runs.clear()
   state.pollStartedAt.clear()
+  state.steps.clear()
+  state.stepsStartedAt.clear()
   state.toggles = INITIAL_TOGGLES
 }
 
@@ -54,6 +58,8 @@ export type SeedRunInput = {
   readonly createdAt?: string | undefined
   readonly startedAt?: string | undefined
   readonly finishedAt?: string | undefined
+  /** Seeds a 3-node workflow run with progressing steps (T6.2c-1). */
+  readonly workflow?: boolean | undefined
 }
 
 const toDate = (value: string | undefined): DateTime.Utc | undefined =>
@@ -77,6 +83,26 @@ export const seedRuns = (inputs: ReadonlyArray<SeedRunInput>): ReadonlyArray<Sto
     })
 
     state.runs.set(run.id, run)
+
+    if (input.workflow === true) {
+      const workflowCreatedAt = DateTime.makeUnsafe(new Date())
+      const nodes = ["plan", "implement", "review"]
+
+      state.steps.set(
+        run.id,
+        nodes.map((nodeId, index) =>
+          buildStepDto({
+            runId: run.id,
+            nodeId,
+            createdAt: workflowCreatedAt,
+            updatedAt: workflowCreatedAt,
+            state: index === 0 ? "running" : "pending",
+          }),
+        ),
+      )
+
+      state.stepsStartedAt.set(run.id, workflowCreatedAt)
+    }
 
     return run
   })
@@ -127,6 +153,98 @@ export const cancelRun = (id: string): CancelResult => {
 
   state.pollStartedAt.delete(id)
   state.runs.set(id, next)
+
+  return { ok: true, run: next }
+}
+
+/** Ordered steps for a run; a workflow run progresses one step per poll window.
+ *  The first observation starts the window (`running`), then each window marks
+ *  the running step `done` and starts the next one. */
+export const listSteps = (id: string): ReadonlyArray<StepDto> | undefined => {
+  const run = runById(id)
+
+  if (run === undefined) {
+    return undefined
+  }
+
+  const steps = state.steps.get(id)
+
+  if (steps === undefined) {
+    return []
+  }
+
+  const now = DateTime.makeUnsafe(new Date())
+  const startedAt = state.stepsStartedAt.get(id)
+
+  if (startedAt === undefined) {
+    state.stepsStartedAt.set(id, now)
+  }
+
+  const elapsedMs =
+    startedAt === undefined ? 0 : DateTime.toEpochMillis(now) - DateTime.toEpochMillis(startedAt)
+
+  const doneCount = Math.min(
+    steps.length,
+    Math.floor(elapsedMs / Math.max(1, state.toggles.pollWindowMs)),
+  )
+
+  const terminal = run.status === "done" || run.status === "failed" || run.status === "cancelled"
+
+  return steps.map((step, index) => {
+    const stepState = terminal
+      ? "done"
+      : index < doneCount
+        ? "done"
+        : index === doneCount
+          ? "running"
+          : "pending"
+
+    return Object.assign({}, step, {
+      state: stepState,
+      updatedAt: stepState === "pending" ? step.createdAt : now,
+    })
+  })
+}
+
+const PAUSABLE: ReadonlySet<RunStatus> = new Set(["starting", "working", "needs-you"])
+
+export type ControlResult =
+  | { readonly ok: true; readonly run: StoredRun }
+  | { readonly ok: false; readonly reason: "missing" | "conflict"; readonly status?: RunStatus }
+
+export const pauseRun = (id: string): ControlResult => {
+  const run = runById(id)
+
+  if (run === undefined) {
+    return { ok: false, reason: "missing" }
+  }
+
+  if (!PAUSABLE.has(run.status)) {
+    return { ok: false, reason: "conflict", status: run.status }
+  }
+
+  const next = transition(run, "paused")
+  state.stepsStartedAt.set(id, DateTime.makeUnsafe(new Date()))
+
+  return { ok: true, run: next }
+}
+
+export const resumeRun = (id: string): ControlResult => {
+  const run = runById(id)
+
+  if (run === undefined) {
+    return { ok: false, reason: "missing" }
+  }
+
+  if (run.status !== "paused") {
+    return { ok: false, reason: "conflict", status: run.status }
+  }
+
+  const now = DateTime.makeUnsafe(new Date())
+  const next: StoredRun = { ...run, status: "waiting", updatedAt: now }
+
+  state.runs.set(id, next)
+  state.stepsStartedAt.set(id, now)
 
   return { ok: true, run: next }
 }

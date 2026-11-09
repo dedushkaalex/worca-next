@@ -7,10 +7,13 @@ import {
   InstanceIdentitySchema,
   RunDtoSchema,
   RunIdSchema,
+  StepDtoSchema,
+  StepIdSchema,
   apiError,
 } from "@worca-next/contracts"
 import type {
   ApiErrorBody,
+  StepDto,
   ApiErrorCode,
   Health,
   InstanceIdentity,
@@ -21,10 +24,12 @@ import { DateTime, Schema } from "effect"
 import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "../network"
 
 const decodeRunId = Schema.decodeSync(RunIdSchema)
+const decodeStepId = Schema.decodeSync(StepIdSchema)
 const decodeInstanceId = Schema.decodeSync(InstanceIdSchema)
 
 const encodeRun = Schema.encodeSync(Schema.toCodecJson(RunDtoSchema))
 const encodeRuns = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
+const encodeSteps = Schema.encodeSync(Schema.toCodecJson(Schema.Array(StepDtoSchema)))
 const encodeHealth = Schema.encodeSync(Schema.toCodecJson(HealthSchema))
 const encodeIdentity = Schema.encodeSync(Schema.toCodecJson(InstanceIdentitySchema))
 const encodeError = Schema.encodeSync(Schema.toCodecJson(ApiErrorEnvelope))
@@ -83,6 +88,17 @@ export const cancelConflictBody = (id: string, status: RunStatus): ApiErrorBody 
     `run '${id}' cannot cancel from status '${status}'`,
   )
 
+export const cannotControlBody = (
+  action: "pause" | "resume",
+  id: string,
+  status: string,
+): ApiErrorBody =>
+  errorBody(
+    API_ERROR_CODES.conflict,
+    "conflict",
+    `run '${id}' cannot ${action} from status '${status}'`,
+  )
+
 export const badRequestBody = (message: string): ApiErrorBody =>
   errorBody(API_ERROR_CODES.badRequest, "invalid request", message)
 
@@ -114,3 +130,37 @@ export const wireRuns = (runs: ReadonlyArray<RunDto>) => encodeRuns(runs)
 export const wireHealth = () => encodeHealth(MOCK_HEALTH)
 export const wireIdentity = () => encodeIdentity(MOCK_IDENTITY)
 export const wireError = (body: ApiErrorBody) => encodeError(body)
+
+export type BuildStepInput = {
+  readonly runId: StepDto["runId"]
+  readonly nodeId: string
+  readonly state?: StepDto["state"]
+  readonly attempt?: number
+  readonly cycle?: number
+  readonly createdAt?: DateTime.Utc
+  readonly updatedAt?: DateTime.Utc
+}
+
+/** Contract-typed step row; `nodeExecutionId` is unique per materialised step. */
+export const buildStepDto = ({
+  runId,
+  nodeId,
+  state = "pending",
+  attempt = 1,
+  cycle = 1,
+  createdAt = DateTime.makeUnsafe(new Date()),
+  updatedAt = createdAt,
+}: BuildStepInput): StepDto => ({
+  id: decodeStepId(crypto.randomUUID()),
+  runId,
+  nodeExecutionId: `${nodeId}:${crypto.randomUUID()}`,
+  nodeId,
+  state,
+  attempt,
+  cycle,
+  availableAt: createdAt,
+  createdAt,
+  updatedAt,
+})
+
+export const wireSteps = (steps: ReadonlyArray<StepDto>) => encodeSteps(steps)

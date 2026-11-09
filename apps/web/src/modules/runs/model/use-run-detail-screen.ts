@@ -87,7 +87,8 @@ export const useRunDetailScreen = (id: string) => {
     detailInterval === undefined ? {} : { intervalMs: detailInterval },
   )
 
-  const { isCancelling, isRetrying, cancel, retry } = useRunActions()
+  const { isCancelling, isRetrying, isPausing, isResuming, cancel, retry, pause, resume } =
+    useRunActions()
 
   const derived = deriveScreen(state)
   const { run, runLoaded, refreshedAt } = derived
@@ -103,10 +104,13 @@ export const useRunDetailScreen = (id: string) => {
     run,
     cancel,
     retry,
+    pause,
+    resume,
     onCancelled: (cancelled) => {
       applyRun(cancelled)
       h1Ref.current?.focus()
     },
+    onChanged: applyRun,
     onNavigate: navigateToRun,
     onRefresh: refresh,
     onRestoreFocus: () => {
@@ -130,6 +134,8 @@ export const useRunDetailScreen = (id: string) => {
     announcement,
     isCancelling,
     isRetrying,
+    isPausing,
+    isResuming,
     notice:
       actions.notice === ""
         ? isStartedNavigationState(location.state)
@@ -142,6 +148,8 @@ export const useRunDetailScreen = (id: string) => {
     closeDialog: actions.closeDialog,
     confirmCancel: actions.confirmCancel,
     confirmRetry: actions.confirmRetry,
+    requestPause: actions.requestPause,
+    requestResume: actions.requestResume,
     refresh,
   }
 }
