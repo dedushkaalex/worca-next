@@ -16,7 +16,13 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterAll } from "vitest"
-import { AgentRegistry, ExecutionIds, RunStatusWriter, WorkflowExecutor } from "../index.ts"
+import {
+  AgentRegistry,
+  ArtifactStore,
+  ExecutionIds,
+  RunStatusWriter,
+  WorkflowExecutor,
+} from "../index.ts"
 
 const RUN_STORE = mkdtempSync(join(tmpdir(), "worca-executor-store-"))
 process.env["WORCA_RUN_STORE"] = RUN_STORE
@@ -79,6 +85,7 @@ interface Behavior {
   readonly outcome: "success" | "failed" | "missing"
   readonly failNode?: string
   readonly delayMs?: number
+  readonly sessionRef?: boolean
 }
 
 interface EngineState {
@@ -145,16 +152,34 @@ const engineLayer = (state: EngineState, behavior: Behavior): Layer.Layer<Engine
             }
 
             if (state.aborted) {
-              return { _tag: "done", outcome: "cancelled" } satisfies EngineEvent
+              return { done: { _tag: "done", outcome: "cancelled" } satisfies EngineEvent }
             }
 
             await writeOutputs(request.prompt)
 
-            return doneEvent(behavior, nodeIdOf(request.prompt))
+            return {
+              done: doneEvent(behavior, nodeIdOf(request.prompt)),
+              ...(behavior.sessionRef === true
+                ? {
+                    session: {
+                      _tag: "artifact",
+                      name: "omp.session",
+                      path: `/tmp/omp-session-${nodeIdOf(request.prompt)}.json`,
+                      kind: "session",
+                    } satisfies EngineEvent,
+                  }
+                : {}),
+            }
           } finally {
             state.active -= 1
           }
         }),
+      ).pipe(
+        Stream.flatMap((result) =>
+          Stream.fromIterable(
+            result.session === undefined ? [result.done] : [result.session, result.done],
+          ),
+        ),
       ),
     abort: () =>
       Effect.sync(() => {
@@ -168,13 +193,20 @@ const base = Layer.mergeAll(
   ArtifactsRepository.layerMemory,
   RunEventsRepository.layerMemory,
   ExecutionIds.layer,
+  ArtifactStore.layerMemory,
 )
 
 const testLayer = (
   state: EngineState,
   behavior: Behavior,
 ): Layer.Layer<
-  WorkflowExecutor | RunsRepository | StepsRepository | ArtifactsRepository | RunEventsRepository
+  | WorkflowExecutor
+  | RunsRepository
+  | StepsRepository
+  | ArtifactsRepository
+  | RunEventsRepository
+  | ArtifactStore
+  | RunStatusWriter
 > => {
   const writer = RunStatusWriter.layer.pipe(Layer.provideMerge(base))
   const services = Layer.mergeAll(
@@ -246,49 +278,67 @@ const fanOutGraph = (): GraphTemplate => ({
   ],
 })
 
-layer(testLayer(newState(), { outcome: "success" }))("workflow executor v1", (test) => {
-  test.effect("runs a 3-node DAG to done with steps, events, artifacts and prompts", () =>
-    Effect.gen(function* () {
-      const runs = yield* RunsRepository
-      const steps = yield* StepsRepository
-      const artifacts = yield* ArtifactsRepository
-      const events = yield* RunEventsRepository
-      const executor = yield* WorkflowExecutor
+layer(testLayer(newState(), { outcome: "success", sessionRef: true }))(
+  "workflow executor v1",
+  (test) => {
+    test.effect("runs a 3-node DAG to done with steps, events, artifacts and prompts", () =>
+      Effect.gen(function* () {
+        const runs = yield* RunsRepository
+        const steps = yield* StepsRepository
+        const artifacts = yield* ArtifactsRepository
+        const events = yield* RunEventsRepository
+        const executor = yield* WorkflowExecutor
 
-      const id = yield* seedRun(runs)
+        const id = yield* seedRun(runs)
 
-      yield* executor.run(id)
+        yield* executor.run(id)
 
-      const finished = yield* runs.findById(id)
-      assert.isTrue(finished._tag === "Some")
-      assert.strictEqual(finished._tag === "Some" ? finished.value.status : "missing", "done")
+        const finished = yield* runs.findById(id)
+        assert.isTrue(finished._tag === "Some")
+        assert.strictEqual(finished._tag === "Some" ? finished.value.status : "missing", "done")
 
-      const allSteps = yield* steps.listByRun(id)
+        const allSteps = yield* steps.listByRun(id)
 
-      assert.deepStrictEqual(allSteps.map((step) => [step.nodeId, step.state]).toSorted(), [
-        ["n_end", "done"],
-        ["n_impl", "done"],
-        ["n_planner", "done"],
-        ["n_task", "done"],
-      ])
-      assert.strictEqual(new Set(allSteps.map((step) => step.nodeExecutionId)).size, 4)
+        assert.deepStrictEqual(allSteps.map((step) => [step.nodeId, step.state]).toSorted(), [
+          ["n_end", "done"],
+          ["n_impl", "done"],
+          ["n_planner", "done"],
+          ["n_task", "done"],
+        ])
+        assert.strictEqual(new Set(allSteps.map((step) => step.nodeExecutionId)).size, 4)
 
-      const timeline = yield* events.listByRun(id)
-      const stepEvents = timeline.filter((event) => event.type === "step")
+        const timeline = yield* events.listByRun(id)
+        const stepEvents = timeline.filter((event) => event.type === "step")
 
-      assert.isTrue(stepEvents.length >= 6)
-      assert.isTrue(
-        stepEvents.some((event) => (event.payload as { state?: string }).state === "running"),
-      )
-      assert.isTrue(stepEvents.every((event) => event.nodeExecutionId !== undefined))
+        assert.isTrue(stepEvents.length >= 6)
+        assert.isTrue(
+          stepEvents.some((event) => (event.payload as { state?: string }).state === "running"),
+        )
+        assert.isTrue(stepEvents.every((event) => event.nodeExecutionId !== undefined))
 
-      const artifactsOfRun = yield* artifacts.listByRun(id)
+        const artifactsOfRun = yield* artifacts.listByRun(id)
 
-      assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "task"))
-      assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "output"))
-    }),
-  )
-})
+        assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "task"))
+        assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "output"))
+        assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "log"))
+        assert.isTrue(artifactsOfRun.some((artifact) => artifact.kind === "session"))
+        assert.isTrue(
+          artifactsOfRun.every((artifact) => artifact.storageRef.startsWith(`runs/${id}/`)),
+        )
+        assert.isTrue(artifactsOfRun.every((artifact) => !artifact.storageRef.startsWith("/")))
+
+        const store = yield* ArtifactStore
+        const output = artifactsOfRun.find((artifact) => artifact.kind === "output")
+
+        assert.isDefined(output)
+
+        if (output !== undefined) {
+          assert.isTrue((yield* store.read(output.storageRef)).byteLength > 0)
+        }
+      }),
+    )
+  },
+)
 
 layer(testLayer(newState(), { outcome: "success", delayMs: 30 }))(
   "workflow executor v1 — cancel/pause",

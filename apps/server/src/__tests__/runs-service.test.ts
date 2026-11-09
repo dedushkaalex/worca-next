@@ -1,5 +1,10 @@
 import { RunIdSchema } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository, UnexpectedSqlError } from "@worca-next/db"
+import {
+  ArtifactsRepository,
+  ProjectsRepository,
+  RunsRepository,
+  UnexpectedSqlError,
+} from "@worca-next/db"
 import { Run, newRun, transitionRun } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
@@ -17,6 +22,7 @@ import {
   outboxTestLayer,
   worktreeTestLayer,
   preflightTestLayer,
+  artifactStoreMemory,
   stepsMemoryRuntime,
   workflowsMemoryRuntime,
 } from "./support.ts"
@@ -28,9 +34,13 @@ const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerS
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(agentRegistryMemory),
   Layer.provideMerge(InstanceIdentityLive),
 )

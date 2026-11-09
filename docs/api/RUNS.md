@@ -155,6 +155,21 @@ still holds the claim), the `waiting` transition stands, the failure is logged,
 and the response reports the applied state; the executor retry policy for that
 window is T5.5d work.
 
+## `GET /api/runs/:id/artifacts` — list (T5.5e)
+
+**200** `ArtifactDto[]` newest-first (`created_at DESC, id DESC`): `id`, `runId`,
+`nodeExecutionId` (nullable), `kind` (`task|output|verdict|log|diff|session|
+approval-feedback`), `mediaType` (nullable), `byteSize`, `sha256`, `attempt`,
+`createdAt`. Storage paths are never exposed. 404 for an unknown run.
+
+## `GET /api/runs/:id/artifacts/:artifactId/content` — bytes (T5.5e)
+
+Streams the stored bytes with `Content-Type` from the artifact media type
+(`text/markdown`, `application/json`, `text/plain`, `text/x-diff`,
+`application/octet-stream`), `Content-Disposition: inline; filename="…"` and
+`X-Worca-Sha256`. 404 when the run or artifact is unknown, or when the artifact
+belongs to another run. Traversal refs are refused by the store.
+
 ## Error envelope
 
 Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable

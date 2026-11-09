@@ -1,5 +1,11 @@
+/* eslint-disable max-lines -- one runs route suite; splitting the HTTP scenarios would duplicate the app fixtures. */
 import { EngineError, RunIdSchema, RunNotFound, type ApiErrorBody } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository, StepsRepository } from "@worca-next/db"
+import {
+  ArtifactsRepository,
+  ProjectsRepository,
+  RunsRepository,
+  StepsRepository,
+} from "@worca-next/db"
 import { mockEngineLive } from "@worca-next/engines"
 import { Run } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
@@ -30,6 +36,7 @@ import {
   guardrailTestLayer,
   agentRegistryMemory,
   workflowsMemoryRuntime,
+  artifactStoreMemory,
 } from "./support.ts"
 
 const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
@@ -41,10 +48,14 @@ const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerS
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
   Layer.provide(StepsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 

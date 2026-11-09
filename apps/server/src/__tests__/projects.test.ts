@@ -4,7 +4,7 @@ import {
   ProjectIdSchema,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { ArtifactsRepository, ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Schema, type Scope } from "effect"
 import { HttpServer } from "effect/http"
@@ -23,6 +23,7 @@ import {
   preflightTestLayer,
   guardrailTestLayer,
   agentRegistryMemory,
+  artifactStoreMemory,
   stepsMemoryRuntime,
 } from "./support.ts"
 
@@ -133,9 +134,13 @@ const TestLayer = Layer.mergeAll(
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(agentRegistryMemory),
   Layer.provide(InstanceIdentityLive),
 )

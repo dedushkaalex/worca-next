@@ -2,6 +2,7 @@
 import type { GraphNode, Port as RegistryPort, RunId, StepState } from "@worca-next/contracts"
 import type { ArtifactsRepository, StepsRepository } from "@worca-next/db"
 import type { EngineAdapter } from "@worca-next/engines"
+import type { ArtifactStore } from "../artifact-store.ts"
 import { DateTime, Effect } from "effect"
 import type { RegistryAgent } from "../agent-registry.ts"
 import type { RunStatusWriter } from "../status-writer.ts"
@@ -21,6 +22,7 @@ import { ensureDirectory, nodeDir, outputPath } from "./store.ts"
 export interface WaveDeps {
   readonly engine: EngineAdapter["Service"]
   readonly artifacts: ArtifactsRepository["Service"]
+  readonly store: ArtifactStore["Service"]
   readonly steps: StepsRepository["Service"]
   readonly writer: RunStatusWriter["Service"]
   readonly lifecycle: LifecycleDeps
@@ -132,7 +134,7 @@ const runOne = (deps: WaveDeps, ctx: WaveContext, entry: ReadyAgent): Effect.Eff
     const upstream = upstreamOf(ctx.plan.incoming, ctx.state, entry.node.id)
 
     return yield* runAgentNode(
-      { engine: deps.engine, artifacts: deps.artifacts },
+      { engine: deps.engine, artifacts: deps.artifacts, store: deps.store },
       {
         runId: ctx.runId,
         nodeExecutionId,

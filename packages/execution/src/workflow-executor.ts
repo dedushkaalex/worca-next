@@ -1,5 +1,10 @@
 /* eslint-disable max-lines, max-statements, complexity, max-lines-per-function, max-nested-callbacks, max-depth, max-params -- the acyclic executor loop is one readable state machine; the piecewise helpers live in workflow/*. */
-import { GraphTemplateSchema, type RunId, type StepState } from "@worca-next/contracts"
+import {
+  ArtifactIdSchema,
+  GraphTemplateSchema,
+  type RunId,
+  type StepState,
+} from "@worca-next/contracts"
 import {
   ArtifactsRepository,
   RunEventsRepository,
@@ -9,6 +14,7 @@ import {
 import { EngineAdapter } from "@worca-next/engines"
 import { Context, DateTime, Effect, Layer, Option, Ref, Schema } from "effect"
 import { AgentRegistry } from "./agent-registry.ts"
+import { ArtifactStore } from "./artifact-store.ts"
 import { RunStatusWriter } from "./status-writer.ts"
 import {
   failRun,
@@ -23,6 +29,7 @@ import {
   type StepRecord,
 } from "./workflow/lifecycle.ts"
 import { runWave, type WaveDeps } from "./workflow/node-runner.ts"
+import { worktreeDiff } from "./workflow/diff.ts"
 import {
   firePorts,
   hasEnded,
@@ -33,6 +40,54 @@ import {
   type GraphRunState,
 } from "./workflow/scheduler.ts"
 import { runStoreRoot } from "./workflow/store.ts"
+
+const captureDiff = (
+  runId: RunId,
+  workdir: string | undefined,
+  storeService: ArtifactStore["Service"],
+  artifactsRepo: ArtifactsRepository["Service"],
+): Effect.Effect<void> =>
+  workdir === undefined
+    ? Effect.void
+    : Effect.gen(function* () {
+        const patch = yield* Effect.promise(() => worktreeDiff(workdir))
+        const at = yield* DateTime.now
+
+        if (patch === undefined || patch.trim().length === 0) {
+          return
+        }
+
+        const bytes = new Uint8Array(Buffer.from(patch, "utf8"))
+
+        const stored = yield* storeService
+          .write({
+            runId,
+            nodeExecutionId: null,
+            attempt: 0,
+            kind: "diff",
+            filename: "diff.patch",
+            mediaType: "text/x-diff",
+            bytes,
+          })
+          .pipe(Effect.orDie)
+
+        yield* artifactsRepo
+          .insert({
+            id: newArtifactId(),
+            runId,
+            nodeExecutionId: null,
+            kind: "diff",
+            mediaType: "text/x-diff",
+            byteSize: stored.byteSize,
+            sha256: stored.sha256,
+            attempt: 0,
+            storageRef: stored.storageRef,
+            createdAt: at,
+          })
+          .pipe(Effect.ignore)
+      })
+
+const newArtifactId = () => Schema.decodeSync(ArtifactIdSchema)(crypto.randomUUID())
 
 const MAX_PARALLEL_DEFAULT = 1
 const MAX_PARALLEL_LIMIT = 8
@@ -79,13 +134,14 @@ export class WorkflowExecutor extends Context.Service<
       const runs = yield* RunsRepository
       const steps = yield* StepsRepository
       const artifacts = yield* ArtifactsRepository
+      const store = yield* ArtifactStore
       const events = yield* RunEventsRepository
       const writer = yield* RunStatusWriter
       const engine = yield* EngineAdapter
       const registry = yield* AgentRegistry
       const controls = yield* Ref.make(new Map<string, RunControl>())
-      const lifecycle: LifecycleDeps = { runs, steps, artifacts, events, writer }
-      const waveDeps: WaveDeps = { engine, artifacts, steps, writer, lifecycle }
+      const lifecycle: LifecycleDeps = { runs, steps, artifacts, events, writer, store }
+      const waveDeps: WaveDeps = { engine, artifacts, store, steps, writer, lifecycle }
 
       const controlOf = (runId: RunId): Effect.Effect<RunControl> =>
         Effect.map(
@@ -226,6 +282,7 @@ export class WorkflowExecutor extends Context.Service<
               }
 
               if (hasEnded(plan, current)) {
+                yield* captureDiff(runId, snapshot.value.workdirPath, store, artifacts)
                 yield* skipRemaining(lifecycle, runId, [...records.values()])
                 yield* finishRun(lifecycle, runId)
                 return

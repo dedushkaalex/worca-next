@@ -399,6 +399,15 @@ runs/<runId>/
 - Артефакты удаляются только вместе с run (FK cascade); content-endpoint на
   отсутствующий файл — `410`.
 
+**Status (T5.5e, PR #56):** local-FS `ArtifactStore` (`WORCA_STORE_DIR`, default
+`~/.worca/store`), relative `storage_ref`, atomic writes + sha256/size, traversal
+refusal; node outputs/verdict/stdout.log (2 MiB bound)/session.json and run-level
+task.md/diff.patch (git worktree + baseRef only) captured; `GET /api/runs/:id/artifacts`
+and `.../:artifactId/content` (Content-Type/Content-Disposition/X-Worca-Sha256,
+404 unknown/foreign). The store adds an `<attempt>` directory segment under
+`nodes/<nodeExecutionId>/` (immutability per attempt); the CLI surface is not part
+of the frozen M1 table (documented gap in `docs/domain/artifacts.md`).
+
 ## 10. События и timeline
 
 - `run_events` — единственный источник timeline; `pipeline_steps` — денормализованный
