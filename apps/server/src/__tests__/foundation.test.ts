@@ -39,8 +39,6 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
     Layer.provide(ProjectsRepository.layerMemory),
-    Layer.provide(workflowsMemoryRuntime),
-    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(Logger.layer([logger])),

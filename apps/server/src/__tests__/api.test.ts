@@ -49,8 +49,6 @@ const TestLayer = Layer.mergeAll(
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
   Layer.provide(ProjectsRepository.layerMemory),
-  Layer.provide(workflowsMemoryRuntime),
-  Layer.provide(agentRegistryMemory),
   Layer.provide(InstanceIdentityLive),
 )
 

@@ -152,6 +152,7 @@ it.effect("a sidecar whose key does not match its filename is rejected", () => {
     Effect.tap((error) =>
       Effect.sync(() => {
         assert.isTrue(error instanceof AgentRegistryError)
+        assert.include(JSON.stringify(error), "does not match")
       }),
     ),
     Effect.ensuring(Effect.sync(restore)),

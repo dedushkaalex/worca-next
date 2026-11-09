@@ -4,7 +4,8 @@ import { validateGraph, type PortsFn } from "@worca-next/domain"
 import { assert, it, layer } from "@effect/vitest"
 import { Effect, Layer, Schema } from "effect"
 import { inspectGraph } from "../application/workflows.ts"
-import { getJson, postJson, projectsTestApp, scopedAppOf } from "./support.ts"
+import { postJson, projectsTestApp, scopedAppOf } from "./support.ts"
+import { decodeValidation } from "./workflows-harness.ts"
 
 const AGENT_SEED: AgentRegistrySeed = {
   agents: [
@@ -144,11 +145,12 @@ layer(Layer.mergeAll(RegistryLayer))("workflow validation with the agent registr
     Effect.gen(function* () {
       const app = yield* scopedApp
       const response = yield* validate(app.handler, trunk(ghost))
-      const text = yield* textOf(response)
+      const body = decodeValidation(yield* textOf(response))
 
       assert.strictEqual(response.status, 200)
-      assert.include(text, '"ok":false')
-      assert.include(text, "V4")
+      assert.isFalse(body.ok)
+      assert.isTrue(hasIssueCode(body.errors, "V4"))
+      assert.strictEqual(issueNodeId(body.errors, "V4"), "n_agent")
     }),
   )
 
@@ -162,7 +164,6 @@ layer(Layer.mergeAll(RegistryLayer))("workflow validation with the agent registr
       })
 
       assert.strictEqual(response.status, 404)
-      yield* getJson(app.handler, "/api/projects")
     }),
   )
 })
