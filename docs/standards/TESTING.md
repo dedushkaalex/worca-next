@@ -100,8 +100,9 @@ pnpm e2e:web
 Мок и реальный сервер реализуют один контракт, поэтому переключение — это
 только база URL, без правок UI и селекторов:
 
-1. Dev: `VITE_API_BASE_URL=http://127.0.0.1:3000/api pnpm dev:web` (мок-сервер
-   не нужен).
+1. Dev: `VITE_API_BASE_URL=/api pnpm dev:web` — браузер обращается к `/api` на
+   том же origin, а Vite проксирует его на `WORCA_API_URL` (по умолчанию
+   `http://127.0.0.1:4317/api`; мок-сервер не нужен). CORS не требуется.
 2. E2E: `E2E_TARGET=real E2E_API_BASE_URL=http://127.0.0.1:3000/api pnpm e2e:web`.
    Одна база `E2E_API_BASE_URL` (fallback — mock API) уходит и в
    `VITE_API_BASE_URL`, и в контрактные запросы e2e-хелперов; control-запросы

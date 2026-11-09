@@ -13,6 +13,11 @@ export const MOCK_API_ORIGIN = `http://127.0.0.1:${MOCK_PORT}`
 /** HTTP path prefix shared by the mock mount point and the client base URL. */
 export const API_PATH_PREFIX = "/api"
 
+/** Default real-backend origin for the dev proxy. A web-side coordinate, so a
+ *  default-port change stays one edit here. */
+export const REAL_API_ORIGIN = "http://127.0.0.1:4317"
+export const REAL_API_BASE_URL = `${REAL_API_ORIGIN}${API_PATH_PREFIX}`
+
 export const MOCK_API_BASE_URL = `${MOCK_API_ORIGIN}${API_PATH_PREFIX}`
 
 /** Mock-only control endpoints (never part of the API contract). */
