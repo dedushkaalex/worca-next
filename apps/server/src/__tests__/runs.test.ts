@@ -13,6 +13,7 @@ import {
   errorLogs,
   executionTestLayer,
   outboxTestLayer,
+  worktreeTestLayer,
   preflightTestLayer,
   decodeEnvelope,
   decodeRun,
@@ -35,6 +36,7 @@ const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
   Layer.provide(outboxTestLayer),
+  Layer.provide(worktreeTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
@@ -75,6 +77,7 @@ const staleRepositoryLayer = (run: Run): Layer.Layer<RunsRepository> =>
       listStaleActive: () => Effect.succeed([]),
       activationOf: () => Effect.succeedNone,
       listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
+      snapshotOf: () => Effect.succeedNone,
     }),
   )
 

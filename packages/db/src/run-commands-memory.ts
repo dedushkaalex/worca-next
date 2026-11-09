@@ -63,6 +63,7 @@ const createWithRun = (state: MemoryState) => (input: CreateWithRunInput) =>
         ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
         ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
         ...(input.graphSnapshot === undefined ? {} : { graphSnapshot: input.graphSnapshot }),
+        ...(input.workdirPath === undefined ? {} : { workdirPath: input.workdirPath }),
       })
       .pipe(Effect.orDie)
 

@@ -24,3 +24,5 @@ sych-review.md
 **/__architecture_check__/
 .sych-review.md
 .ci-local.log
+# executor run-store (test/dev artifacts)
+.worca/

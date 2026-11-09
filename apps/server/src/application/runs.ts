@@ -1,6 +1,7 @@
 import {
   ProjectNotFound,
   RunEngineUnavailable,
+  type RunWorktreeFailed,
   RunNotFound,
   type CreateRunInput,
   type ProjectId,
@@ -25,9 +26,11 @@ import {
 import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
+import type { WorktreeService } from "../worktree.ts"
 import { DateTime, Effect, Option } from "effect"
 import { freezeGraph, m2UnsupportedIssues } from "./graph-snapshot.ts"
 import { storage, storageFault } from "./storage-defects.ts"
+import { cleanupCancelledWorktree, prepareWorkdir } from "./workdir.ts"
 import { WorkflowGraphInvalid, WorkflowNotFound } from "./workflow-errors.ts"
 import { inspectGraph, portsFnForGraph } from "./workflows.ts"
 
@@ -163,7 +166,11 @@ export const createRun = (
   input: CreateRunInput,
 ): Effect.Effect<
   Run,
-  RunEngineUnavailable | ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
+  | RunEngineUnavailable
+  | ProjectNotFound
+  | WorkflowNotFound
+  | WorkflowGraphInvalid
+  | RunWorktreeFailed,
   | RunsRepository
   | RunStatusWriter
   | OmpPreflight
@@ -174,6 +181,7 @@ export const createRun = (
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
+  | WorktreeService
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
@@ -188,7 +196,7 @@ export const createRun = (
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
     const activation = yield* activationForRun(input)
-    const commandId = yield* ids.nextId
+    const workdir = yield* prepareWorkdir({ runId: run.id, activation })
 
     // ONE transaction: the waiting run and its start command are written
     // together, so a crash can never leave a run that no dispatcher will start.
@@ -200,8 +208,9 @@ export const createRun = (
         ...(activation.workflowId === undefined ? {} : { workflowId: activation.workflowId }),
         ...(activation.projectId === undefined ? {} : { projectId: activation.projectId }),
         ...(activation.snapshot === undefined ? {} : { graphSnapshot: activation.snapshot }),
+        ...(workdir.workdirPath === undefined ? {} : { workdirPath: workdir.workdirPath }),
         command: {
-          commandId,
+          commandId: yield* ids.nextId,
           type: "start",
           payload: {},
           availableAt: run.createdAt,
@@ -246,7 +255,7 @@ export const cancelRun = (
 ): Effect.Effect<
   Run,
   RunNotFound | RunStaleWrite | RunTransitionError,
-  RunStatusWriter | ExecutionBackend
+  RunStatusWriter | ExecutionBackend | RunsRepository | ProjectsRepository | WorktreeService
 > =>
   Effect.gen(function* () {
     const writer = yield* RunStatusWriter
@@ -264,6 +273,8 @@ export const cancelRun = (
           ),
         ),
       )
+
+    yield* cleanupCancelledWorktree(id)
 
     return cancelled
   })

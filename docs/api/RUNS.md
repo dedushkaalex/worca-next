@@ -159,9 +159,10 @@ window is T5.5d work.
 
 Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable
 codes `BAD_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT`
-(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` is used when the real OMP engine
-is unavailable (doctor failure, with an actionable hint) and for graph/template
-validation in T3.4.
+(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` is used when the real OMP engine is unavailable (doctor failure, with an
+actionable hint), when the isolated worktree/copy for a project/workflow run
+cannot be prepared (nothing is persisted), and for graph/template validation in
+T3.4.
 Every response — success or envelope — carries `x-request-id`; failures log one
 `http.error` event (`status`, `code`, `requestId`, never the cause/stack), per
 `docs/api/FOUNDATION.md`.

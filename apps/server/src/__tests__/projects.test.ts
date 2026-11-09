@@ -19,6 +19,7 @@ import {
   workflowsMemoryRuntime,
   executionTestLayer,
   outboxTestLayer,
+  worktreeTestLayer,
   preflightTestLayer,
   guardrailTestLayer,
   agentRegistryMemory,
@@ -127,6 +128,7 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(outboxTestLayer),
+  Layer.provide(worktreeTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),

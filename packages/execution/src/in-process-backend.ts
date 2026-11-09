@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- T5.5c graph delegation lives with the M1 session tracker; splitting would scatter the claim/settle invariants. */
 import type { EngineEvent, RunEvent, RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { LIVE_STATUSES, type Run } from "@worca-next/domain"
@@ -14,6 +15,7 @@ import {
   type ExecutionErrorReason,
   type ExecutionSignal,
 } from "./execution-backend.ts"
+import { WorkflowExecutor } from "./workflow-executor.ts"
 import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
 
 const failure = (runId: RunId, reason: ExecutionErrorReason, message?: string): ExecutionError =>
@@ -185,9 +187,17 @@ const runSession = (input: {
   readonly runs: RunsRepository["Service"]
   readonly writer: RunStatusWriter["Service"]
   readonly engine: EngineAdapter["Service"]
+  readonly executor: WorkflowExecutor["Service"]
   readonly tracker: SessionTracker
 }): Effect.Effect<void> =>
   Effect.gen(function* () {
+    const snapshot = yield* input.runs.snapshotOf(input.runId).pipe(Effect.orDie)
+
+    if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
+      yield* input.executor.run(input.runId)
+      return
+    }
+
     const found = yield* input.runs.findById(input.runId).pipe(Effect.orDie)
 
     // Paused in the launch window (between `start` and the fork): the session is
@@ -197,33 +207,41 @@ const runSession = (input: {
     }
 
     const prompt = Option.isSome(found) ? found.value.prompt : ""
+    const activation = yield* input.runs.activationOf(input.runId).pipe(Effect.orDie)
+    const workdir = Option.isSome(activation) ? activation.value.workdirPath : undefined
 
-    yield* input.engine.start({ runId: input.runId, prompt }).pipe(
-      Stream.runForEach((event) =>
-        handleEvent({ runId: input.runId, event, writer: input.writer, runs: input.runs }),
-      ),
-      Effect.catchTag("EngineError", (error) =>
-        failLive({
-          runs: input.runs,
-          writer: input.writer,
-          runId: input.runId,
-          message: error.message ?? error.reason,
-        }),
-      ),
-      Effect.catchCause((cause) =>
-        Effect.logError("execution.session-failed").pipe(
-          Effect.annotateLogs({ runId: input.runId, cause: String(cause) }),
-          Effect.andThen(
-            failLive({
-              runs: input.runs,
-              writer: input.writer,
-              runId: input.runId,
-              message: "execution session interrupted",
-            }),
+    yield* input.engine
+      .start({
+        runId: input.runId,
+        prompt,
+        ...(workdir === undefined ? {} : { config: { cwd: workdir } }),
+      })
+      .pipe(
+        Stream.runForEach((event) =>
+          handleEvent({ runId: input.runId, event, writer: input.writer, runs: input.runs }),
+        ),
+        Effect.catchTag("EngineError", (error) =>
+          failLive({
+            runs: input.runs,
+            writer: input.writer,
+            runId: input.runId,
+            message: error.message ?? error.reason,
+          }),
+        ),
+        Effect.catchCause((cause) =>
+          Effect.logError("execution.session-failed").pipe(
+            Effect.annotateLogs({ runId: input.runId, cause: String(cause) }),
+            Effect.andThen(
+              failLive({
+                runs: input.runs,
+                writer: input.writer,
+                runId: input.runId,
+                message: "execution session interrupted",
+              }),
+            ),
           ),
         ),
-      ),
-    )
+      )
   }).pipe(Effect.ensuring(input.tracker.settle(input.runId)))
 
 /** Resume re-arms through the start path; when a settling session still holds
@@ -254,10 +272,12 @@ const resumeSession = (input: {
  *  are forked fibers (never exposed); `start` is idempotent by run id. */
 export const InProcessExecutionBackendLive = Layer.effect(
   ExecutionBackend,
+  // eslint-disable-next-line max-lines-per-function -- one layer wires the M1 tracker + T5.5c handoff
   Effect.gen(function* () {
     const runs = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const engine = yield* EngineAdapter
+    const executor = yield* WorkflowExecutor
     const tracker = yield* makeSessionTracker
 
     /** The run to launch, or `None` when start is an idempotent no-op. */
@@ -310,7 +330,10 @@ export const InProcessExecutionBackendLive = Layer.effect(
         const done = yield* Deferred.make<void>()
 
         yield* tracker.track(run.id, done)
-        yield* Effect.forkDetach(runSession({ runId: run.id, runs, writer, engine, tracker }))
+
+        yield* Effect.forkDetach(
+          runSession({ runId: run.id, runs, writer, engine, executor, tracker }),
+        )
 
         return true
       }).pipe(Effect.onError(() => tracker.forget(run.id)))
@@ -323,13 +346,32 @@ export const InProcessExecutionBackendLive = Layer.effect(
     /** Abort only: the session's own finalizer releases the active claim once
      *  the stream settles. Releasing here would let a concurrent `start` fork a
      *  second session while the aborted one may still append events. */
-    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> => engine.abort(runId)
+    const cancel = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+      Effect.gen(function* () {
+        const snapshot = yield* runs.snapshotOf(runId).pipe(Effect.orDie)
+
+        if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
+          yield* executor.cancel(runId)
+          return
+        }
+
+        yield* engine.abort(runId)
+      })
 
     /** Pause: stop the engine session and wait (bounded) for its stream to end.
      *  The application moves the status through the single writer FIRST, so the
      *  session's trailing events are ignored by `handleEvent` (status paused). */
     const pause = (runId: RunId): Effect.Effect<void, ExecutionError> =>
       Effect.gen(function* () {
+        const snapshot = yield* runs.snapshotOf(runId).pipe(Effect.orDie)
+
+        if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
+          yield* executor.pause(runId)
+          yield* tracker.awaitDone(runId)
+
+          return
+        }
+
         yield* engine.abort(runId)
 
         const settled = yield* tracker.awaitDone(runId)
@@ -341,8 +383,51 @@ export const InProcessExecutionBackendLive = Layer.effect(
         }
       })
 
+    /** Graph resume is symmetric with start: claim + track a session and fork
+     *  the executor, so the API returns immediately and a following pause can
+     *  await the settled done-deferred. */
+    const resumeGraph = (runId: RunId): Effect.Effect<void, ExecutionError> =>
+      Effect.gen(function* () {
+        const claim = yield* tracker.claim(runId)
+
+        if (!claim) {
+          const settled = yield* tracker.awaitDone(runId)
+
+          if (!settled) {
+            yield* Effect.logWarning("execution.resume-noop").pipe(
+              Effect.annotateLogs({ runId, reason: "session-still-active" }),
+            )
+
+            return
+          }
+
+          const again = yield* tracker.claim(runId)
+
+          if (!again) {
+            return
+          }
+        }
+
+        const done = yield* Deferred.make<void>()
+
+        yield* tracker.track(runId, done)
+
+        const resumed = executor.resume(runId).pipe(Effect.ensuring(tracker.settle(runId)))
+
+        yield* Effect.forkDetach(resumed)
+      })
+
     const resume = (runId: RunId): Effect.Effect<void, ExecutionError> =>
-      resumeSession({ runId, start, tracker })
+      Effect.gen(function* () {
+        const snapshot = yield* runs.snapshotOf(runId).pipe(Effect.orDie)
+
+        if (Option.isSome(snapshot) && snapshot.value.graphSnapshot !== undefined) {
+          yield* resumeGraph(runId)
+          return
+        }
+
+        yield* resumeSession({ runId, start, tracker })
+      })
 
     const signal = (runId: RunId, value: ExecutionSignal): Effect.Effect<void, ExecutionError> => {
       switch (value) {

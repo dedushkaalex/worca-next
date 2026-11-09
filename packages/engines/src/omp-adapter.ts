@@ -166,6 +166,7 @@ export const ompEngineFromSpawner = Layer.effect(
       request: EngineRequest,
     ): Effect.Effect<Stream.Stream<EngineEvent, EngineError>, EngineError> =>
       Effect.gen(function* () {
+        const sessionKey = request.sessionKey ?? request.runId
         const config = yield* parseOmpConfig(request.runId, request.config)
 
         const session = yield* spawner.spawn({
@@ -200,9 +201,9 @@ export const ompEngineFromSpawner = Layer.effect(
             runId: request.runId,
             session,
             state: () => state,
-            aborted: () => live.get(request.runId)?.aborted ?? false,
+            aborted: () => live.get(sessionKey)?.aborted ?? false,
             cleanup: () => {
-              live.delete(request.runId)
+              live.delete(sessionKey)
             },
           }),
         ).pipe(Stream.flatMap((event) => Stream.fromIterable(Option.toArray(event))))
@@ -211,7 +212,7 @@ export const ompEngineFromSpawner = Layer.effect(
           // A typed protocol failure skips `settle`, so terminate the child
           // here as well; `settle` already did this on the normal path.
           Stream.onError(() => terminate(session).pipe(Effect.ignore)),
-          Stream.ensuring(Effect.sync(() => live.delete(request.runId))),
+          Stream.ensuring(Effect.sync(() => live.delete(sessionKey))),
         )
       })
 
@@ -220,7 +221,16 @@ export const ompEngineFromSpawner = Layer.effect(
 
     const abort = (runId: RunId): Effect.Effect<void> =>
       Effect.gen(function* () {
-        const entry = live.get(runId)
+        const keys = [...live.keys()].filter((key) => key === runId || key.startsWith(`${runId}#`))
+
+        for (const key of keys) {
+          yield* abortKey(key)
+        }
+      })
+
+    const abortKey = (key: string): Effect.Effect<void> =>
+      Effect.gen(function* () {
+        const entry = live.get(key)
 
         if (entry === undefined) {
           return
