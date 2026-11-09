@@ -1,4 +1,4 @@
-import type { RunId } from "@worca-next/contracts"
+import type { ProjectId, RunId, WorkflowId } from "@worca-next/contracts"
 import type { Run } from "@worca-next/domain"
 import { Context, type DateTime, type Effect, type Option } from "effect"
 import type { NewRunCommand, RunCommand, RunCommandType } from "./run-commands-row.ts"
@@ -14,6 +14,10 @@ export interface CreateWithRunInput {
   readonly run: Run
   readonly engine: string
   readonly graphSnapshotHash: string | undefined
+  /** M2 activation (T5.5a): frozen workflow provenance; omitted for prompt-only. */
+  readonly workflowId?: WorkflowId | undefined
+  readonly projectId?: ProjectId | undefined
+  readonly graphSnapshot?: unknown
   readonly command: NewRunCommand
 }
 

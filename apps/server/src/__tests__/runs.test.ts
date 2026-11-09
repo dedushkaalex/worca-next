@@ -1,5 +1,5 @@
 import { EngineError, RunIdSchema, RunNotFound, type ApiErrorBody } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { ProjectsRepository, RunsRepository, StepsRepository } from "@worca-next/db"
 import { mockEngineLive } from "@worca-next/engines"
 import { Run } from "@worca-next/domain"
 import { assert, layer } from "@effect/vitest"
@@ -27,6 +27,8 @@ import {
   type CapturedLog,
   type RawRun,
   guardrailTestLayer,
+  agentRegistryMemory,
+  workflowsMemoryRuntime,
 } from "./support.ts"
 
 const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
@@ -37,10 +39,16 @@ const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerS
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
+  Layer.provide(StepsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 
 const DOCTOR_RUN_ID = Schema.decodeSync(RunIdSchema)("00000000-0000-4000-8000-000000000000")
+
+const EMPTY_ACTIVATIONS = new Map()
 
 const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
@@ -65,6 +73,8 @@ const staleRepositoryLayer = (run: Run): Layer.Layer<RunsRepository> =>
       update: () => Effect.succeed(false),
       engineOf: () => Effect.succeedSome("mock"),
       listStaleActive: () => Effect.succeed([]),
+      activationOf: () => Effect.succeedNone,
+      listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
     }),
   )
 

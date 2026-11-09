@@ -1,13 +1,22 @@
 import {
+  ProjectNotFound,
   RunEngineUnavailable,
   RunNotFound,
   type CreateRunInput,
+  type ProjectId,
   type RunId,
   type RunStaleWrite,
+  type WorkflowId,
 } from "@worca-next/contracts"
-import { RunCommandsRepository, RunsRepository } from "@worca-next/db"
+import {
+  ProjectsRepository,
+  RunCommandsRepository,
+  RunsRepository,
+  WorkflowsRepository,
+} from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
 import {
+  AgentRegistry,
   ExecutionBackend,
   ExecutionIds,
   RunCommandDispatcher,
@@ -17,7 +26,117 @@ import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
-import { storage } from "./storage-defects.ts"
+import { freezeGraph, m2UnsupportedIssues } from "./graph-snapshot.ts"
+import { storage, storageFault } from "./storage-defects.ts"
+import { WorkflowGraphInvalid, WorkflowNotFound } from "./workflow-errors.ts"
+import { inspectGraph, portsFnForGraph } from "./workflows.ts"
+
+interface RunActivationDraft {
+  readonly workflowId?: WorkflowId
+  readonly projectId?: ProjectId
+  readonly graphSnapshotHash?: string
+  readonly snapshot?: unknown
+}
+
+/** Freeze a workflow-backed run: load the workflow, validate the graph with the
+ *  registry ports, refuse unsupported M2.0 features, and freeze snapshot+hash. */
+const workflowActivation = (
+  workflowId: WorkflowId,
+): Effect.Effect<
+  RunActivationDraft,
+  WorkflowNotFound | WorkflowGraphInvalid,
+  WorkflowsRepository | AgentRegistry
+> =>
+  Effect.gen(function* () {
+    const workflows = yield* WorkflowsRepository
+    const registry = yield* AgentRegistry
+    const found = yield* workflows.findById(workflowId).pipe(Effect.catch(storageFault))
+
+    if (Option.isNone(found)) {
+      return yield* new WorkflowNotFound({ id: workflowId })
+    }
+
+    const graph = found.value.graph
+    const inspected = inspectGraph(graph, portsFnForGraph(registry, graph))
+    const unsupported = m2UnsupportedIssues(graph, yield* registry.listAgents)
+    const issues = [...inspected.validation.errors, ...unsupported]
+
+    if (!inspected.validation.ok || unsupported.length > 0) {
+      return yield* new WorkflowGraphInvalid({ issues })
+    }
+
+    const frozen = freezeGraph(graph)
+
+    return {
+      workflowId,
+      projectId: found.value.projectId,
+      graphSnapshotHash: frozen.hash,
+      snapshot: frozen.snapshot,
+    }
+  })
+
+/** A prompt-only run's optional project context must exist (404 otherwise). */
+const projectActivation = (
+  projectId: ProjectId,
+): Effect.Effect<RunActivationDraft, ProjectNotFound, ProjectsRepository> =>
+  Effect.gen(function* () {
+    const projects = yield* ProjectsRepository
+    const project = yield* projects.findById(projectId).pipe(Effect.catch(storageFault))
+
+    if (Option.isNone(project)) {
+      return yield* new ProjectNotFound({ id: projectId })
+    }
+
+    return { projectId }
+  })
+
+const activationForRun = (
+  input: CreateRunInput,
+): Effect.Effect<
+  RunActivationDraft,
+  ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
+  WorkflowsRepository | ProjectsRepository | AgentRegistry
+> =>
+  input.workflowId === undefined
+    ? input.projectId === undefined
+      ? Effect.succeed({})
+      : projectActivation(input.projectId)
+    : workflowActivation(input.workflowId)
+
+/** Guardrail record + the created projection event, written after the row. */
+const recordCreated = (input: {
+  readonly guardrails: GuardrailModes["Service"]
+  readonly writer: RunStatusWriter["Service"]
+  readonly run: Run
+  readonly requestedMode: CreateRunInput["guardrails"]
+}): Effect.Effect<void> =>
+  Effect.gen(function* () {
+    const { guardrails, writer, run } = input
+
+    guardrails.record(run.id, input.requestedMode ?? guardrails.defaultMode)
+
+    yield* writer
+      .record({
+        runId: run.id,
+        type: "created",
+        payload: { prompt: run.prompt, status: run.status },
+      })
+      .pipe(Effect.orDie)
+  })
+
+/** Inline dispatch keeps the create response deterministic; the daemon retries
+ *  anything this pass misses. A dispatch defect must not fail the create. */
+const dispatchInline = (
+  dispatcher: RunCommandDispatcher["Service"],
+  runId: RunId,
+): Effect.Effect<void> =>
+  dispatcher.runOnce.pipe(
+    Effect.catchCause((cause) =>
+      Effect.logWarning("execution.inline-dispatch-failed").pipe(
+        Effect.annotateLogs({ runId, cause: String(cause) }),
+      ),
+    ),
+  )
 
 /** OMP doctor preflight for non-mock creates (cached in OmpPreflight). */
 const ensureEngineReady = (
@@ -44,15 +163,17 @@ export const createRun = (
   input: CreateRunInput,
 ): Effect.Effect<
   Run,
-  RunEngineUnavailable,
+  RunEngineUnavailable | ProjectNotFound | WorkflowNotFound | WorkflowGraphInvalid,
   | RunsRepository
   | RunStatusWriter
-  | ExecutionBackend
   | OmpPreflight
   | GuardrailModes
   | RunCommandsRepository
   | RunCommandDispatcher
   | ExecutionIds
+  | WorkflowsRepository
+  | ProjectsRepository
+  | AgentRegistry
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
@@ -66,6 +187,7 @@ export const createRun = (
     const guardrails = yield* GuardrailModes
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
+    const activation = yield* activationForRun(input)
     const commandId = yield* ids.nextId
 
     // ONE transaction: the waiting run and its start command are written
@@ -74,7 +196,10 @@ export const createRun = (
       commands.createWithRun({
         run,
         engine,
-        graphSnapshotHash: undefined,
+        graphSnapshotHash: activation.graphSnapshotHash,
+        ...(activation.workflowId === undefined ? {} : { workflowId: activation.workflowId }),
+        ...(activation.projectId === undefined ? {} : { projectId: activation.projectId }),
+        ...(activation.snapshot === undefined ? {} : { graphSnapshot: activation.snapshot }),
         command: {
           commandId,
           type: "start",
@@ -84,28 +209,9 @@ export const createRun = (
       }),
     )
 
-    // Recorded only after the row exists: a failed insert leaves no entry. The
-    // effective mode is observable through the run DTO while this process lives.
-    guardrails.record(run.id, input.guardrails ?? guardrails.defaultMode)
+    yield* recordCreated({ guardrails, writer, run, requestedMode: input.guardrails })
 
-    yield* writer
-      .record({
-        runId: run.id,
-        type: "created",
-        payload: { prompt: run.prompt, status: run.status },
-      })
-      .pipe(Effect.orDie)
-
-    // Inline dispatch keeps the create response deterministic; the daemon
-    // retries anything this pass misses. The durable row is already committed,
-    // so a dispatch defect must not fail the create response.
-    yield* dispatcher.runOnce.pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("execution.inline-dispatch-failed").pipe(
-          Effect.annotateLogs({ runId: run.id, cause: String(cause) }),
-        ),
-      ),
-    )
+    yield* dispatchInline(dispatcher, run.id)
 
     return run
   })

@@ -1,7 +1,17 @@
 import type { RunId } from "@worca-next/contracts"
 import { DateTime, Effect, Layer, Option } from "effect"
 import { SqlClient } from "effect/sql"
-import { mapSqlError } from "./rows.ts"
+import {
+  CheckViolationError,
+  ConnectionFailureError,
+  ForeignKeyViolationError,
+  NotNullViolationError,
+  UnexpectedSqlError,
+  UniqueViolationError,
+  mapSqlError,
+  type MappedSqlError,
+} from "./rows.ts"
+import { insertExecutionFor } from "./runs-execution-insert.ts"
 import {
   COMMAND_COLUMNS,
   decodeCommand,
@@ -17,15 +27,13 @@ import {
   type RetryInput,
 } from "./run-commands.ts"
 
-const insertRun = (sql: SqlClient.SqlClient) => (input: CreateWithRunInput) =>
-  sql`INSERT INTO runs (id, prompt, status, created_at, started_at, finished_at, updated_at,
-      engine, graph_snapshot_hash, heartbeat_at)
-    VALUES (${input.run.id}, ${input.run.prompt}, ${input.run.status},
-      ${DateTime.formatIso(input.run.createdAt)},
-      ${input.run.startedAt === undefined ? null : DateTime.formatIso(input.run.startedAt)},
-      ${input.run.finishedAt === undefined ? null : DateTime.formatIso(input.run.finishedAt)},
-      ${DateTime.formatIso(input.run.updatedAt)}, ${input.engine},
-      ${input.graphSnapshotHash ?? null}, ${DateTime.formatIso(input.run.updatedAt)})`
+const isMappedSqlError = (error: unknown): error is MappedSqlError =>
+  error instanceof UniqueViolationError ||
+  error instanceof NotNullViolationError ||
+  error instanceof CheckViolationError ||
+  error instanceof ForeignKeyViolationError ||
+  error instanceof ConnectionFailureError ||
+  error instanceof UnexpectedSqlError
 
 const insertCommand = (sql: SqlClient.SqlClient) => (runId: RunId, command: NewRunCommand) => {
   const at =
@@ -44,11 +52,23 @@ const createWithRun = (sql: SqlClient.SqlClient) => (input: CreateWithRunInput) 
   sql
     .withTransaction(
       Effect.gen(function* () {
-        yield* insertRun(sql)(input)
-        yield* insertCommand(sql)(input.run.id, input.command)
+        yield* insertExecutionFor(sql)({
+          run: input.run,
+          engine: input.engine,
+          graphSnapshotHash: input.graphSnapshotHash,
+          ...(input.workflowId === undefined ? {} : { workflowId: input.workflowId }),
+          ...(input.projectId === undefined ? {} : { projectId: input.projectId }),
+          ...(input.graphSnapshot === undefined ? {} : { graphSnapshot: input.graphSnapshot }),
+        })
+
+        yield* insertCommand(sql)(input.run.id, input.command).pipe(Effect.mapError(mapSqlError))
       }),
     )
-    .pipe(Effect.asVoid, Effect.mapError(mapSqlError))
+
+    .pipe(
+      Effect.asVoid,
+      Effect.mapError((error) => (isMappedSqlError(error) ? error : mapSqlError(error))),
+    )
 
 const claimNext = (sql: SqlClient.SqlClient) => (options: ClaimOptions) =>
   sql`UPDATE run_commands SET state = 'claimed', attempts = attempts + 1,

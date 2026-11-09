@@ -5,7 +5,7 @@ import { insertRecordOf } from "./rows.ts"
 /** The step lifecycle vocabulary stored in `pipeline_steps.state`. `skipped`
  *  means the graph decided not to run the node; retries are `attempt` bumps on
  *  the same row (the run step is not re-created). */
-export const STEP_STATES = ["pending", "running", "done", "failed", "skipped"] as const
+export const STEP_STATES = ["pending", "running", "done", "failed", "skipped", "cancelled"] as const
 export const StepStateSchema = Schema.Literals(STEP_STATES)
 export type StepState = typeof StepStateSchema.Type
 
@@ -25,6 +25,7 @@ export const STEP_FIELDS = {
   node_id: Schema.NullOr(Schema.String),
   state: StepStateSchema,
   attempt: Schema.Int,
+  cycle: Schema.Int,
   available_at: Schema.DateTimeUtcFromString,
   lease_owner: Schema.NullOr(Schema.String),
   lease_until: Schema.NullOr(Schema.DateTimeUtcFromString),
@@ -54,6 +55,7 @@ export interface PipelineStep {
   readonly nodeId: string | null
   readonly state: StepState
   readonly attempt: number
+  readonly cycle: number
   readonly availableAt: DateTime.Utc
   readonly leaseOwner: string | null
   readonly leaseUntil: DateTime.Utc | null
@@ -70,6 +72,7 @@ export interface StepDraft {
   readonly nodeId: string | null
   readonly state: StepState
   readonly attempt: number
+  readonly cycle?: number
   readonly availableAt: DateTime.Utc
   readonly createdAt: DateTime.Utc
   readonly updatedAt: DateTime.Utc
@@ -86,6 +89,7 @@ const valuesOf = (draft: StepDraft): Record<StepColumn, unknown> => ({
   node_id: draft.nodeId,
   state: draft.state,
   attempt: draft.attempt,
+  cycle: draft.cycle ?? 0,
   available_at: DateTime.formatIso(draft.availableAt),
   lease_owner: null,
   lease_until: null,

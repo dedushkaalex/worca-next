@@ -28,6 +28,7 @@ import {
   type CapturedLog,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -41,7 +42,9 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -70,7 +73,9 @@ const FoundationHandlersLayer = Layer.mergeAll(
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
+  Layer.provide(stepsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )

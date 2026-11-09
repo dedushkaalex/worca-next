@@ -244,6 +244,18 @@ validation: create/PATCH/validate теперь исполняют V4/V5/V12, н�
 `inspectGraph` ↔ `validateGraph`; docs `docs/domain/agent-registry.md` +
 `docs/api/WORKFLOWS.md`. `pnpm verify` зелёный. ARM review: PR #48.
 
+**T5.5a — review (PR #52):** workflow-run activation. Контракты: `CreateRunInput.workflowId/projectId`,
+`RunDto.workflowId/projectId/graphSnapshotHash/engine`, `StepDto`, расширенный словарь
+`run_events` (+payload-схемы step/artifact/approval/loop/warning). Миграция **0009_workflow_runs**
+(0008 занят T5.1b-2 outbox): `runs.project_id/workflow_id/graph_snapshot/workdir_path` (без FK,
+D-M2-7), `pipeline_steps.cycle` + state `cancelled`, `artifacts.attempt` (D-M2-6). Create с
+`workflowId`: registry-aware `validateGraph` (V4/V5/V10/V12) + M2.0 preflight (script/sessions/
+roleReview/ask/expands → 422 `UNSUPPORTED_FEATURE`), frozen canonical snapshot+sha256 в одной
+транзакции с outbox-командой; snapshot неизменяем. `GET /api/runs/:id/steps` read-only.
+Тесты: свежая 0001→0009 и upgrade 0008→0009 (существующие run/steps/artifacts сохранены),
+snapshot/hash immutability, route 201/422/404, steps 200/404/[], prompt-only без изменений,
+wire round-trips. `pnpm verify` зелёный. ARM review: PR #52.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -608,7 +620,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
 | T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config — done (PR #50) | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
-| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
+| T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция **0009** (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M · **review (PR #52)** |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10, T5.1b-2 | M |

@@ -5,6 +5,7 @@ import {
   RunCommandsSqlLive,
   RunEventsRepository,
   RunsRepository,
+  StepsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
@@ -97,6 +98,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
     Layer.provide(OmpPreflight.layer()),
     Layer.provide(GuardrailModesLive),
     Layer.provide(RunsRepository.layer),
+    Layer.provide(StepsRepository.layer),
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),
     Layer.provide(WorkflowsCasRepository.layer),

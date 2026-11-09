@@ -26,6 +26,7 @@ export const ARTIFACT_FIELDS = {
   media_type: Schema.NullOr(Schema.String),
   byte_size: ByteSizeSchema,
   sha256: Sha256Schema,
+  attempt: Schema.Int,
   storage_ref: Schema.NonEmptyString,
   created_at: Schema.DateTimeUtcFromString,
 } as const
@@ -48,6 +49,7 @@ export interface Artifact {
   readonly mediaType: string | null
   readonly byteSize: number
   readonly sha256: string
+  readonly attempt?: number
   readonly storageRef: string
   readonly createdAt: DateTime.Utc
 }
@@ -60,6 +62,7 @@ export interface ArtifactDraft {
   readonly mediaType: string | null
   readonly byteSize: number
   readonly sha256: string
+  readonly attempt?: number
   readonly storageRef: string
   readonly createdAt: DateTime.Utc
 }
@@ -76,6 +79,7 @@ const valuesOf = (draft: ArtifactDraft): Record<ArtifactColumn, unknown> => ({
   media_type: draft.mediaType,
   byte_size: draft.byteSize,
   sha256: draft.sha256,
+  attempt: draft.attempt ?? 0,
   storage_ref: draft.storageRef,
   created_at: DateTime.formatIso(draft.createdAt),
 })

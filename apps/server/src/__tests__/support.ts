@@ -4,6 +4,7 @@ import {
   RunCommandsMemoryLive,
   RunEventsRepository,
   RunsRepository,
+  StepsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
@@ -34,6 +35,10 @@ import { InstanceIdentityLive } from "../identity.ts"
 export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
   Layer.provideMerge(WorkflowsRepository.layerMemory),
 )
+
+/** The step registry for HTTP tests (T5.5a read endpoint); executor writes land
+ *  in T5.5c. */
+export const stepsMemoryRuntime = StepsRepository.layerMemory
 
 /** The v0 agent registry for HTTP tests: empty by default (keyed nodes then get
  *  a structured V4), overridable with a seed for registry-port tests. */
@@ -171,6 +176,7 @@ export const runsTestApp = (
     readonly modes?: GuardrailModesState
     readonly ompEngine?: Layer.Layer<EngineAdapter>
     readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+    readonly registry?: Layer.Layer<AgentRegistry>
   } = {},
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
@@ -188,7 +194,8 @@ export const runsTestApp = (
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
-    Layer.provide(agentRegistryMemory),
+    Layer.provide(stepsMemoryRuntime),
+    Layer.provide(options.registry ?? agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -210,6 +217,7 @@ export const projectsTestApp = (
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(registry),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -238,6 +246,7 @@ export const runsLoggingTestApp = (
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -294,6 +303,7 @@ export const projectsLoggingTestApp = (
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),

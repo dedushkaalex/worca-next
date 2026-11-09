@@ -29,6 +29,7 @@ const toArtifact = (row: ArtifactRow): Artifact => ({
   mediaType: row.media_type,
   byteSize: typeof row.byte_size === "bigint" ? Number(row.byte_size) : row.byte_size,
   sha256: row.sha256,
+  attempt: row.attempt,
   storageRef: row.storage_ref,
   createdAt: row.created_at,
 })
@@ -113,6 +114,7 @@ export class ArtifactsRepository extends Context.Service<
                 mediaType: draft.mediaType,
                 byteSize: draft.byteSize,
                 sha256: draft.sha256,
+                attempt: draft.attempt ?? 0,
                 storageRef: draft.storageRef,
                 createdAt: draft.createdAt,
               })

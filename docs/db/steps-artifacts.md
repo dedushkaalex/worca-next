@@ -2,7 +2,7 @@
 
 The persistence base for execution: one row per graph-node execution of a run
 (`pipeline_steps`) and the metadata registry of files a run produced
-(`artifacts`). Migration `0007_pipeline_steps_artifacts` in
+(`artifacts`). Migration `0007_pipeline_steps_artifacts` (extended by `0009_workflow_runs` in T5.5a) in
 `packages/db/src/migrations.ts`; repositories `steps-repository.ts` /
 `artifacts-repository.ts`, row schemas `steps-row.ts` / `artifacts-row.ts`.
 
@@ -18,8 +18,9 @@ is a stable DB contract, not a later migration of live rows.
 | `run_id` | `TEXT` | NO | owning run (`runs.id` is TEXT), `ON DELETE CASCADE` |
 | `node_execution_id` | `TEXT` | NO | graph execution identity (non-empty) |
 | `node_id` | `TEXT` | YES | the graph node id, when the node has one |
-| `state` | `TEXT` | NO | `pending \| running \| done \| failed \| skipped`, default `pending` |
+| `state` | `TEXT` | NO | `pending \| running \| done \| failed \| skipped \| cancelled` (cancelled added in T5.5a), default `pending` |
 | `attempt` | `INTEGER` | NO | attempt counter, default 0, non-negative |
+| `cycle` | `INTEGER` | NO | graph visit, default 0, non-negative (T5.5a, D-M2-6) |
 | `available_at` | `TIMESTAMPTZ` | NO | earliest claim time (ready-scan key) |
 | `lease_owner` | `TEXT` | YES | worker holding the claim (reserved: T5.1b-2) |
 | `lease_until` | `TIMESTAMPTZ` | YES | lease expiry (reserved: T5.1b-2) |
@@ -60,6 +61,7 @@ or graph output here would duplicate those sources and grow rows unboundedly.
 | `byte_size` | `BIGINT` | NO | file size in bytes, non-negative |
 | `sha256` | `TEXT` | NO | lowercase hex digest (64 chars), DB CHECK mirrors the row schema |
 | `storage_ref` | `TEXT` | NO | **external pointer** to the bytes (file/object storage), non-empty |
+| `attempt` | `INTEGER` | NO | step attempt the artifact belongs to, default 0 (T5.5a) |
 | `created_at` | `TIMESTAMPTZ` | NO | row creation |
 
 **The database stores metadata, never blobs.** `storage_ref` is the pointer the

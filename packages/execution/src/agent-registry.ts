@@ -18,6 +18,9 @@ export interface RegistryAgent {
   readonly placeable: boolean
   readonly verdict: boolean
   readonly runnerType: string
+  /** M2 preflight flags (T5.5a): these agent features are not executable yet. */
+  readonly ask: boolean
+  readonly expands: boolean
   readonly inputs: ReadonlyArray<Port>
   readonly outputs: ReadonlyArray<Port>
 }
@@ -89,6 +92,10 @@ const agentOf = (
     placeable: meta.placeable !== false,
     verdict: meta.verdict !== undefined,
     runnerType: meta.runnerType,
+    ask: meta.ask !== undefined,
+    expands: [...meta.inputs, ...meta.outputs].some(
+      (port) => "expands" in port && port.expands === true,
+    ),
     inputs: meta.inputs.map(inputPortOf),
     outputs: meta.outputs.map(outputPortOf),
   })
