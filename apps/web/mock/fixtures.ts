@@ -5,15 +5,21 @@ import {
   HealthSchema,
   InstanceIdSchema,
   InstanceIdentitySchema,
+  ArtifactDtoSchema,
   RunDtoSchema,
+  RunEventDtoSchema,
   RunIdSchema,
   WorkflowIdSchema,
+  ArtifactIdSchema,
   StepDtoSchema,
   StepIdSchema,
   apiError,
 } from "@worca-next/contracts"
 import type {
   ApiErrorBody,
+  ArtifactDto,
+  ArtifactKind,
+  RunEventDto,
   StepDto,
   ApiErrorCode,
   Health,
@@ -27,6 +33,7 @@ import { MOCK_INSTANCE_ID, MOCK_SERVICE, MOCK_VERSION } from "../network"
 
 const decodeRunId = Schema.decodeSync(RunIdSchema)
 const decodeStepId = Schema.decodeSync(StepIdSchema)
+const decodeArtifactId = Schema.decodeSync(ArtifactIdSchema)
 const decodeWorkflowId = Schema.decodeSync(WorkflowIdSchema)
 
 export const newWorkflowId = (): WorkflowId => decodeWorkflowId(crypto.randomUUID())
@@ -35,6 +42,8 @@ const decodeInstanceId = Schema.decodeSync(InstanceIdSchema)
 const encodeRun = Schema.encodeSync(Schema.toCodecJson(RunDtoSchema))
 const encodeRuns = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const encodeSteps = Schema.encodeSync(Schema.toCodecJson(Schema.Array(StepDtoSchema)))
+const encodeEvents = Schema.encodeSync(Schema.toCodecJson(Schema.Array(RunEventDtoSchema)))
+const encodeArtifacts = Schema.encodeSync(Schema.toCodecJson(Schema.Array(ArtifactDtoSchema)))
 const encodeHealth = Schema.encodeSync(Schema.toCodecJson(HealthSchema))
 const encodeIdentity = Schema.encodeSync(Schema.toCodecJson(InstanceIdentitySchema))
 const encodeError = Schema.encodeSync(Schema.toCodecJson(ApiErrorEnvelope))
@@ -175,3 +184,68 @@ export const buildStepDto = ({
 })
 
 export const wireSteps = (steps: ReadonlyArray<StepDto>) => encodeSteps(steps)
+
+export type BuildEventInput = {
+  readonly runId: RunEventDto["runId"]
+  readonly sequence: number
+  readonly type: RunEventDto["type"]
+  readonly payload: Record<string, unknown>
+  readonly occurredAt?: DateTime.Utc
+  readonly nodeExecutionId?: string | null | undefined
+}
+
+export const buildEventDto = ({
+  runId,
+  sequence,
+  type,
+  payload,
+  occurredAt = DateTime.makeUnsafe(new Date()),
+  nodeExecutionId,
+}: BuildEventInput): RunEventDto => ({
+  eventId: `ev-${String(sequence).padStart(4, "0")}-${crypto.randomUUID()}`,
+  runId,
+  sequence,
+  type,
+  payload,
+  occurredAt,
+  ...(nodeExecutionId === undefined || nodeExecutionId === null ? {} : { nodeExecutionId }),
+})
+
+export const wireEvents = (events: ReadonlyArray<RunEventDto>) => encodeEvents(events)
+
+export type BuildArtifactInput = {
+  readonly runId: ArtifactDto["runId"]
+  readonly nodeExecutionId?: string | null | undefined
+  readonly kind: ArtifactKind
+  readonly mediaType?: string | null | undefined
+  readonly byteSize: number
+  readonly sha256?: string
+  readonly attempt?: number
+  readonly createdAt?: DateTime.Utc
+}
+
+export const buildArtifactDto = ({
+  runId,
+  nodeExecutionId,
+  kind,
+  mediaType,
+  byteSize,
+  sha256 = Array.from(
+    { length: 64 },
+    () => "0123456789abcdef"[Math.floor(Math.random() * 16)],
+  ).join(""),
+  attempt = 1,
+  createdAt = DateTime.makeUnsafe(new Date()),
+}: BuildArtifactInput): ArtifactDto => ({
+  id: decodeArtifactId(crypto.randomUUID()),
+  runId,
+  nodeExecutionId: nodeExecutionId ?? null,
+  kind,
+  mediaType: mediaType ?? null,
+  byteSize,
+  sha256,
+  attempt,
+  createdAt,
+})
+
+export const wireArtifacts = (artifacts: ReadonlyArray<ArtifactDto>) => encodeArtifacts(artifacts)

@@ -2,7 +2,10 @@ import { RunIdSchema } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
+  fetchArtifactContent,
   fetchHealth,
+  fetchRunArtifacts,
+  fetchRunEvents,
   fetchRunSteps,
   fetchRuns,
   HttpError,
@@ -175,5 +178,80 @@ describe("steps and controls", () => {
       `/api/runs/${RUN_ID}/resume`,
       expect.objectContaining({ method: "POST" }),
     )
+  })
+})
+
+describe("events and artifacts", () => {
+  const wireEvent = {
+    eventId: "ev-0-12345678",
+    runId: RUN_ID,
+    sequence: 0,
+    type: "created",
+    payload: { status: "waiting" },
+    occurredAt: "2026-11-09T10:00:00.000Z",
+  }
+
+  it("pages events with the after cursor and limit", async () => {
+    mockFetch().mockResolvedValue(jsonResponse([wireEvent]))
+
+    const events = await fetchRunEvents(RUN_ID, { after: 4, limit: 200 })
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/runs/${RUN_ID}/events?after=4&limit=200`,
+      expect.anything(),
+    )
+    expect(events[0]?.sequence).toBe(0)
+  })
+
+  it("decodes artifact metadata", async () => {
+    mockFetch().mockResolvedValue(
+      jsonResponse([
+        {
+          id: "00000000-0000-4000-8000-000000000010",
+          runId: RUN_ID,
+          nodeExecutionId: "plan:1",
+          kind: "diff",
+          mediaType: "text/x-diff",
+          byteSize: 12,
+          sha256: "a".repeat(64),
+          attempt: 1,
+          createdAt: "2026-11-09T10:00:00.000Z",
+        },
+      ]),
+    )
+
+    const artifacts = await fetchRunArtifacts(RUN_ID)
+
+    expect(artifacts[0]?.kind).toBe("diff")
+  })
+
+  it("returns raw artifact text and decodes the mock's quoted JSON string", async () => {
+    mockFetch().mockResolvedValue(
+      new Response(JSON.stringify('{"verdict":"pass"}'), {
+        status: 200,
+        headers: {
+          "content-type": "application/json",
+          "x-worca-sha256": "abc",
+          "x-worca-mock-encoded": "1",
+        },
+      }),
+    )
+
+    const content = await fetchArtifactContent(RUN_ID, "00000000-0000-4000-8000-000000000011")
+
+    expect(content.text).toBe('{"verdict":"pass"}')
+    expect(content.sha256).toBe("abc")
+  })
+})
+
+describe("artifact content raw form", () => {
+  it("keeps a real body that starts with a quote byte-for-byte", async () => {
+    mockFetch().mockResolvedValue(
+      new Response('"quoted raw"', { status: 200, headers: { "content-type": "text/plain" } }),
+    )
+
+    const content = await fetchArtifactContent(RUN_ID, "00000000-0000-4000-8000-000000000011")
+
+    expect(content.text).toBe('"quoted raw"')
   })
 })

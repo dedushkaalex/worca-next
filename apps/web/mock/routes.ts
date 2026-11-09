@@ -21,6 +21,7 @@ import {
   wireRuns,
 } from "./fixtures"
 import { RUN_CONTROL_ROUTES } from "./run-controls"
+import { RUN_EVIDENCE_ROUTES } from "./run-evidence"
 import { parseTogglesInput } from "./toggles"
 import {
   cancelRun,
@@ -311,6 +312,7 @@ export const MOCK_REST_CONFIGS: ReadonlyArray<RestRequestConfig> = [
   LIST_RUNS,
   RUN_BY_ID,
   ...RUN_CONTROL_ROUTES,
+  ...RUN_EVIDENCE_ROUTES,
   CREATE_RUN,
   CANCEL_RUN,
   SEED_RUNS,

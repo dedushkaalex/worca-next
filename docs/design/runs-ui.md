@@ -300,6 +300,29 @@ Capitalisation: sentence case, no trailing ellipsis in labels, an em dash `—` 
   cadence with hidden-tab pause; step changes are announced once per poll in a polite region.
 - No tabs/artifacts/logs here — the event timeline and artifacts stay T6.2c-2 (G5).
 
+### Timeline, Artifacts, Changes — T6.2c-2
+
+- **Timeline**: `GET /api/runs/:id/events` cursor append (`after=last sequence`,
+  limit 200): ordered `<ol role="log" aria-label="Run events">`, sequence/type,
+  relative + absolute time, typed payload summaries (step state/node/attempt/
+  cycle, artifact kind/sha/size, warning code/message, approval question/answer,
+  loop from→to/cycle). Poll 3 s while the run is live, hidden-tab pause, load
+  error/retry, `Showing the latest N events` note when capped, polite
+  announcement of appended counts (not on first load). Prompt-only runs hide
+  the section.
+- **Artifacts**: `GET /api/runs/:id/artifacts` grouped by `nodeExecutionId`
+  (run-level group when null): kind, attempt, media type, size, short sha.
+  Selecting loads `…/artifacts/:id/content`: text/markdown in `<pre>`, JSON
+  pretty-printed, diff lines coloured by prefix, never `dangerouslySetInnerHTML`.
+  >2 MiB or binary → `Download` link (same-origin content URL, `download` attr)
+  with a size note. Per-artifact 404/500 → inline error + Try again; artifacts
+  list has loading/error/empty states; prompt-only runs hide the section.
+- **Changes**: rendered only when a `diff` artifact exists (no dead tab), reusing
+  the safe diff `<pre>`; no syntax-highlighting dependency.
+- Layout is anchored sections (no tabs in v1): Overview → Activity → Timeline →
+  Artifacts → Changes. URL state for tabs is unnecessary while all sections are
+  anchored.
+
 ## Known gaps (deferred tickets, not hidden assumptions)
 
 Each gap below is a **deferred ticket target**, not an assumption baked into the UI. "No ticket yet"
@@ -311,7 +334,7 @@ means exactly that: it must be cut before the surface can be called complete.
 | G2 | Derived words `ready`/`stopped`/`in-review`/`merged` need PR data absent from `RunDto` | only the 9 stored statuses are shown; no ship/merge language | PR/artifact fields on `RunDto`; parity scope of T6.4/T6.7 — no ticket yet. Note: `stopped` is now the UI word for `interrupted`, so a returning derived word needs a different label |
 | G3 | `RunDto` carries no failure reason or message | `failed` shows the generic word + `Retry`; `Details` cannot explain the failure | **new contract ticket** (`error`/`failureReason` field) — no ticket yet |
 | G4 | `Stop` has no endpoint | `Stop` is not rendered (dead controls forbidden); Cancel/Pause/Resume are wired | stop/abort nuance — no ticket yet |
-| G5 | No run events/artifacts/logs/diff endpoints | Activity shows the steps snapshot; no event timeline, artifacts or diff | events/artifacts contract (T6.2c-2, T6.4) — T6.2c-2 after T3.9/T5.5e |
+| G5 | No approval-banner/answer endpoint | Approval events are shown in the Timeline, but answering stays unimplemented | approval/needs-you flow — post-freeze ticket |
 | G6 | No push channel (WS/SSE) | polling only, with the intervals above | evaluated post-v1; streaming contract — no ticket yet |
 | G7 | `CreateRunInput.mock` is not a user-facing choice | not surfaced in v1 | product decision in T6.3 |
 

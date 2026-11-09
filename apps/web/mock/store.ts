@@ -1,6 +1,7 @@
 import { DateTime } from "effect"
-import type { RunDto, RunStatus, StepDto } from "@worca-next/contracts"
-import { buildRunDto, buildStepDto, newWorkflowId } from "./fixtures"
+import type { ArtifactDto, RunDto, RunEventDto, RunStatus, StepDto } from "@worca-next/contracts"
+import { seedEvidence } from "./evidence-fixtures"
+import { buildEventDto, buildRunDto, buildStepDto, newWorkflowId } from "./fixtures"
 import { INITIAL_TOGGLES } from "./toggles"
 import type { MockToggles } from "./toggles"
 
@@ -16,6 +17,11 @@ const state = {
   steps: new Map<string, StepDto[]>(),
   stepsStartedAt: new Map<string, DateTime.Utc>(),
   stepsProgress: new Map<string, number>(),
+  events: new Map<string, RunEventDto[]>(),
+  artifacts: new Map<string, ArtifactDto[]>(),
+  artifactContent: new Map<string, string>(),
+  eventsAdvanced: new Set<string>(),
+  eventsStartedAt: new Map<string, DateTime.Utc>(),
   toggles: INITIAL_TOGGLES,
 }
 
@@ -25,6 +31,11 @@ export const resetStore = (): void => {
   state.steps.clear()
   state.stepsStartedAt.clear()
   state.stepsProgress.clear()
+  state.events.clear()
+  state.artifacts.clear()
+  state.artifactContent.clear()
+  state.eventsAdvanced.clear()
+  state.eventsStartedAt.clear()
   state.toggles = INITIAL_TOGGLES
 }
 
@@ -105,10 +116,65 @@ export const seedRuns = (inputs: ReadonlyArray<SeedRunInput>): ReadonlyArray<Sto
           }),
         ),
       )
+
+      seedEvidence(run.id, workflowCreatedAt, {
+        events: state.events,
+        artifacts: state.artifacts,
+        artifactContent: state.artifactContent,
+      })
     }
 
     return run
   })
+
+export const listEvents = (
+  id: string,
+  after?: number,
+  limit = 50,
+): ReadonlyArray<RunEventDto> | undefined => {
+  const run = runById(id)
+
+  if (run === undefined) {
+    return undefined
+  }
+
+  const events = state.events.get(id) ?? []
+  const startedAt = state.stepsStartedAt.get(id)
+
+  if (startedAt !== undefined && !state.eventsAdvanced.has(id)) {
+    const elapsedMs =
+      DateTime.toEpochMillis(DateTime.makeUnsafe(new Date())) - DateTime.toEpochMillis(startedAt)
+
+    if (elapsedMs >= Math.max(1, state.toggles.pollWindowMs)) {
+      const sequence = (events.at(-1)?.sequence ?? -1) + 1
+
+      events.push(
+        buildEventDto({
+          runId: run.id,
+          sequence,
+          type: "warning",
+          payload: { code: "MOCK_PROGRESS", message: "Executor is still running." },
+        }),
+      )
+
+      state.eventsAdvanced.add(id)
+    }
+  }
+
+  return events.filter((event) => after === undefined || event.sequence > after).slice(0, limit)
+}
+
+export const listArtifacts = (id: string): ReadonlyArray<ArtifactDto> | undefined =>
+  runById(id) === undefined ? undefined : [...(state.artifacts.get(id) ?? [])]
+
+export const artifactContentOf = (runId: string, artifactId: string): string | undefined => {
+  const artifact = (state.artifacts.get(runId) ?? []).find((row) => row.id === artifactId)
+
+  return artifact === undefined ? undefined : state.artifactContent.get(artifact.id)
+}
+
+export const artifactById = (runId: string, artifactId: string): ArtifactDto | undefined =>
+  (state.artifacts.get(runId) ?? []).find((row) => row.id === artifactId)
 
 export const createRun = (prompt: string): StoredRun => {
   const run = buildRunDto({ prompt })
