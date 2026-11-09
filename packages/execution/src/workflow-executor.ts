@@ -384,6 +384,12 @@ export class WorkflowExecutor extends Context.Service<
           if (found.value.status === "waiting") {
             yield* writer.transition({ runId, event: "start" }).pipe(Effect.ignore)
             yield* writer.transition({ runId, event: "progress" }).pipe(Effect.ignore)
+          } else if (found.value.status === "starting") {
+            // The backend already claimed waiting→starting before forking this
+            // session; the executor must still enter `working`, otherwise the
+            // terminal `finish` transition is illegal and a graph run that needs
+            // no engine session (task→end) stays `starting` forever.
+            yield* writer.transition({ runId, event: "progress" }).pipe(Effect.ignore)
           }
 
           if (found.value.status === "paused") {
