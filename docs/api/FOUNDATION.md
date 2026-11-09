@@ -105,3 +105,9 @@ Endpoint contracts: [RUNS.md](RUNS.md) (run lifecycle),
 [PROJECTS.md](PROJECTS.md) (project registry, 400/404/409/422/500 mapping, delete
 semantics) and [WORKFLOWS.md](WORKFLOWS.md) (graph CRUD, validator 422 issues,
 CAS patch, idempotent delete).
+
+## Machine-readable contract
+
+`GET /openapi.json` (OpenAPI 3.1) and `GET /docs` (Scalar UI) are generated from
+the same `Api` value; contract tests and the no-generated-client decision are
+documented in [OPENAPI.md](OPENAPI.md).
