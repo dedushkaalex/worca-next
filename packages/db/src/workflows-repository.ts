@@ -19,7 +19,6 @@ import {
   type MappedSqlError,
 } from "./rows.ts"
 import {
-  insertRecord,
   WORKFLOW_FIELDS,
   WORKFLOW_TIMESTAMP_COLUMNS,
   WorkflowRow,
@@ -280,12 +279,15 @@ export class WorkflowsRepository extends Context.Service<
       const insert = Effect.fn("WorkflowsRepository.insert")((draft: WorkflowDraft) =>
         Effect.gen(function* () {
           const prepared = yield* prepareDraft(draft, draft.createdAt)
-          const record = insertRecord({ ...draft, name: prepared.name }, prepared.canonical)
-
-          yield* sql`INSERT INTO workflows ${sql.insert(record)}`.pipe(
-            Effect.asVoid,
-            Effect.mapError(mapSqlError),
-          )
+          // JSONB is bound as canonical JSON TEXT + an explicit cast: PGlite
+          // accepts a JS object parameter, but @effect/sql-pg cannot infer a
+          // type for an object parameter (real Postgres divergence, T2.7).
+          yield* sql`
+            INSERT INTO workflows (id, project_id, name, graph, created_at, updated_at)
+            VALUES (${draft.id}, ${draft.projectId}, ${prepared.name},
+              ${JSON.stringify(prepared.canonical)}::jsonb,
+              ${DateTime.formatIso(draft.createdAt)}, ${DateTime.formatIso(draft.updatedAt)})
+          `.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
         }),
       )
 
@@ -322,11 +324,11 @@ export class WorkflowsRepository extends Context.Service<
           const prepared = yield* prepareDraft(draft)
           const updatedAt = DateTime.formatIso(draft.updatedAt)
           const name = prepared.name
-          const graph = prepared.canonical
+          const graph = JSON.stringify(prepared.canonical)
 
           const rows = yield* sql`
             UPDATE workflows
-            SET name = ${name}, graph = ${graph}, updated_at = ${updatedAt}
+            SET name = ${name}, graph = ${graph}::jsonb, updated_at = ${updatedAt}
             WHERE id = ${draft.id}
             RETURNING id
           `.pipe(Effect.mapError(mapSqlError), Effect.mapError(mapWorkflowSqlError))

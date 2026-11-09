@@ -221,6 +221,18 @@ MEDIUM DEFECT из Sych (memory `StepsRepository` дубликаты: `return yi
 follow-up polish). CI на финальном head: checks 1m56s, web-e2e 1m4s. Тесты: root **532 / 66**.
 NIT `stepDraft`/`artifactDraft` из предыдущей итерации закрыты в fix-коммите.
 
+**T2.7 — review (PR #45):** аудит PGlite↔Postgres + opt-in harness. Две реальные
+дивергенции найдены и исправлены: (1) JSONB-объект нельзя биндить в @effect/sql-pg
+(`Cannot infer a PostgreSQL type for [object Object]`) — workflows insert/update/CAS
+пишут canonical JSON текстом с явным `::jsonb`; (2) `artifacts.byte_size` BIGINT в
+Postgres приходит JS `bigint` — row-схема принимает number/string/bigint и
+нормализует в number. `dbLiveForTests()` переключает те же сьюты на реальный
+Postgres при `WORCA_POSTGRES_URL` (+ per-suite TRUNCATE, `--no-file-parallelism`);
+`postgres-harness.test.ts` (skip by default) пиннит SQLSTATE/constraint mapping и
+`FOR UPDATE SKIP LOCKED`; docker one-liner в `docs/db/dual-db.md`; `pnpm
+test:db:postgres`. Проверено: 18 файлов / 88 тестов на PostgreSQL 16; PGlite-путь
+не изменён.
+
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
 | T1.1 | Единый источник констант графа (kinds, regex, limits) в `contracts`; удалить дубли | — | S · **done (PR #1)** |
@@ -334,7 +346,7 @@ Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветк
 | T2.4 | Схема `pipeline_steps`/`artifacts` + репозиторий | T2.3 | M · **done (PR #38)** |
 | T2.5 | Row-хелперы: `requireRow`, `columnList`, SQLSTATE→ошибка | T2.1 | S · **done (PR #19)** |
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
-| T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M |
+| T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M · **review (PR #45)** |
 
 ## Epic 3 — HTTP API
 

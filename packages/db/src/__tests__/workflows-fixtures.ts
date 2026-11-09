@@ -7,7 +7,7 @@ import {
 } from "@worca-next/contracts"
 import type { Project } from "@worca-next/domain"
 import { DateTime, Layer, Option, Schema } from "effect"
-import { PgliteLive } from "../client.ts"
+import { dbLiveForTests } from "./db-backend.ts"
 import { ProjectsRepository } from "../projects-repository.ts"
 import { WorkflowsRepository } from "../workflows-repository.ts"
 import {
@@ -107,4 +107,4 @@ export const epochOf = (value: DateTime.Utc): number => DateTime.toEpochMillis(v
 export const workflowsDbTestLayer = Layer.mergeAll(
   WorkflowsRepository.layer,
   ProjectsRepository.layer,
-).pipe(Layer.provideMerge(PgliteLive()))
+).pipe(Layer.provideMerge(dbLiveForTests))

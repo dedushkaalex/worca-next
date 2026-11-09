@@ -15,7 +15,7 @@ const Sha256Schema = Schema.String.pipe(Schema.check(Schema.isPattern(/^[0-9a-f]
 
 /** PGlite/pg hands BIGINT back as a string; both representations decode to a
  *  JS number here, and the DB CHECK keeps it non-negative. */
-const ByteSizeSchema = Schema.Union([Schema.Int, Schema.FiniteFromString])
+const ByteSizeSchema = Schema.Union([Schema.Int, Schema.FiniteFromString, Schema.BigInt])
 
 /** The ONE source of the `artifacts` column set and order. */
 export const ARTIFACT_FIELDS = {
