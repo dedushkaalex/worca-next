@@ -1,4 +1,4 @@
-import type { RunDto, StepDto } from "@worca-next/contracts"
+import type { RunDto, RunNotFound, RunStaleWrite, StepDto } from "@worca-next/contracts"
 import {
   ProjectsRepository,
   RunCommandsRepository,
@@ -15,7 +15,7 @@ import {
   RunCommandDispatcher,
   RunStatusWriter,
 } from "@worca-next/execution"
-import type { Run } from "@worca-next/domain"
+import type { Run, RunTransitionError } from "@worca-next/domain"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { OmpPreflight } from "./omp-preflight-service.ts"
@@ -33,7 +33,7 @@ import {
   workflowGraphInvalid,
   workflowNotFound,
 } from "./api/errors.ts"
-import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
+import { cancelRun, createRun, getRun, listRuns, pauseRun, resumeRun } from "./application/runs.ts"
 import { storageFault } from "./application/storage-defects.ts"
 
 const activationFields = (activation: RunActivation | undefined): Partial<RunDto> => {
@@ -186,8 +186,12 @@ const stepsHandler = (services: Services, id: Run["id"]) =>
     Effect.map(stepsToDtos),
   )
 
-const cancelHandler = (services: Services, id: Run["id"]) =>
-  provideRunServices(services, cancelRun(id)).pipe(
+const controlHandler = (
+  services: Services,
+  id: Run["id"],
+  effect: Effect.Effect<Run, RunNotFound | RunStaleWrite | RunTransitionError, RunHandlersServices>,
+) =>
+  provideRunServices(services, effect).pipe(
     Effect.catchTags({
       RunNotFound: (error) => reject(toApiError(error)),
       RunStaleWrite: (error) => reject(staleRunWrite(error.id)),
@@ -203,6 +207,15 @@ const cancelHandler = (services: Services, id: Run["id"]) =>
     }),
     Effect.flatMap((run) => dtoEffect(services, run)),
   )
+
+const cancelHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, cancelRun(id))
+
+const pauseHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, pauseRun(id))
+
+const resumeHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, resumeRun(id))
 
 export const RunsHandlers = HttpApiBuilder.group(
   Api,
@@ -244,6 +257,8 @@ export const RunsHandlers = HttpApiBuilder.group(
       list: () => listHandler(services),
       steps: ({ params }) => stepsHandler(services, params.id),
       cancel: ({ params }) => cancelHandler(services, params.id),
+      pause: ({ params }) => pauseHandler(services, params.id),
+      resume: ({ params }) => resumeHandler(services, params.id),
     })
   }),
 )

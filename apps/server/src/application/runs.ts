@@ -15,7 +15,7 @@ import {
   RunsRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
+import { newRun, RunTransitionError, type Run } from "@worca-next/domain"
 import {
   AgentRegistry,
   ExecutionBackend,
@@ -26,10 +26,11 @@ import {
 import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
-import { WorktreeService } from "../worktree.ts"
+import type { WorktreeService } from "../worktree.ts"
 import { DateTime, Effect, Option } from "effect"
 import { freezeGraph, m2UnsupportedIssues } from "./graph-snapshot.ts"
 import { storage, storageFault } from "./storage-defects.ts"
+import { cleanupCancelledWorktree, prepareWorkdir } from "./workdir.ts"
 import { WorkflowGraphInvalid, WorkflowNotFound } from "./workflow-errors.ts"
 import { inspectGraph, portsFnForGraph } from "./workflows.ts"
 
@@ -104,40 +105,6 @@ const activationForRun = (
       ? Effect.succeed({})
       : projectActivation(input.projectId)
     : workflowActivation(input.workflowId)
-
-/** Isolate a project/workflow run in its own worktree/copy (T5.6). A failure is
- *  typed and happens before the run row or outbox command exists. */
-const prepareWorkdir = (input: {
-  readonly runId: RunId
-  readonly activation: RunActivationDraft
-}): Effect.Effect<
-  { readonly workdirPath?: string | undefined },
-  ProjectNotFound | RunWorktreeFailed,
-  ProjectsRepository | WorktreeService
-> =>
-  Effect.gen(function* () {
-    if (input.activation.projectId === undefined) {
-      return {}
-    }
-
-    const projects = yield* ProjectsRepository
-    const worktrees = yield* WorktreeService
-
-    const found = yield* projects
-      .findById(input.activation.projectId)
-      .pipe(Effect.catch(storageFault))
-
-    if (Option.isNone(found)) {
-      return yield* new ProjectNotFound({ id: input.activation.projectId })
-    }
-
-    const prepared = yield* worktrees.prepare({
-      runId: input.runId,
-      workspacePath: found.value.workspacePath,
-    })
-
-    return { workdirPath: prepared.workdir }
-  })
 
 /** Guardrail record + the created projection event, written after the row. */
 const recordCreated = (input: {
@@ -283,35 +250,6 @@ export const listRuns: Effect.Effect<ReadonlyArray<Run>, never, RunsRepository> 
 /** Cancel one run through the single writer (CAS + projection event) and stop
  *  the engine session. A lost compare-and-set or a forbidden transition is the
  *  typed 409 the API maps; a missing run is the typed 404. */
-/** Remove the isolated worktree on a successful cancel (D-M2-3: failed runs
- *  keep theirs; done runs are handled after the diff capture / startup sweep). */
-const cleanupCancelled = (
-  runId: RunId,
-): Effect.Effect<void, never, RunsRepository | ProjectsRepository | WorktreeService> =>
-  Effect.gen(function* () {
-    const runs = yield* RunsRepository
-    const projects = yield* ProjectsRepository
-    const worktrees = yield* WorktreeService
-    const activation = yield* runs.activationOf(runId).pipe(Effect.orDie)
-
-    if (Option.isNone(activation) || activation.value.projectId === undefined) {
-      return
-    }
-
-    const project = yield* projects.findById(activation.value.projectId).pipe(Effect.orDie)
-
-    if (Option.isSome(project)) {
-      yield* worktrees.cleanup({ runId, workspacePath: project.value.workspacePath })
-    }
-  }).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("worktree.cancel-cleanup-failed").pipe(
-        Effect.annotateLogs({ runId, cause: String(cause) }),
-        Effect.asVoid,
-      ),
-    ),
-  )
-
 export const cancelRun = (
   id: RunId,
 ): Effect.Effect<
@@ -326,16 +264,91 @@ export const cancelRun = (
     // comes from that load, so no extra pre-read is needed here.
     const cancelled = yield* writer.transition({ runId: id, event: "cancel" })
 
-    yield* backend.cancel(id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.cancel-failed").pipe(
-          Effect.annotateLogs({ runId: id, reason: error.reason }),
+    yield* backend
+      .cancel(id)
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.cancel-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
         ),
-      ),
-      Effect.orDie,
-    )
+      )
 
-    yield* cleanupCancelled(id)
+    yield* cleanupCancelledWorktree(id)
 
     return cancelled
+  })
+
+/** Pause one run: move the status through the single writer, then stop the engine
+ *  session (the backend waits briefly for the session stream to end). A lost CAS
+ *  or a forbidden transition is the typed 409 the API maps. */
+export const pauseRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const paused = yield* writer.transition({ runId: id, event: "pause" })
+
+    yield* backend
+      .signal(id, "pause")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.pause-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
+        ),
+      )
+
+    return paused
+  })
+
+/** Resume a paused run: the lifecycle event re-arms it into `waiting`, then the
+ *  normal start path claims it (`execution-backend.start`). The returned DTO is
+ *  the pre-engine snapshot, like create. Full OMP `--restore` resume is T5.5d;
+ *  M1 starts a fresh session. */
+export const resumeRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend | RunsRepository
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const repository = yield* RunsRepository
+    const current = yield* storage(repository.findById(id))
+
+    if (Option.isNone(current)) {
+      return yield* new RunNotFound({ id })
+    }
+
+    // D-M2-4 strict resume: only a paused run re-arms. The lifecycle table also
+    // has interrupted → working, but the M1 endpoint is paused-only by ticket.
+    if (current.value.status !== "paused") {
+      return yield* new RunTransitionError({
+        status: current.value.status,
+        event: "resume",
+        reason: "forbidden",
+      })
+    }
+
+    const resumed = yield* writer.transition({ runId: id, event: "resume" })
+
+    yield* backend
+      .signal(id, "resume")
+      .pipe(
+        Effect.catchTag("ExecutionError", (error) =>
+          Effect.logWarning("execution.resume-failed").pipe(
+            Effect.annotateLogs({ runId: id, reason: error.reason }),
+          ),
+        ),
+      )
+
+    return resumed
   })

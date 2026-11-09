@@ -30,6 +30,8 @@ const EXPECTED_OPERATIONS = [
   "get /api/runs/{id}",
   "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
+  "post /api/runs/{id}/pause",
+  "post /api/runs/{id}/resume",
   "post /api/projects",
   "get /api/projects",
   "get /api/projects/{id}",
