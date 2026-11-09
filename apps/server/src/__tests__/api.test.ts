@@ -4,7 +4,12 @@ import {
   RunNotFound,
   type ApiErrorBody,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository, UnexpectedSqlError } from "@worca-next/db"
+import {
+  ArtifactsRepository,
+  ProjectsRepository,
+  RunsRepository,
+  UnexpectedSqlError,
+} from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Cause, DateTime, Effect, Exit, Layer, Schema } from "effect"
 import { newRun, transitionRun, Run } from "@worca-next/domain"
@@ -31,6 +36,7 @@ import {
   runsTestApp,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  artifactStoreMemory,
   stepsMemoryRuntime,
   executionTestLayer,
   outboxTestLayer,
@@ -53,10 +59,11 @@ const TestLayer = Layer.mergeAll(
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
-  Layer.provide(stepsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )

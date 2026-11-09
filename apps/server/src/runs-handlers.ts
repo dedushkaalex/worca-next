@@ -1,5 +1,7 @@
-import { RUN_EVENTS_DEFAULT_LIMIT } from "@worca-next/contracts"
+/* eslint-disable max-lines -- the runs group co-locates run/step/artifact endpoints with their service wiring. */
 import type {
+  ArtifactDto,
+  ArtifactId,
   RunDto,
   RunEventDto,
   RunEventEnvelope,
@@ -8,25 +10,34 @@ import type {
   StepDto,
 } from "@worca-next/contracts"
 import {
+  API_ERROR_CODES,
+  ARTIFACT_KINDS,
+  RUN_EVENTS_DEFAULT_LIMIT,
+  apiError,
+} from "@worca-next/contracts"
+import {
+  ArtifactsRepository,
   ProjectsRepository,
-  RunCommandsRepository,
   RunEventsRepository,
+  RunCommandsRepository,
   RunsRepository,
   StepsRepository,
   WorkflowsRepository,
+  type Artifact,
   type PipelineStep,
   type RunActivation,
 } from "@worca-next/db"
 import {
   AgentRegistry,
+  ArtifactStore,
   ExecutionBackend,
   ExecutionIds,
   RunCommandDispatcher,
   RunStatusWriter,
 } from "@worca-next/execution"
 import type { Run, RunTransitionError } from "@worca-next/domain"
-import { Effect, Option } from "effect"
-import { HttpApiBuilder } from "effect/http-api"
+import { Effect, Option, Schema, Stream } from "effect"
+import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import { GuardrailModes } from "./guardrail-registry.ts"
 import { WorktreeService } from "./worktree.ts"
@@ -103,6 +114,44 @@ const toRunEventDto = (event: RunEventEnvelope): RunEventDto => ({
 const eventsToDtos = (events: ReadonlyArray<RunEventEnvelope>): ReadonlyArray<RunEventDto> =>
   events.map((event) => toRunEventDto(event))
 
+const ArtifactKindSchema = Schema.Literals(ARTIFACT_KINDS)
+
+const artifactKindOf = (kind: string): ArtifactDto["kind"] =>
+  Option.getOrElse(Schema.decodeUnknownOption(ArtifactKindSchema)(kind), () => "output")
+
+const toArtifactDto = (artifact: Artifact): ArtifactDto => ({
+  id: artifact.id,
+  runId: artifact.runId,
+  nodeExecutionId: artifact.nodeExecutionId,
+  kind: artifactKindOf(artifact.kind),
+  mediaType: artifact.mediaType,
+  byteSize: artifact.byteSize,
+  sha256: artifact.sha256,
+  attempt: artifact.attempt ?? 0,
+  createdAt: artifact.createdAt,
+})
+
+const noArtifact = (artifactId: ArtifactId) =>
+  apiError(API_ERROR_CODES.notFound, "not found", `artifact '${artifactId}' not found`)
+
+const mediaTypeOf = (artifact: Artifact): string => artifact.mediaType ?? "application/octet-stream"
+
+const toArtifactDtos = (list: ReadonlyArray<Artifact>): ReadonlyArray<ArtifactDto> =>
+  list.map((artifact) => toArtifactDto(artifact))
+
+const dispositionOf = (artifact: Artifact): string => {
+  const extension =
+    artifact.mediaType === "text/markdown"
+      ? "md"
+      : artifact.mediaType === "application/json"
+        ? "json"
+        : artifact.mediaType === "text/x-diff"
+          ? "patch"
+          : "txt"
+
+  return `inline; filename="${artifact.kind}-${artifact.id}.${extension}"`
+}
+
 type RunHandlersServices =
   | RunsRepository
   | RunStatusWriter
@@ -116,6 +165,8 @@ type RunHandlersServices =
   | RunEventsRepository
   | WorkflowsRepository
   | ProjectsRepository
+  | ArtifactsRepository
+  | ArtifactStore
   | AgentRegistry
   | WorktreeService
 
@@ -133,6 +184,8 @@ const provideRunServices = <A, E>(
     readonly runEvents: RunEventsRepository["Service"]
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
+    readonly artifacts: ArtifactsRepository["Service"]
+    readonly artifactStore: ArtifactStore["Service"]
     readonly registry: AgentRegistry["Service"]
     readonly worktrees: WorktreeService["Service"]
   },
@@ -151,6 +204,8 @@ const provideRunServices = <A, E>(
     Effect.provideService(RunEventsRepository, services.runEvents),
     Effect.provideService(WorkflowsRepository, services.workflows),
     Effect.provideService(ProjectsRepository, services.projects),
+    Effect.provideService(ArtifactsRepository, services.artifacts),
+    Effect.provideService(ArtifactStore, services.artifactStore),
     Effect.provideService(AgentRegistry, services.registry),
     Effect.provideService(WorktreeService, services.worktrees),
   )
@@ -268,8 +323,11 @@ const pauseHandler = (services: Services, id: Run["id"]) =>
 const resumeHandler = (services: Services, id: Run["id"]) =>
   controlHandler(services, id, resumeRun(id))
 
-const loadRunServices: Effect.Effect<Services, never, RunHandlersServices> = Effect.gen(
-  function* () {
+export const RunsHandlers = HttpApiBuilder.group(
+  Api,
+  "runs",
+  // eslint-disable-next-line max-statements, max-lines-per-function -- one group captures the run services and wires the endpoint helpers
+  Effect.fn(function* (handlers) {
     const repository = yield* RunsRepository
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
@@ -282,10 +340,12 @@ const loadRunServices: Effect.Effect<Services, never, RunHandlersServices> = Eff
     const runEvents = yield* RunEventsRepository
     const workflows = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
+    const artifacts = yield* ArtifactsRepository
+    const artifactStore = yield* ArtifactStore
     const registry = yield* AgentRegistry
     const worktrees = yield* WorktreeService
 
-    return {
+    const services = {
       repository,
       writer,
       backend,
@@ -298,17 +358,11 @@ const loadRunServices: Effect.Effect<Services, never, RunHandlersServices> = Eff
       runEvents,
       workflows,
       projects,
+      artifacts,
+      artifactStore,
       registry,
       worktrees,
     }
-  },
-)
-
-export const RunsHandlers = HttpApiBuilder.group(
-  Api,
-  "runs",
-  Effect.fn(function* (handlers) {
-    const services = yield* loadRunServices
 
     return handlers.handleAll({
       create: ({ payload }) => createHandler(services, payload),
@@ -316,6 +370,52 @@ export const RunsHandlers = HttpApiBuilder.group(
       list: () => listHandler(services),
       steps: ({ params }) => stepsHandler(services, params.id),
       events: ({ params, query }) => eventsHandler(services, params.id, query),
+      artifacts: ({ params }) =>
+        provideRunServices(services, getRun(params.id)).pipe(
+          Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
+          Effect.flatMap(() =>
+            services.artifacts.listByRun(params.id).pipe(Effect.orDie, Effect.map(toArtifactDtos)),
+          ),
+        ),
+      artifactContent: ({ params }) =>
+        provideRunServices(services, getRun(params.id)).pipe(
+          Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
+          Effect.flatMap(() => services.artifacts.findById(params.artifactId).pipe(Effect.orDie)),
+          Effect.flatMap((found) => {
+            if (Option.isNone(found) || found.value.runId !== params.id) {
+              return reject(noArtifact(params.artifactId))
+            }
+
+            const artifact = found.value
+
+            return Effect.map(
+              services.artifactStore
+                .read(artifact.storageRef)
+                .pipe(
+                  Effect.catchTag("ArtifactStoreError", (error) =>
+                    error.reason === "not-found"
+                      ? reject(noArtifact(params.artifactId))
+                      : reject(
+                          apiError(
+                            API_ERROR_CODES.internal,
+                            "internal error",
+                            `artifact '${params.artifactId}' storage is unavailable`,
+                          ),
+                        ),
+                  ),
+                ),
+              (bytes) =>
+                HttpApiSchema.withHeaders({
+                  body: Stream.fromIterable([bytes]),
+                  headers: {
+                    "content-disposition": dispositionOf(artifact),
+                    "x-worca-sha256": artifact.sha256,
+                    "content-type": mediaTypeOf(artifact),
+                  },
+                }),
+            )
+          }),
+        ),
       cancel: ({ params }) => cancelHandler(services, params.id),
       pause: ({ params }) => pauseHandler(services, params.id),
       resume: ({ params }) => resumeHandler(services, params.id),

@@ -1,5 +1,5 @@
 import { assert, layer } from "@effect/vitest"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { ArtifactsRepository, ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { OpenApi } from "effect/http-api"
@@ -17,6 +17,7 @@ import {
   runsTestApp,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  artifactStoreMemory,
   stepsMemoryRuntime,
 } from "./support.ts"
 
@@ -28,6 +29,8 @@ const EXPECTED_OPERATIONS = [
   "post /api/runs",
   "get /api/runs",
   "get /api/runs/{id}",
+  "get /api/runs/{id}/artifacts",
+  "get /api/runs/{id}/artifacts/{artifactId}/content",
   "get /api/runs/{id}/events",
   "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
@@ -121,11 +124,12 @@ const docsApp = () =>
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(artifactStoreMemory),
+    Layer.provide(ArtifactsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
-    Layer.provide(stepsMemoryRuntime),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )

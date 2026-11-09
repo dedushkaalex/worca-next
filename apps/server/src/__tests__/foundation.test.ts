@@ -4,7 +4,7 @@ import {
   OPAQUE_ID_RULE,
   RunIdSchema,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { ArtifactsRepository, ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Logger, Schema } from "effect"
 import { HttpServer } from "effect/http"
@@ -29,6 +29,7 @@ import {
   type CapturedLog,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  artifactStoreMemory,
   stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
@@ -43,10 +44,11 @@ const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
+    Layer.provide(artifactStoreMemory),
+    Layer.provide(ArtifactsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
     Layer.provide(agentRegistryMemory),
-    Layer.provide(stepsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -75,10 +77,11 @@ const FoundationHandlersLayer = Layer.mergeAll(
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
-  Layer.provide(stepsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )

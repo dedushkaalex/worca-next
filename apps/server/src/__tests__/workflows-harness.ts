@@ -4,7 +4,7 @@ import {
   ProjectIdSchema,
   WorkflowIdSchema,
 } from "@worca-next/contracts"
-import { ProjectsRepository, RunsRepository } from "@worca-next/db"
+import { ArtifactsRepository, ProjectsRepository, RunsRepository } from "@worca-next/db"
 import { Effect, Layer, Schema } from "effect"
 import { HttpServer } from "effect/http"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } from "../handlers.ts"
@@ -19,6 +19,7 @@ import {
   scopedAppOf,
   workflowsMemoryRuntime,
   agentRegistryMemory,
+  artifactStoreMemory,
   stepsMemoryRuntime,
   guardrailTestLayer,
 } from "./support.ts"
@@ -88,11 +89,12 @@ export const TestLayer = Layer.mergeAll(
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
+  Layer.provide(artifactStoreMemory),
+  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provideMerge(workflowsMemoryRuntime),
   Layer.provide(stepsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
-  Layer.provide(stepsMemoryRuntime),
   Layer.provide(InstanceIdentityLive),
 )
 

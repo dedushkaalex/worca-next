@@ -7,6 +7,7 @@ import {
   type StepId,
   type StepState,
 } from "@worca-next/contracts"
+import type { ArtifactStore } from "../artifact-store.ts"
 import {
   ArtifactIdSchema,
   type ArtifactId,
@@ -19,7 +20,7 @@ import {
 import { DateTime, Effect, Option, Schema } from "effect"
 import type { RunStatusWriter } from "../status-writer.ts"
 import type { GraphRunState, NodeExec } from "./scheduler.ts"
-import { ensureDirectory, readStoredFile, runDir, writeTextFile } from "./store.ts"
+import { ensureDirectory, runDir, writeTextFile } from "./store.ts"
 
 export type StepRecord = PipelineStep
 
@@ -29,6 +30,7 @@ export interface LifecycleDeps {
   readonly artifacts: ArtifactsRepository["Service"]
   readonly events: RunEventsRepository["Service"]
   readonly writer: RunStatusWriter["Service"]
+  readonly store: ArtifactStore["Service"]
 }
 
 const newArtifactId = (): ArtifactId => Schema.decodeSync(ArtifactIdSchema)(crypto.randomUUID())
@@ -231,25 +233,36 @@ export const registerTask = (
       await writeTextFile(file, prompt)
     })
 
-    const stored = yield* Effect.promise(() => readStoredFile(file))
+    const bytes = new Uint8Array(Buffer.from(prompt, "utf8"))
+
+    const stored = yield* deps.store
+      .write({
+        runId,
+        nodeExecutionId: null,
+        attempt: 0,
+        kind: "task",
+        filename: "task",
+        mediaType: "text/markdown",
+        bytes,
+      })
+      .pipe(Effect.orDie)
+
     const at = yield* DateTime.now
 
-    if (stored !== undefined) {
-      yield* deps.artifacts
-        .insert({
-          id: newArtifactId(),
-          runId,
-          nodeExecutionId: null,
-          kind: "task",
-          mediaType: "text/markdown",
-          byteSize: stored.byteSize,
-          sha256: stored.sha256,
-          attempt: 0,
-          storageRef: stored.absolutePath,
-          createdAt: at,
-        })
-        .pipe(Effect.ignore)
-    }
+    yield* deps.artifacts
+      .insert({
+        id: newArtifactId(),
+        runId,
+        nodeExecutionId: null,
+        kind: "task",
+        mediaType: "text/markdown",
+        byteSize: stored.byteSize,
+        sha256: stored.sha256,
+        attempt: 0,
+        storageRef: stored.storageRef,
+        createdAt: at,
+      })
+      .pipe(Effect.ignore)
 
     return file
   })

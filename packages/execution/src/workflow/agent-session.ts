@@ -1,10 +1,12 @@
 /* eslint-disable max-statements, complexity, max-lines-per-function, max-params -- one session lifecycle (start → fold events → validate outputs) reads as a single ordered protocol. */
 import type { EngineEvent, RunId } from "@worca-next/contracts"
 import { ArtifactIdSchema, type ArtifactsRepository, type ArtifactDraft } from "@worca-next/db"
+import { readFile } from "node:fs/promises"
+import type { ArtifactStore, WriteArtifactInput } from "../artifact-store.ts"
 import type { EngineAdapter } from "@worca-next/engines"
-import { DateTime, Effect, Schema, Stream } from "effect"
+import { DateTime, Effect, Option, Schema, Stream } from "effect"
 import { parseOutcome, type NodeOutcome } from "./outcome.ts"
-import { readJsonFile, readStoredFile, type StoredFile } from "./store.ts"
+import { readJsonFile } from "./store.ts"
 
 export interface OutputSlot {
   readonly portId: string
@@ -35,6 +37,7 @@ export interface NodeResult {
 export interface SessionDeps {
   readonly engine: EngineAdapter["Service"]
   readonly artifacts: ArtifactsRepository["Service"]
+  readonly store: ArtifactStore["Service"]
 }
 
 const newArtifactId = (): ArtifactDraft["id"] => {
@@ -43,29 +46,75 @@ const newArtifactId = (): ArtifactDraft["id"] => {
   return Schema.decodeSync(ArtifactIdSchema)(id)
 }
 
-const registerArtifact = (
+const storeArtifact = (
   deps: SessionDeps,
   input: AgentNodeInput,
-  file: StoredFile,
-  kind: string,
-  mediaType: string | null,
+  artifact: {
+    readonly kind: string
+    readonly filename: string
+    readonly mediaType: string | null
+    readonly bytes: Uint8Array
+  },
 ): Effect.Effect<void> =>
-  DateTime.now.pipe(
-    Effect.flatMap((createdAt) =>
-      deps.artifacts.insert({
+  Effect.gen(function* () {
+    const write: WriteArtifactInput = {
+      runId: input.runId,
+      nodeExecutionId: input.nodeExecutionId,
+      attempt: input.attempt,
+      kind: artifact.kind,
+      filename: artifact.filename,
+      mediaType: artifact.mediaType,
+      bytes: artifact.bytes,
+    }
+
+    const stored = yield* deps.store.write(write).pipe(Effect.orDie)
+    const createdAt = yield* DateTime.now
+
+    yield* deps.artifacts
+      .insert({
         id: newArtifactId(),
         runId: input.runId,
         nodeExecutionId: input.nodeExecutionId,
-        kind,
-        mediaType,
-        byteSize: file.byteSize,
-        sha256: file.sha256,
+        kind: artifact.kind,
+        mediaType: artifact.mediaType,
+        byteSize: stored.byteSize,
+        sha256: stored.sha256,
         attempt: input.attempt,
-        storageRef: file.absolutePath,
+        storageRef: stored.storageRef,
         createdAt,
-      }),
-    ),
-    Effect.orDie,
+      })
+      .pipe(Effect.orDie)
+  })
+
+const MAX_LOG_BYTES = 2 * 1024 * 1024
+const TRUNCATION_MARKER = "\n[worca: stdout.log truncated at 2 MiB]\n"
+
+export const boundedLogBytes = (lines: ReadonlyArray<string>): Uint8Array => {
+  const text = lines.join("\n")
+  const buffer = Buffer.from(text, "utf8")
+
+  if (buffer.byteLength <= MAX_LOG_BYTES) {
+    return new Uint8Array(buffer)
+  }
+
+  const marker = Buffer.from(TRUNCATION_MARKER, "utf8")
+  let cut = Math.max(0, MAX_LOG_BYTES - marker.byteLength)
+
+  // Never cut inside a UTF-8 code point: back up over continuation bytes and
+  // exclude the lead byte that would otherwise become an invalid sequence.
+  while (cut > 0 && ((buffer[cut] ?? 0) & 0xc0) === 0x80) {
+    cut -= 1
+  }
+
+  const head = buffer.subarray(0, cut)
+
+  return new Uint8Array(Buffer.concat([head, marker]))
+}
+
+const readFileOption = (file: string): Effect.Effect<Uint8Array | undefined> =>
+  Effect.map(
+    Effect.option(Effect.tryPromise({ try: () => readFile(file), catch: String })),
+    Option.getOrUndefined,
   )
 
 const mediaTypeOf = (type: OutputSlot["type"]): string | null =>
@@ -80,17 +129,51 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
       outcome: undefined,
     }
 
+    const logs: string[] = []
+
     const recordEvent = (event: EngineEvent): Effect.Effect<void> =>
       Effect.gen(function* () {
+        // eslint-disable-next-line no-underscore-dangle -- engine events use the _tag discriminant
+        if (event._tag === "log") {
+          logs.push(`[${event.level}] ${event.message}`)
+          return
+        }
+
         // eslint-disable-next-line no-underscore-dangle -- engine events use the _tag discriminant
         if (event._tag !== "artifact") {
           return
         }
 
-        const file = yield* Effect.promise(() => readStoredFile(event.path))
+        if (event.kind === "session") {
+          // Session refs are metadata only: never copy the OMP session file.
+          const ref = JSON.stringify({
+            name: event.name,
+            path: event.path,
+            nodeExecutionId: input.nodeExecutionId,
+            attempt: input.attempt,
+          })
 
-        if (file !== undefined) {
-          yield* registerArtifact(deps, input, file, event.kind ?? "engine", null)
+          yield* storeArtifact(deps, input, {
+            kind: "session",
+            filename: "session.json",
+            mediaType: "application/json",
+            bytes: new Uint8Array(Buffer.from(ref, "utf8")),
+          })
+
+          return
+        }
+
+        const bytes = yield* readFileOption(event.path)
+
+        if (bytes !== undefined) {
+          const storedFileName = event.path.split("/").at(-1) ?? event.name
+
+          yield* storeArtifact(deps, input, {
+            kind: "log",
+            filename: storedFileName,
+            mediaType: null,
+            bytes: new Uint8Array(bytes),
+          })
         }
       })
 
@@ -128,6 +211,13 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
           }),
         ),
       )
+
+    yield* storeArtifact(deps, input, {
+      kind: "log",
+      filename: "stdout.log",
+      mediaType: "text/plain",
+      bytes: boundedLogBytes([...logs, `[worca] session outcome: ${result.outcome ?? "unknown"}`]),
+    })
 
     if (result.status === "failed") {
       return {
@@ -175,9 +265,9 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
         continue
       }
 
-      const file = yield* Effect.promise(() => readStoredFile(target))
+      const fileBytes = yield* readFileOption(target)
 
-      if (file === undefined) {
+      if (fileBytes === undefined) {
         problem = `MISSING_OUTPUT:${output.portId}`
         break
       }
@@ -191,8 +281,17 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
         }
       }
 
-      yield* registerArtifact(deps, input, file, "output", mediaTypeOf(output.type))
-      fired.push({ portId: output.portId, path: file.absolutePath })
+      const isVerdictPort = output.portId === "verdict"
+      const extension = output.type === "json" ? "json" : output.type === "md" ? "md" : "txt"
+
+      yield* storeArtifact(deps, input, {
+        kind: isVerdictPort ? "verdict" : "output",
+        filename: isVerdictPort ? "verdict" : `${output.portId}.${extension}`,
+        mediaType: mediaTypeOf(output.type),
+        bytes: new Uint8Array(fileBytes),
+      })
+
+      fired.push({ portId: output.portId, path: target })
     }
 
     if (problem !== undefined) {

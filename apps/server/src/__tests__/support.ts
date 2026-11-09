@@ -1,4 +1,6 @@
+/* eslint-disable max-lines -- one shared HTTP test harness; splitting would scatter the app compositions. */
 import {
+  ArtifactsRepository,
   ProjectWorkspacePathConflict,
   ProjectsRepository,
   RunEventsRepository,
@@ -15,7 +17,7 @@ import {
   type OmpDoctorReport,
 } from "@worca-next/engines"
 import { ApiErrorEnvelope, RunStatusSchema, type RunId } from "@worca-next/contracts"
-import { AgentRegistry, engineRouterLive } from "@worca-next/execution"
+import { AgentRegistry, ArtifactStore, engineRouterLive } from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
 import type { Project } from "@worca-next/domain"
@@ -31,6 +33,9 @@ import { outboxTestLayer, worktreeTestLayer } from "./support-runtime.ts"
 export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
   Layer.provideMerge(WorkflowsRepository.layerMemory),
 )
+
+/** The artifact bytes store for HTTP tests (memory: no FS). */
+export const artifactStoreMemory = ArtifactStore.layerMemory
 
 /** The step registry for HTTP tests (T5.5a read endpoint); executor writes land
  *  in T5.5c. */
@@ -199,7 +204,9 @@ export const runsTestApp = (
     readonly ompEngine?: Layer.Layer<EngineAdapter>
     readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
     readonly registry?: Layer.Layer<AgentRegistry>
+    readonly artifacts?: Layer.Layer<ArtifactsRepository>
     readonly events?: Layer.Layer<RunEventsRepository> | undefined
+    readonly artifactStore?: Layer.Layer<ArtifactStore>
   } = {},
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
@@ -220,6 +227,8 @@ export const runsTestApp = (
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
+    Layer.provide(options.artifactStore ?? artifactStoreMemory),
+    Layer.provide(options.artifacts ?? ArtifactsRepository.layerMemory),
     Layer.provide(options.registry ?? agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -244,6 +253,8 @@ export const projectsTestApp = (
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
+    Layer.provide(artifactStoreMemory),
+    Layer.provide(ArtifactsRepository.layerMemory),
     Layer.provide(registry),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -274,6 +285,8 @@ export const runsLoggingTestApp = (
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
+    Layer.provide(artifactStoreMemory),
+    Layer.provide(ArtifactsRepository.layerMemory),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
@@ -332,6 +345,8 @@ export const projectsLoggingTestApp = (
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(stepsMemoryRuntime),
+    Layer.provide(artifactStoreMemory),
+    Layer.provide(ArtifactsRepository.layerMemory),
     Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
