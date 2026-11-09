@@ -30,7 +30,9 @@ const failureMessage = (cause: unknown): string => toRunsError(cause).message
  *  compare-and-set from an illegal transition (docs/api/RUNS.md). */
 const STALE_WRITE_MARKER = "changed while the request was applied"
 
-const controlFailure = (cause: unknown): ControlOutcome => {
+type ControlFailure = Exclude<ControlOutcome, { readonly kind: "updated" }>
+
+const controlFailure = (cause: unknown): ControlFailure => {
   if (cause instanceof HttpError && cause.status === 404) {
     return { kind: "not-found" }
   }
@@ -78,20 +80,7 @@ export const useRunActions = (): {
     try {
       return { kind: "cancelled", run: toRun(await cancelRun(id)) }
     } catch (cause) {
-      if (cause instanceof HttpError && cause.status === 404) {
-        return { kind: "not-found" }
-      }
-
-      if (cause instanceof HttpError && cause.status === 409) {
-        return {
-          kind:
-            cause.detail !== undefined && cause.detail.includes(STALE_WRITE_MARKER)
-              ? "conflict-stale"
-              : "conflict",
-        }
-      }
-
-      return { kind: "error", message: failureMessage(cause) }
+      return controlFailure(cause)
     } finally {
       setIsCancelling(false)
     }
