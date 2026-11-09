@@ -1,7 +1,14 @@
 import { RunIdSchema } from "@worca-next/contracts"
 import { DateTime, Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { fetchHealth, fetchRuns, HttpError } from "@/modules/http"
+import {
+  fetchHealth,
+  fetchRunSteps,
+  fetchRuns,
+  HttpError,
+  pauseRun,
+  resumeRun,
+} from "@/modules/http"
 
 const RUN_ID = Schema.decodeSync(RunIdSchema)("3f0a6a52-6b0e-4d38-9f4f-1e7f3f2c9a10")
 
@@ -126,5 +133,47 @@ describe("fetchHealth", () => {
 
     await expect(fetchHealth()).resolves.toStrictEqual({ ok: true, service: "worca-next" })
     expect(fetchMock).toHaveBeenCalledWith("/api/health", expect.anything())
+  })
+})
+
+describe("steps and controls", () => {
+  const wireStep = () => ({
+    id: "00000000-0000-4000-8000-000000000001",
+    runId: RUN_ID,
+    nodeExecutionId: "plan:1",
+    nodeId: "plan",
+    state: "done",
+    attempt: 1,
+    cycle: 1,
+    availableAt: "2026-11-09T10:00:00.000Z",
+    createdAt: "2026-11-09T10:00:00.000Z",
+    updatedAt: "2026-11-09T10:00:30.000Z",
+  })
+
+  it("fetches and decodes ordered steps", async () => {
+    mockFetch().mockResolvedValue(jsonResponse([wireStep()]))
+
+    const steps = await fetchRunSteps(RUN_ID)
+
+    expect(fetchMock).toHaveBeenCalledWith(`/api/runs/${RUN_ID}/steps`, expect.anything())
+    expect(steps.map((step) => step.state)).toStrictEqual(["done"])
+  })
+
+  it("posts pause and resume and decodes the authoritative run", async () => {
+    mockFetch()
+      .mockResolvedValueOnce(jsonResponse(wireRun({ status: "paused" })))
+      .mockResolvedValueOnce(jsonResponse(wireRun({ status: "waiting" })))
+
+    await expect(pauseRun(RUN_ID)).resolves.toMatchObject({ status: "paused" })
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/runs/${RUN_ID}/pause`,
+      expect.objectContaining({ method: "POST" }),
+    )
+
+    await expect(resumeRun(RUN_ID)).resolves.toMatchObject({ status: "waiting" })
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/runs/${RUN_ID}/resume`,
+      expect.objectContaining({ method: "POST" }),
+    )
   })
 })

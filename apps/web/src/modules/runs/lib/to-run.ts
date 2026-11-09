@@ -26,5 +26,6 @@ export const toRun = (dto: RunDto): Run => ({
   createdAt: DateTime.toDate(dto.createdAt),
   updatedAt: DateTime.toDate(dto.updatedAt),
   ...(dto.startedAt === undefined ? {} : { startedAt: DateTime.toDate(dto.startedAt) }),
+  ...(dto.workflowId === undefined ? {} : { workflowId: dto.workflowId }),
   ...(dto.finishedAt === undefined ? {} : { finishedAt: DateTime.toDate(dto.finishedAt) }),
 })

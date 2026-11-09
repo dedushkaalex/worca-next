@@ -20,6 +20,7 @@ import {
   wireRun,
   wireRuns,
 } from "./fixtures"
+import { RUN_CONTROL_ROUTES } from "./run-controls"
 import { parseTogglesInput } from "./toggles"
 import {
   cancelRun,
@@ -236,6 +237,7 @@ const SeedRunSchema = Schema.Struct({
   createdAt: Schema.optional(Schema.String),
   startedAt: Schema.optional(Schema.String),
   finishedAt: Schema.optional(Schema.String),
+  workflow: Schema.optional(Schema.Boolean),
 })
 
 const SeedBodySchema = Schema.Struct({ runs: Schema.Array(SeedRunSchema) })
@@ -308,6 +310,7 @@ export const MOCK_REST_CONFIGS: ReadonlyArray<RestRequestConfig> = [
   IDENTITY,
   LIST_RUNS,
   RUN_BY_ID,
+  ...RUN_CONTROL_ROUTES,
   CREATE_RUN,
   CANCEL_RUN,
   SEED_RUNS,

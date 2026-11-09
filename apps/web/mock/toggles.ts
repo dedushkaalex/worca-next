@@ -13,6 +13,8 @@ export type MockToggles = {
   readonly pollWindowMs: number
   /** When set, `POST /api/runs` fails with the envelope + status of this code. */
   readonly createErrorCode: ApiErrorCode | null
+  /** When set, pause/resume fail with the envelope of this code (e2e 409). */
+  readonly controlErrorCode: ApiErrorCode | null
 }
 
 export const INITIAL_TOGGLES: MockToggles = {
@@ -20,6 +22,7 @@ export const INITIAL_TOGGLES: MockToggles = {
   runsErrorCode: null,
   pollWindowMs: MOCK_POLL_WINDOW_MS,
   createErrorCode: null,
+  controlErrorCode: null,
 }
 
 const ApiErrorCodeSchema = Schema.Literals([
@@ -36,6 +39,7 @@ const MockTogglesInputSchema = Schema.Struct({
   runsErrorCode: Schema.optional(Schema.Union([ApiErrorCodeSchema, Schema.Null])),
   pollWindowMs: Schema.optional(Schema.Finite),
   createErrorCode: Schema.optional(Schema.Union([ApiErrorCodeSchema, Schema.Null])),
+  controlErrorCode: Schema.optional(Schema.Union([ApiErrorCodeSchema, Schema.Null])),
 })
 
 const decodeTogglesInput = Schema.decodeUnknownSync(Schema.toCodecJson(MockTogglesInputSchema))
@@ -49,5 +53,6 @@ export const parseTogglesInput = (body: unknown): Partial<MockToggles> => {
     ...(parsed.runsErrorCode === undefined ? {} : { runsErrorCode: parsed.runsErrorCode }),
     ...(parsed.pollWindowMs === undefined ? {} : { pollWindowMs: parsed.pollWindowMs }),
     ...(parsed.createErrorCode === undefined ? {} : { createErrorCode: parsed.createErrorCode }),
+    ...(parsed.controlErrorCode === undefined ? {} : { controlErrorCode: parsed.controlErrorCode }),
   }
 }

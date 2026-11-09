@@ -1,5 +1,5 @@
-import { ApiErrorEnvelope, HealthSchema, RunDtoSchema } from "@worca-next/contracts"
-import type { ApiErrorBody, CreateRunInput, Health, RunDto } from "@worca-next/contracts"
+import { ApiErrorEnvelope, HealthSchema, RunDtoSchema, StepDtoSchema } from "@worca-next/contracts"
+import type { ApiErrorBody, CreateRunInput, Health, RunDto, StepDto } from "@worca-next/contracts"
 import { Schema } from "effect"
 import { getWebEnv } from "@/common/config/env"
 
@@ -35,6 +35,7 @@ const REQUEST_HEADERS = { accept: "application/json" } as const
  *  `DateTime.Utc` and keeps the decoded value inside the contract type. */
 const decodeRuns = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(RunDtoSchema)))
 const decodeRun = Schema.decodeUnknownSync(Schema.toCodecJson(RunDtoSchema))
+const decodeSteps = Schema.decodeUnknownSync(Schema.toCodecJson(Schema.Array(StepDtoSchema)))
 const decodeHealth = Schema.decodeUnknownSync(Schema.toCodecJson(HealthSchema))
 const decodeErrorEnvelope = Schema.decodeUnknownSync(Schema.toCodecJson(ApiErrorEnvelope))
 
@@ -148,6 +149,23 @@ export const createRun = async (
 /** Cancels a live run; the response body is the authoritative updated DTO. */
 export const cancelRun = async (id: string): Promise<RunDto> =>
   decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }))
+
+/** Ordered steps snapshot (`GET /runs/:id/steps`, oldest first). */
+export const fetchRunSteps = async (
+  id: string,
+  options?: { readonly signal?: AbortSignal },
+): Promise<ReadonlyArray<StepDto>> =>
+  decodeSteps(
+    await requestJson(`/runs/${encodeURIComponent(id)}/steps`, { signal: options?.signal }),
+  )
+
+/** Pause a starting/working run; the response is the authoritative DTO. */
+export const pauseRun = async (id: string): Promise<RunDto> =>
+  decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}/pause`, { method: "POST" }))
+
+/** Resume a paused run; the response is the pre-start authoritative DTO. */
+export const resumeRun = async (id: string): Promise<RunDto> =>
+  decodeRun(await requestJson(`/runs/${encodeURIComponent(id)}/resume`, { method: "POST" }))
 
 /** Reads the API health probe used by deployment checks. */
 export const fetchHealth = async (): Promise<Health> => decodeHealth(await requestJson("/health"))

@@ -4,6 +4,9 @@ import { MOCK_POLL_WINDOW_MS } from "../../network"
 import {
   cancelRun,
   createRun,
+  listSteps,
+  pauseRun,
+  resumeRun,
   getToggles,
   listRuns,
   pollRun,
@@ -49,6 +52,7 @@ describe("mock store", () => {
       runsErrorCode: null,
       pollWindowMs: MOCK_POLL_WINDOW_MS,
       createErrorCode: null,
+      controlErrorCode: null,
     })
   })
 
@@ -96,6 +100,7 @@ describe("mock store", () => {
       runsErrorCode: "INTERNAL",
       pollWindowMs: MOCK_POLL_WINDOW_MS,
       createErrorCode: null,
+      controlErrorCode: null,
     })
   })
 })
@@ -178,5 +183,45 @@ describe("pollRun terminal safety", () => {
 
     expect(pollRun(cancelled.run.id)?.status).toBe("cancelled")
     expect(pollRun(seedId(failed))?.status).toBe("failed")
+  })
+})
+
+describe("steps and pause/resume", () => {
+  it("seeds three ordered workflow steps and advances them over the window", () => {
+    const [run] = seedRuns([{ prompt: "Workflow", status: "working", workflow: true }])
+    const id = seedId(run)
+
+    expect(listSteps(id)?.map((step) => step.nodeId)).toStrictEqual(["plan", "implement", "review"])
+    expect(listSteps(id)?.map((step) => step.state)).toStrictEqual([
+      "running",
+      "pending",
+      "pending",
+    ])
+
+    advance(MOCK_POLL_WINDOW_MS)
+
+    expect(listSteps(id)?.map((step) => step.state)).toStrictEqual(["done", "running", "pending"])
+  })
+
+  it("returns [] for a prompt-only run and undefined for an unknown run", () => {
+    const [run] = seedRuns([{ prompt: "Prompt only", status: "working" }])
+
+    expect(listSteps(seedId(run))).toStrictEqual([])
+    expect(listSteps("missing")).toBeUndefined()
+  })
+
+  it("pauses a working run, rejects a second pause, and resumes a paused run", () => {
+    const [run] = seedRuns([{ prompt: "Controlled", status: "working" }])
+    const id = seedId(run)
+
+    const paused = pauseRun(id)
+
+    expect(paused.ok && paused.run.status).toBe("paused")
+    expect(pauseRun(id)).toStrictEqual({ ok: false, reason: "conflict", status: "paused" })
+
+    const resumed = resumeRun(id)
+
+    expect(resumed.ok && resumed.run.status).toBe("waiting")
+    expect(resumeRun(id)).toStrictEqual({ ok: false, reason: "conflict", status: "waiting" })
   })
 })

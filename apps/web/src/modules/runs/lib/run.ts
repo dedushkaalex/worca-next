@@ -31,4 +31,6 @@ export type Run = {
   readonly updatedAt: Date
   readonly startedAt?: Date
   readonly finishedAt?: Date
+  /** Present for workflow runs; prompt-only runs keep their M1 shape. */
+  readonly workflowId?: string
 }
