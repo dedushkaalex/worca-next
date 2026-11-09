@@ -50,6 +50,7 @@ export const ompConfigForRun = (
 ): OmpConfig => {
   const cwd = value(env, "WORCA_OMP_CWD") ?? options.baseCwd ?? process.cwd()
   const sessionRoot = value(env, "WORCA_OMP_SESSION_DIR") ?? join(cwd, ".worca", "sessions")
+  const storeDir = value(env, "WORCA_STORE_DIR")
   const mode = guardrailsModeOf(options.guardrails, value(env, "WORCA_OMP_GUARDRAILS"))
 
   return applyGuardrails(
@@ -63,6 +64,9 @@ export const ompConfigForRun = (
       thinking: thinkingValue(env),
       maxTime: value(env, "WORCA_OMP_MAX_TIME"),
       maxCost: numberValue(env, "WORCA_OMP_MAX_COST"),
+      // Node output paths live under the artifact store, which is outside the
+      // run workspace; OMP must be allowed to write there (`--add-dir`).
+      extraArgs: storeDir === undefined ? undefined : ["--add-dir", storeDir],
     }),
     mode,
   )

@@ -88,4 +88,12 @@ describe("ompConfigForRun", () => {
     ])
     assert.strictEqual(config["cwd"], "/tmp/base")
   })
+
+  it("lets OMP write node outputs under the artifact store (--add-dir)", () => {
+    const args = ompArgs(
+      ompConfigForRun(RUN_A, { WORCA_STORE_DIR: "/var/lib/worca/store" }, { baseCwd: "/tmp" }),
+    )
+
+    assert.strictEqual(args[args.indexOf("--add-dir") + 1], "/var/lib/worca/store")
+  })
 })
