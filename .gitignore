@@ -22,3 +22,5 @@ sych-review.md
 .tools/
 # throwaway FEOD boundary fixtures from apps/web/scripts/check-architecture.mjs
 **/__architecture_check__/
+.sych-review.md
+.ci-local.log
