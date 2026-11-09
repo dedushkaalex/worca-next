@@ -5,18 +5,41 @@
 set -e
 
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+# Linked worktrees share the main checkout's `.tools` (binary, config, DB).
+MAIN_ROOT=$(CDPATH= cd -- "$(git -C "${ROOT}" rev-parse --git-common-dir)/.." && pwd)
+
+TOOLS=""
+for candidate in "${ROOT}/.tools" "${MAIN_ROOT}/.tools"; do
+  if [ -f "${candidate}/sych-config/sych.yaml" ]; then
+    TOOLS=${candidate}
+    break
+  fi
+done
 
 # Explicit caller values win over the shared env file below.
 _saved_db=${SYCH_DATABASE_URL-}
 _saved_config=${SYCH_CONFIG-}
 
 if [ -f "${HOME}/.config/sych/env" ]; then
+  # Export every assignment (provider keys, DB URL) for the child process.
+  set -a
   # shellcheck disable=SC1091
   . "${HOME}/.config/sych/env"
+  set +a
 fi
 
 [ -n "${_saved_db}" ] && SYCH_DATABASE_URL=${_saved_db}
 [ -n "${_saved_config}" ] && SYCH_CONFIG=${_saved_config}
+
+if [ -n "${TOOLS}" ]; then
+  # Prefer the in-repo config when present (DB/artifacts stay in the workspace,
+  # so a read-only HOME cannot break the run).
+  : "${SYCH_CONFIG:=${TOOLS}/sych-config/sych.yaml}"
+
+  case "${SYCH_DATABASE_URL:-}" in
+    "" | sqlite:"${HOME}"/*) SYCH_DATABASE_URL="sqlite:${TOOLS}/sych-data/sych.db" ;;
+  esac
+fi
 
 : "${SYCH_CONFIG:=${HOME}/.config/sych/sych.yaml}"
 : "${SYCH_MODELS:=deepseek_flash}"
@@ -25,14 +48,12 @@ fi
 export SYCH_DATABASE_URL SYCH_CONFIG SYCH_MODELS SYCH_BASE
 
 if ! command -v sych >/dev/null 2>&1; then
-  export PATH="${ROOT}/.tools/bin:${PATH}"
-fi
-
-# Prefer the in-repo local config when present (keeps DB/artifacts inside the workspace).
-if [ -f "${ROOT}/.tools/sych-config/sych.yaml" ]; then
-  SYCH_CONFIG="${ROOT}/.tools/sych-config/sych.yaml"
-  : "${SYCH_DATABASE_URL:=sqlite:${ROOT}/.tools/sych-data/sych.db}"
-  export SYCH_DATABASE_URL
+  for bin in "${ROOT}/.tools/bin" "${MAIN_ROOT}/.tools/bin"; do
+    if [ -x "${bin}/sych" ]; then
+      export PATH="${bin}:${PATH}"
+      break
+    fi
+  done
 fi
 
 if [ ! -f "${SYCH_CONFIG}" ]; then
