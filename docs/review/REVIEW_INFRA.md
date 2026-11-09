@@ -2,9 +2,19 @@
 
 Decision: [Sych](https://github.com/bondiano/sych) (Apache-2.0) as the review
 engine, plus the repo's own CI. We work in the DeepSeek Harness, so the review
-gate runs in three layers.
+gate runs in four layers.
 
 ## Layers
+
+### 0. Local CI fallback (when GitHub Actions is unavailable)
+
+Private-repo Actions minutes are metered; when the spending limit/minutes block
+jobs (they fail in 2–3 s without starting), `pnpm ci:local` runs the same gates
+locally: `pnpm verify`, `pnpm e2e:web`, then `scripts/review-sych.sh` with the
+real `deepseek_flash` profile. Sych storage/artifacts live under `.tools/`, so a
+read-only `HOME` cannot break the run; caller-provided `SYCH_DATABASE_URL` /
+`SYCH_CONFIG` win over `~/.config/sych/env`. Record the local verify/e2e/Sych
+evidence in the PR and merge only as a documented Lead exception.
 
 ### 1. Local gate (DeepSeek Harness)
 
