@@ -153,6 +153,29 @@ layer(TestEnv)("worca runs show / cancel", (suite) => {
     }),
   )
 
+  suite.effect("pause/resume print the updated DTO; 409 is exit 1", () =>
+    Effect.gen(function* () {
+      const paused = { ...DONE, status: "paused" }
+      const waiting = { ...CREATED, status: "waiting" }
+      const p = yield* runCase(["runs", "pause", RUN_ID, "--json"], {
+        [`${runPath}/pause`]: { status: 200, body: paused },
+      })
+      const r = yield* runCase(["runs", "resume", RUN_ID], {
+        [`${runPath}/resume`]: { status: 200, body: waiting },
+      })
+      const conflict = yield* runCase(["runs", "pause", RUN_ID], {
+        [`${runPath}/pause`]: { status: 409, body: { error: "conflict", code: "CONFLICT" } },
+      })
+
+      assert.deepStrictEqual(parsedJson(p.stdout), paused)
+      assert.strictEqual(p.code, EXIT_CODES.success)
+      assert.include(r.stdout, `Run ${RUN_ID} resumed`)
+      assert.strictEqual(r.code, EXIT_CODES.success)
+      assert.strictEqual(conflict.code, EXIT_CODES.failure)
+      assert.include(conflict.stderr, "HTTP 409")
+    }),
+  )
+
   suite.effect("cancel 200 prints the cancelled DTO; 409 is exit 1", () =>
     Effect.gen(function* () {
       const cancelled = { ...DONE, status: "cancelled" }

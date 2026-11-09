@@ -149,6 +149,7 @@ export class RunsRepository extends Context.Service<
       readonly projectId?: ProjectId | undefined
       /** Canonical GraphTemplate JSON to freeze; already validated. */
       readonly graphSnapshot?: unknown
+      /** The isolated worktree/copy path (T5.6); DB-internal. */
       readonly workdirPath?: string | undefined
     }) => Effect.Effect<void, MappedSqlError>
     /** The M2 activation metadata of one run (workflow/project/hash/engine). */
@@ -272,6 +273,7 @@ export class RunsRepository extends Context.Service<
                 ? {}
                 : { graphSnapshotHash: input.graphSnapshotHash }),
               ...(input.engine === undefined ? {} : { engine: input.engine }),
+              ...(input.workdirPath === undefined ? {} : { workdirPath: input.workdirPath }),
             })
           }),
         engineOf: (id) => Effect.sync(() => Option.fromUndefinedOr(engines.get(id))),

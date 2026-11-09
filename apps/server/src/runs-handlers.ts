@@ -1,4 +1,4 @@
-import type { RunDto, StepDto } from "@worca-next/contracts"
+import type { RunDto, RunNotFound, RunStaleWrite, StepDto } from "@worca-next/contracts"
 import {
   ProjectsRepository,
   RunCommandsRepository,
@@ -15,15 +15,17 @@ import {
   RunCommandDispatcher,
   RunStatusWriter,
 } from "@worca-next/execution"
-import type { Run } from "@worca-next/domain"
+import type { Run, RunTransitionError } from "@worca-next/domain"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import { GuardrailModes } from "./guardrail-registry.ts"
+import { WorktreeService } from "./worktree.ts"
 import { Api } from "./api/index.ts"
 import { reject } from "./api/reject.ts"
 import {
   projectNotFound,
+  unprocessable,
   rejectWorkflowIssues,
   staleRunWrite,
   toApiError,
@@ -31,7 +33,7 @@ import {
   workflowGraphInvalid,
   workflowNotFound,
 } from "./api/errors.ts"
-import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
+import { cancelRun, createRun, getRun, listRuns, pauseRun, resumeRun } from "./application/runs.ts"
 import { storageFault } from "./application/storage-defects.ts"
 
 const activationFields = (activation: RunActivation | undefined): Partial<RunDto> => {
@@ -90,6 +92,7 @@ type RunHandlersServices =
   | WorkflowsRepository
   | ProjectsRepository
   | AgentRegistry
+  | WorktreeService
 
 const provideRunServices = <A, E>(
   services: {
@@ -105,6 +108,7 @@ const provideRunServices = <A, E>(
     readonly workflows: WorkflowsRepository["Service"]
     readonly projects: ProjectsRepository["Service"]
     readonly registry: AgentRegistry["Service"]
+    readonly worktrees: WorktreeService["Service"]
   },
   effect: Effect.Effect<A, E, RunHandlersServices>,
 ): Effect.Effect<A, E> =>
@@ -121,6 +125,7 @@ const provideRunServices = <A, E>(
     Effect.provideService(WorkflowsRepository, services.workflows),
     Effect.provideService(ProjectsRepository, services.projects),
     Effect.provideService(AgentRegistry, services.registry),
+    Effect.provideService(WorktreeService, services.worktrees),
   )
 
 type Services = Parameters<typeof provideRunServices>[0]
@@ -149,6 +154,7 @@ const createHandler = (services: Services, payload: Parameters<typeof createRun>
           message: `OMP engine unavailable: ${error.reason}`,
           issues: [{ code: "ENGINE_UNAVAILABLE", message: error.reason }],
         }),
+      RunWorktreeFailed: (error) => reject(unprocessable(`worktree unavailable: ${error.reason}`)),
       WorkflowNotFound: (error) => reject(workflowNotFound(error.id)),
       ProjectNotFound: (error) => reject(projectNotFound(error.id)),
       WorkflowGraphInvalid: (error) => rejectWorkflowIssues(workflowGraphInvalid(error.issues)),
@@ -180,8 +186,12 @@ const stepsHandler = (services: Services, id: Run["id"]) =>
     Effect.map(stepsToDtos),
   )
 
-const cancelHandler = (services: Services, id: Run["id"]) =>
-  provideRunServices(services, cancelRun(id)).pipe(
+const controlHandler = (
+  services: Services,
+  id: Run["id"],
+  effect: Effect.Effect<Run, RunNotFound | RunStaleWrite | RunTransitionError, RunHandlersServices>,
+) =>
+  provideRunServices(services, effect).pipe(
     Effect.catchTags({
       RunNotFound: (error) => reject(toApiError(error)),
       RunStaleWrite: (error) => reject(staleRunWrite(error.id)),
@@ -197,6 +207,15 @@ const cancelHandler = (services: Services, id: Run["id"]) =>
     }),
     Effect.flatMap((run) => dtoEffect(services, run)),
   )
+
+const cancelHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, cancelRun(id))
+
+const pauseHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, pauseRun(id))
+
+const resumeHandler = (services: Services, id: Run["id"]) =>
+  controlHandler(services, id, resumeRun(id))
 
 export const RunsHandlers = HttpApiBuilder.group(
   Api,
@@ -214,6 +233,7 @@ export const RunsHandlers = HttpApiBuilder.group(
     const workflows = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const registry = yield* AgentRegistry
+    const worktrees = yield* WorktreeService
 
     const services = {
       repository,
@@ -228,6 +248,7 @@ export const RunsHandlers = HttpApiBuilder.group(
       workflows,
       projects,
       registry,
+      worktrees,
     }
 
     return handlers.handleAll({
@@ -236,6 +257,8 @@ export const RunsHandlers = HttpApiBuilder.group(
       list: () => listHandler(services),
       steps: ({ params }) => stepsHandler(services, params.id),
       cancel: ({ params }) => cancelHandler(services, params.id),
+      pause: ({ params }) => pauseHandler(services, params.id),
+      resume: ({ params }) => resumeHandler(services, params.id),
     })
   }),
 )

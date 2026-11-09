@@ -11,6 +11,7 @@ import {
   getJson,
   guardrailTestLayer,
   outboxTestLayer,
+  worktreeTestLayer,
   makeWebApp,
   preflightTestLayer,
   runsTestApp,
@@ -29,6 +30,8 @@ const EXPECTED_OPERATIONS = [
   "get /api/runs/{id}",
   "get /api/runs/{id}/steps",
   "post /api/runs/{id}/cancel",
+  "post /api/runs/{id}/pause",
+  "post /api/runs/{id}/resume",
   "post /api/projects",
   "get /api/projects",
   "get /api/projects/{id}",
@@ -112,6 +115,7 @@ const assertDocsPage = (html: string): void => {
 const docsApp = () =>
   Layer.mergeAll(ApiFoundationLayer, DocsRoute).pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),

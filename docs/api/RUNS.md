@@ -118,15 +118,51 @@ It returns the **updated run**, not an empty acknowledgement:
     (pinned by the server test and used by `docs/product/cli-journey.md`).
 - **404 NOT_FOUND** when the id does not exist.
 
-The cancel instant comes from the server clock; the client sends no body.
+The cancel instant comes from the server clock; the client sends no body. As
+with pause, a session-abort failure after the status transition is logged and the
+`cancelled` state stands (never a 500 for an applied control action).
+
+## `POST /api/runs/:id/pause` — pause (T3.10a)
+
+Pause is a lifecycle event (`starting|working|needs-you → paused`); the current
+engine session is aborted and its trailing events are discarded. Returns **200**
+`RunDto` with `status: "paused"`. If the session abort itself fails after the
+status transition, the `paused` state stands and the failure is logged (the
+control action is not reported as a 500).
+
+- **409 CONFLICT** when the run is not in a pausable status (D-M2-4, strict):
+  `{ "error": "conflict", "message": "run '<id>' cannot pause from status '<status>'", "code": "CONFLICT" }`
+  (pausing an already-paused run is this case). A lost compare-and-set uses the
+  same retry message as cancel.
+- **404 NOT_FOUND** when the id does not exist.
+
+## `POST /api/runs/:id/resume` — resume (T3.10a)
+
+Resume re-arms a paused run: the lifecycle event moves it back to `waiting` and
+the normal executor path claims it again (the response is the pre-start
+snapshot, like create). M1 starts a fresh engine session; full OMP `--restore`
+continuation is T5.5d. Returns **200** `RunDto` (`status: "waiting"`).
+
+- **409 CONFLICT** when the run is not paused:
+  `{ "error": "conflict", "message": "run '<id>' cannot resume from status '<status>'", "code": "CONFLICT" }`
+  (M1 ships the strict paused-only rule from the T3.10a task; the §4.4 M2 table
+  also lists `interrupted → working`, which the executor wiring will enable with
+  T5.5d.)
+- **404 NOT_FOUND** for an unknown id.
+
+M1 best-effort fallback: if re-arming the engine fails (or the bounded settle
+still holds the claim), the `waiting` transition stands, the failure is logged,
+and the response reports the applied state; the executor retry policy for that
+window is T5.5d work.
 
 ## Error envelope
 
 Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable
 codes `BAD_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT`
-(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` is used when the real OMP engine
-is unavailable (doctor failure, with an actionable hint) and for graph/template
-validation in T3.4.
+(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` is used when the real OMP engine is unavailable (doctor failure, with an
+actionable hint), when the isolated worktree/copy for a project/workflow run
+cannot be prepared (nothing is persisted), and for graph/template validation in
+T3.4.
 Every response — success or envelope — carries `x-request-id`; failures log one
 `http.error` event (`status`, `code`, `requestId`, never the cause/stack), per
 `docs/api/FOUNDATION.md`.

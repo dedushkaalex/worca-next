@@ -41,4 +41,14 @@ export class RunsApi extends HttpApiGroup.make("runs").add(
     success: RunDtoSchema,
     error: [NotFoundEnvelope, ConflictEnvelope],
   }),
+  HttpApiEndpoint.post("pause", "/api/runs/:id/pause", {
+    params: { id: RunIdSchema },
+    success: RunDtoSchema,
+    error: [NotFoundEnvelope, ConflictEnvelope],
+  }),
+  HttpApiEndpoint.post("resume", "/api/runs/:id/resume", {
+    params: { id: RunIdSchema },
+    success: RunDtoSchema,
+    error: [NotFoundEnvelope, ConflictEnvelope],
+  }),
 ) {}

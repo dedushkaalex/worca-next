@@ -37,6 +37,7 @@ export const RUN_ACTIVATION_FIELDS = {
   project_id: Schema.NullOr(ProjectIdSchema),
   graph_snapshot_hash: Schema.NullOr(Schema.String),
   engine: Schema.NullOr(Schema.String),
+  workdir_path: Schema.NullOr(Schema.String),
 } as const
 
 export class RunActivationRow extends Schema.Class<
@@ -49,4 +50,5 @@ export interface RunActivation {
   readonly projectId?: typeof ProjectIdSchema.Type
   readonly graphSnapshotHash?: string
   readonly engine?: string
+  readonly workdirPath?: string
 }

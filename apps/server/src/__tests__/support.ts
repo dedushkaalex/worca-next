@@ -1,7 +1,6 @@
 import {
   ProjectWorkspacePathConflict,
   ProjectsRepository,
-  RunCommandsMemoryLive,
   RunEventsRepository,
   RunsRepository,
   StepsRepository,
@@ -16,19 +15,16 @@ import {
   type OmpDoctorReport,
 } from "@worca-next/engines"
 import { ApiErrorEnvelope, RunStatusSchema, type RunId } from "@worca-next/contracts"
-import {
-  AgentRegistry,
-  ExecutionIds,
-  engineRouterLive,
-  RunCommandDispatcher,
-} from "@worca-next/execution"
+import { AgentRegistry, engineRouterLive } from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
 import type { Project } from "@worca-next/domain"
-import { Duration, Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
+import { Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
+
+import { outboxTestLayer, worktreeTestLayer } from "./support-runtime.ts"
 
 /** The workflow services as one provider: CAS builds on the repository, so the
  *  repository is provided to it and re-exported for the handlers. */
@@ -57,19 +53,6 @@ export const makeWebApp = (
 /** One in-test guardrail store with a known default; no process-global state. */
 export const guardrailTestLayer = makeGuardrailModes("normal").layer
 
-/** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
- *  backend and runs repository come from outer layers. */
-export const outboxTestLayer = Layer.mergeAll(
-  RunCommandDispatcher.layer({
-    dispatcherId: "test-dispatcher",
-    lease: Duration.seconds(5),
-    maxAttempts: 2,
-    retryDelay: Duration.zero,
-    batchSize: 4,
-  }),
-  ExecutionIds.layer,
-).pipe(Layer.provideMerge(RunCommandsMemoryLive))
-
 /** The run wire shape decoded from response text (one copy for every server test). */
 export const RawRunSchema = Schema.Struct({
   id: Schema.String,
@@ -88,6 +71,44 @@ export const decodeRuns = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Array(RawRunSchema)),
 )
 export const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
+
+export const isLiveStatus = (run: RawRun): boolean =>
+  run.status === "starting" || run.status === "working"
+
+export const isTerminalStatus = (status: string): boolean =>
+  status === "done" || status === "failed" || status === "cancelled"
+
+/** Poll one run until `predicate`, bounded (real time; the caller's clock). */
+export const pollUntil = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+  predicate: (run: RawRun) => boolean,
+): Effect.Effect<RawRun> => {
+  const attempt = (remaining: number): Effect.Effect<RawRun> =>
+    Effect.gen(function* () {
+      if (remaining <= 0) {
+        return yield* Effect.die("run did not reach the awaited state")
+      }
+
+      const response = yield* getJson(handler, `/api/runs/${id}`)
+      const body = yield* jsonOf(response, decodeRun)
+
+      if (predicate(body)) {
+        return body
+      }
+
+      yield* Effect.yieldNow
+
+      return yield* attempt(remaining - 1)
+    })
+
+  return attempt(4000)
+}
+
+export const pollTerminal = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+): Effect.Effect<RawRun> => pollUntil(handler, id, (run) => isTerminalStatus(run.status))
 
 export const jsonOf = <A>(response: Response, decode: (text: string) => A): Effect.Effect<A> =>
   Effect.map(
@@ -183,6 +204,7 @@ export const runsTestApp = (
   const modes = options.modes ?? makeGuardrailModes("normal")
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(
       executionTestLayer(engine, {
         omp: options.ompEngine,
@@ -211,6 +233,7 @@ export const projectsTestApp = (
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
@@ -240,6 +263,7 @@ export const runsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer(engine)),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflight),
@@ -297,6 +321,7 @@ export const projectsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
+    Layer.provide(worktreeTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
@@ -335,3 +360,5 @@ export const postJson = (
       }),
     ),
   )
+
+export { outboxTestLayer, worktreeTestLayer } from "./support-runtime.ts"
