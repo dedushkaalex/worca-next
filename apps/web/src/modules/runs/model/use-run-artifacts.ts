@@ -72,6 +72,11 @@ export const useRunArtifacts = (
 ): { readonly state: RunArtifactsState; readonly refresh: () => void } => {
   const [state, setState] = useState<RunArtifactsState>({ kind: "loading" })
   const controllerRef = useRef<Controller | null>(null)
+  const activeRef = useRef(options?.active)
+
+  useEffect(() => {
+    activeRef.current = options?.active
+  }, [options?.active])
 
   const load = useEvent(async (controller: Controller): Promise<void> => {
     if (controller.inFlight) {
@@ -113,7 +118,7 @@ export const useRunArtifacts = (
     void load(controller)
 
     const tick = (): void => {
-      if (controller.mounted && isVisible() && options?.active !== false) {
+      if (controller.mounted && isVisible() && activeRef.current !== false) {
         void load(controller)
       }
     }
@@ -136,7 +141,7 @@ export const useRunArtifacts = (
 
       unsubscribe()
     }
-  }, [load, options?.active, options?.intervalMs, runId])
+  }, [load, options?.intervalMs, runId])
 
   const refresh = useEvent((): void => {
     if (controllerRef.current !== null) {

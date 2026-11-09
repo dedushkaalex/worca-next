@@ -9,6 +9,7 @@ import { isVisible, subscribeVisibility } from "./polling-visibility"
 
 export const EVENTS_POLL_INTERVAL_MS = 3000
 export const EVENTS_RENDER_CAP = 200
+export const EVENTS_PAGE_SIZE = 200
 
 export type RunEventsState =
   | { readonly kind: "loading" }
@@ -96,7 +97,7 @@ const loadEventPages = async ({
 }: PageRequest): Promise<RunEvent[]> => {
   const dtos = await fetchRunEvents(runId, {
     signal,
-    limit: EVENTS_RENDER_CAP,
+    limit: EVENTS_PAGE_SIZE,
     ...(cursor === undefined ? {} : { after: cursor }),
   })
 
@@ -134,6 +135,11 @@ export const useRunEvents = (
 ): { readonly state: RunEventsState; readonly refresh: () => void } => {
   const [state, setState] = useState<RunEventsState>({ kind: "loading" })
   const controllerRef = useRef<Controller | null>(null)
+  const activeRef = useRef(options?.active)
+
+  useEffect(() => {
+    activeRef.current = options?.active
+  }, [options?.active])
 
   const applyLoaded = useEvent((controller: Controller, events: RunEvent[]): void => {
     const hadData = controller.hasData
@@ -183,7 +189,7 @@ export const useRunEvents = (
     void load(controller, true)
 
     const tick = (): void => {
-      if (controller.mounted && isVisible() && options?.active !== false) {
+      if (controller.mounted && isVisible() && activeRef.current !== false) {
         void load(controller, false)
       }
     }
@@ -206,7 +212,7 @@ export const useRunEvents = (
 
       unsubscribe()
     }
-  }, [load, options?.active, options?.intervalMs, runId])
+  }, [load, options?.intervalMs, runId])
 
   const refresh = useEvent((): void => {
     if (controllerRef.current !== null) {
