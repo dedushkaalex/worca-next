@@ -68,7 +68,7 @@ export class WorkflowsCasRepository extends Context.Service<
             const rows = yield* sql`
             UPDATE workflows
             SET name = ${prepared.name},
-                graph = ${prepared.canonical},
+                graph = ${JSON.stringify(prepared.canonical)}::jsonb,
                 updated_at = ${DateTime.formatIso(draft.updatedAt)}
             WHERE id = ${draft.id} AND updated_at = ${DateTime.formatIso(expectedUpdatedAt)}
             RETURNING id
