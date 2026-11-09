@@ -16,13 +16,13 @@ import {
   decodeRuns,
   getJson,
   jsonOf,
+  pollTerminal,
   postJson,
   releaseApp,
   requestLogs,
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
-  type RawRun,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -61,45 +61,6 @@ const createRun = (
 
 /** Poll one run (bounded, real-time) until `done`; the mock session is a
  *  background fiber the API can only observe. */
-const pollTerminal = (
-  handler: (request: Request) => Promise<Response>,
-  id: string,
-): Effect.Effect<RawRun> => pollUntil(handler, id, (run) => isTerminal(run.status))
-
-const isTerminal = (status: string): boolean =>
-  status === "done" || status === "failed" || status === "cancelled"
-
-const pollUntil = (
-  handler: (request: Request) => Promise<Response>,
-  id: string,
-  predicate: (run: RawRun) => boolean,
-): Effect.Effect<RawRun> => {
-  const attempt = (remaining: number): Effect.Effect<RawRun> =>
-    Effect.gen(function* () {
-      if (remaining <= 0) {
-        return yield* Effect.die("run did not reach the awaited state")
-      }
-
-      const response = yield* getJson(handler, `/api/runs/${id}`)
-      const body = yield* jsonOf(response, decodeRun)
-
-      if (predicate(body)) {
-        return body
-      }
-
-      yield* Effect.promise(
-        () =>
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, 10)
-          }),
-      )
-
-      return yield* attempt(remaining - 1)
-    })
-
-  return attempt(300)
-}
-
 const sortedStrings = (values: ReadonlyArray<string>): string[] =>
   [...values].toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0))
 

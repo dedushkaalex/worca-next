@@ -7,12 +7,14 @@ import { toApiError } from "../api/errors.ts"
 import {
   decodeEnvelope,
   decodeRun,
+  pollTerminal,
   getJson,
+  isLiveStatus,
   jsonOf,
+  pollUntil,
   postJson,
   releaseApp,
   runsTestApp,
-  type RawRun,
 } from "./support.ts"
 
 const slowEngine = mockEngineLive({ stepDelay: Duration.millis(40) })
@@ -28,36 +30,6 @@ const scopedSlowApp = Effect.scoped(
   ),
 )
 
-const isLive = (run: RawRun): boolean => run.status === "starting" || run.status === "working"
-
-const isDone = (run: RawRun): boolean => run.status === "done"
-
-const pollUntil = (
-  handler: (request: Request) => Promise<Response>,
-  id: string,
-  predicate: (run: RawRun) => boolean,
-): Effect.Effect<RawRun> => {
-  const attempt = (remaining: number): Effect.Effect<RawRun> =>
-    Effect.gen(function* () {
-      if (remaining <= 0) {
-        return yield* Effect.die("run did not reach the awaited state")
-      }
-
-      const response = yield* getJson(handler, `/api/runs/${id}`)
-      const body = yield* jsonOf(response, decodeRun)
-
-      if (predicate(body)) {
-        return body
-      }
-
-      yield* Effect.sleep(Duration.millis(5))
-
-      return yield* attempt(remaining - 1)
-    })
-
-  return attempt(300)
-}
-
 const createMock = (handler: (request: Request) => Promise<Response>, prompt: string) =>
   Effect.gen(function* () {
     const response = yield* postJson(handler, "/api/runs", { prompt, mock: true })
@@ -72,7 +44,7 @@ it.live("pause aborts the session (trailing done discarded), resume re-arms to d
     const app = yield* scopedSlowApp
     const created = yield* createMock(app.handler, "Pausable")
 
-    yield* pollUntil(app.handler, created.id, isLive)
+    yield* pollUntil(app.handler, created.id, isLiveStatus)
 
     const pausedResponse = yield* postJson(app.handler, `/api/runs/${created.id}/pause`, {})
 
@@ -106,7 +78,7 @@ it.live("pause aborts the session (trailing done discarded), resume re-arms to d
     assert.strictEqual(resumedResponse.status, 200)
     assert.strictEqual((yield* jsonOf(resumedResponse, decodeRun)).status, "waiting")
 
-    const finished = yield* pollUntil(app.handler, created.id, isDone)
+    const finished = yield* pollTerminal(app.handler, created.id)
 
     assert.strictEqual(finished.status, "done")
   }),
@@ -117,7 +89,7 @@ it.live("answers pause of a finished run with 409 and resume of a non-paused run
     const app = yield* scopedApp
     const created = yield* createMock(app.handler, "Finished")
 
-    yield* pollUntil(app.handler, created.id, isDone)
+    yield* pollTerminal(app.handler, created.id)
 
     const paused = yield* postJson(app.handler, `/api/runs/${created.id}/pause`, {})
     const resumed = yield* postJson(app.handler, `/api/runs/${created.id}/resume`, {})

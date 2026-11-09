@@ -16,13 +16,15 @@ import {
   decodeEnvelope,
   decodeRun,
   getJson,
+  isLiveStatus,
   jsonOf,
+  pollUntil,
+  pollTerminal,
   postJson,
   releaseApp,
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
-  type RawRun,
   guardrailTestLayer,
 } from "./support.ts"
 
@@ -89,47 +91,6 @@ const createRun = (
 
 /** Poll one run (bounded, real-time) until `done`; the mock session is a
  *  background fiber the API can only observe. */
-const pollTerminal = (
-  handler: (request: Request) => Promise<Response>,
-  id: string,
-): Effect.Effect<RawRun> => pollUntil(handler, id, (run) => isTerminal(run.status))
-
-const isTerminal = (status: string): boolean =>
-  status === "done" || status === "failed" || status === "cancelled"
-
-const isLive = (run: RawRun): boolean => run.status === "starting" || run.status === "working"
-
-const pollUntil = (
-  handler: (request: Request) => Promise<Response>,
-  id: string,
-  predicate: (run: RawRun) => boolean,
-): Effect.Effect<RawRun> => {
-  const attempt = (remaining: number): Effect.Effect<RawRun> =>
-    Effect.gen(function* () {
-      if (remaining <= 0) {
-        return yield* Effect.die("run did not reach the awaited state")
-      }
-
-      const response = yield* getJson(handler, `/api/runs/${id}`)
-      const body = yield* jsonOf(response, decodeRun)
-
-      if (predicate(body)) {
-        return body
-      }
-
-      yield* Effect.promise(
-        () =>
-          new Promise<void>((resolve) => {
-            setTimeout(resolve, 10)
-          }),
-      )
-
-      return yield* attempt(remaining - 1)
-    })
-
-  return attempt(300)
-}
-
 layer(TestLayer)("runs control", (test) => {
   test.effect("cancels a running mock run and persists the new state", () =>
     Effect.gen(function* () {
@@ -139,7 +100,7 @@ layer(TestLayer)("runs control", (test) => {
         decodeRun,
       )
       // The poll proves the run left `waiting` (the slow engine started it).
-      yield* pollUntil(app.handler, created.id, isLive)
+      yield* pollUntil(app.handler, created.id, isLiveStatus)
 
       const cancelled = yield* postJson(app.handler, `/api/runs/${created.id}/cancel`, {})
 

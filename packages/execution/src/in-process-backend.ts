@@ -233,17 +233,22 @@ const resumeSession = (input: {
   readonly start: (runId: RunId) => Effect.Effect<boolean, ExecutionError>
   readonly tracker: SessionTracker
 }): Effect.Effect<void, ExecutionError> =>
-  input
-    .start(input.runId)
-    .pipe(
-      Effect.flatMap((launched) =>
-        launched
-          ? Effect.void
-          : input.tracker
-              .awaitDone(input.runId)
-              .pipe(Effect.andThen(input.start(input.runId)), Effect.asVoid),
-      ),
-    )
+  input.start(input.runId).pipe(
+    Effect.flatMap((launched) =>
+      launched
+        ? Effect.void
+        : input.tracker.awaitDone(input.runId).pipe(
+            Effect.andThen(input.start(input.runId)),
+            Effect.flatMap((again) =>
+              again
+                ? Effect.void
+                : Effect.logWarning("execution.resume-noop").pipe(
+                    Effect.annotateLogs({ runId: input.runId }),
+                  ),
+            ),
+          ),
+    ),
+  )
 
 /** The in-process backend: one layer, one backend for the whole app. Sessions
  *  are forked fibers (never exposed); `start` is idempotent by run id. */

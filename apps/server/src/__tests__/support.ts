@@ -65,6 +65,44 @@ export const decodeRuns = Schema.decodeUnknownSync(
 )
 export const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
 
+export const isLiveStatus = (run: RawRun): boolean =>
+  run.status === "starting" || run.status === "working"
+
+export const isTerminalStatus = (status: string): boolean =>
+  status === "done" || status === "failed" || status === "cancelled"
+
+/** Poll one run until `predicate`, bounded (real time; the caller's clock). */
+export const pollUntil = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+  predicate: (run: RawRun) => boolean,
+): Effect.Effect<RawRun> => {
+  const attempt = (remaining: number): Effect.Effect<RawRun> =>
+    Effect.gen(function* () {
+      if (remaining <= 0) {
+        return yield* Effect.die("run did not reach the awaited state")
+      }
+
+      const response = yield* getJson(handler, `/api/runs/${id}`)
+      const body = yield* jsonOf(response, decodeRun)
+
+      if (predicate(body)) {
+        return body
+      }
+
+      yield* Effect.yieldNow
+
+      return yield* attempt(remaining - 1)
+    })
+
+  return attempt(4000)
+}
+
+export const pollTerminal = (
+  handler: (request: Request) => Promise<Response>,
+  id: string,
+): Effect.Effect<RawRun> => pollUntil(handler, id, (run) => isTerminalStatus(run.status))
+
 export const jsonOf = <A>(response: Response, decode: (text: string) => A): Effect.Effect<A> =>
   Effect.map(
     Effect.promise(() => response.text()),
