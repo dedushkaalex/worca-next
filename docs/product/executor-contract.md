@@ -109,8 +109,9 @@ verdict-ветки (`when`), human `approve`-гейты, pause/resume/answer, re
 | `pipeline_steps` | state CHECK += `cancelled` | отмена не равна `failed`/`skipped` |
 | `artifacts` | `attempt INTEGER NOT NULL DEFAULT 0` | различать артефакты попыток одного шага |
 
-Fresh 0001→0008 и upgrade 0007→0008 тесты обязательны; `runs`-колонки nullable,
-старые строки не мигрируются (prompt-only runы остаются валидными).
+Fresh-миграция до последней и upgrade «предыдущая → новая» тесты обязательны (номера
+фиксируются при мерже, если T5.1b-2 займёт 0008); `runs`-колонки nullable, старые
+строки не мигрируются (prompt-only runы остаются валидными).
 
 ### 4.2 `run_events` — расширение словаря (без миграции, JSONB payload)
 
@@ -123,7 +124,7 @@ payload-полировку; producer не зависит от consumer.
 
 | type | payload |
 |---|---|
-| `step` | `{nodeId, nodeExecutionId, kind, state: "running" / "done" / "failed" / "skipped" / "cancelled", attempt, cycle, message?, startedAt?, finishedAt?}` |
+| `step` | `{nodeId, nodeExecutionId, kind, state: "pending" / "running" / "done" / "failed" / "skipped" / "cancelled", attempt, cycle, message?, startedAt?, finishedAt?}` |
 | `artifact` | `{artifactId, nodeExecutionId?, kind, byteSize, sha256}` |
 | `approval` | `{nodeId, nodeExecutionId, kind: "node-approval" / "loop-exhausted", question, options: ["approve","reject"], answer?: "approve" / "reject", feedback?}` |
 | `loop` | `{wireId, fromNode, toNode, cycle, maxCycles, decision: "delivered" / "exhausted"}` |
@@ -607,7 +608,8 @@ Scope `packages/contracts/src/*`, `packages/db/src/*`, `apps/server/src/*`, `doc
 docs `docs/domain/agent-registry.md`, verify/review/Sych.
 
 **Deps / write scope:** Deps T1.5, T1.6a, T1.7. Scope `packages/execution/src/*`,
-`packages/domain/src/graph/*`, `docs/domain/*`.
+`packages/domain/src/graph/*` (+колокейтед `__tests__`), `packages/contracts/src/*`
+(если нужен тип портов/реестра), `docs/domain/*`.
 
 ### T5.5c — Executor v1: acyclic scheduler + OMP per-node sessions (M)
 
