@@ -82,7 +82,8 @@ const retry = (sql: SqlClient.SqlClient) => (input: RetryInput) =>
 const fail = (sql: SqlClient.SqlClient) => (input: FailInput) =>
   sql`UPDATE run_commands SET state = 'failed', claimed_by = NULL, lease_until = NULL,
       last_error = ${input.lastError}, updated_at = ${DateTime.formatIso(input.now)}
-    WHERE command_id = ${input.commandId}`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
+    WHERE command_id = ${input.commandId} AND claimed_by = ${input.claimedBy}
+      AND state = 'claimed'`.pipe(Effect.asVoid, Effect.mapError(mapSqlError))
 
 const requeueExpiredLeases = (sql: SqlClient.SqlClient) => (now: DateTime.Utc) =>
   sql`UPDATE run_commands SET state = 'queued', claimed_by = NULL, lease_until = NULL,

@@ -145,6 +145,37 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
     }),
   )
 
+  it.effect("a stale claimant cannot fail a command another worker re-claimed", () =>
+    Effect.gen(function* () {
+      yield* resetDb
+
+      const commands = yield* RunCommandsRepository
+      const commandId = "00000000-0000-4000-8000-0000000000d4"
+
+      yield* commands.createWithRun(createInput(commandId, freshRun()))
+      yield* commands.claimNext(claimAt("worker-a", "2026-03-01T00:00:10.000Z"))
+      yield* commands.requeueExpiredLeases(DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"))
+      yield* commands.claimNext(
+        claimAt(
+          "worker-b",
+          "2026-03-01T00:02:00.000Z",
+          DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"),
+        ),
+      )
+
+      yield* commands.fail({
+        commandId,
+        claimedBy: "worker-a",
+        lastError: "stale",
+        now: DateTime.makeUnsafe("2026-03-01T00:01:00.000Z"),
+      })
+
+      const stored = yield* commands.findById(commandId)
+
+      assert.strictEqual(Option.getOrThrow(stored).state, "claimed")
+    }),
+  )
+
   it.effect("retry delays the claim; fail is terminal", () =>
     Effect.gen(function* () {
       yield* resetDb
@@ -175,7 +206,16 @@ layer(sqlLayer)("RunCommandsRepository (PGlite)", (it) => {
 
       assert.isTrue(Option.isNone(blocked))
 
-      yield* commands.fail({ commandId, claimedBy: "worker", lastError: "final", now })
+      yield* commands.claimNext({
+        ...claimAt("worker", "2026-03-01T00:20:00.000Z"),
+        now: DateTime.makeUnsafe("2026-03-01T00:10:00.000Z"),
+      })
+      yield* commands.fail({
+        commandId,
+        claimedBy: "worker",
+        lastError: "final",
+        now: DateTime.makeUnsafe("2026-03-01T00:10:00.000Z"),
+      })
 
       const afterFail = yield* commands.findById(commandId)
 

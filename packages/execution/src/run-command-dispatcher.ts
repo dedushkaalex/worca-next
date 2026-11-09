@@ -160,7 +160,15 @@ export class RunCommandDispatcher extends Context.Service<
           start: Effect.gen(function* () {
             const interval = Duration.fromInputUnsafe(options.pollInterval ?? Duration.seconds(1))
 
-            const tick = runOnce(deps).pipe(Effect.andThen(Effect.sleep(interval)))
+            const tick = runOnce(deps).pipe(
+              Effect.catchCause((cause) =>
+                Effect.logError("dispatcher.pass-failed").pipe(
+                  Effect.annotateLogs({ dispatcherId: options.dispatcherId, cause: String(cause) }),
+                  Effect.asVoid,
+                ),
+              ),
+              Effect.andThen(Effect.sleep(interval)),
+            )
 
             yield* Effect.forkDetach(Effect.forever(tick))
           }),
