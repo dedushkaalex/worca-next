@@ -177,7 +177,7 @@ layer(TestLayer)("runs endpoints", (test) => {
       const created = yield* jsonOf(response, decodeRun)
 
       assert.strictEqual(created.prompt, "Ship it")
-      assert.isUndefined(created.startedAt)
+      assert.strictEqual(created.status, "waiting")
 
       const finished = yield* pollTerminal(app.handler, created.id)
 
