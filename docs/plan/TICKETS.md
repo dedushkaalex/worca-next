@@ -634,7 +634,7 @@ merge-гейт чистый; merge-гейт — ветка включала main
 needs-you answer affordance (нет ask-контракта), `/runs/new` (T6.3a), toast
 вместо inline (T6.3), design-doc drift (G4 cancel line, document-title variant).
 
-**T7.0 — local CI gate:** GitHub Actions для приватного репо метерится; при
+**T7.0 — done (PR #44, squash `00e8d3b`):** GitHub Actions для приватного репо метерится; при
 исчерпании минут/spending limit job'ы падают за секунды. `pnpm ci:local`
 (`scripts/ci-local.sh`) прогоняет `pnpm verify` + `pnpm e2e:web` +
 `scripts/review-sych.sh` (реальный `deepseek_flash`) локально; Sych DB/artifacts
@@ -788,7 +788,7 @@ DoD продуктовых тикетов. M1-решения заморожен�
 
 | ID | Тикет | Deps | Size |
 |---|---|---|---|
-| T7.0 | Local CI gate (`pnpm ci:local`: verify + e2e + Sych) for GitHub Actions outages | — | S |
+| T7.0 | Local CI gate (`pnpm ci:local`: verify + e2e + Sych) for GitHub Actions outages | — | S · **done (PR #44)** |
 | T7.1 | Shadow-режим и feature flags | T3.7, T4.6 | M |
 | T7.2 | Docker/релиз 2.0, миграция документации | T7.1 | M |
 | T7.3 | Финальный VERIFICATION + sign-off | T6.7, T7.2 | M |
