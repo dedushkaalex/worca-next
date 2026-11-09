@@ -348,6 +348,12 @@ Squash `0699e9f`, финальный head `5a17f41`; merge-гейт — ветк
 | T2.6 | Applied-set check миграций (fail-closed) + тест | T2.5 | S · **done (PR #32)** |
 | T2.7 | Один тест-сьют репозиториев на PGlite и Postgres (docker) | T2.4 | M · **review (PR #45)** |
 
+**T2.7 — done (PR #45, squash `599a8f9`):** dual-DB audit + opt-in real-Postgres
+harness; два реальных PG-бага найдены и исправлены (JSONB-параметры только как
+`TEXT::jsonb`, BIGINT int8 → JS bigint нормализация), 88 тестов на PostgreSQL 16,
+`WORCA_POSTGRES_URL`/`pnpm test:db:postgres` (skip by default), docs
+`docs/db/dual-db.md`; PGlite-путь без изменений.
+
 ## Epic 3 — HTTP API
 
 **T3.1 — done:** PR #21 (squash `a3221b8`); фундамент API: контракт `InstanceIdentity` +
