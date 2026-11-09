@@ -8,7 +8,7 @@ import { EngineSelector } from "../presentational/EngineSelector"
 import { NewRunHeader } from "../presentational/NewRunHeader"
 import { useNewRunForm } from "../model/use-new-run-form"
 
-/** `/runs/new`: the minimal T6.3a form — prompt + the mock engine selector.
+/** `/runs/new`: the minimal T6.3a form — prompt + the engine selector (mock default).
  *  Create is one POST; success replaces the route with the new run's detail. */
 export const NewRunView = () => {
   const promptRef = useRef<HTMLTextAreaElement>(null)

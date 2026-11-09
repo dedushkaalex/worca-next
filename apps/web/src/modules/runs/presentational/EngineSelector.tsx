@@ -3,8 +3,8 @@ export type EngineSelectorProps = {
   readonly onChange: (value: "mock" | "real") => void
 }
 
-/** Engine choice: only the mock engine is honoured today (T5.1b-1), so the real
- *  option is disabled with an explanation instead of pretending to work. */
+/** Engine choice: mock is deterministic and offline; real runs through the
+ *  server's OMP adapter (needs `omp` installed and logged in on the server). */
 export const EngineSelector = ({ value, onChange }: EngineSelectorProps) => (
   <fieldset className="flex flex-col gap-2">
     <legend className="text-label text-foreground">Engine</legend>
@@ -24,7 +24,7 @@ export const EngineSelector = ({ value, onChange }: EngineSelectorProps) => (
       </label>
     </div>
     <p className="text-caption text-muted-foreground">
-      Mock engine — real engines arrive with T5.2.
+      Mock engine — deterministic, no provider calls.
     </p>
     <div className="flex items-center gap-2">
       <input
@@ -33,16 +33,17 @@ export const EngineSelector = ({ value, onChange }: EngineSelectorProps) => (
         name="engine"
         value="real"
         checked={value === "real"}
-        readOnly
-        disabled
+        onChange={() => {
+          onChange("real")
+        }}
         aria-describedby="engine-real-description"
       />
-      <label htmlFor="engine-real" className="text-body text-muted-foreground">
-        Real engine
+      <label htmlFor="engine-real" className="text-body">
+        Real engine (OMP)
       </label>
     </div>
     <p id="engine-real-description" className="text-caption text-muted-foreground">
-      Real engines arrive with T5.2; the mock engine is the only engine today.
+      Runs through OMP on the server; needs `omp` installed and logged in there.
     </p>
   </fieldset>
 )

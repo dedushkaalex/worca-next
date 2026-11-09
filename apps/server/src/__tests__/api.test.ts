@@ -31,6 +31,7 @@ import {
   runsTestApp,
   workflowsMemoryRuntime,
   executionTestLayer,
+  preflightTestLayer,
 } from "./support.ts"
 
 const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
@@ -42,6 +43,7 @@ const TestLayer = Layer.mergeAll(
   HttpServer.layerServices,
 ).pipe(
   Layer.provide(executionTestLayer()),
+  Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(ProjectsRepository.layerMemory),

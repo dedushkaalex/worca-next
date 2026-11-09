@@ -82,11 +82,19 @@ const mockFlag = (
     return Effect.succeed(mock)
   }
 
-  return engine.value === "mock"
-    ? Effect.succeed(true)
+  if (mock) {
+    return Effect.fail(new UsageError({ message: "use either --mock or --engine, not both" }))
+  }
+
+  if (engine.value === "mock") {
+    return Effect.succeed(true)
+  }
+
+  return engine.value === "omp"
+    ? Effect.succeed(false)
     : Effect.fail(
         new UsageError({
-          message: `engine ${JSON.stringify(engine.value)} is not available in this milestone (only 'mock')`,
+          message: `engine ${JSON.stringify(engine.value)} is not recognised (use 'mock' or 'omp')`,
         }),
       )
 }
@@ -263,7 +271,7 @@ const runHandler = (input: RunInput) =>
     })
   })
 
-/** `worca run (--prompt | --file) [--mock] [--engine mock] ...` — create, print the
+/** `worca run (--prompt | --file) [--mock | --engine mock|omp] ...` — create, print the
  *  id, poll to terminal, settle per the frozen exit table; Ctrl-C performs the
  *  cancel handshake through `run-watch.ts`. */
 export const runCommand = Command.make(

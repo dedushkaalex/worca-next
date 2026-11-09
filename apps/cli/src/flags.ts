@@ -32,7 +32,7 @@ export const MockFlag = Flag.Boolean("mock").pipe(
 )
 
 export const EngineFlag = Flag.optional(Flag.String("engine")).pipe(
-  Flag.withDescription("engine id; only 'mock' is accepted in M1 (alias of --mock)"),
+  Flag.withDescription("engine id: 'mock' or 'omp' (omit to use the server default)"),
 )
 
 export const YesFlag = Flag.Boolean("yes").pipe(

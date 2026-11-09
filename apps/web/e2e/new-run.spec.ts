@@ -16,7 +16,7 @@ test("list → new run → mock create → detail progress", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1, name: "New run" })).toBeVisible()
   await expect(page.getByLabel(/What should the run do/u)).toBeVisible()
   await expect(page.getByRole("radio", { name: "Mock engine" })).toBeChecked()
-  await expect(page.getByRole("radio", { name: "Real engine" })).toBeDisabled()
+  await expect(page.getByRole("radio", { name: "Real engine" })).toBeEnabled()
 
   await page.getByLabel(/What should the run do/u).fill("Make a mock run")
   await page.getByRole("button", { name: "Start run" }).click()
@@ -60,19 +60,23 @@ test("renders a create API error, preserves the prompt and retries", async ({ pa
   await expect(page).toHaveURL(/\/runs\/[0-9a-f-]{36}$/u)
 })
 
-test("the mock API refuses a non-mock create with 422 (frozen D5)", async ({ request }) => {
+test("the mock API accepts a real-engine create after T5.2b (frozen D5 update)", async ({
+  request,
+}) => {
   test.skip(IS_REAL_API, "mock API contract check")
 
-  const response = await request.post(`${E2E_API_BASE_URL}/runs`, {
+  const explicit = await request.post(`${E2E_API_BASE_URL}/runs`, {
     data: { prompt: "Real engine run", mock: false },
   })
 
-  expect(response.status()).toBe(422)
-  await expect(response.json()).resolves.toMatchObject({ code: "UNPROCESSABLE" })
+  expect(explicit.status()).toBe(201)
+  const created: unknown = await explicit.json()
+
+  expect(created).toMatchObject({ status: "waiting", prompt: "Real engine run" })
 
   const omitted = await request.post(`${E2E_API_BASE_URL}/runs`, { data: { prompt: "No flag" } })
 
-  expect(omitted.status()).toBe(422)
+  expect(omitted.status()).toBe(201)
 })
 
 test("renders a 422 through the real client with the prompt preserved", async ({

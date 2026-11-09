@@ -100,21 +100,21 @@ layer(TestEnv)("worca run", (suite) => {
     }),
   )
 
-  suite.effect("worca run --mock 422 is exit 1 with no polling", () =>
+  suite.effect("worca run OMP-unavailable 422 is exit 1 with no polling", () =>
     Effect.gen(function* () {
       const result = yield* runCase(
-        ["run", "--prompt", "x", "--mock"],
+        ["run", "--prompt", "x"],
         {
           "/api/runs": {
             status: 422,
-            body: { error: "unsupported", message: "mock is not supported" },
+            body: { error: "unprocessable", message: "OMP engine unavailable: cannot run omp" },
           },
         },
         { env },
       )
 
       assert.strictEqual(result.code, EXIT_CODES.failure)
-      assert.include(result.stderr, "mock is not supported")
+      assert.include(result.stderr, "OMP engine unavailable")
       assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/runs"])
     }),
   )
@@ -130,7 +130,7 @@ layer(TestEnv)("worca run", (suite) => {
         assert.deepStrictEqual(result.requests, [])
       }
 
-      assert.include(badEngine.stderr, "not available in this milestone")
+      assert.include(badEngine.stderr, "not recognised")
     }),
   )
 
