@@ -2,9 +2,19 @@ import type { RefObject } from "react"
 import type { RunActionError as RunActionErrorState } from "../model/use-run-detail-actions"
 import { Button } from "@/common/ui/button"
 import { RunFacts } from "./RunFacts"
+import { ActivitySection } from "./ActivitySection"
+import { RunActionError } from "../presentational/RunActionError"
+import { RunDetailActions } from "../presentational/RunDetailActions"
 import { RunStatusLine } from "../presentational/RunStatusLine"
 import type { Run } from "../lib/run"
-import { canCancelRun, canRetryRun, runDetailNote } from "../lib/run-detail"
+import { isTerminalStatus } from "../lib/run"
+import {
+  canCancelRun,
+  canPauseRun,
+  canResumeRun,
+  canRetryRun,
+  runDetailNote,
+} from "../lib/run-detail"
 
 const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
   <output className="flex items-center gap-3 text-meta text-muted-foreground">
@@ -15,34 +25,6 @@ const RunPausedBanner = ({ onRefresh }: { readonly onRefresh: () => void }) => (
   </output>
 )
 
-type RunActionErrorProps = {
-  readonly title: string
-  readonly message: string
-  readonly actionLabel: string
-  readonly isPending: boolean
-  readonly onAction: () => void
-}
-
-const RunActionError = ({
-  title,
-  message,
-  actionLabel,
-  isPending,
-  onAction,
-}: RunActionErrorProps) => (
-  <div
-    role="alert"
-    className="flex flex-col items-start gap-2 rounded-sm border border-status-danger-line bg-status-danger-bg px-3 py-2"
-  >
-    <p className="text-body-strong text-status-danger-ink">{title}</p>
-    <p className="text-meta text-muted-foreground">{message}</p>
-    <p className="text-meta text-muted-foreground">Nothing changed.</p>
-    <Button variant="secondary" size="sm" onClick={onAction} loading={isPending}>
-      {actionLabel}
-    </Button>
-  </div>
-)
-
 export type RunDetailLoadedProps = {
   readonly run: Run
   readonly now: Date
@@ -50,11 +32,55 @@ export type RunDetailLoadedProps = {
   readonly paused: boolean
   readonly isCancelling: boolean
   readonly isRetrying: boolean
+  readonly isPausing: boolean
+  readonly isResuming: boolean
   readonly actionError: RunActionErrorState | undefined
   readonly cancelRef: RefObject<HTMLButtonElement | null>
   readonly onCancelRequest: () => void
   readonly onRetry: () => void
+  readonly onPause: () => void
+  readonly onResume: () => void
   readonly onRefresh: () => void
+}
+
+type ActionErrorHandlers = {
+  readonly isCancelling: boolean
+  readonly isRetrying: boolean
+  readonly isPausing: boolean
+  readonly isResuming: boolean
+  readonly onCancelRequest: () => void
+  readonly onRetry: () => void
+  readonly onPause: () => void
+  readonly onResume: () => void
+}
+
+const ACTION_ERROR_TITLES = {
+  cancel: "Could not cancel the run.",
+  retry: "Could not start the run.",
+  pause: "Could not pause the run.",
+  resume: "Could not resume the run.",
+} as const
+
+const resolveActionError = (
+  error: RunActionErrorState | undefined,
+  handlers: ActionErrorHandlers,
+): { title: string; message: string; isPending: boolean; onAction: () => void } | null => {
+  if (error === undefined) {
+    return null
+  }
+
+  const config = {
+    cancel: { isPending: handlers.isCancelling, onAction: handlers.onCancelRequest },
+    retry: { isPending: handlers.isRetrying, onAction: handlers.onRetry },
+    pause: { isPending: handlers.isPausing, onAction: handlers.onPause },
+    resume: { isPending: handlers.isResuming, onAction: handlers.onResume },
+  }[error.action]
+
+  return {
+    title: ACTION_ERROR_TITLES[error.action],
+    message: error.message,
+    ...config,
+  }
 }
 
 /** Loaded detail body: status line, truthful note, facts `<dl>`, full prompt
@@ -66,13 +92,28 @@ export const RunDetailLoaded = ({
   paused,
   isCancelling,
   isRetrying,
+  isPausing,
+  isResuming,
   actionError,
   cancelRef,
   onCancelRequest,
   onRetry,
+  onPause,
+  onResume,
   onRefresh,
 }: RunDetailLoadedProps) => {
   const note = runDetailNote(run.status)
+
+  const actionErrorView = resolveActionError(actionError, {
+    isCancelling,
+    isRetrying,
+    isPausing,
+    isResuming,
+    onCancelRequest,
+    onRetry,
+    onPause,
+    onResume,
+  })
 
   return (
     <div className="flex flex-col gap-6">
@@ -90,44 +131,37 @@ export const RunDetailLoaded = ({
           {run.title}
         </p>
       </section>
-      {actionError === undefined ? null : (
+      {actionErrorView === null ? null : (
         <RunActionError
-          title={
-            actionError.action === "retry"
-              ? "Could not start the run."
-              : "Could not cancel the run."
-          }
-          message={actionError.message}
+          title={actionErrorView.title}
+          message={actionErrorView.message}
           actionLabel="Try again"
-          isPending={actionError.action === "retry" ? isRetrying : isCancelling}
-          onAction={actionError.action === "retry" ? onRetry : onCancelRequest}
+          isPending={actionErrorView.isPending}
+          onAction={actionErrorView.onAction}
         />
       )}
-      {canRetryRun(run.status) ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            aria-label="Create a new run with the same prompt"
-            title="Create a new run with the same prompt"
-            onClick={onRetry}
-            loading={isRetrying}
-          >
-            Retry
-          </Button>
-        </div>
-      ) : null}
-      {canCancelRun(run.status) ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            ref={cancelRef}
-            variant="destructive"
-            onClick={onCancelRequest}
-            loading={isCancelling}
-          >
-            Cancel run
-          </Button>
-        </div>
-      ) : null}
+      <RunDetailActions
+        canRetry={canRetryRun(run.status)}
+        canPause={canPauseRun(run.status)}
+        canResume={canResumeRun(run.status)}
+        canCancel={canCancelRun(run.status)}
+        isCancelling={isCancelling}
+        isRetrying={isRetrying}
+        isPausing={isPausing}
+        isResuming={isResuming}
+        cancelRef={cancelRef}
+        onCancelRequest={onCancelRequest}
+        onRetry={onRetry}
+        onPause={onPause}
+        onResume={onResume}
+      />
+      <ActivitySection
+        runId={run.id}
+        active={!isTerminalStatus(run.status)}
+        hasWorkflow={run.workflowId !== undefined}
+        runPollPaused={paused}
+        now={now}
+      />
     </div>
   )
 }

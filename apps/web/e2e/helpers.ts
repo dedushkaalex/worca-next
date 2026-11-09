@@ -137,6 +137,7 @@ export type SeedRunInput = {
   readonly createdAt?: string
   readonly startedAt?: string
   readonly finishedAt?: string
+  readonly workflow?: boolean | undefined
 }
 
 /** Seeds runs through the mock-only control endpoint (statuses + timestamps
