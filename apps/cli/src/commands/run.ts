@@ -82,6 +82,10 @@ const mockFlag = (
     return Effect.succeed(mock)
   }
 
+  if (mock) {
+    return Effect.fail(new UsageError({ message: "use either --mock or --engine, not both" }))
+  }
+
   if (engine.value === "mock") {
     return Effect.succeed(true)
   }
@@ -267,7 +271,7 @@ const runHandler = (input: RunInput) =>
     })
   })
 
-/** `worca run (--prompt | --file) [--mock] [--engine mock] ...` — create, print the
+/** `worca run (--prompt | --file) [--mock | --engine mock|omp] ...` — create, print the
  *  id, poll to terminal, settle per the frozen exit table; Ctrl-C performs the
  *  cancel handshake through `run-watch.ts`. */
 export const runCommand = Command.make(

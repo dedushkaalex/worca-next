@@ -238,6 +238,19 @@ describe("NewRunView", () => {
     expect(promptField().value).toBe("Do the thing")
   })
 
+  it("submits mock:false when the real OMP engine is selected", async () => {
+    renderNewRun()
+    typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Real engine (OMP)" }))
+    clickStart()
+    await flush()
+
+    expect(createRun).toHaveBeenCalledWith(
+      { prompt: "Do the thing", mock: false },
+      expect.anything(),
+    )
+  })
+
   it("keeps the prompt and retries after a 500", async () => {
     createRun
       .mockRejectedValueOnce(new HttpError(500, "internal error", { code: "INTERNAL" }))

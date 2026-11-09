@@ -1,4 +1,5 @@
 import type { RunId } from "@worca-next/contracts"
+import { OMP_THINKING_LEVELS, type OmpConfig } from "@worca-next/engines"
 import { join } from "node:path"
 
 const value = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
@@ -9,8 +10,20 @@ const value = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
 
 const numberValue = (env: NodeJS.ProcessEnv, key: string): number | undefined => {
   const raw = value(env, key)
+  const parsed = raw === undefined ? undefined : Number(raw)
 
-  return raw === undefined ? undefined : Number(raw)
+  return parsed !== undefined && Number.isFinite(parsed) ? parsed : undefined
+}
+
+type Thinking = NonNullable<OmpConfig["thinking"]>
+
+const isThinking = (raw: string): raw is Thinking =>
+  (OMP_THINKING_LEVELS as readonly string[]).includes(raw)
+
+const thinkingValue = (env: NodeJS.ProcessEnv): Thinking | undefined => {
+  const raw = value(env, "WORCA_OMP_THINKING")
+
+  return raw !== undefined && isThinking(raw) ? raw : undefined
 }
 
 const compact = (input: Readonly<Record<string, unknown>>): Record<string, unknown> =>
@@ -23,7 +36,7 @@ export const ompConfigForRun = (
   runId: RunId,
   env: NodeJS.ProcessEnv = process.env,
   baseCwd: string = process.cwd(),
-): Record<string, unknown> => {
+): OmpConfig => {
   const cwd = value(env, "WORCA_OMP_CWD") ?? baseCwd
   const sessionRoot = value(env, "WORCA_OMP_SESSION_DIR") ?? join(cwd, ".worca", "sessions")
 
@@ -34,7 +47,7 @@ export const ompConfigForRun = (
     smol: value(env, "WORCA_OMP_SMOL"),
     slow: value(env, "WORCA_OMP_SLOW"),
     plan: value(env, "WORCA_OMP_PLAN"),
-    thinking: value(env, "WORCA_OMP_THINKING"),
+    thinking: thinkingValue(env),
     maxTime: value(env, "WORCA_OMP_MAX_TIME"),
     maxCost: numberValue(env, "WORCA_OMP_MAX_COST"),
   })

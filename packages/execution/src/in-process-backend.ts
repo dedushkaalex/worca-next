@@ -1,7 +1,12 @@
 import type { EngineEvent, RunEvent, RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { LIVE_STATUSES, type Run } from "@worca-next/domain"
-import { EngineAdapter, runEventOf } from "@worca-next/engines"
+import {
+  EngineAdapter,
+  isEngineSelection,
+  runEventOf,
+  UNKNOWN_ENGINE_PIN_MESSAGE,
+} from "@worca-next/engines"
 import { Effect, Layer, Option, Ref, Stream } from "effect"
 import {
   ExecutionBackend,
@@ -109,7 +114,13 @@ export const InProcessExecutionBackendLive = Layer.effect(
     /** The run to launch, or `None` when start is an idempotent no-op. */
     const begin = (runId: RunId): Effect.Effect<Option.Option<Run>, ExecutionError> =>
       Effect.gen(function* () {
-        const found = yield* runs.findById(runId).pipe(Effect.orDie)
+        const found = yield* runs
+          .findById(runId)
+          .pipe(
+            Effect.mapError((error) =>
+              failure(runId, "protocol", `cannot load the run: ${error.message}`),
+            ),
+          )
 
         if (Option.isNone(found)) {
           return yield* failure(runId, "run-not-found")
@@ -131,19 +142,14 @@ export const InProcessExecutionBackendLive = Layer.effect(
         }
 
         const selected = Option.getOrUndefined(yield* runs.engineOf(runId).pipe(Effect.orDie))
-        const known = selected === "mock" || selected === "omp"
 
-        if (known) {
+        if (isEngineSelection(selected)) {
           return Option.some(found.value)
         }
 
         yield* forget(runId)
 
-        return yield* failure(
-          runId,
-          "unsupported-engine",
-          "run has no known engine pin (expected 'mock' or 'omp')",
-        )
+        return yield* failure(runId, "unsupported-engine", UNKNOWN_ENGINE_PIN_MESSAGE)
       })
 
     const launch = (run: Run): Effect.Effect<void> =>

@@ -6,7 +6,13 @@ import {
   type RunId,
 } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
-import { EngineAdapter, type EngineAdapterPort } from "@worca-next/engines"
+import {
+  EngineAdapter,
+  isEngineSelection,
+  UNKNOWN_ENGINE_PIN_MESSAGE,
+  type EngineAdapterPort,
+  type OmpConfig,
+} from "@worca-next/engines"
 import { Context, Effect, Layer, Option, Stream } from "effect"
 
 /** Layers the router dispatches between; the composition root supplies the real
@@ -15,7 +21,7 @@ export interface EngineRouterOptions {
   readonly mock: Layer.Layer<EngineAdapter>
   readonly omp: Layer.Layer<EngineAdapter>
   /** Per-run OMP config (cwd/session dir/models/limits) from server config. */
-  readonly ompConfig?: ((runId: RunId) => Record<string, unknown> | undefined) | undefined
+  readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
 }
 
 /** Distinct tags so both engine layers can coexist in one composition. */
@@ -31,7 +37,7 @@ const unknownPin = (runId: RunId): EngineError =>
   new EngineError({
     runId,
     reason: "protocol",
-    message: "run has no known engine pin (expected 'mock' or 'omp')",
+    message: UNKNOWN_ENGINE_PIN_MESSAGE,
   })
 
 const engineOfPin = (
@@ -67,8 +73,13 @@ export const engineRouterLive = (options: EngineRouterOptions) => {
       const mock = yield* MockEnginePort
       const omp = yield* OmpEnginePort
 
-      const portFor = (pin: string | undefined) =>
-        pin === "mock" ? Option.some(mock) : pin === "omp" ? Option.some(omp) : Option.none()
+      const portFor = (pin: string | undefined) => {
+        if (!isEngineSelection(pin)) {
+          return Option.none()
+        }
+
+        return Option.some(pin === "mock" ? mock : omp)
+      }
 
       const start = (request: EngineRequest): Stream.Stream<EngineEvent, EngineError> =>
         Stream.unwrap(
@@ -103,7 +114,9 @@ export const engineRouterLive = (options: EngineRouterOptions) => {
 
       return EngineAdapter.of({
         name: "router",
-        capabilities: { resume: true, stream: true, abort: true },
+        // Intersection of both adapters: the mock cannot resume, so the router cannot
+        // promise it for every run even though OMP can.
+        capabilities: { resume: false, stream: true, abort: true },
         start,
         abort,
       })

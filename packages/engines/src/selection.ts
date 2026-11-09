@@ -7,3 +7,10 @@ export type EngineSelection = (typeof ENGINE_SELECTIONS)[number]
 
 export const engineSelectionFor = (mock: boolean | undefined): EngineSelection =>
   mock === true ? "mock" : "omp"
+
+/** The one persisted-pin guard + the one "unknown pin" message used by the
+ *  execution backend and the engine router (no duplicated literals). */
+export const isEngineSelection = (value: string | undefined): value is EngineSelection =>
+  value !== undefined && (ENGINE_SELECTIONS as readonly string[]).includes(value)
+
+export const UNKNOWN_ENGINE_PIN_MESSAGE = "run has no known engine pin (expected 'mock' or 'omp')"

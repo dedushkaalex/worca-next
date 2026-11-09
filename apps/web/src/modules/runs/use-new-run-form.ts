@@ -11,7 +11,10 @@ const TITLE = "New run · Runs · Worca"
 const decodeCreateInput = Schema.decodeUnknownSync(Schema.toCodecJson(CreateRunInputSchema))
 
 /** Contract validation before the POST; null means the field is empty. */
-const parseCreateInput = (prompt: string): typeof CreateRunInputSchema.Type | null => {
+const parseCreateInput = (
+  prompt: string,
+  engine: "mock" | "real",
+): typeof CreateRunInputSchema.Type | null => {
   const trimmed = prompt.trim()
 
   if (trimmed === "") {
@@ -19,7 +22,7 @@ const parseCreateInput = (prompt: string): typeof CreateRunInputSchema.Type | nu
   }
 
   try {
-    return decodeCreateInput({ prompt: trimmed, mock: true })
+    return decodeCreateInput({ prompt: trimmed, mock: engine === "mock" })
   } catch {
     return null
   }
@@ -81,7 +84,7 @@ export const useNewRunForm = (
     clearFailure()
     setConfirmOpen(false)
 
-    const input = parseCreateInput(prompt)
+    const input = parseCreateInput(prompt, engine)
 
     if (input === null) {
       setFieldError("Enter a task.")

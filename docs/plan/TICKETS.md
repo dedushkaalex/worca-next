@@ -473,7 +473,7 @@ per-run `OmpConfig` from `WORCA_OMP_*` env with `<session-root>/<runId>` session
 dirs; cached `ompDoctor` preflight on non-mock create with typed 422 +
 actionable hint; web "Real engine (OMP)" now enabled (mock still default), CLI
 `--engine omp`; old "real engines are not available until T5.2" copy removed from
-server/docs/api/UI/CLI; tests use fake engines/doctor (no real `omp` in CI);
+server/docs/api/UI/CLI/mock dev server; tests use fake engines/doctor (no real `omp` in CI);
 docs `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` + manual-run
 recipe.
 

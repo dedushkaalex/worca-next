@@ -199,8 +199,8 @@ locality/offline needs, with separate databases, never shared tables.
   a `run_events` row. Handlers were migrated to it in T5.1b-1.
 - **Fixed envelope**: `RunEventEnvelope` schema + `run_events` unique
   `(run_id, sequence)` are the projection contract now; API/WS exposure is T3.9.
-- **Pinned engine**: `runs.engine` is chosen once at create (mock until T5.2) and
-  is DB-internal; D5 requires a typed 422 for non-mock creates, never park.
+- **Pinned engine**: `runs.engine` is chosen once at create (`mock` or `omp`) and
+  is DB-internal; non-mock creates are preflighted and refused with a typed 422 when OMP is unavailable — never parked.
 - **Durability boundary deferred**: transactional outbox, dispatcher and recovery
   scan are T5.1b-2; until then `docs/domain/execution-seam.md` lists what is not
   durable (single process, no leases, crash window on create).

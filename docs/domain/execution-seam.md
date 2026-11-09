@@ -31,7 +31,7 @@ inside the backend logic).
 `InProcessExecutionBackendLive` (`packages/execution/src/in-process-backend.ts`):
 
 1. `start` loads the run, skips terminal runs and already-active sessions, and
-   checks the pinned engine (`mock` only until T5.2; anything else is the typed
+   checks the pinned engine (`mock` or `omp`; anything else is the typed
    `unsupported-engine` error, matching the D5 create refusal).
 2. A `waiting` run is claimed through the status writer (`start` event), then the
    engine session is forked *detached* (`Effect.forkDetach`) so the HTTP request
