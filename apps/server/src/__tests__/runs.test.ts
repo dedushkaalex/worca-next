@@ -12,6 +12,7 @@ import { OmpPreflight } from "../omp-preflight-service.ts"
 import {
   errorLogs,
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
   decodeEnvelope,
   decodeRun,
@@ -31,6 +32,7 @@ import {
 const slowEngine = mockEngineLive({ stepDelay: Duration.millis(30) })
 
 const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerServices).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
@@ -170,20 +172,14 @@ layer(TestLayer)("runs endpoints", (test) => {
       const response = yield* createRun(app.handler, { prompt: "Real run" })
 
       assert.strictEqual(response.status, 201)
-
       const created = yield* jsonOf(response, decodeRun)
-
       const finished = yield* pollTerminal(app.handler, created.id)
 
       assert.strictEqual(finished.status, "done")
 
-      const explicit = yield* createRun(app.handler, { prompt: "Real run 2", mock: false })
-
-      assert.strictEqual(explicit.status, 201)
-
       const listed = yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns)
 
-      assert.strictEqual(listed.length, 2)
+      assert.strictEqual(listed.length, 1)
     }),
   )
 

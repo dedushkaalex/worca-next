@@ -5,14 +5,35 @@ import {
   type RunId,
   type RunStaleWrite,
 } from "@worca-next/contracts"
-import { RunsRepository } from "@worca-next/db"
+import { RunCommandsRepository, RunsRepository } from "@worca-next/db"
 import { newRun, type Run, type RunTransitionError } from "@worca-next/domain"
-import { ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
-import { engineSelectionFor } from "@worca-next/engines"
+import {
+  ExecutionBackend,
+  ExecutionIds,
+  RunCommandDispatcher,
+  RunStatusWriter,
+} from "@worca-next/execution"
+import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
 import { GuardrailModes } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
+
+/** OMP doctor preflight for non-mock creates (cached in OmpPreflight). */
+const ensureEngineReady = (
+  engine: EngineSelection,
+): Effect.Effect<void, RunEngineUnavailable, OmpPreflight> =>
+  engine === "omp"
+    ? Effect.gen(function* () {
+        const preflight = yield* OmpPreflight
+
+        yield* preflight.check.pipe(
+          Effect.mapError(
+            (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
+          ),
+        )
+      })
+    : Effect.void
 
 /** Create a `waiting` run and start it. Frozen D5: `mock: true` runs the
  *  deterministic mock; any other create runs the real OMP engine. A non-mock
@@ -24,29 +45,44 @@ export const createRun = (
 ): Effect.Effect<
   Run,
   RunEngineUnavailable,
-  RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight | GuardrailModes
+  | RunsRepository
+  | RunStatusWriter
+  | ExecutionBackend
+  | OmpPreflight
+  | GuardrailModes
+  | RunCommandsRepository
+  | RunCommandDispatcher
+  | ExecutionIds
 > =>
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
 
-    if (engine === "omp") {
-      const preflight = yield* OmpPreflight
+    yield* ensureEngineReady(engine)
 
-      yield* preflight.check.pipe(
-        Effect.mapError(
-          (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
-        ),
-      )
-    }
-
-    const repository = yield* RunsRepository
+    const commands = yield* RunCommandsRepository
+    const dispatcher = yield* RunCommandDispatcher
+    const ids = yield* ExecutionIds
     const writer = yield* RunStatusWriter
-    const backend = yield* ExecutionBackend
     const guardrails = yield* GuardrailModes
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
+    const commandId = yield* ids.nextId
 
-    yield* storage(repository.insertExecution({ run, engine, graphSnapshotHash: undefined }))
+    // ONE transaction: the waiting run and its start command are written
+    // together, so a crash can never leave a run that no dispatcher will start.
+    yield* storage(
+      commands.createWithRun({
+        run,
+        engine,
+        graphSnapshotHash: undefined,
+        command: {
+          commandId,
+          type: "start",
+          payload: {},
+          availableAt: run.createdAt,
+        },
+      }),
+    )
 
     // Recorded only after the row exists: a failed insert leaves no entry. The
     // effective mode is observable through the run DTO while this process lives.
@@ -60,13 +96,15 @@ export const createRun = (
       })
       .pipe(Effect.orDie)
 
-    yield* backend.start(run.id).pipe(
-      Effect.tapError((error) =>
-        Effect.logError("execution.start-failed").pipe(
-          Effect.annotateLogs({ runId: run.id, reason: error.reason }),
+    // Inline dispatch keeps the create response deterministic; the daemon
+    // retries anything this pass misses. The durable row is already committed,
+    // so a dispatch defect must not fail the create response.
+    yield* dispatcher.runOnce.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("execution.inline-dispatch-failed").pipe(
+          Effect.annotateLogs({ runId: run.id, cause: String(cause) }),
         ),
       ),
-      Effect.orDie,
     )
 
     return run

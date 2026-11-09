@@ -32,6 +32,7 @@ import {
   workflowsMemoryRuntime,
   agentRegistryMemory,
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
   guardrailTestLayer,
 } from "./support.ts"
@@ -44,6 +45,7 @@ const TestLayer = Layer.mergeAll(
   ProjectsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(executionTestLayer()),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),

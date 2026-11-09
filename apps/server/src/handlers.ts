@@ -1,11 +1,18 @@
 import type { ApiErrorBodyWithCode, ProjectDto, RunDto } from "@worca-next/contracts"
 import {
   ProjectsRepository,
+  RunCommandsRepository,
   RunsRepository,
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { AgentRegistry, ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
+import {
+  AgentRegistry,
+  ExecutionBackend,
+  ExecutionIds,
+  RunCommandDispatcher,
+  RunStatusWriter,
+} from "@worca-next/execution"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import type { Project, Run } from "@worca-next/domain"
 import type { Workflow } from "@worca-next/db"
@@ -115,13 +122,23 @@ export const RunsHandlers = HttpApiBuilder.group(
     const writer = yield* RunStatusWriter
     const backend = yield* ExecutionBackend
     const preflight = yield* OmpPreflight
+    const commands = yield* RunCommandsRepository
+    const dispatcher = yield* RunCommandDispatcher
+    const ids = yield* ExecutionIds
     const guardrails = yield* GuardrailModes
 
     const withServices = <A, E>(
       effect: Effect.Effect<
         A,
         E,
-        RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight | GuardrailModes
+        | RunsRepository
+        | RunStatusWriter
+        | ExecutionBackend
+        | OmpPreflight
+        | GuardrailModes
+        | RunCommandsRepository
+        | RunCommandDispatcher
+        | ExecutionIds
       >,
     ) =>
       effect.pipe(
@@ -129,6 +146,9 @@ export const RunsHandlers = HttpApiBuilder.group(
         Effect.provideService(RunStatusWriter, writer),
         Effect.provideService(ExecutionBackend, backend),
         Effect.provideService(OmpPreflight, preflight),
+        Effect.provideService(RunCommandsRepository, commands),
+        Effect.provideService(RunCommandDispatcher, dispatcher),
+        Effect.provideService(ExecutionIds, ids),
         Effect.provideService(GuardrailModes, guardrails),
       )
 

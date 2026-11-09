@@ -196,7 +196,7 @@ export class RunsRepository extends Context.Service<
       const listStaleActive = Effect.fn("RunsRepository.listStaleActive")(
         (statuses: ReadonlyArray<RunStatus>, before: DateTime.Utc) =>
           sql`SELECT ${sql.unsafe(SELECT_COLUMNS)} FROM runs
-            WHERE status = ANY(${statuses})
+            WHERE ${sql.in("status", [...statuses])}
               AND COALESCE(heartbeat_at, updated_at) < ${DateTime.formatIso(before)}`.pipe(
             Effect.mapError(mapSqlError),
             Effect.flatMap(decodeRows),

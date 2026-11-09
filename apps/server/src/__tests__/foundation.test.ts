@@ -18,6 +18,7 @@ import { ApiFoundationLayer } from "../server.ts"
 import {
   captureLogger,
   executionTestLayer,
+  outboxTestLayer,
   preflightTestLayer,
   errorLogs,
   getJson,
@@ -34,6 +35,7 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
+    Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
     Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
@@ -62,6 +64,7 @@ const FoundationHandlersLayer = Layer.mergeAll(
   ProjectsHandlers,
   HttpServer.layerServices,
 ).pipe(
+  Layer.provide(outboxTestLayer),
   Layer.provide(Execution),
   Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
