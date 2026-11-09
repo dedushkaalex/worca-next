@@ -513,21 +513,21 @@ failed-шаг не ретраится автоматически.
    отдаёт файлы вне root.
 10. Пустой/неподдерживаемый граф не стартует: create 422 с `issues[]`, run не создан.
 
-## 15. Приёмочные критерии M2.0 (end-to-end)
+## 15. Приёмочные критерии
 
-**E2E-сценарий (обязательный):** проект `demo` с workflow
-`task → planner(agent) → implementer(agent) → end`, agents-реестр с `planner` и
-`implementer`. Приёмочный прогон — на **живом OMP** (локально/вручную, как
-T5.2 smoke); CI-вариант того же сценария идёт с mock-adapter (§16 T5.5c) и не
-требует установленного `omp`. Live-OMP smoke остаётся opt-in
-(`WORCA_OMP_SMOKE=1`).
+**E2E-сценарий:** проект `demo` с workflow `task → planner(agent) → implementer(agent) →
+end`, agents-реестр с `planner` и `implementer`. Приёмочный прогон — на **живом OMP**
+(локально/вручную, как T5.2 smoke); CI-вариант того же сценария идёт с mock-adapter
+(T5.5c acceptance: «Тот же граф под `mock:true`») и не требует установленного `omp`.
+Live-OMP smoke остаётся opt-in (`WORCA_OMP_SMOKE=1`).
+
+### 15.1 M2.0 — обязательные (happy path)
 
 - [ ] `POST /api/runs {prompt, workflowId}` → 201 `waiting`; `runs.graph_snapshot` и
   `graph_snapshot_hash` заполнены; steps созданы (4 узла: task/planner/implementer/end,
   `node_execution_id` = `<nodeId>@0`).
 - [ ] OMP получает **две** сессии (planner, implementer; task — без сессии), каждая с
-  cwd = worktree run;
-  после завершения run — `done`, `end.result` — артефакт, `task.md`,
+  cwd = worktree run; после завершения run — `done`, `end.result` — артефакт, `task.md`,
   `planner.out.md`, `implementer.out.md`, per-node `stdout.log` и `session.json`
   (OMP session ref, по одному на сессию), `diff.patch` в store и зарегистрированы
   в `artifacts` (`session.json` — kind `session`, `node_execution_id` = шаг).
@@ -543,16 +543,18 @@ T5.2 smoke); CI-вариант того же сценария идёт с mock-a
 - [ ] Граф с `script`-узлом → 422 `UNSUPPORTED_FEATURE` с `nodeId`; run не создан.
 - [ ] Второй параллельный run того же проекта получает отдельный worktree; файлы
   первого run не видны второму.
-- [ ] Restart-сценарий (M2.1): убить процесс во время implementer-шага → recovery
-  переводит run в `interrupted`; `POST resume` продолжает с `pending` шага
-  (attempt+1 или OMP restore), run доходит до `done`.
-- [ ] Цикл (M2.1): `planner → reviewer(blocking) → planner` с `maxCycles=2`:
-  две доставки, затем `loop exhausted`; `gate` → `needs-you` + approve добавляет
-  **один** цикл (третья доставка — это и есть gate-семантика §6.4, не ошибка);
-  reject/`clean` → выход из цикла.
-- [ ] Approval (M2.1): `approve` на planner → `needs-you` с вопросом; approve →
-  `working` и продолжение; reject → `failed`, feedback-артефакт; повторный
-  `POST answer` → 409.
+
+### 15.2 M2.1 — расширение (циклы, гейты, resume)
+
+- [ ] Restart: убить процесс во время implementer-шага → recovery переводит run в
+  `interrupted`; `POST resume` продолжает с `pending` шага (attempt+1 или OMP
+  restore), run доходит до `done`.
+- [ ] Цикл: `planner → reviewer(blocking) → planner` с `maxCycles=2`: две доставки,
+  затем `loop exhausted`; `gate` → `needs-you` + approve добавляет **один** цикл
+  (третья доставка — это и есть gate-семантика §6.4, не ошибка); reject/`clean` →
+  выход из цикла.
+- [ ] Approval: `approve` на planner → `needs-you` с вопросом; approve → `working` и
+  продолжение; reject → `failed`, feedback-артефакт; повторный `POST answer` → 409.
 
 ## 16. Тикеты (TICKETS-ready)
 
