@@ -1,3 +1,4 @@
+import { RUN_EVENTS_DEFAULT_LIMIT } from "@worca-next/contracts"
 import type {
   RunDto,
   RunEventDto,
@@ -241,7 +242,10 @@ const readEventPage = (
 ) =>
   provideRunServices(
     services,
-    services.runEvents.listByRunPage(id, { after: query.after, limit: query.limit ?? 50 }),
+    services.runEvents.listByRunPage(id, {
+      after: query.after,
+      limit: query.limit ?? RUN_EVENTS_DEFAULT_LIMIT,
+    }),
   ).pipe(Effect.catch(storageFault))
 
 const eventsHandler = (

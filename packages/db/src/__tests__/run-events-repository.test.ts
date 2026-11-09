@@ -58,6 +58,27 @@ layer(DbTestLayer)("RunEventsRepository (PGlite)", (it) => {
     }),
   )
 
+  it.effect("keeps the step event's nodeExecutionId on the paged read", () =>
+    Effect.gen(function* () {
+      const runs = yield* RunsRepository
+      const events = yield* RunEventsRepository
+      const run = newRun("step events", { now: at })
+
+      yield* runs.insertExecution({ run, engine: "mock", graphSnapshotHash: undefined })
+      yield* events.appendNext({
+        ...eventOf("ev-step-0001", run.id),
+        type: "step",
+        nodeExecutionId: "node-exec-1",
+        payload: { nodeId: "n_a", state: "running" },
+      })
+
+      const page = yield* events.listByRunPage(run.id, { limit: 10 })
+
+      assert.strictEqual(page[0]?.nodeExecutionId, "node-exec-1")
+      assert.strictEqual(page[0]?.type, "step")
+    }),
+  )
+
   it.effect("pages by the exclusive sequence cursor in ascending order", () =>
     Effect.gen(function* () {
       const runs = yield* RunsRepository

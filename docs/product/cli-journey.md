@@ -27,7 +27,6 @@ binary name and the CLI contract in `docs/modernization/CONTRACTS.md` §1).
 | `worca runs show <id>` (legacy alias `worca runs <id>`) | M1 | T4.2 + T3.2 |
 | `worca runs help` (also `worca runs --help`) | M1 | T4.2 |
 | `worca graph validate <file>` | M1 (new; proposed T4.7) | domain validator; T4.1 |
-| `worca runs events <id>` | **implemented (T3.9)**: persisted run timeline with `--after`/`--limit` cursor pagination; `--json` = `RunEventDto[]`; 404 → exit 1 | T3.9 |
 | `worca runs pause <id>` / `worca runs resume <id>` | **implemented (T3.10a)**: same shape as `runs cancel`; 200 prints the updated `RunDto`, 404 → exit 1, 409 → exit 1 with the envelope message | T3.10a |
 | `worca logs/stop` | Epic 4, after M1. The `worca stop` **verb** is not M1; the only M1 CLI cancel path is the `worca run` Ctrl-C handshake (§3.4) | T4.2 (control endpoints) |
 | `worca schedule`, `plugin`, `marketplace`, `models`, `workflow`, `script`, … | later epics | per TICKETS |

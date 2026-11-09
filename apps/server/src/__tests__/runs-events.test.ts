@@ -1,6 +1,8 @@
-import { RunIdSchema } from "@worca-next/contracts"
+import { RUN_EVENTS_DEFAULT_LIMIT, RunEventDtoSchema, RunIdSchema } from "@worca-next/contracts"
+import { RunsRepository } from "@worca-next/db"
+import { newRun } from "@worca-next/domain"
 import { assert, it } from "@effect/vitest"
-import { Effect, Schema } from "effect"
+import { DateTime, Effect, Layer, Schema } from "effect"
 import {
   decodeEnvelope,
   decodeRun,
@@ -13,6 +15,8 @@ import {
 } from "./support.ts"
 
 const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
+
+const EMPTY_ACTIVATIONS = new Map()
 
 /** The wire shape as JSON text (occurredAt is an ISO string on the wire). */
 const WireEventSchema = Schema.Struct({
@@ -27,8 +31,16 @@ const WireEventSchema = Schema.Struct({
 
 const decodeEvents = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(WireEventSchema)))
 
+/** The contract decoder clients are promised (occurredAt becomes DateTime.Utc). */
+const decodeContractEvents = Schema.decodeUnknownSync(Schema.Array(RunEventDtoSchema))
+
+const decodeContractJson = (text: string) => decodeContractEvents(JSON.parse(text) as unknown)
+
+/** Round-trip through JSON to prove the contract decodes what the server emits. */
+const reDecode = (value: unknown) =>
+  decodeContractEvents(JSON.parse(JSON.stringify(value)) as unknown)
+
 const scopedApp = Effect.scoped(Effect.acquireRelease(Effect.sync(runsTestApp), releaseApp))
-const scopedAppWith = () => scopedApp
 
 const createMock = (handler: (request: Request) => Promise<Response>) =>
   Effect.gen(function* () {
@@ -45,7 +57,7 @@ const createMock = (handler: (request: Request) => Promise<Response>) =>
 
 it.live("serves the persisted events in ascending order with the wire DTO shape", () =>
   Effect.gen(function* () {
-    const app = yield* scopedAppWith()
+    const app = yield* scopedApp
     const run = yield* createMock(app.handler)
     const response = yield* getJson(app.handler, `/api/runs/${run.id}/events`)
 
@@ -76,13 +88,20 @@ it.live("serves the persisted events in ascending order with the wire DTO shape"
     ])
     assert.strictEqual(first.runId, run.id)
 
+    const contract = reDecode(events)
+
+    assert.deepStrictEqual(
+      contract.map((event) => event.sequence),
+      events.map((event) => event.sequence),
+    )
+
     return yield* Effect.void
   }),
 )
 
 it.live("pages with the exclusive `after` cursor and a bounded `limit`", () =>
   Effect.gen(function* () {
-    const app = yield* scopedAppWith()
+    const app = yield* scopedApp
     const run = yield* createMock(app.handler)
     const all = yield* jsonOf(
       yield* getJson(app.handler, `/api/runs/${run.id}/events`),
@@ -96,12 +115,13 @@ it.live("pages with the exclusive `after` cursor and a bounded `limit`", () =>
     assert.strictEqual(page.length, 1)
     assert.strictEqual(page[0]?.sequence, all[2]?.sequence)
     assert.isAtLeast(all.length, 3)
+    assert.isAtMost(all.length, RUN_EVENTS_DEFAULT_LIMIT)
   }),
 )
 
 it.live("rejects an invalid cursor/limit with 400 and an unknown run with 404", () =>
   Effect.gen(function* () {
-    const app = yield* scopedAppWith()
+    const app = yield* scopedApp
     const run = yield* createMock(app.handler)
     const badLimit = yield* getJson(app.handler, `/api/runs/${run.id}/events?limit=0`)
     const tooBig = yield* getJson(app.handler, `/api/runs/${run.id}/events?limit=201`)
@@ -113,5 +133,39 @@ it.live("rejects an invalid cursor/limit with 400 and an unknown run with 404", 
     assert.strictEqual(badAfter.status, 400)
     assert.strictEqual(unknown.status, 404)
     assert.strictEqual((yield* jsonOf(unknown, decodeEnvelope)).code, "NOT_FOUND")
+  }),
+)
+
+it.live("returns [] for a run that has no events yet (no 404)", () =>
+  Effect.gen(function* () {
+    const run = newRun("no events", { now: DateTime.makeUnsafe(0) })
+    const repository = Layer.succeed(
+      RunsRepository,
+      RunsRepository.of({
+        insert: () => Effect.void,
+        insertExecution: () => Effect.void,
+        findById: (id) => (id === run.id ? Effect.succeedSome(run) : Effect.succeedNone),
+        list: Effect.succeed([]),
+        update: () => Effect.succeed(false),
+        engineOf: () => Effect.succeedSome("mock"),
+        listStaleActive: () => Effect.succeed([]),
+        activationOf: () => Effect.succeedNone,
+        listActivations: Effect.succeed(EMPTY_ACTIVATIONS),
+        snapshotOf: () => Effect.succeedNone,
+      }),
+    )
+    const app = yield* Effect.scoped(
+      Effect.acquireRelease(
+        Effect.sync(() => runsTestApp(repository)),
+        releaseApp,
+      ),
+    )
+    const response = yield* getJson(app.handler, `/api/runs/${run.id}/events`)
+
+    assert.strictEqual(response.status, 200)
+
+    const text = yield* Effect.promise(() => response.text())
+
+    assert.deepStrictEqual(decodeContractJson(text), [])
   }),
 )

@@ -153,45 +153,6 @@ layer(TestEnv)("worca runs show / cancel", (suite) => {
     }),
   )
 
-  suite.effect("events print the timeline and pass the cursor/limit to the API", () =>
-    Effect.gen(function* () {
-      const events = [
-        {
-          eventId: "ev-00000001",
-          runId: RUN_ID,
-          sequence: 0,
-          type: "created",
-          occurredAt: "2026-11-08T12:00:00.000Z",
-          payload: { status: "waiting" },
-        },
-        {
-          eventId: "ev-00000002",
-          runId: RUN_ID,
-          sequence: 1,
-          type: "started",
-          occurredAt: "2026-11-08T12:00:01.000Z",
-          payload: { status: "starting" },
-        },
-      ]
-      const human = yield* runCase(["runs", "events", RUN_ID], {
-        [`/api/runs/${RUN_ID}/events`]: { status: 200, body: events },
-      })
-      const json = yield* runCase(
-        ["runs", "events", RUN_ID, "--after", "0", "--limit", "20", "--json"],
-        {
-          [`/api/runs/${RUN_ID}/events`]: { status: 200, body: events },
-        },
-      )
-
-      assert.strictEqual(human.code, EXIT_CODES.success)
-      assert.include(human.stdout, "#0 created ev-00000001")
-      assert.include(human.stdout, "#1 started ev-00000002")
-      assert.deepStrictEqual(parsedJson(json.stdout), events)
-      assert.include(json.requests[0] ?? "", "after=0")
-      assert.include(json.requests[0] ?? "", "limit=20")
-    }),
-  )
-
   suite.effect("pause/resume print the updated DTO; 409 is exit 1", () =>
     Effect.gen(function* () {
       const paused = { ...DONE, status: "paused" }

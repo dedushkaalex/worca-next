@@ -167,7 +167,7 @@ payload-полировку; producer не зависит от consumer.
 | `POST /api/runs` (+`workflowId`/`projectId`) | **201** `RunDto` | 400 decode; 404 project/workflow; **422** unsupported feature/invalid graph `{code:"UNPROCESSABLE", issues[]}`; 422 OMP unavailable (существующий) |
 | `GET /api/runs/:id` | **200** `RunDto` | 404 |
 | `GET /api/runs/:id/steps` | **200** `StepDto[]` (oldest-first `created_at, id`) | 404 run |
-| `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventEnvelope[]` (`sequence ASC`) | 400 decode; 404 run |
+| `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventDto[]` (`sequence ASC`; default limit 50) | 400 decode; 404 run |
 | `GET /api/runs/:id/artifacts` | **200** `ArtifactDto[]` (newest-first) | 404 run |
 | `GET /api/runs/:id/artifacts/:artifactId/content` | **200** bytes, `Content-Type`, `Content-Length`, `X-Worca-Sha256` | 404 run/artifact; 410 если файл удалён из store |
 | `POST /api/runs/:id/answer` | **200** `RunDto` (`needs-you → working`) | 404 run; **409** gate неизвестен/уже отвечен/не ждёт (`CONFLICT`, D-M2-4); 400 decode |
@@ -781,8 +781,8 @@ run-level diff-артефакта просто нет — это не блоке
 - [ ] Читает словарь, расширенный в T5.5a (§4.2), и не меняет его без
   forward-compatible решения; read-API отдаёт все типы, включая `step/artifact/
   approval/loop/warning`.
-- [ ] `GET /api/runs/:id/events?after&limit` → `RunEventEnvelope[]` `sequence ASC`,
-  `after` exclusive, `limit` 1–200 (default 200), 400 на плохой query, 404 run.
+- [x] `GET /api/runs/:id/events?after&limit` → `RunEventDto[]` `sequence ASC`,
+  `after` exclusive, `limit` 1–200 (default 50), 400 на плохой query, 404 run (T3.9).
 - [ ] `nodeExecutionId` присутствует в событиях шага; `sequence` gap-free;
   конкурентная запись (параллельные волокна исполнителя) не теряет события
   (ретрай unique уже есть — тест).

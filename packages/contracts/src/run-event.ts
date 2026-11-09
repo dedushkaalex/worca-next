@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { RunIdSchema } from "./run.ts"
 import { StepStateSchema } from "./step.ts"
 
@@ -105,13 +105,10 @@ export type WarningEventPayload = typeof WARNING_EVENT_PAYLOAD_SCHEMA.Type
  *  `schemaVersion` bookkeeping. Additive: clients may ignore unknown payload
  *  keys, the envelope shape itself is frozen by T5.1b. */
 export const RunEventDtoSchema = Schema.Struct({
-  eventId: EventIdSchema,
-  runId: RunIdSchema,
-  nodeExecutionId: Schema.optional(Schema.String),
-  sequence: SequenceSchema,
-  type: RunEventTypeSchema,
-  occurredAt: Schema.DateTimeUtc,
-  payload: Schema.Record(Schema.String, Schema.Unknown),
+  ...Struct.omit(RunEventEnvelopeSchema.fields, ["schemaVersion"]),
+  /** The wire carries the timestamp as an ISO string (the envelope keeps the
+   *  DateTime type internally; this is the JSON-facing codec). */
+  occurredAt: Schema.DateTimeUtcFromString,
 })
 export type RunEventDto = typeof RunEventDtoSchema.Type
 

@@ -52,6 +52,13 @@ const decodeEvent = (row: unknown): Effect.Effect<RunEventEnvelope, MappedSqlErr
     ),
   )
 
+/** `sequence` starts at 0 (SequenceSchema); "from the beginning" is the strict
+ *  lower bound below every valid sequence, never a magic `after=0` (which would
+ *  drop the first event). */
+const AFTER_START = -1
+
+const eventsAfter = (after: number | undefined): number => after ?? AFTER_START
+
 const decodeRows = (
   rows: ReadonlyArray<unknown>,
 ): Effect.Effect<ReadonlyArray<RunEventEnvelope>, MappedSqlError> =>
@@ -79,6 +86,11 @@ export class RunEventsRepository extends Context.Service<
     RunEventsRepository,
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient
+      /** One projection both reads share: a column added to one query cannot
+       *  drift from the envelope decoder. */
+      const eventColumns =
+        sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
+            type, payload, ${isoTimestampProjection("occurred_at")}`)
 
       const appendNext = Effect.fn("RunEventsRepository.appendNext")(
         (event: Omit<RunEventEnvelope, "sequence">) =>
@@ -103,8 +115,7 @@ export class RunEventsRepository extends Context.Service<
       )
 
       const listByRun = Effect.fn("RunEventsRepository.listByRun")((runId: RunId) =>
-        sql`SELECT ${sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
-              type, payload, ${isoTimestampProjection("occurred_at")}`)}
+        sql`SELECT ${eventColumns}
             FROM run_events WHERE run_id = ${runId} ORDER BY sequence`.pipe(
           Effect.mapError(mapSqlError),
           Effect.flatMap(decodeRows),
@@ -113,10 +124,9 @@ export class RunEventsRepository extends Context.Service<
 
       const listByRunPage = Effect.fn("RunEventsRepository.listByRunPage")(
         (runId: RunId, query: { readonly after?: number | undefined; readonly limit: number }) =>
-          sql`SELECT ${sql.unsafe(`event_id, run_id, node_execution_id, sequence, schema_version,
-                type, payload, ${isoTimestampProjection("occurred_at")}`)}
+          sql`SELECT ${eventColumns}
               FROM run_events
-              WHERE run_id = ${runId} AND sequence > ${query.after ?? -1}
+              WHERE run_id = ${runId} AND sequence > ${eventsAfter(query.after)}
               ORDER BY sequence
               LIMIT ${query.limit}`.pipe(Effect.mapError(mapSqlError), Effect.flatMap(decodeRows)),
       )
@@ -158,7 +168,7 @@ export class RunEventsRepository extends Context.Service<
       ) =>
         Effect.sync(() =>
           (events.get(runId) ?? [])
-            .filter((event) => event.sequence > (query.after ?? -1))
+            .filter((event) => event.sequence > eventsAfter(query.after))
             .slice(0, query.limit),
         )
 

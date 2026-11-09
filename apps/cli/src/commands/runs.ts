@@ -4,23 +4,8 @@ import type { HttpClient } from "effect/http"
 import { Console, DateTime, Effect, Option } from "effect"
 import { ExitCodeError, ServerResponseError, UsageError, type CliApiError } from "../errors.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
-import {
-  AfterFlag,
-  ApiUrlFlag,
-  EventsLimitFlag,
-  IdArgument,
-  JsonFlag,
-  LimitFlag,
-  StatusFlag,
-} from "../flags.ts"
-import {
-  cancelRunApi,
-  fetchRun,
-  fetchRunEvents,
-  fetchRunsList,
-  pauseRunApi,
-  resumeRunApi,
-} from "../http.ts"
+import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
+import { cancelRunApi, fetchRun, fetchRunsList, pauseRunApi, resumeRunApi } from "../http.ts"
 import { printJson } from "../output.ts"
 import { renderRunDetail, renderRunsTable } from "../render.ts"
 import { requestOptions } from "./options.ts"
@@ -128,40 +113,6 @@ const showHandler = (id: string) =>
     return yield* printJson(found.success)
   })
 
-const eventsHandler = (input: {
-  readonly id: string
-  readonly after: Option.Option<number>
-  readonly limit: Option.Option<number>
-}) =>
-  Effect.gen(function* () {
-    const json = yield* JsonFlag
-    const options = yield* requestOptions
-
-    const events = yield* fetchRunEvents(options.apiUrl, options.timeoutMillis, {
-      id: input.id,
-      after: Option.getOrUndefined(input.after),
-      limit: Option.getOrUndefined(input.limit),
-    }).pipe(Effect.result)
-
-    if (events["_tag"] === "Failure") {
-      if (events.failure instanceof ServerResponseError && events.failure.status === 404) {
-        return yield* noRun(input.id)
-      }
-
-      return yield* events.failure
-    }
-
-    if (json) {
-      return yield* printJson(events.success)
-    }
-
-    for (const event of events.success) {
-      yield* Console.log(`#${event.sequence} ${event.type} ${event.eventId}`)
-    }
-
-    return yield* Effect.void
-  })
-
 /** One run-control command shape (`cancel`/`pause`/`resume`): the API call, the
  *  404 data-miss line and the human past-tense confirmation. */
 const controlHandler =
@@ -207,12 +158,6 @@ const controlCommand = (
   past: string,
 ) => Command.make(name, { id: IdArgument }, (config) => controlHandler({ action, past })(config.id))
 
-const eventsCommand = Command.make(
-  "events",
-  { id: IdArgument, after: AfterFlag, limit: EventsLimitFlag },
-  (config) => eventsHandler({ id: config.id, after: config.after, limit: config.limit }),
-)
-
 const cancelCommand = controlCommand("cancel", cancelRunApi, "cancelled")
 const pauseCommand = controlCommand("pause", pauseRunApi, "paused")
 const resumeCommand = controlCommand("resume", resumeRunApi, "resumed")
@@ -229,13 +174,6 @@ export const runsCommand = Command.make("runs", {}, () =>
   listHandler({ status: Option.none(), limit: Option.none() }),
 ).pipe(
   Command.withDescription("see and control runs through the HTTP API"),
-  Command.withSubcommands([
-    listCommand,
-    showCommand,
-    eventsCommand,
-    cancelCommand,
-    pauseCommand,
-    resumeCommand,
-  ]),
+  Command.withSubcommands([listCommand, showCommand, cancelCommand, pauseCommand, resumeCommand]),
   Command.withGlobalFlags([JsonFlag, ApiUrlFlag]),
 )

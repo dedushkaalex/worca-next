@@ -122,7 +122,7 @@ const recordCreated = (input: {
       .record({
         runId: run.id,
         type: "created",
-        payload: { prompt: run.prompt, status: run.status },
+        payload: { status: run.status },
       })
       .pipe(Effect.orDie)
   })

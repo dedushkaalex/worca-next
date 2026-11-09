@@ -67,7 +67,7 @@ for the run's lifetime and are removed by the run's cascade delete. Unknown run
   "sequence": 0,
   "type": "created",
   "occurredAt": "2026-11-08T12:00:00.000Z",
-  "payload": { "status": "waiting", "event": "created" }
+  "payload": { "status": "waiting" }
 }
 ```
 
@@ -77,6 +77,10 @@ Typed payload shapes: `STEP_EVENT_PAYLOAD_SCHEMA`, `ARTIFACT_EVENT_PAYLOAD_SCHEM
 `APPROVAL_EVENT_PAYLOAD_SCHEMA`, `LOOP_EVENT_PAYLOAD_SCHEMA`,
 `WARNING_EVENT_PAYLOAD_SCHEMA` in `packages/contracts/src/run-event.ts`; the wire
 keeps `payload` as a JSON record so unknown future keys are forward-compatible.
+
+CLI inspection (`worca runs events`, executor-contract §16) is a follow-up
+ticket after T3.9; the read API is the M2.0 deliverable, and no UI/WS is added
+here (T3.5/T6.2c own that).
 
 ## `POST /api/runs` — create
 
