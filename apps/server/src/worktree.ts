@@ -3,7 +3,7 @@ import { RunIdSchema, RunWorktreeFailed, type RunId } from "@worca-next/contract
 import { ProjectsRepository, RunsRepository } from "@worca-next/db"
 import type { Run } from "@worca-next/domain"
 import { execFile } from "node:child_process"
-import { cp, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Context, Effect, Layer, Option, Schema, Semaphore } from "effect"
@@ -199,6 +199,41 @@ const prepareCopy = async (input: PrepareInput, workdir: string): Promise<Marker
   return marker
 }
 
+const registeredWorktree = async (workspacePath: string, workdir: string): Promise<boolean> => {
+  try {
+    const listing = await run("git", ["-C", workspacePath, "worktree", "list", "--porcelain"])
+
+    return listing.split("\n").some((line) => line === `worktree ${workdir}`)
+  } catch {
+    return false
+  }
+}
+
+const adoptOrClear = async (
+  input: PrepareInput,
+  workdir: string,
+): Promise<PrepareResult | undefined> => {
+  const found = await stat(workdir).catch(() => undefined)
+
+  if (found === undefined) {
+    return undefined
+  }
+
+  if (await registeredWorktree(input.workspacePath, workdir)) {
+    const marker: Marker = { runId: input.runId, mode: "git", repo: input.workspacePath }
+
+    await writeMarker(workdir, marker)
+
+    return { workdir, mode: "git" }
+  }
+
+  // A directory without a valid marker is an incomplete prepare (crash) and
+  // cannot be trusted: remove it and rebuild.
+  await rm(workdir, { recursive: true, force: true })
+
+  return undefined
+}
+
 const prepareFresh = async (
   options: WorktreeOptions,
   input: PrepareInput,
@@ -230,7 +265,9 @@ const prepareWorktree = async (
 
   await mkdir(root, { recursive: true })
 
-  return prepareFresh(options, input, workdir)
+  const adopted = await adoptOrClear(input, workdir)
+
+  return adopted ?? prepareFresh(options, input, workdir)
 }
 
 const forgedMarker = (marker: Marker | undefined, workspacePath: string): boolean =>
