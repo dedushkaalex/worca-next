@@ -45,9 +45,13 @@ if [ -n "${TOOLS_SYCH_DATA}" ]; then
   export SYCH_DATABASE_URL="${SYCH_DATABASE_URL:-sqlite:${TOOLS_SYCH_DATA}/sych.db}"
 fi
 
-if [ -n "${TOOLS_BROWSERS}" ]; then
-  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-${TOOLS_BROWSERS}}"
+# Default to the shared workspace cache (never $HOME): reuse an existing cache
+# when present, otherwise install into this checkout's .tools.
+if [ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]; then
+  PLAYWRIGHT_BROWSERS_PATH="${TOOLS_BROWSERS:-${ROOT}/.tools/ms-playwright}"
 fi
+export PLAYWRIGHT_BROWSERS_PATH
+mkdir -p "${PLAYWRIGHT_BROWSERS_PATH}"
 
 echo "== verify =="
 pnpm -w verify
