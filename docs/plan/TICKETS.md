@@ -641,7 +641,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.5c | Executor v1: acyclic scheduler, OMP-сессия на узел, промпт-конструктор, step/status события, fail/cancel/quiescence | T5.5a, T5.5b, T5.2b, T5.1b-1 | M · **review (PR #54)** |
 | T5.5d | Циклы (default `clean` — D-M2-2) + human gates + pause/resume/answer wiring (строгий 409 — D-M2-4) + resume из шагов (OMP --restore) | T5.5c, T3.10a, T5.1b-2 | M |
 | T5.5e | Артефакты + storage v0 (local FS) + `GET /api/runs/:id/artifacts[/:id/content]` | T5.5a, T5.5c (+T5.6 только для `diff.patch`) | S |
-| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window)  — **in review** | T5.5a, T2.2/T3.3 | S–M |
+| T5.6 | Worktree-per-run изоляция (git worktree / copy fallback, resume, cleanup D-M2-3 + non-durable window) | T5.5a, T2.2/T3.3 | S–M · **done (PR #55)** |
 
 ## Epic 6 — UI
 
