@@ -389,8 +389,15 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.3 | Projects endpoints + тесты; док — `docs/api/PROJECTS.md` | T3.2, T2.2 | M · **done (PR #34)** |
 | T3.4 | Workflows endpoints (CRUD графа, validate 422) + тесты; `WorkflowId` в contracts, семантический `validateGraph`, CAS по `updated_at` | T3.2, T2.3 | M · **done (PR #37)** |
 | T3.5 | WS live-events: контракт событий + replay-тесты | T3.2 | M |
-| T3.6 | OpenAPI + Scalar docs, генерация клиента | T3.4 | S |
+| T3.6 | OpenAPI + Scalar docs, контрактные тесты (клиент не генерируем — см. OPENAPI.md) — done | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
+
+**T3.6 — done:** `/openapi.json` (OpenAPI 3.1) + `/docs` (Scalar) контрактные
+тесты: frozen operation inventory, уникальные `operationId`, served document
+совпадает с `OpenApi.fromApi(Api)`, Scalar page; docs `docs/api/OPENAPI.md`
+(источник истины, решение **не** генерировать клиент — web/CLI декодируют общие
+Effect-Schema контракты, как добавлять маршруты, как потреблять извне). Ссылка из
+FOUNDATION.
 
 ## Epic 4 — CLI
 
