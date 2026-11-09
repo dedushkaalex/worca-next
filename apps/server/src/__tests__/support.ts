@@ -6,7 +6,14 @@ import {
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { MockEngineLive, type EngineAdapter } from "@worca-next/engines"
+import {
+  MockEngineLive,
+  mockEngineLive,
+  type EngineAdapter,
+  type OmpDoctorReport,
+} from "@worca-next/engines"
+import { engineRouterLive } from "@worca-next/execution"
+import { OmpPreflight } from "../omp-preflight-service.ts"
 import type { Project } from "@worca-next/domain"
 import { Effect, Layer, Logger, Option, References, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
@@ -74,19 +81,33 @@ export const requestLogs = (entries: readonly CapturedLog[]): readonly CapturedL
 export const errorLogs = (entries: readonly CapturedLog[]): readonly CapturedLog[] =>
   logsWith(entries, "http.error")
 
-/** Execution services over the shared repositories: the same graph as
- *  `ExecutionLive`, with the in-memory event store and a test engine. */
+/** A doctor that always succeeds; the real doctor spawns `omp`, which CI must
+ *  never do. Tests that need a failure build `OmpPreflight.layerOf` themselves. */
+const DOCTOR_OK: OmpDoctorReport = { version: "18.16.0", major: 18, rpc: true }
+
+export const preflightTestLayer = (report: OmpDoctorReport = DOCTOR_OK) =>
+  OmpPreflight.layerOf(Effect.succeed(report))
+
+/** Execution services over the shared repositories: the real router graph, with
+ *  the in-memory event store, the given mock engine and a deterministic fake
+ *  OMP engine (the adapter's own tests cover real OMP framing). */
 export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
-  executionLive({ events: RunEventsRepository.layerMemory, engine })
+  executionLive({
+    events: RunEventsRepository.layerMemory,
+    engine: engineRouterLive({ mock: engine, omp: mockEngineLive() }),
+  })
 
 /** The production API pipeline with the in-memory repositories — the one app
  *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 export const runsTestApp = (
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
   engine: Layer.Layer<EngineAdapter> = MockEngineLive,
+  options: { readonly preflight?: Layer.Layer<OmpPreflight> } = {},
 ) => {
+  const preflight = options.preflight ?? preflightTestLayer()
   const app = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer(engine)),
+    Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
@@ -104,6 +125,7 @@ export const projectsTestApp = (
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
@@ -118,11 +140,17 @@ export const projectsTestApp = (
 export const runsLoggingTestApp = (
   entries: CapturedLog[],
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
-  engine: Layer.Layer<EngineAdapter> = MockEngineLive,
+  options: {
+    readonly engine?: Layer.Layer<EngineAdapter>
+    readonly preflight?: Layer.Layer<OmpPreflight>
+  } = {},
 ) => {
+  const engine = options.engine ?? MockEngineLive
+  const preflight = options.preflight ?? preflightTestLayer()
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer(engine)),
+    Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
@@ -175,6 +203,7 @@ export const projectsLoggingTestApp = (
   const loggerLayer = Logger.layer([captureLogger(entries)])
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),

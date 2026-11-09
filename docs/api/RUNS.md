@@ -15,10 +15,11 @@ Request body (`CreateRunInputSchema`):
 ```
 
 - `prompt` — required, non-empty string.
-- `mock` — optional boolean. **Frozen D5:** the executor that honours mock runs
-  lands in T5.1; until then `mock: true` is refused with a typed
-  `422 UNPROCESSABLE` (never silently ignored). `mock: false`/omitted behave as
-  a normal run.
+- `mock` — optional boolean. `mock: true` runs the deterministic mock engine;
+  `mock: false`/omitted runs the real **OMP** engine (`runs.engine = "omp"`).
+  A non-mock create is preflighted: if `omp` is missing/too old the API answers
+  `422 UNPROCESSABLE` with the doctor hint (`OMP engine unavailable: …`) and
+  creates nothing. See `docs/domain/omp-adapter.md#wiring-into-the-execution-path-t52b` for server env.
 
 Response: **201 Created**, `RunDto` body, `x-request-id` header.
 
@@ -36,7 +37,7 @@ A created run is always `waiting`; `startedAt`/`finishedAt` appear only once the
 lifecycle sets them.
 
 Errors: `400 BAD_REQUEST` (body does not decode — e.g. empty prompt, non-JSON),
-`422 UNPROCESSABLE` (`mock: true` until T5.1).
+`422 UNPROCESSABLE` (the real OMP engine is unavailable: doctor failed).
 
 ## `GET /api/runs` — list
 
@@ -81,8 +82,9 @@ The cancel instant comes from the server clock; the client sends no body.
 
 Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable
 codes `BAD_REQUEST` (400), `FORBIDDEN` (403), `NOT_FOUND` (404), `CONFLICT`
-(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` was added for "understood
-but refused" semantics (frozen D5 mock, and later template validation in T3.4).
+(409), `UNPROCESSABLE` (422), `INTERNAL` (500). `422` is used when the real OMP engine
+is unavailable (doctor failure, with an actionable hint) and for graph/template
+validation in T3.4.
 Every response — success or envelope — carries `x-request-id`; failures log one
 `http.error` event (`status`, `code`, `requestId`, never the cause/stack), per
 `docs/api/FOUNDATION.md`.
@@ -91,7 +93,7 @@ Every response — success or envelope — carries `x-request-id`; failures log 
 
 `apps/server/src/__tests__/runs.test.ts` drives the in-process `HttpRouter`
 pipeline used by `ServerLive`: create→get→list round-trips, the 201 body and
-header, the mock 422 (+ exactly one `http.error` and nothing created), the full
+header, the OMP-unavailable 422 (+ exactly one `http.error` and nothing created), the full
 list payload, repo CAS on cancel, started-run `finishedAt`, repeated-cancel 409
 and missing-run 404 envelopes (each logging exactly one `http.error`). The
 newest-first ordering contract itself is pinned in

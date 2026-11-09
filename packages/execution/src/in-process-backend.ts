@@ -1,7 +1,12 @@
 import type { EngineEvent, RunEvent, RunId } from "@worca-next/contracts"
 import { RunsRepository } from "@worca-next/db"
 import { LIVE_STATUSES, type Run } from "@worca-next/domain"
-import { EngineAdapter, engineSelectionFor, runEventOf } from "@worca-next/engines"
+import {
+  EngineAdapter,
+  isEngineSelection,
+  runEventOf,
+  UNKNOWN_ENGINE_PIN_MESSAGE,
+} from "@worca-next/engines"
 import { Effect, Layer, Option, Ref, Stream } from "effect"
 import {
   ExecutionBackend,
@@ -15,6 +20,21 @@ import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
  *  both fork a session). */
 const claimOn = (active: Ref.Ref<Set<string>>, runId: RunId): Effect.Effect<boolean> =>
   Ref.modify(active, (ids) => (ids.has(runId) ? [false, ids] : [true, new Set(ids).add(runId)]))
+
+const readEnginePin = (
+  runs: RunsRepository["Service"],
+  runId: RunId,
+): Effect.Effect<string | undefined, ExecutionError> =>
+  Effect.map(
+    runs
+      .engineOf(runId)
+      .pipe(
+        Effect.mapError((error) =>
+          failure(runId, "protocol", `cannot read the engine pin: ${error.message}`),
+        ),
+      ),
+    (pin) => Option.getOrUndefined(pin),
+  )
 
 const isStartable = (status: Run["status"]): boolean =>
   status === "waiting" || LIVE_STATUSES.has(status)
@@ -109,7 +129,13 @@ export const InProcessExecutionBackendLive = Layer.effect(
     /** The run to launch, or `None` when start is an idempotent no-op. */
     const begin = (runId: RunId): Effect.Effect<Option.Option<Run>, ExecutionError> =>
       Effect.gen(function* () {
-        const found = yield* runs.findById(runId).pipe(Effect.orDie)
+        const found = yield* runs
+          .findById(runId)
+          .pipe(
+            Effect.mapError((error) =>
+              failure(runId, "protocol", `cannot load the run: ${error.message}`),
+            ),
+          )
 
         if (Option.isNone(found)) {
           return yield* failure(runId, "run-not-found")
@@ -130,19 +156,15 @@ export const InProcessExecutionBackendLive = Layer.effect(
           return Option.none()
         }
 
-        const selected = Option.getOrUndefined(yield* runs.engineOf(runId).pipe(Effect.orDie))
+        const selected = yield* readEnginePin(runs, runId)
 
-        if (engineSelectionFor(selected === "mock") === "mock") {
+        if (isEngineSelection(selected)) {
           return Option.some(found.value)
         }
 
         yield* forget(runId)
 
-        return yield* failure(
-          runId,
-          "unsupported-engine",
-          "real engines are not available until T5.2",
-        )
+        return yield* failure(runId, "unsupported-engine", UNKNOWN_ENGINE_PIN_MESSAGE)
       })
 
     const launch = (run: Run): Effect.Effect<void> =>

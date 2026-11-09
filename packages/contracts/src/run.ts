@@ -81,9 +81,11 @@ export class RunStaleWrite extends Schema.TaggedError<
   id: RunIdSchema,
 }) {}
 
-/** A non-mock create before T5.2: understood, but no real engine exists yet
- *  (frozen D5 — never accept-and-park; API 422). */
-export class RunEngineUnsupported extends Schema.TaggedError<
-  RunEngineUnsupported,
+/** The real engine cannot run right now (doctor failed): the API answers 422
+ *  with the actionable operator reason. */
+export class RunEngineUnavailable extends Schema.TaggedError<
+  RunEngineUnavailable,
   { readonly brand: unique symbol }
->()("RunEngineUnsupported", {}) {}
+>()("RunEngineUnavailable", {
+  reason: Schema.String,
+}) {}

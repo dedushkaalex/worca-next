@@ -60,8 +60,8 @@ describe("NewRunView", () => {
     expect(promptField()).toHaveFocus()
     expect(promptField()).toHaveAttribute("spellcheck", "false")
     expect(screen.getByRole("radio", { name: "Mock engine" })).toBeChecked()
-    expect(screen.getByRole("radio", { name: "Real engine" })).toBeDisabled()
-    expect(screen.getByText("Mock engine — real engines arrive with T5.2.")).toBeInTheDocument()
+    expect(screen.getByRole("radio", { name: "Real engine (OMP)" })).toBeEnabled()
+    expect(screen.getByText("Mock engine — deterministic, no provider calls.")).toBeInTheDocument()
     expect(screen.getByText("0 characters")).toBeInTheDocument()
     expect(promptField()).toHaveAttribute("aria-required", "true")
     expect(document.title).toBe("New run · Runs · Worca")
@@ -224,7 +224,7 @@ describe("NewRunView", () => {
     createRun.mockRejectedValue(
       new HttpError(422, "unprocessable", {
         code: "UNPROCESSABLE",
-        detail: "real engines arrive with T5.2",
+        detail: "OMP engine unavailable: cannot run 'omp' (ENOENT). Install oh-my-pi",
       }),
     )
 
@@ -234,8 +234,21 @@ describe("NewRunView", () => {
     await flush()
 
     expect(screen.getByRole("alert")).toHaveTextContent("Could not start the run.")
-    expect(screen.getByRole("alert")).toHaveTextContent("real engines arrive with T5.2")
+    expect(screen.getByRole("alert")).toHaveTextContent("OMP engine unavailable")
     expect(promptField().value).toBe("Do the thing")
+  })
+
+  it("submits mock:false when the real OMP engine is selected", async () => {
+    renderNewRun()
+    typePrompt("Do the thing")
+    fireEvent.click(screen.getByRole("radio", { name: "Real engine (OMP)" }))
+    clickStart()
+    await flush()
+
+    expect(createRun).toHaveBeenCalledWith(
+      { prompt: "Do the thing", mock: false },
+      expect.anything(),
+    )
   })
 
   it("keeps the prompt and retries after a 500", async () => {

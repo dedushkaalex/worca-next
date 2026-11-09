@@ -12,6 +12,7 @@ export const EXECUTION_ERROR_REASONS = Object.freeze([
   "unsupported-engine",
   "run-not-found",
   "signal-unsupported",
+  "protocol",
 ] as const)
 export type ExecutionErrorReason = (typeof EXECUTION_ERROR_REASONS)[number]
 

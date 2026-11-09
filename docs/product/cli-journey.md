@@ -116,7 +116,7 @@ worca run (--prompt "<task>" | --file <path|->) [--mock] [--engine <id>]
 | `--prompt <text>` | the task; required unless `--file` | yes |
 | `--file <path\|->` | read the task from a file (or stdin with `-`); exactly one of `--prompt`/`--file` | yes |
 | `--mock` | select the deterministic mock engine by sending `mock: true`. Frozen D5: T5.1's executor honours it; until that round-trip is real the API answers the typed `422`, and the CLI prints the envelope's message and exits `1` (a server capability rejection, not a usage error) | yes (T5.1 + T3.2, D5) |
-| `--engine <id>` | engine id; only `mock` is accepted in M1 and it is an **alias of `--mock`** — it sets `mock: true` in the create body (no accepted-and-ignored flag). Anything else exits `2` with "engine <id> is not available in this milestone" | yes |
+| `--engine <id>` | engine id: `mock` (alias of `--mock`, sets `mock: true`) or `omp` (real engine, omits `mock`). Anything else exits `2` with "engine <id> is not recognised (use 'mock' or 'omp')"; `--mock --engine ...` together exits `2` | yes |
 | `--json` | final `RunDto` on stdout | yes |
 | `--yes`, `--non-interactive` | accepted for parity; M1 has no interactive questions, and a parked run under this flag exits `3` | yes |
 | `--workflow <path\|name>` | pick a workflow template | gap G-CLI-4 (T3.4) |

@@ -18,7 +18,6 @@ import {
   wireHealth,
   wireIdentity,
   wireRun,
-  unprocessableBody,
   wireRuns,
 } from "./fixtures"
 import { parseTogglesInput } from "./toggles"
@@ -178,19 +177,9 @@ const CREATE_RUN: RestRequestConfig = {
   path: "/runs",
   routes: [
     {
-      entities: { body: { mock: { checkMode: "notExists" } } },
-      settings: { status: 422 },
-      data: () => wireError(unprocessableBody("the mock engine is required until T5.2")),
-    },
-    {
       entities: { body: { prompt: "conflict" } },
       settings: { status: 409 },
       data: () => wireError(conflictBody()),
-    },
-    {
-      entities: { body: { mock: false } },
-      settings: { status: 422 },
-      data: () => wireError(unprocessableBody("real engines arrive with T5.2")),
     },
     {
       entities: { body: { prompt: { checkMode: "notExists" } } },

@@ -104,7 +104,7 @@ absent (the server maps `undefined` away), never sent as `null`.
 | G7 run logs | "what is it doing" | not shown; no log endpoint is planned yet (CLI `worca logs` is post-M1 and needs one) | T4.2 + an API decision |
 | G8 lifecycle events / step progress | timeline, stage bar, "N executions" | detail shows only the three bookends; no stage/step view | T3.9 proposal; T5.x for steps |
 | G9 list query (`status`, `limit`, `cursor`) | filter/pagination without fetching everything | M1 renders the full list the API returns and filters client-side; a cap/pager arrives with T3.8 (G11) | T3.8 proposal |
-| G10 `CreateRunInput.mock` is decoded but ignored by the P2 handler | selecting the mock engine | **frozen (D5): no silent ignore.** T5.1's mock executor honours `mock`; until it lands the API rejects an unsupported `mock` with a typed `422` in the unified envelope (the `CONFLICT`-style code is added to `API_ERROR_CODES` by T3.2 as part of this decision) and creates nothing. The form hides the control until the round-trip is real (S3-5). | T5.1 + T3.2 acceptance |
+| G10 `CreateRunInput.mock` is decoded but ignored by the P2 handler | selecting the mock engine | **frozen (D5): no silent ignore.** `mock: true` runs the deterministic mock; every other run executes through the real OMP engine (`runs.engine = "omp"`). A non-mock create is preflighted and answered with the typed `422` when OMP is unavailable; the form keeps mock as the default and offers the real engine (T5.2b). | T5.2b acceptance |
 | G11 counts / pagination / total | "showing X of Y" | no count is shown | T3.8 |
 | G12 identity / instance | "which server am I talking to" (footer) | optional; `GET /api/identity` is T3.1 | T3.1 |
 
@@ -374,7 +374,7 @@ tickets T3.8/T3.9/T4.7/T6.8); they are not yet rows in `docs/plan/TICKETS.md`.
 
 Out of scope: workflow editor/canvas, chat, settings, schedules, artifacts/diff viewer,
 logs pane, labels/groups, multi-user, hosted mode, dark/light theming beyond tokens,
-Playwright visual parity (T6.7 later), real engines (mock only).
+Playwright visual parity (T6.7 later); real OMP runs need a local `omp` install (user-run).
 
 **Frozen decisions (Lead, 2026-11-08).** These are binding for M1 tickets; changing one is
 a contract change, not an implementation choice.
@@ -385,7 +385,7 @@ a contract change, not an implementation choice.
 | D2 | `POST /api/runs/:id/cancel` → **`200` + `RunDto`** (authoritative state); illegal transition → `409 CONFLICT` (`RunTransitionError`); a lost compare-and-set → the same `409 CONFLICT` with the retry message (client re-reads). Never `204`. | §2 action table, §4, S2-6, S2-7 |
 | D3 | M1 uses polling: **3 s** while the page is visible, backoff/pause while hidden; WS/events deferred to T3.9/T3.5 and are not an M1 gate. | §2 liveness, S1-9, S2-13 |
 | D4 | Event persistence is **not** M1; the detail shows the three bookends only. T3.9 remains the follow-up. | G8, S2-2, §4 |
-| D5 | `CreateRunInput.mock` is never silently ignored: T5.1's mock executor honours it; until then the API rejects an unsupported `mock` with a typed `422` (envelope; code added by T3.2) and creates nothing. | G10, S3-5 |
+| D5 | `CreateRunInput.mock` is never silently ignored: `mock: true` is the deterministic mock, everything else is the real OMP engine (preflighted; typed `422` when unavailable, nothing created). | G10, S3-5 |
 
 Remaining implementation choices (not product contracts): exact component structure,
 copy punctuation, and the polling constant's injection point for tests.

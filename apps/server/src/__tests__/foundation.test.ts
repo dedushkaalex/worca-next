@@ -18,6 +18,7 @@ import { ApiFoundationLayer } from "../server.ts"
 import {
   captureLogger,
   executionTestLayer,
+  preflightTestLayer,
   errorLogs,
   getJson,
   makeWebApp,
@@ -32,6 +33,7 @@ const ApiClient = HttpApiTest.groups(Api, ["system", "runs"])
 const foundationLayer = (logger: Logger.Logger<unknown, void>) =>
   ApiFoundationLayer.pipe(
     Layer.provide(executionTestLayer()),
+    Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
     Layer.provide(ProjectsRepository.layerMemory),
@@ -51,16 +53,21 @@ const decodeIdentity = Schema.decodeUnknownSync(InstanceIdentitySchema)
 
 const Execution = executionTestLayer()
 
-layer(
-  Layer.mergeAll(SystemHandlers, RunsHandlers, ProjectsHandlers, HttpServer.layerServices).pipe(
-    Layer.provide(Execution),
-    Layer.provide(RunsRepository.layerMemory),
-    Layer.provide(workflowsMemoryRuntime),
-    Layer.provide(ProjectsRepository.layerMemory),
-    Layer.provide(workflowsMemoryRuntime),
-    Layer.provide(InstanceIdentityLive),
-  ),
-)("API foundation", (test) => {
+const FoundationHandlersLayer = Layer.mergeAll(
+  SystemHandlers,
+  RunsHandlers,
+  ProjectsHandlers,
+  HttpServer.layerServices,
+).pipe(
+  Layer.provide(Execution),
+  Layer.provide(preflightTestLayer()),
+  Layer.provide(RunsRepository.layerMemory),
+  Layer.provide(workflowsMemoryRuntime),
+  Layer.provide(ProjectsRepository.layerMemory),
+  Layer.provide(InstanceIdentityLive),
+)
+
+layer(FoundationHandlersLayer)("API foundation", (test) => {
   test.effect("serves the instance identity", () =>
     Effect.gen(function* () {
       const client = yield* ApiClient
