@@ -23,23 +23,17 @@ const missingId = Schema.decodeSync(RunIdSchema)(crypto.randomUUID())
 
 const EMPTY_ACTIVATIONS = new Map()
 
-/** The wire shape as JSON text (occurredAt is an ISO string on the wire). */
-const WireEventSchema = Schema.Struct({
-  eventId: Schema.String,
-  runId: Schema.String,
-  nodeExecutionId: Schema.optional(Schema.String),
-  sequence: Schema.Int,
-  type: Schema.String,
-  occurredAt: Schema.String,
-  payload: Schema.Record(Schema.String, Schema.Unknown),
-})
-
-const decodeEvents = Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Array(WireEventSchema)))
+/** Raw JSON records, before any schema strips or fills keys. */
+const decodeRawEvents = Schema.decodeUnknownSync(
+  Schema.Array(Schema.Record(Schema.String, Schema.Unknown)),
+)
 
 /** The contract decoder clients are promised (occurredAt becomes DateTime.Utc). */
 const decodeContractEvents = Schema.decodeUnknownSync(Schema.Array(RunEventDtoSchema))
 
 const decodeContractJson = (text: string) => decodeContractEvents(JSON.parse(text) as unknown)
+
+const decodeRawJson = (text: string) => decodeRawEvents(JSON.parse(text) as unknown)
 
 /** Round-trip through JSON to prove the contract decodes what the server emits. */
 const reDecode = (value: unknown) =>
@@ -86,7 +80,9 @@ it.live("serves the persisted events in ascending order with the wire DTO shape"
 
     assert.strictEqual(response.status, 200)
 
-    const events = yield* jsonOf(response, decodeEvents)
+    const text = yield* Effect.promise(() => response.text())
+    const events = decodeContractEvents(JSON.parse(text) as unknown)
+    const raw = decodeRawJson(text)
 
     assert.isAbove(events.length, 0)
     assert.deepStrictEqual(
@@ -94,14 +90,14 @@ it.live("serves the persisted events in ascending order with the wire DTO shape"
       events.map((_, index) => index),
     )
 
-    const first = events[0]
+    const firstRaw = raw[0]
 
-    if (first === undefined) {
+    if (firstRaw === undefined) {
       return yield* Effect.die("expected at least one event")
     }
 
-    assert.notProperty(first, "schemaVersion")
-    assert.deepStrictEqual(Object.keys(first).toSorted(), [
+    assert.notProperty(firstRaw, "schemaVersion")
+    assert.deepStrictEqual(Object.keys(firstRaw).toSorted(), [
       "eventId",
       "occurredAt",
       "payload",
@@ -109,8 +105,8 @@ it.live("serves the persisted events in ascending order with the wire DTO shape"
       "sequence",
       "type",
     ])
-    assert.strictEqual(first.runId, run.id)
-    assert.deepStrictEqual(first.payload, { status: "waiting" })
+    assert.strictEqual(firstRaw["runId"], run.id)
+    assert.deepStrictEqual(firstRaw["payload"], { status: "waiting" })
 
     const contract = reDecode(events)
 
@@ -129,17 +125,21 @@ it.live("pages with the exclusive `after` cursor and a bounded `limit`", () =>
     const run = yield* createMock(app.handler)
     const all = yield* jsonOf(
       yield* getJson(app.handler, `/api/runs/${run.id}/events`),
-      decodeEvents,
+      decodeContractJson,
     )
     const page = yield* jsonOf(
       yield* getJson(app.handler, `/api/runs/${run.id}/events?after=1&limit=1`),
-      decodeEvents,
+      decodeContractJson,
     )
 
     assert.strictEqual(page.length, 1)
     assert.strictEqual(page[0]?.sequence, all[2]?.sequence)
     assert.isAtLeast(all.length, 3)
     assert.isAtMost(all.length, RUN_EVENTS_DEFAULT_LIMIT)
+    assert.deepStrictEqual(
+      all.map((event) => event.sequence),
+      all.map((event) => event.sequence).toSorted((left, right) => left - right),
+    )
   }),
 )
 
