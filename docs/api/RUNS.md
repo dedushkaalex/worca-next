@@ -84,6 +84,29 @@ It returns the **updated run**, not an empty acknowledgement:
 
 The cancel instant comes from the server clock; the client sends no body.
 
+## `POST /api/runs/:id/pause` — pause (T3.10a)
+
+Pause is a lifecycle event (`starting|working|needs-you → paused`); the current
+engine session is aborted and its trailing events are discarded. Returns **200**
+`RunDto` with `status: "paused"`.
+
+- **409 CONFLICT** when the run is not in a pausable status (D-M2-4, strict):
+  `{ "error": "conflict", "message": "run '<id>' cannot pause from status '<status>'", "code": "CONFLICT" }`
+  (pausing an already-paused run is this case). A lost compare-and-set uses the
+  same retry message as cancel.
+- **404 NOT_FOUND** when the id does not exist.
+
+## `POST /api/runs/:id/resume` — resume (T3.10a)
+
+Resume re-arms a paused run: the lifecycle event moves it back to `waiting` and
+the normal executor path claims it again (the response is the pre-start
+snapshot, like create). M1 starts a fresh engine session; full OMP `--restore`
+continuation is T5.5d. Returns **200** `RunDto` (`status: "waiting"`).
+
+- **409 CONFLICT** when the run is not paused:
+  `{ "error": "conflict", "message": "run '<id>' cannot resume from status '<status>'", "code": "CONFLICT" }`
+- **404 NOT_FOUND** for an unknown id.
+
 ## Error envelope
 
 Every failure uses the T1.8 envelope `{ error, message?, code? }` with the stable

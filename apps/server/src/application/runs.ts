@@ -122,3 +122,58 @@ export const cancelRun = (
 
     return cancelled
   })
+
+/** Pause one run: move the status through the single writer, then stop the engine
+ *  session (the backend waits briefly for the session stream to end). A lost CAS
+ *  or a forbidden transition is the typed 409 the API maps. */
+export const pauseRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const paused = yield* writer.transition({ runId: id, event: "pause" })
+
+    yield* backend.signal(id, "pause").pipe(
+      Effect.tapError((error) =>
+        Effect.logError("execution.pause-failed").pipe(
+          Effect.annotateLogs({ runId: id, reason: error.reason }),
+        ),
+      ),
+      Effect.orDie,
+    )
+
+    return paused
+  })
+
+/** Resume a paused run: the lifecycle event re-arms it into `waiting`, then the
+ *  normal start path claims it (`execution-backend.start`). The returned DTO is
+ *  the pre-engine snapshot, like create. Full OMP `--restore` resume is T5.5d;
+ *  M1 starts a fresh session. */
+export const resumeRun = (
+  id: RunId,
+): Effect.Effect<
+  Run,
+  RunNotFound | RunStaleWrite | RunTransitionError,
+  RunStatusWriter | ExecutionBackend
+> =>
+  Effect.gen(function* () {
+    const writer = yield* RunStatusWriter
+    const backend = yield* ExecutionBackend
+    const resumed = yield* writer.transition({ runId: id, event: "resume" })
+
+    yield* backend.signal(id, "resume").pipe(
+      Effect.tapError((error) =>
+        Effect.logError("execution.resume-failed").pipe(
+          Effect.annotateLogs({ runId: id, reason: error.reason }),
+        ),
+      ),
+      Effect.orDie,
+    )
+
+    return resumed
+  })

@@ -1,10 +1,11 @@
 import { RUN_STATUSES, type RunDto, type RunStatus } from "@worca-next/contracts"
 import { Command } from "effect/cli"
+import type { HttpClient } from "effect/http"
 import { Console, DateTime, Effect, Option } from "effect"
-import { ExitCodeError, ServerResponseError, UsageError } from "../errors.ts"
+import { ExitCodeError, ServerResponseError, UsageError, type CliApiError } from "../errors.ts"
 import { EXIT_CODES } from "../exit-codes.ts"
 import { ApiUrlFlag, IdArgument, JsonFlag, LimitFlag, StatusFlag } from "../flags.ts"
-import { cancelRunApi, fetchRun, fetchRunsList } from "../http.ts"
+import { cancelRunApi, fetchRun, fetchRunsList, pauseRunApi, resumeRunApi } from "../http.ts"
 import { printJson } from "../output.ts"
 import { renderRunDetail, renderRunsTable } from "../render.ts"
 import { requestOptions } from "./options.ts"
@@ -136,6 +137,49 @@ const cancelHandler = (id: string) =>
     return yield* Console.log(`Run ${cancelled.success.id} cancelled`)
   })
 
+/** One run-control command shape (`cancel`/`pause`/`resume`): the API call, the
+ *  404 data-miss line and the human past-tense confirmation. */
+const controlHandler =
+  (input: {
+    readonly action: (
+      apiUrl: string,
+      timeoutMillis: number,
+      id: string,
+    ) => Effect.Effect<RunDto, CliApiError, HttpClient.HttpClient>
+    readonly past: string
+  }) =>
+  (id: string) =>
+    Effect.gen(function* () {
+      const json = yield* JsonFlag
+      const options = yield* requestOptions
+
+      const outcome = yield* input
+        .action(options.apiUrl, options.timeoutMillis, id)
+        .pipe(Effect.result)
+
+      if (outcome["_tag"] === "Failure") {
+        if (outcome.failure instanceof ServerResponseError && outcome.failure.status === 404) {
+          return yield* noRun(id)
+        }
+
+        return yield* outcome.failure
+      }
+
+      if (json) {
+        return yield* printJson(outcome.success)
+      }
+
+      return yield* Console.log(`Run ${outcome.success.id} ${input.past}`)
+    })
+
+const pauseCommand = Command.make("pause", { id: IdArgument }, (config) =>
+  controlHandler({ action: pauseRunApi, past: "paused" })(config.id),
+)
+
+const resumeCommand = Command.make("resume", { id: IdArgument }, (config) =>
+  controlHandler({ action: resumeRunApi, past: "resumed" })(config.id),
+)
+
 const listCommand = Command.make("list", { status: StatusFlag, limit: LimitFlag }, (config) =>
   listHandler(config),
 )
@@ -152,6 +196,6 @@ export const runsCommand = Command.make("runs", {}, () =>
   listHandler({ status: Option.none(), limit: Option.none() }),
 ).pipe(
   Command.withDescription("see and control runs through the HTTP API"),
-  Command.withSubcommands([listCommand, showCommand, cancelCommand]),
+  Command.withSubcommands([listCommand, showCommand, cancelCommand, pauseCommand, resumeCommand]),
   Command.withGlobalFlags([JsonFlag, ApiUrlFlag]),
 )

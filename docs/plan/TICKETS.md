@@ -421,7 +421,8 @@ NIT: дублирующиеся repository-дубли, looser local envelope str
 | T3.6 | OpenAPI + Scalar docs, контрактные тесты (клиент не генерируем — см. OPENAPI.md) — done (PR #46) | T3.4 | S |
 | T3.7 | HTTP parity replay: записанный корпус baseline → сравнение | T3.5 | L |
 | T3.9 | События run: read-API `GET /api/runs/:id/events` (after/limit); словарь расширяется в T5.5a | T5.5a, T5.1b-1 | M |
-| T3.10 | Run control endpoints: `pause`/`resume`/`answer` + payload-сигнал в `ExecutionBackend`; строгий `409` на незаконный переход (D-M2-4 frozen) | T3.2, T5.1b-1 | M |
+| T3.10a | Run control: `pause`/`resume` endpoints + backend `pause`/`resume` signal + strict 409 (D-M2-4); domain `starting/working→paused`, `paused→waiting`; CLI `runs pause|resume`; web — T6.2c follow-up | T3.2, T5.1b-1 | M · **done (PR #?)** |
+| T3.10b | Run control: `answer` endpoint + payload-сигнал (`needs-you → working`) — blocked on the ask/gate contract (T5.5d) | T5.5d | S |
 
 **T3.6 — done (PR #46, squash `baff87e`):** `/openapi.json` (OpenAPI 3.1) + `/docs` (Scalar) контрактные
 тесты: frozen operation inventory, уникальные `operationId`, served document

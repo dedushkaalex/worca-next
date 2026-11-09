@@ -1,4 +1,11 @@
-import type { ApiErrorBodyWithCode, ProjectDto, RunDto } from "@worca-next/contracts"
+import type {
+  ApiErrorBodyWithCode,
+  ProjectDto,
+  RunDto,
+  RunId,
+  RunNotFound,
+  RunStaleWrite,
+} from "@worca-next/contracts"
 import {
   ProjectsRepository,
   RunsRepository,
@@ -7,7 +14,7 @@ import {
 } from "@worca-next/db"
 import { AgentRegistry, ExecutionBackend, RunStatusWriter } from "@worca-next/execution"
 import { OmpPreflight } from "./omp-preflight-service.ts"
-import type { Project, Run } from "@worca-next/domain"
+import type { Project, Run, RunTransitionError } from "@worca-next/domain"
 import type { Workflow } from "@worca-next/db"
 import { type Context, Effect } from "effect"
 import type { HttpServerRequest } from "effect/http"
@@ -40,7 +47,7 @@ import {
   updateWorkflow,
   validateWorkflowGraph,
 } from "./application/workflows.ts"
-import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
+import { cancelRun, createRun, getRun, listRuns, pauseRun, resumeRun } from "./application/runs.ts"
 import { GuardrailModes } from "./guardrail-registry.ts"
 import { identity } from "./identity.ts"
 
@@ -94,6 +101,29 @@ const reject = (
     Effect.flatMap(() => Effect.fail(body)),
   )
 
+/** The shared 409/404 mapping for the three run-control endpoints. */
+type RunControlFailure = RunNotFound | RunStaleWrite | RunTransitionError
+
+const withRunControlErrors = <A, R>(
+  id: RunId,
+  effect: Effect.Effect<A, RunControlFailure, R>,
+): Effect.Effect<A, ApiErrorBodyWithCode, R | HttpServerRequest.HttpServerRequest> =>
+  effect.pipe(
+    Effect.catchTags({
+      RunNotFound: (error) => reject(toApiError(error)),
+      RunStaleWrite: (error) => reject(staleRunWrite(error.id)),
+      RunTransitionError: (error) =>
+        reject(
+          toTransitionError({
+            id,
+            status: error.status,
+            event: error.event,
+            reason: error.reason,
+          }),
+        ),
+    }),
+  )
+
 export const SystemHandlers = HttpApiBuilder.group(
   Api,
   "system",
@@ -132,6 +162,18 @@ export const RunsHandlers = HttpApiBuilder.group(
         Effect.provideService(GuardrailModes, guardrails),
       )
 
+    const mapControl = (
+      id: RunId,
+      effect: Effect.Effect<
+        Run,
+        RunControlFailure,
+        RunsRepository | RunStatusWriter | ExecutionBackend | OmpPreflight | GuardrailModes
+      >,
+    ) =>
+      withRunControlErrors(id, withServices(effect)).pipe(
+        Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
+      )
+
     return handlers.handleAll({
       create: ({ payload }) =>
         withServices(createRun(payload)).pipe(
@@ -149,23 +191,9 @@ export const RunsHandlers = HttpApiBuilder.group(
         withServices(listRuns).pipe(
           Effect.map((runs) => runs.map((run) => toRunDto(run, guardrails.lookup(run.id)))),
         ),
-      cancel: ({ params }) =>
-        withServices(cancelRun(params.id)).pipe(
-          Effect.catchTags({
-            RunNotFound: (error) => reject(toApiError(error)),
-            RunStaleWrite: (error) => reject(staleRunWrite(error.id)),
-            RunTransitionError: (error) =>
-              reject(
-                toTransitionError({
-                  id: params.id,
-                  status: error.status,
-                  event: error.event,
-                  reason: error.reason,
-                }),
-              ),
-          }),
-          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
-        ),
+      cancel: ({ params }) => mapControl(params.id, cancelRun(params.id)),
+      pause: ({ params }) => mapControl(params.id, pauseRun(params.id)),
+      resume: ({ params }) => mapControl(params.id, resumeRun(params.id)),
     })
   }),
 )
