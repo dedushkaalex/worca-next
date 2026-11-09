@@ -70,8 +70,9 @@ Every artifact row is written through `ArtifactsRepository` with `runId`,
   `Content-Type` from `mediaType`, `Content-Disposition: inline; filename="…"`,
   `X-Worca-Sha256`. 404 when the run/artifact is unknown or the artifact belongs
   to another run; every storage-level traversal is refused by the store.
-- Missing bytes behind an existing row currently map to 404 (v0; a later ticket
-  can distinguish 410-Gone for retention).
+- Missing bytes behind an existing row currently map to 404 (v0; retention can
+  introduce 410-Gone later). Storage IO/invalid-ref failures map to a 500 instead
+  of masquerading as 404.
 
 ## 5. Lifecycle / retention
 

@@ -169,7 +169,7 @@ payload-полировку; producer не зависит от consumer.
 | `GET /api/runs/:id/steps` | **200** `StepDto[]` (oldest-first `created_at, id`) | 404 run |
 | `GET /api/runs/:id/events?after=<seq>&limit=<1..200>` | **200** `RunEventEnvelope[]` (`sequence ASC`) | 400 decode; 404 run |
 | `GET /api/runs/:id/artifacts` | **200** `ArtifactDto[]` (newest-first) | 404 run |
-| `GET /api/runs/:id/artifacts/:artifactId/content` | **200** bytes, `Content-Type`, `Content-Length`, `X-Worca-Sha256` | 404 run/artifact; 410 если файл удалён из store |
+| `GET /api/runs/:id/artifacts/:artifactId/content` | **200** bytes, `Content-Type`, `Content-Length`, `X-Worca-Sha256` | 404 run/artifact; missing bytes — 404 в v0 (410 зарезервирован для retention) |
 | `POST /api/runs/:id/answer` | **200** `RunDto` (`needs-you → working`) | 404 run; **409** gate неизвестен/уже отвечен/не ждёт (`CONFLICT`, D-M2-4); 400 decode |
 | `POST /api/runs/:id/pause` | **200** `RunDto` (`starting / working / needs-you → paused`) | 404; **409** если run не running (D-M2-4) |
 | `POST /api/runs/:id/resume` | **200** `RunDto` (`paused / interrupted → working`) | 404; **409** если run не paused/interrupted (D-M2-4) |
@@ -397,9 +397,9 @@ runs/<runId>/
   перед cleanup; `session.json` — из `artifact`-события адаптера (session file/id),
   копируется в store (внешний путь не попадает в БД).
 - Артефакты удаляются только вместе с run (FK cascade); content-endpoint на
-  отсутствующий файл — `410`.
+  отсутствующий файл — `404` в v0 (`410` зарезервирован для retention, чтобы отличить удалённый файл от неизвестной строки).
 
-**Status (T5.5e, PR #56):** local-FS `ArtifactStore` (`WORCA_STORE_DIR`, default
+**Status (T5.5e, PR #57):** local-FS `ArtifactStore` (`WORCA_STORE_DIR`, default
 `~/.worca/store`), relative `storage_ref`, atomic writes + sha256/size, traversal
 refusal; node outputs/verdict/stdout.log (2 MiB bound)/session.json and run-level
 task.md/diff.patch (git worktree + baseRef only) captured; `GET /api/runs/:id/artifacts`
@@ -813,7 +813,7 @@ run-level diff-артефакта просто нет — это не блоке
   (D3), stop на терминале; `aria-live` на смене состояния шага.
 - [ ] Changes: `diff.patch` artifact (monospace, copy/download), пустое состояние
   «No changes yet»; Artifacts: список kind/size/sha + download; ошибки content-
-  endpoint (`404/410`) — inline, не ломают страницу.
+  endpoint (`404` v0; `410` — retention follow-up) — inline, не ломают страницу.
 - [ ] **M2.0-часть:** Activity/Changes/Artifacts по пунктам выше — без T3.10.
 - [ ] **M2.1-часть (после T3.10):** approval banner при `needs-you` + `approval`
   event: вопрос, Approve/Reject, feedback; `POST answer`; 409/422 — понятные

@@ -54,8 +54,6 @@ const TestLayer = Layer.mergeAll(SystemHandlers, RunsHandlers, HttpServer.layerS
   Layer.provide(workflowsMemoryRuntime),
   Layer.provide(agentRegistryMemory),
   Layer.provide(StepsRepository.layerMemory),
-  Layer.provide(artifactStoreMemory),
-  Layer.provide(ArtifactsRepository.layerMemory),
   Layer.provide(InstanceIdentityLive),
 )
 

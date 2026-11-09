@@ -282,7 +282,14 @@ export class WorkflowExecutor extends Context.Service<
               }
 
               if (hasEnded(plan, current)) {
-                yield* captureDiff(runId, snapshot.value.workdirPath, store, artifacts)
+                yield* captureDiff(runId, snapshot.value.workdirPath, store, artifacts).pipe(
+                  Effect.catchCause((cause) =>
+                    Effect.logWarning("executor.diff-capture-failed").pipe(
+                      Effect.annotateLogs({ runId, cause: String(cause) }),
+                    ),
+                  ),
+                )
+
                 yield* skipRemaining(lifecycle, runId, [...records.values()])
                 yield* finishRun(lifecycle, runId)
                 return

@@ -5,7 +5,7 @@ import { newRun } from "@worca-next/domain"
 import { ArtifactStore } from "@worca-next/execution"
 import { assert, layer } from "@effect/vitest"
 import { DateTime, Effect, Layer, Schema } from "effect"
-import { runsTestApp } from "./support.ts"
+import { runsTestApp, scopedAppOf } from "./support.ts"
 
 const otherRun = newRun("other run", { now: DateTime.makeUnsafe("2033-02-01T00:00:00.000Z") })
 const targetRun = newRun("artifact run", { now: DateTime.makeUnsafe("2033-02-01T00:00:00.000Z") })
@@ -18,6 +18,12 @@ const FOREIGN_ID = Schema.decodeSync(ArtifactIdSchema)("55555555-5555-4555-8555-
 
 const TASK_BYTES = new Uint8Array(Buffer.from("# Task\nbuild it", "utf8"))
 const OUTPUT_BYTES = new Uint8Array(Buffer.from("# Plan\nstep 1", "utf8"))
+const JSON_ID = Schema.decodeSync(ArtifactIdSchema)("77777777-7777-4777-8777-777777777777")
+const DIFF_ID = Schema.decodeSync(ArtifactIdSchema)("88888888-8888-4888-8888-888888888888")
+const RAW_ID = Schema.decodeSync(ArtifactIdSchema)("99999999-9999-4999-8999-999999999999")
+const JSON_BYTES = new Uint8Array(Buffer.from('{"ok":true}', "utf8"))
+const DIFF_BYTES = new Uint8Array(Buffer.from("diff --git a/x b/x", "utf8"))
+const RAW_BYTES = new Uint8Array(Buffer.from("raw", "utf8"))
 
 const seededRuns = Layer.effect(
   RunsRepository,
@@ -62,6 +68,39 @@ const seededStore = Layer.effect(
         bytes: OUTPUT_BYTES,
       })
       .pipe(Effect.orDie)
+    yield* store
+      .write({
+        runId: RUN_ID,
+        nodeExecutionId: "n_planner@0",
+        attempt: 0,
+        kind: "output",
+        filename: "data.json",
+        mediaType: "application/json",
+        bytes: JSON_BYTES,
+      })
+      .pipe(Effect.orDie)
+    yield* store
+      .write({
+        runId: RUN_ID,
+        nodeExecutionId: null,
+        attempt: 0,
+        kind: "diff",
+        filename: "diff.patch",
+        mediaType: "text/x-diff",
+        bytes: DIFF_BYTES,
+      })
+      .pipe(Effect.orDie)
+    yield* store
+      .write({
+        runId: RUN_ID,
+        nodeExecutionId: null,
+        attempt: 0,
+        kind: "log",
+        filename: "stdout.log",
+        mediaType: null,
+        bytes: RAW_BYTES,
+      })
+      .pipe(Effect.orDie)
 
     return store
   }),
@@ -103,6 +142,48 @@ const seededArtifacts = Layer.effect(
         createdAt,
       })
       .pipe(Effect.orDie)
+    for (const extra of [
+      {
+        id: JSON_ID,
+        nodeExecutionId: "n_planner@0",
+        kind: "output",
+        mediaType: "application/json",
+        bytes: JSON_BYTES,
+        ref: `runs/${RUN_ID}/nodes/n_planner@0/0/data.json`,
+      },
+      {
+        id: DIFF_ID,
+        nodeExecutionId: null,
+        kind: "diff",
+        mediaType: "text/x-diff",
+        bytes: DIFF_BYTES,
+        ref: `runs/${RUN_ID}/diff.patch`,
+      },
+      {
+        id: RAW_ID,
+        nodeExecutionId: null,
+        kind: "log",
+        mediaType: null,
+        bytes: RAW_BYTES,
+        ref: `runs/${RUN_ID}/stdout.log`,
+      },
+    ]) {
+      yield* artifacts
+        .insert({
+          id: extra.id,
+          runId: RUN_ID,
+          nodeExecutionId: extra.nodeExecutionId,
+          kind: extra.kind,
+          mediaType: extra.mediaType,
+          byteSize: extra.bytes.byteLength,
+          sha256: sha(extra.bytes),
+          attempt: 0,
+          storageRef: extra.ref,
+          createdAt,
+        })
+        .pipe(Effect.orDie)
+    }
+
     yield* artifacts
       .insert({
         id: FOREIGN_ID,
@@ -126,9 +207,7 @@ const app = runsTestApp(seededRuns, undefined, {
   artifacts: seededArtifacts,
   artifactStore: seededStore,
 })
-const scopedApp = Effect.acquireRelease(Effect.succeed(app), (value) =>
-  Effect.promise(() => value.dispose()),
-)
+const scopedApp = scopedAppOf(() => app)
 
 const get = (path: string) =>
   Effect.promise(() => app.handler(new Request(`http://localhost${path}`)))
@@ -180,7 +259,7 @@ layer(Layer.empty)("artifacts API", (test) => {
       const body = parsed
       const task = findTaskOf(body)
 
-      assert.strictEqual(body.length, 2)
+      assert.strictEqual(body.length, 5)
       assert.isFalse(anyStorageRefOf(body))
       assert.isDefined(task)
       assert.strictEqual(task?.id, TASK_ID, JSON.stringify(body))
@@ -201,6 +280,17 @@ layer(Layer.empty)("artifacts API", (test) => {
       assert.strictEqual(response.headers.get("x-worca-sha256"), sha(TASK_BYTES))
       assert.match(response.headers.get("content-disposition") ?? "", /^inline; filename=/u)
       assert.match(response.headers.get("content-type") ?? "", /markdown/u)
+
+      const jsonResponse = yield* get(`/api/runs/${RUN_ID}/artifacts/${JSON_ID}/content`)
+      const diffResponse = yield* get(`/api/runs/${RUN_ID}/artifacts/${DIFF_ID}/content`)
+      const rawResponse = yield* get(`/api/runs/${RUN_ID}/artifacts/${RAW_ID}/content`)
+
+      assert.match(jsonResponse.headers.get("content-type") ?? "", /application\/json/u)
+      assert.match(jsonResponse.headers.get("content-disposition") ?? "", /\.json"/u)
+      assert.match(diffResponse.headers.get("content-type") ?? "", /text\/x-diff/u)
+      assert.match(diffResponse.headers.get("content-disposition") ?? "", /\.patch"/u)
+      assert.match(rawResponse.headers.get("content-type") ?? "", /octet-stream/u)
+      assert.match(rawResponse.headers.get("content-disposition") ?? "", /\.txt"/u)
     }),
   )
 

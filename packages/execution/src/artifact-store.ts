@@ -226,20 +226,24 @@ export class ArtifactStore extends Context.Service<
       return ArtifactStore.of({
         write: (input) =>
           Effect.gen(function* () {
-            const safe = [input.kind, input.nodeExecutionId ?? "_run", String(input.attempt)].every(
-              (part) => part === "_run" || !part.includes(".."),
-            )
+            const fileName = input.filename ?? input.kind
+            const attempt = String(input.attempt)
 
-            if (!safe || !isSafeSegment(input.kind) || input.attempt < 0) {
+            if (
+              !isSafeSegment(input.kind) ||
+              !isSafeSegment(fileName) ||
+              (input.nodeExecutionId !== null &&
+                !SAFE_NODE_EXECUTION.test(input.nodeExecutionId)) ||
+              attempt !== String(Math.trunc(input.attempt)) ||
+              input.attempt < 0
+            ) {
               return yield* errorOf("invalid-ref", `invalid artifact path for kind '${input.kind}'`)
             }
-
-            const fileName = input.filename ?? input.kind
 
             const ref =
               input.nodeExecutionId === null
                 ? `runs/${input.runId}/${fileName}${extensionOf(input.mediaType, fileName)}`
-                : `runs/${input.runId}/nodes/${input.nodeExecutionId}/${input.attempt}/${fileName}${extensionOf(input.mediaType, fileName)}`
+                : `runs/${input.runId}/nodes/${input.nodeExecutionId}/${attempt}/${fileName}${extensionOf(input.mediaType, fileName)}`
 
             files.set(ref, input.bytes)
 
