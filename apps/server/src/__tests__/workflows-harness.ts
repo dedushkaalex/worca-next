@@ -17,6 +17,8 @@ import {
   projectsTestApp,
   scopedAppOf,
   workflowsMemoryRuntime,
+  agentRegistryMemory,
+  guardrailTestLayer,
 } from "./support.ts"
 
 const RawWorkflowSchema = Schema.Struct({
@@ -80,10 +82,12 @@ export const TestLayer = Layer.mergeAll(
 ).pipe(
   Layer.provide(outboxTestLayer),
   Layer.provide(executionTestLayer()),
+  Layer.provide(guardrailTestLayer),
   Layer.provide(preflightTestLayer()),
   Layer.provideMerge(RunsRepository.layerMemory),
   Layer.provideMerge(ProjectsRepository.layerMemory),
   Layer.provideMerge(workflowsMemoryRuntime),
+  Layer.provide(agentRegistryMemory),
   Layer.provide(InstanceIdentityLive),
 )
 

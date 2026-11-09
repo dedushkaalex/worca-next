@@ -1,5 +1,6 @@
 /* eslint-disable max-classes-per-file -- the run contracts (entity, not-found, stale-write, engine refusal) are one unit */
 import { Schema } from "effect"
+import { GuardrailsModeSchema } from "./guardrails.ts"
 
 /** Branded run id: a UUID string that cannot be confused with other strings. */
 export const RunIdSchema = Schema.String.pipe(Schema.brand("RunId"))
@@ -50,12 +51,18 @@ export const RunDtoSchema = Schema.Struct({
   updatedAt: Schema.DateTimeUtc,
   startedAt: Schema.optional(Schema.DateTimeUtc),
   finishedAt: Schema.optional(Schema.DateTimeUtc),
+  /** The guardrail set chosen at create time (T5.3). Omitted when the run was
+   *  created without it or after a server restart lost the in-memory record. */
+  guardrails: Schema.optional(GuardrailsModeSchema),
 })
 export type RunDto = typeof RunDtoSchema.Type
 
 export const CreateRunInputSchema = Schema.Struct({
   prompt: Schema.NonEmptyString,
   mock: Schema.optional(Schema.Boolean),
+  /** T5.3 per-run guardrail set; absent means the server default
+   *  (`WORCA_OMP_GUARDRAILS` or `normal`). */
+  guardrails: Schema.optional(GuardrailsModeSchema),
 })
 export type CreateRunInput = typeof CreateRunInputSchema.Type
 

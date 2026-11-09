@@ -13,10 +13,27 @@ import {
   RunCommandDispatcher,
   RunStatusWriter,
 } from "@worca-next/execution"
-import { engineSelectionFor } from "@worca-next/engines"
+import { engineSelectionFor, type EngineSelection } from "@worca-next/engines"
 import { OmpPreflight } from "../omp-preflight-service.ts"
+import { GuardrailModes } from "../guardrail-registry.ts"
 import { DateTime, Effect, Option } from "effect"
 import { storage } from "./storage-defects.ts"
+
+/** OMP doctor preflight for non-mock creates (cached in OmpPreflight). */
+const ensureEngineReady = (
+  engine: EngineSelection,
+): Effect.Effect<void, RunEngineUnavailable, OmpPreflight> =>
+  engine === "omp"
+    ? Effect.gen(function* () {
+        const preflight = yield* OmpPreflight
+
+        yield* preflight.check.pipe(
+          Effect.mapError(
+            (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
+          ),
+        )
+      })
+    : Effect.void
 
 /** Create a `waiting` run and start it. Frozen D5: `mock: true` runs the
  *  deterministic mock; any other create runs the real OMP engine. A non-mock
@@ -32,6 +49,7 @@ export const createRun = (
   | RunStatusWriter
   | ExecutionBackend
   | OmpPreflight
+  | GuardrailModes
   | RunCommandsRepository
   | RunCommandDispatcher
   | ExecutionIds
@@ -39,20 +57,13 @@ export const createRun = (
   Effect.gen(function* () {
     const engine = engineSelectionFor(input.mock)
 
-    if (engine === "omp") {
-      const preflight = yield* OmpPreflight
-
-      yield* preflight.check.pipe(
-        Effect.mapError(
-          (error) => new RunEngineUnavailable({ reason: error.message ?? error.reason }),
-        ),
-      )
-    }
+    yield* ensureEngineReady(engine)
 
     const commands = yield* RunCommandsRepository
     const dispatcher = yield* RunCommandDispatcher
     const ids = yield* ExecutionIds
     const writer = yield* RunStatusWriter
+    const guardrails = yield* GuardrailModes
     const at = yield* DateTime.now
     const run = newRun(input.prompt, { now: at })
     const commandId = yield* ids.nextId
@@ -72,6 +83,10 @@ export const createRun = (
         },
       }),
     )
+
+    // Recorded only after the row exists: a failed insert leaves no entry. The
+    // effective mode is observable through the run DTO while this process lives.
+    guardrails.record(run.id, input.guardrails ?? guardrails.defaultMode)
 
     yield* writer
       .record({

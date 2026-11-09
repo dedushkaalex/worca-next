@@ -9,11 +9,13 @@ import { ApiFoundationLayer, DocsRoute } from "../server.ts"
 import {
   executionTestLayer,
   getJson,
+  guardrailTestLayer,
   outboxTestLayer,
   makeWebApp,
   preflightTestLayer,
   runsTestApp,
   workflowsMemoryRuntime,
+  agentRegistryMemory,
 } from "./support.ts"
 
 /** The frozen M1 surface: adding/removing a route updates this list, the
@@ -109,10 +111,12 @@ const docsApp = () =>
   Layer.mergeAll(ApiFoundationLayer, DocsRoute).pipe(
     Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )

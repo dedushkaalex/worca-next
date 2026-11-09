@@ -48,6 +48,8 @@ export const OmpConfigSchema = Schema.Struct({
   tools: Schema.optional(Schema.Array(NonEmpty)),
   noTools: Schema.optional(Schema.Boolean),
   approvalMode: Schema.optional(Schema.Literals(OMP_APPROVAL_MODES)),
+  /** `--auto-approve`: skip every tool-approval prompt (T5.3 permissive). */
+  autoApprove: Schema.optional(Schema.Boolean),
   profile: Schema.optional(Schema.String),
   /** Extra argv appended verbatim (T5.3 config overlays/hooks use this seam). */
   extraArgs: Schema.optional(Schema.Array(Schema.String)),
@@ -102,6 +104,7 @@ export const ompArgs = (config: OmpConfig): readonly string[] => [
   ...listArg("tools", config.tools),
   ...(config.noTools === true ? ["--no-tools"] : []),
   ...flag("approval-mode", config.approvalMode),
+  ...(config.autoApprove === true ? ["--auto-approve"] : []),
   ...flag("profile", config.profile),
   ...(config.extraArgs ?? []),
 ]

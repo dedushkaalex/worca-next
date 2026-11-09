@@ -1,6 +1,8 @@
 import { assert, it, layer } from "@effect/vitest"
 import { Effect } from "effect"
 import { EXIT_CODES } from "../exit-codes.ts"
+import type { GuardrailsMode } from "@worca-next/contracts"
+import { createInput } from "../commands/run.ts"
 import { parsedJson, runCase, TestEnv } from "./test-harness.ts"
 
 const RUN_ID = "3f2a91c4-9d1e-4a3b-8f0c-2f6a1b0d9e11"
@@ -100,6 +102,35 @@ layer(TestEnv)("worca run", (suite) => {
     }),
   )
 
+  suite.effect("the create body carries the selected guardrail set", () =>
+    Effect.sync(() => {
+      const unset: GuardrailsMode | undefined = undefined
+
+      assert.deepStrictEqual(createInput("x", false, "strict"), {
+        prompt: "x",
+        guardrails: "strict",
+      })
+      assert.deepStrictEqual(createInput("x", true, unset), { prompt: "x", mock: true })
+    }),
+  )
+
+  suite.effect("worca run sends a valid --guardrails value to the API", () =>
+    Effect.gen(function* () {
+      const result = yield* runCase(
+        ["run", "--prompt", "x", "--guardrails", "strict"],
+        { "/api/runs": { status: 422, body: { error: "unprocessable", message: "no engine" } } },
+        { env },
+      )
+
+      assert.strictEqual(result.code, EXIT_CODES.failure)
+      assert.deepStrictEqual(result.requests, ["http://127.0.0.1:4317/api/runs"])
+      assert.deepStrictEqual(JSON.parse(result.bodies[0] ?? "{}"), {
+        prompt: "x",
+        guardrails: "strict",
+      })
+    }),
+  )
+
   suite.effect("worca run OMP-unavailable 422 is exit 1 with no polling", () =>
     Effect.gen(function* () {
       const result = yield* runCase(
@@ -124,13 +155,19 @@ layer(TestEnv)("worca run", (suite) => {
       const emptyPrompt = yield* runCase(["run", "--prompt", "  "], {}, { env })
       const badEngine = yield* runCase(["run", "--prompt", "x", "--engine", "claude"], {}, { env })
       const noSource = yield* runCase(["run"], {}, { env })
+      const badGuardrails = yield* runCase(
+        ["run", "--prompt", "x", "--guardrails", "yolo"],
+        {},
+        { env },
+      )
 
-      for (const result of [emptyPrompt, badEngine, noSource]) {
+      for (const result of [emptyPrompt, badEngine, noSource, badGuardrails]) {
         assert.strictEqual(result.code, EXIT_CODES.usage)
         assert.deepStrictEqual(result.requests, [])
       }
 
       assert.include(badEngine.stderr, "not recognised")
+      assert.include(badGuardrails.stderr, "permissive, normal, strict")
     }),
   )
 

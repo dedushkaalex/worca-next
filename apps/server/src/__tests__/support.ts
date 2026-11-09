@@ -11,12 +11,20 @@ import {
   MockEngineLive,
   mockEngineLive,
   type EngineAdapter,
+  type OmpConfig,
   type OmpDoctorReport,
 } from "@worca-next/engines"
-import { engineRouterLive, ExecutionIds, RunCommandDispatcher } from "@worca-next/execution"
+import { ApiErrorEnvelope, RunStatusSchema, type RunId } from "@worca-next/contracts"
+import {
+  AgentRegistry,
+  ExecutionIds,
+  engineRouterLive,
+  RunCommandDispatcher,
+} from "@worca-next/execution"
 import { OmpPreflight } from "../omp-preflight-service.ts"
+import { makeGuardrailModes, type GuardrailModesState } from "../guardrail-registry.ts"
 import type { Project } from "@worca-next/domain"
-import { Effect, Layer, Logger, Option, References, type Scope, Duration } from "effect"
+import { Duration, Effect, Layer, Logger, Option, References, Schema, type Scope } from "effect"
 import { HttpRouter, HttpServer } from "effect/http"
 import { ApiFoundationLayer, executionLive } from "../server.ts"
 import { InstanceIdentityLive } from "../identity.ts"
@@ -27,6 +35,10 @@ export const workflowsMemoryRuntime = WorkflowsCasRepository.layerMemory.pipe(
   Layer.provideMerge(WorkflowsRepository.layerMemory),
 )
 
+/** The v0 agent registry for HTTP tests: empty by default (keyed nodes then get
+ *  a structured V4), overridable with a seed for registry-port tests. */
+export const agentRegistryMemory = AgentRegistry.layerMemory()
+
 /** One in-process web app from a router layer (same pipeline as ServerLive,
  *  without a socket). `disableLogger` stays on unless the test asserts logs. */
 export const makeWebApp = (
@@ -36,6 +48,47 @@ export const makeWebApp = (
   readonly handler: (request: Request) => Promise<Response>
   readonly dispose: () => Promise<void>
 } => HttpRouter.toWebHandler(appLayer, { disableLogger: options.logs !== true })
+
+/** One in-test guardrail store with a known default; no process-global state. */
+export const guardrailTestLayer = makeGuardrailModes("normal").layer
+
+/** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
+ *  backend and runs repository come from outer layers. */
+export const outboxTestLayer = Layer.mergeAll(
+  RunCommandDispatcher.layer({
+    dispatcherId: "test-dispatcher",
+    lease: Duration.seconds(5),
+    maxAttempts: 2,
+    retryDelay: Duration.zero,
+    batchSize: 4,
+  }),
+  ExecutionIds.layer,
+).pipe(Layer.provideMerge(RunCommandsMemoryLive))
+
+/** The run wire shape decoded from response text (one copy for every server test). */
+export const RawRunSchema = Schema.Struct({
+  id: Schema.String,
+  prompt: Schema.String,
+  status: RunStatusSchema,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+  startedAt: Schema.optional(Schema.String),
+  finishedAt: Schema.optional(Schema.String),
+  guardrails: Schema.optional(Schema.String),
+})
+export type RawRun = typeof RawRunSchema.Type
+
+export const decodeRun = Schema.decodeUnknownSync(Schema.fromJsonString(RawRunSchema))
+export const decodeRuns = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Array(RawRunSchema)),
+)
+export const decodeEnvelope = Schema.decodeUnknownSync(Schema.fromJsonString(ApiErrorEnvelope))
+
+export const jsonOf = <A>(response: Response, decode: (text: string) => A): Effect.Effect<A> =>
+  Effect.map(
+    Effect.promise(() => response.text()),
+    decode,
+  )
 
 export const releaseApp = (app: { readonly dispose: () => Promise<void> }): Effect.Effect<void> =>
   Effect.promise(app.dispose)
@@ -92,40 +145,50 @@ export const preflightTestLayer = (report: OmpDoctorReport = DOCTOR_OK) =>
 /** Execution services over the shared repositories: the real router graph, with
  *  the in-memory event store, the given mock engine and a deterministic fake
  *  OMP engine (the adapter's own tests cover real OMP framing). */
-export const executionTestLayer = (engine: Layer.Layer<EngineAdapter> = MockEngineLive) =>
+export const executionTestLayer = (
+  engine: Layer.Layer<EngineAdapter> = MockEngineLive,
+  options: {
+    readonly omp?: Layer.Layer<EngineAdapter> | undefined
+    readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+  } = {},
+) =>
   executionLive({
     events: RunEventsRepository.layerMemory,
-    engine: engineRouterLive({ mock: engine, omp: mockEngineLive() }),
+    engine: engineRouterLive({
+      mock: engine,
+      omp: options.omp ?? mockEngineLive(),
+      ...(options.ompConfig === undefined ? {} : { ompConfig: options.ompConfig }),
+    }),
   })
-
-/** Outbox runtime for tests: in-memory command store + dispatcher + ids. The
- *  backend and runs repository come from outer layers. */
-export const outboxTestLayer = Layer.mergeAll(
-  RunCommandDispatcher.layer({
-    dispatcherId: "test-dispatcher",
-    lease: Duration.seconds(5),
-    maxAttempts: 2,
-    retryDelay: Duration.zero,
-    batchSize: 4,
-  }),
-  ExecutionIds.layer,
-).pipe(Layer.provideMerge(RunCommandsMemoryLive))
 
 /** The production API pipeline with the in-memory repositories — the one app
  *  every runs route test drives, so HTTP behaviour is asserted end to end. */
 export const runsTestApp = (
   repository: Layer.Layer<RunsRepository> = RunsRepository.layerMemory,
   engine: Layer.Layer<EngineAdapter> = MockEngineLive,
-  options: { readonly preflight?: Layer.Layer<OmpPreflight> } = {},
+  options: {
+    readonly preflight?: Layer.Layer<OmpPreflight>
+    readonly modes?: GuardrailModesState
+    readonly ompEngine?: Layer.Layer<EngineAdapter>
+    readonly ompConfig?: ((runId: RunId) => OmpConfig | undefined) | undefined
+  } = {},
 ) => {
   const preflight = options.preflight ?? preflightTestLayer()
+  const modes = options.modes ?? makeGuardrailModes("normal")
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
-    Layer.provide(executionTestLayer(engine)),
+    Layer.provide(
+      executionTestLayer(engine, {
+        omp: options.ompEngine,
+        ompConfig: options.ompConfig,
+      }),
+    ),
+    Layer.provide(modes.layer),
     Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -137,14 +200,17 @@ export const runsTestApp = (
  *  in-memory; the projects routes are what these tests drive). */
 export const projectsTestApp = (
   repository: Layer.Layer<ProjectsRepository> = ProjectsRepository.layerMemory,
+  registry: Layer.Layer<AgentRegistry> = agentRegistryMemory,
 ) => {
   const app = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(registry),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
   )
@@ -167,10 +233,12 @@ export const runsLoggingTestApp = (
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer(engine)),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflight),
     Layer.provide(repository),
     Layer.provide(ProjectsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),
@@ -221,10 +289,12 @@ export const projectsLoggingTestApp = (
   const appLayer = ApiFoundationLayer.pipe(
     Layer.provide(outboxTestLayer),
     Layer.provide(executionTestLayer()),
+    Layer.provide(guardrailTestLayer),
     Layer.provide(preflightTestLayer()),
     Layer.provide(repository),
     Layer.provide(RunsRepository.layerMemory),
     Layer.provide(workflowsMemoryRuntime),
+    Layer.provide(agentRegistryMemory),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(HttpServer.layerServices),
     Layer.provideMerge(loggerLayer),

@@ -1,6 +1,7 @@
 export * from "./engine-adapter.ts"
 export * from "./lifecycle.ts"
 export * from "./mock-engine.ts"
+export * from "./guardrails.ts"
 export * from "./omp-adapter.ts"
 export * from "./omp-config.ts"
 export * from "./omp-frame.ts"

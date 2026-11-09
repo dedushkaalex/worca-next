@@ -8,26 +8,26 @@ import {
   WorkflowsCasRepository,
   WorkflowsRepository,
 } from "@worca-next/db"
-import { MockEngineLive, OmpEngineLive, type EngineAdapter } from "@worca-next/engines"
+import type { EngineAdapter } from "@worca-next/engines"
 import {
-  engineRouterLive,
+  agentRegistryLayer,
   ExecutionIds,
   ExecutionRecovery,
-  InProcessExecutionBackendLive,
   RunCommandDispatcher,
+  InProcessExecutionBackendLive,
   RunStatusWriter,
 } from "@worca-next/execution"
 import { Duration, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiBuilder, HttpApiScalar } from "effect/http-api"
 import { createServer } from "node:http"
+import { EngineRouterLive, GuardrailModesLive, GuardrailsEnvWarning } from "./engine-router-live.ts"
 import { ApiErrorMiddleware } from "./api/errors.ts"
 import { ObservabilityMiddleware } from "./api/observability.ts"
 import { Api } from "./api/index.ts"
 import { ProjectsHandlers, RunsHandlers, SystemHandlers, WorkflowsHandlers } from "./handlers.ts"
 import { InstanceIdentityLive } from "./identity.ts"
 import { OmpPreflight } from "./omp-preflight-service.ts"
-import { ompConfigForRun } from "./omp-run-config.ts"
 
 export const ApiRoutes = HttpApiBuilder.layer(Api, { openapiPath: "/openapi.json" }).pipe(
   Layer.provide([SystemHandlers, RunsHandlers, ProjectsHandlers, WorkflowsHandlers]),
@@ -56,11 +56,9 @@ export const executionLive = <RE, RA>(options: {
   return InProcessExecutionBackendLive.pipe(Layer.provideMerge(writer))
 }
 
-/** Per-run engine dispatch: `runs.engine` pins mock or the real OMP adapter. */
-const EngineRouterLive = engineRouterLive({
-  mock: MockEngineLive,
-  omp: OmpEngineLive,
-  ompConfig: (runId) => ompConfigForRun(runId),
+export const ExecutionLive = executionLive({
+  events: RunEventsRepository.layer,
+  engine: EngineRouterLive,
 })
 
 const dispatcherOptions = {
@@ -89,21 +87,20 @@ const StartupLive = Layer.effectDiscard(
   }),
 )
 
-export const ExecutionLive = executionLive({
-  events: RunEventsRepository.layer,
-  engine: EngineRouterLive,
-})
-
 export const ServerLive = (options: { readonly port: number; readonly pgliteDataDir?: string }) =>
-  HttpRouter.serve(Layer.mergeAll(ApiFoundationLayer, DocsRoute, StartupLive)).pipe(
+  HttpRouter.serve(
+    Layer.mergeAll(ApiFoundationLayer, DocsRoute, GuardrailsEnvWarning, StartupLive),
+  ).pipe(
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
     Layer.provide(OutboxLive),
     Layer.provide(ExecutionLive),
     Layer.provide(OmpPreflight.layer()),
+    Layer.provide(GuardrailModesLive),
     Layer.provide(RunsRepository.layer),
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),
     Layer.provide(WorkflowsCasRepository.layer),
+    Layer.provide(agentRegistryLayer),
     Layer.provide(InstanceIdentityLive),
     Layer.provide(
       options.pgliteDataDir === undefined

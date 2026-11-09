@@ -7,6 +7,7 @@ import {
   WorkflowsRepository,
 } from "@worca-next/db"
 import {
+  AgentRegistry,
   ExecutionBackend,
   ExecutionIds,
   RunCommandDispatcher,
@@ -39,6 +40,7 @@ import { Api } from "./api/index.ts"
 import { createProject, deleteProject, getProject, listProjects } from "./application/projects.ts"
 import {
   createWorkflow,
+  portsFnForGraph,
   deleteWorkflow,
   getWorkflow,
   listWorkflows,
@@ -46,10 +48,13 @@ import {
   validateWorkflowGraph,
 } from "./application/workflows.ts"
 import { cancelRun, createRun, getRun, listRuns } from "./application/runs.ts"
+import { GuardrailModes } from "./guardrail-registry.ts"
 import { identity } from "./identity.ts"
 
-/** The DTO the API publishes: the domain entity minus anything storage-only. */
-const toRunDto = (run: Run): RunDto => ({
+/** The DTO the API publishes: the domain entity minus anything storage-only.
+ *  `guardrails` is the effective mode recorded at create time (T5.3); it is
+ *  omitted for runs this process did not create (M1 in-memory choice). */
+const toRunDto = (run: Run, guardrails: RunDto["guardrails"]): RunDto => ({
   id: run.id,
   prompt: run.prompt,
   status: run.status,
@@ -57,6 +62,7 @@ const toRunDto = (run: Run): RunDto => ({
   updatedAt: run.updatedAt,
   ...(run.startedAt === undefined ? {} : { startedAt: run.startedAt }),
   ...(run.finishedAt === undefined ? {} : { finishedAt: run.finishedAt }),
+  ...(guardrails === undefined ? {} : { guardrails }),
 })
 
 /** Provide one repository instance to a use case; every group uses this so the
@@ -119,6 +125,7 @@ export const RunsHandlers = HttpApiBuilder.group(
     const commands = yield* RunCommandsRepository
     const dispatcher = yield* RunCommandDispatcher
     const ids = yield* ExecutionIds
+    const guardrails = yield* GuardrailModes
 
     const withServices = <A, E>(
       effect: Effect.Effect<
@@ -128,6 +135,7 @@ export const RunsHandlers = HttpApiBuilder.group(
         | RunStatusWriter
         | ExecutionBackend
         | OmpPreflight
+        | GuardrailModes
         | RunCommandsRepository
         | RunCommandDispatcher
         | ExecutionIds
@@ -141,6 +149,7 @@ export const RunsHandlers = HttpApiBuilder.group(
         Effect.provideService(RunCommandsRepository, commands),
         Effect.provideService(RunCommandDispatcher, dispatcher),
         Effect.provideService(ExecutionIds, ids),
+        Effect.provideService(GuardrailModes, guardrails),
       )
 
     return handlers.handleAll({
@@ -149,15 +158,17 @@ export const RunsHandlers = HttpApiBuilder.group(
           Effect.catchTag("RunEngineUnavailable", (error) =>
             reject(unprocessable(`OMP engine unavailable: ${error.reason}`)),
           ),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
       getById: ({ params }) =>
         withServices(getRun(params.id)).pipe(
           Effect.catchTag("RunNotFound", (error) => reject(toApiError(error))),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
       list: () =>
-        withServices(listRuns).pipe(Effect.map((runs) => runs.map((run) => toRunDto(run)))),
+        withServices(listRuns).pipe(
+          Effect.map((runs) => runs.map((run) => toRunDto(run, guardrails.lookup(run.id)))),
+        ),
       cancel: ({ params }) =>
         withServices(cancelRun(params.id)).pipe(
           Effect.catchTags({
@@ -173,7 +184,7 @@ export const RunsHandlers = HttpApiBuilder.group(
                 }),
               ),
           }),
-          Effect.map(toRunDto),
+          Effect.map((run) => toRunDto(run, guardrails.lookup(run.id))),
         ),
     })
   }),
@@ -217,23 +228,27 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
     const workflowRepository = yield* WorkflowsRepository
     const projects = yield* ProjectsRepository
     const cas = yield* WorkflowsCasRepository
+    const registry = yield* AgentRegistry
 
     const provide = <A, E>(
       effect: Effect.Effect<
         A,
         E,
-        ProjectsRepository | WorkflowsRepository | WorkflowsCasRepository
+        ProjectsRepository | WorkflowsRepository | WorkflowsCasRepository | AgentRegistry
       >,
     ) =>
       effect.pipe(
         Effect.provideService(WorkflowsRepository, workflowRepository),
         Effect.provideService(ProjectsRepository, projects),
         Effect.provideService(WorkflowsCasRepository, cas),
+        Effect.provideService(AgentRegistry, registry),
       )
 
     return handlers.handleAll({
       create: ({ params, payload }) =>
-        provide(createWorkflow(params.projectId, payload)).pipe(
+        provide(
+          createWorkflow(params.projectId, payload, portsFnForGraph(registry, payload.graph)),
+        ).pipe(
           Effect.catchTags({
             ProjectNotFound: (error) => reject(projectNotFound(error.id)),
             WorkflowGraphInvalid: (error) =>
@@ -254,7 +269,7 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
           Effect.map(toWorkflowDto),
         ),
       update: ({ params, payload }) =>
-        provide(updateWorkflow(params.id, payload)).pipe(
+        provide(updateWorkflow(params.id, payload, portsFnForGraph(registry, payload.graph))).pipe(
           Effect.catchTags({
             WorkflowNotFound: (error) => reject(workflowNotFound(error.id)),
             WorkflowGraphInvalid: (error) =>
@@ -266,7 +281,10 @@ export const WorkflowsHandlers = HttpApiBuilder.group(
           Effect.map(toWorkflowDto),
         ),
       delete: ({ params }) => provide(deleteWorkflow(params.id)),
-      validate: ({ payload }) => Effect.succeed(validateWorkflowGraph(payload.graph)),
+      validate: ({ payload }) =>
+        Effect.succeed(
+          validateWorkflowGraph(payload.graph, portsFnForGraph(registry, payload.graph)),
+        ),
     })
   }),
 )
