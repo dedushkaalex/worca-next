@@ -82,8 +82,15 @@ export const createRun = (
       .pipe(Effect.orDie)
 
     // Inline dispatch keeps the create response deterministic; the daemon
-    // retries anything this pass misses (or that crashes later).
-    yield* dispatcher.runOnce.pipe(Effect.orDie)
+    // retries anything this pass misses. The durable row is already committed,
+    // so a dispatch defect must not fail the create response.
+    yield* dispatcher.runOnce.pipe(
+      Effect.catchCause((cause) =>
+        Effect.logWarning("execution.inline-dispatch-failed").pipe(
+          Effect.annotateLogs({ runId: run.id, cause: String(cause) }),
+        ),
+      ),
+    )
 
     return run
   })
