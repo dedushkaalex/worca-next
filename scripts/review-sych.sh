@@ -30,19 +30,17 @@ if [ -f "${HOME}/.config/sych/env" ]; then
   set +a
 fi
 
-[ -n "${_saved_db}" ] && SYCH_DATABASE_URL=${_saved_db}
-[ -n "${_saved_config}" ] && SYCH_CONFIG=${_saved_config}
 [ -n "${_saved_base}" ] && SYCH_BASE=${_saved_base}
 [ -n "${_saved_models}" ] && SYCH_MODELS=${_saved_models}
 
+# Workspace config/DB win over the shared env file unless the caller set them
+# explicitly (a read-only HOME must not leak into the gate's evidence).
 if [ -n "${TOOLS}" ]; then
-  # Prefer the in-repo config when present (DB/artifacts stay in the workspace,
-  # so a read-only HOME cannot break the run).
-  : "${SYCH_CONFIG:=${TOOLS}/sych-config/sych.yaml}"
-
-  case "${SYCH_DATABASE_URL:-}" in
-    "" | sqlite:"${HOME}"/*) SYCH_DATABASE_URL="sqlite:${TOOLS}/sych-data/sych.db" ;;
-  esac
+  SYCH_CONFIG="${_saved_config:-${TOOLS}/sych-config/sych.yaml}"
+  SYCH_DATABASE_URL="${_saved_db:-sqlite:${TOOLS}/sych-data/sych.db}"
+else
+  [ -n "${_saved_config}" ] && SYCH_CONFIG=${_saved_config}
+  [ -n "${_saved_db}" ] && SYCH_DATABASE_URL=${_saved_db}
 fi
 
 : "${SYCH_CONFIG:=${HOME}/.config/sych/sych.yaml}"
