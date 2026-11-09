@@ -31,14 +31,14 @@ first_existing() {
   return 1
 }
 
-TOOLS_SYCH_CONFIG=$(first_existing "${ROOT}/.tools/sych-config" "${MAIN_ROOT}/.tools/sych-config" || true)
+TOOLS_SYCH_CONFIG=$(first_existing "${ROOT}/.tools/sych-config/sych.yaml" "${MAIN_ROOT}/.tools/sych-config/sych.yaml" || true)
 TOOLS_SYCH_DATA=$(first_existing "${ROOT}/.tools/sych-data" "${MAIN_ROOT}/.tools/sych-data" || true)
 TOOLS_BROWSERS=$(first_existing "${ROOT}/.tools/ms-playwright" "${MAIN_ROOT}/.tools/ms-playwright" || true)
 
 # Only export what actually exists; otherwise let review-sych.sh fall back to
 # ~/.config/sych and Playwright to its default browser cache.
 if [ -n "${TOOLS_SYCH_CONFIG}" ]; then
-  export SYCH_CONFIG="${SYCH_CONFIG:-${TOOLS_SYCH_CONFIG}/sych.yaml}"
+  export SYCH_CONFIG="${SYCH_CONFIG:-${TOOLS_SYCH_CONFIG}}"
 fi
 
 if [ -n "${TOOLS_SYCH_DATA}" ]; then
