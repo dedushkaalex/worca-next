@@ -300,7 +300,9 @@ try {
     console.log("ok: real module layout matches FRONTEND_STANDARD §2.1")
   } else {
     failures.push(
-      `module layout: real modules violate FRONTEND_STANDARD §2.1: ${realLayout.stdout.trim().split("\n").join(", ")}`,
+      `module layout: real modules violate FRONTEND_STANDARD §2.1: ${
+        realLayout.stdout.trim() || realLayout.stderr.trim() || `exit ${realLayout.status}`
+      }`,
     )
   }
 
