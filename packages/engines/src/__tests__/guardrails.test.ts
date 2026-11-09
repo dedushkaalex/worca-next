@@ -1,14 +1,27 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { GuardrailsMode } from "@worca-next/contracts"
 import {
-  NORMAL_TOOLS,
-  STRICT_TOOLS,
   applyGuardrails,
   compileGuardrails,
   guardrailsEnvWarning,
   guardrailsModeOf,
 } from "../guardrails.ts"
 import { ompArgs } from "../omp-config.ts"
+
+/** The RPC-mode mappings from docs/domain/guardrails.md, spelled out so a
+ *  change to the production allowlists cannot silently redefine the modes. */
+const RPC_NORMAL_TOOLS = [
+  "read",
+  "glob",
+  "grep",
+  "edit",
+  "write",
+  "bash",
+  "task",
+  "todo",
+  "web_search",
+] as const
+const RPC_STRICT_TOOLS = ["read", "glob", "grep"] as const
 
 const argsOf = (mode: GuardrailsMode): readonly string[] =>
   ompArgs(applyGuardrails({ cwd: "/work" }, mode))
@@ -32,7 +45,7 @@ describe("compileGuardrails", () => {
   it("normal: coding allowlist and the write approval policy", () => {
     const compiled = compileGuardrails("normal")
 
-    assert.deepStrictEqual(compiled.tools, [...NORMAL_TOOLS])
+    assert.deepStrictEqual(compiled.tools, [...RPC_NORMAL_TOOLS])
     assert.strictEqual(compiled.approvalMode, "write")
     assert.isUndefined(compiled.autoApprove)
   })
@@ -40,7 +53,7 @@ describe("compileGuardrails", () => {
   it("strict: read-only allowlist, always-ask, no network tools", () => {
     const compiled = compileGuardrails("strict")
 
-    assert.deepStrictEqual(compiled.tools, [...STRICT_TOOLS])
+    assert.deepStrictEqual(compiled.tools, [...RPC_STRICT_TOOLS])
     assert.strictEqual(compiled.approvalMode, "always-ask")
     assert.isUndefined(compiled.autoApprove)
     assert.notInclude(compiled.tools ?? [], "bash")
@@ -74,7 +87,7 @@ describe("guardrail OMP argv", () => {
   it("normal emits the allowlist and the write approval mode", () => {
     const args = argsOf("normal")
 
-    assert.strictEqual(valueAfter(args, "--tools"), NORMAL_TOOLS.join(","))
+    assert.strictEqual(valueAfter(args, "--tools"), RPC_NORMAL_TOOLS.join(","))
     assert.strictEqual(valueAfter(args, "--approval-mode"), "write")
     assert.notInclude(args, "--auto-approve")
   })
@@ -82,7 +95,7 @@ describe("guardrail OMP argv", () => {
   it("strict emits the read-only allowlist and always-ask", () => {
     const args = argsOf("strict")
 
-    assert.strictEqual(valueAfter(args, "--tools"), STRICT_TOOLS.join(","))
+    assert.strictEqual(valueAfter(args, "--tools"), RPC_STRICT_TOOLS.join(","))
     assert.strictEqual(valueAfter(args, "--approval-mode"), "always-ask")
     assert.notInclude(args, "--auto-approve")
   })
