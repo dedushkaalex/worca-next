@@ -247,7 +247,6 @@ export const settleFlow = (
       continue
     }
 
-    const delivered = inputWiresFor(plan, node, "in").length
     const anyDelivered = incomingOf(plan, node.id).some((wire) => inputDelivered(state, wire))
     const allDelivered = incomingOf(plan, node.id).every((wire) => inputDelivered(state, wire))
     const shouldFire = node.kind === "or" ? anyDelivered : allDelivered
@@ -278,7 +277,7 @@ export const settleFlow = (
       continue
     }
 
-    if (node.kind === "or" && !anyDelivered && delivered === 0) {
+    if (node.kind === "or" && !anyDelivered) {
       exec.state = "skipped"
       changed.push(node.id)
       firePorts(plan, state, node.id, [])

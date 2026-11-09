@@ -162,6 +162,27 @@ describe("scheduler readiness and delivery", () => {
     expect(state.edges.get("w5")).toBe("delivered")
   })
 
+  it("or-gate skips when every input is not-fired", () => {
+    const gate = { id: "n_or", kind: "or" as const, x: 50, y: 0 }
+    const graph: GraphTemplate = {
+      version: 2,
+      nodes: [task, gate, end],
+      wires: [
+        wire("w1", ["n_task", "task"], ["n_or", "in1"]),
+        wire("w2", ["n_task", "task"], ["n_end", "result"]),
+      ],
+    }
+    const planned = planOf(graph).plan!
+    const state = initialRunState(planned, (id) =>
+      id === "n_or" ? flowPorts(gate) : flowPorts(graph.nodes.find((node) => node.id === id)!),
+    )
+
+    state.edges.set("w1", "not-fired")
+    settleFlow(planned, state)
+
+    expect(state.nodes.get("n_or")?.state).toBe("skipped")
+  })
+
   it("and-gate skips when any input is not-fired", () => {
     const gate = { id: "n_and", kind: "and" as const, x: 50, y: 0 }
     const graph: GraphTemplate = {

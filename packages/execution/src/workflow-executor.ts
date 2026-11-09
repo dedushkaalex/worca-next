@@ -1,4 +1,4 @@
-/* eslint-disable max-statements, complexity, max-lines-per-function, max-nested-callbacks, max-depth, max-params -- the acyclic executor loop is one readable state machine; the piecewise helpers live in workflow/*. */
+/* eslint-disable max-lines, max-statements, complexity, max-lines-per-function, max-nested-callbacks, max-depth, max-params -- the acyclic executor loop is one readable state machine; the piecewise helpers live in workflow/*. */
 import { GraphTemplateSchema, type RunId, type StepState } from "@worca-next/contracts"
 import {
   ArtifactsRepository,
@@ -263,6 +263,7 @@ export class WorkflowExecutor extends Context.Service<
                 }
 
                 yield* skipRemaining(lifecycle, runId, [...records.values()])
+                yield* writer.transition({ runId, event: "cancel" }).pipe(Effect.ignore)
               }
             })
 

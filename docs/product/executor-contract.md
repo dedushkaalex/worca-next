@@ -623,7 +623,7 @@ docs `docs/domain/agent-registry.md`, verify/review/Sych.
 
 ### T5.5c — Executor v1: acyclic scheduler + OMP per-node sessions (M)
 
-**Scope:** `packages/execution/src/{executor,scheduler,prompt,step-state}.ts`,
+**Scope:** `packages/execution/src/workflow-executor.ts` + `packages/execution/src/workflow/{scheduler,prompt,agent-session,node-runner,lifecycle,store,outcome}.ts`,
 `apps/server` (wiring), tests, `docs/domain/executor.md`.
 
 **Acceptance criteria**

@@ -184,7 +184,9 @@ export class StepsRepository extends Context.Service<
           const step = store.get(input.id)
 
           if (step === undefined) {
-            return yield* duplicateError("pipeline_steps_pkey", `unknown step ${input.id}`)
+            // SQL UPDATE of an unknown id is a no-op; the memory layer mirrors it
+            // so both implementations agree on the transition contract.
+            return yield* Effect.void
           }
 
           store.set(input.id, {

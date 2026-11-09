@@ -8,7 +8,7 @@ export interface NodeOutcome {
 
 export interface OutcomeParse {
   readonly outcome?: NodeOutcome
-  /** Why a present block was rejected (missing/invalid); undefined when absent. */
+  /** Why the outcome block is unusable (missing/invalid); undefined when valid. */
   readonly problem?: string
 }
 

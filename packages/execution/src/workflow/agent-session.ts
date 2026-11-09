@@ -169,13 +169,9 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
     let problem: string | undefined
 
     for (const output of input.outputs) {
-      if (output.path === undefined || output.type === "void") {
-        continue
-      }
-
       const target = output.path
 
-      if (target === undefined) {
+      if (target === undefined || output.type === "void") {
         continue
       }
 
