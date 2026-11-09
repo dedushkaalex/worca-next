@@ -22,6 +22,9 @@ export interface MockEngineOptions {
   readonly outcome?: EngineOutcome | undefined
   /** Message carried by a scripted `failed` outcome. */
   readonly failureMessage?: string | undefined
+  /** Final assistant message carried by a successful `done` event (the workflow
+   *  executor parses the mandatory outcome block from it). */
+  readonly message?: string | undefined
   /** Capability overrides; the mock declares streaming and abort. */
   readonly capabilities?: Partial<EngineCapabilities> | undefined
   /** Scripted transport failure: the session stream fails with `EngineError`
@@ -65,7 +68,9 @@ const doneEvent = (options: MockEngineOptions): EngineEvent => {
   const outcome = options.outcome ?? "done"
 
   if (outcome !== "failed") {
-    return { _tag: "done", outcome }
+    return options.message === undefined
+      ? { _tag: "done", outcome }
+      : { _tag: "done", outcome, message: options.message }
   }
 
   return {

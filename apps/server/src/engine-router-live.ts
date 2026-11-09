@@ -1,5 +1,5 @@
 import {
-  MockEngineLive,
+  mockEngineLive,
   OmpEngineLive,
   guardrailsEnvWarning,
   guardrailsModeOf,
@@ -14,13 +14,19 @@ import { GuardrailModes, guardrailModesLayer } from "./guardrail-registry.ts"
 /** Per-run engine dispatch: `runs.engine` pins mock or the real OMP adapter. The
  *  per-run guardrail set comes from the `GuardrailModes` service (provided by the
  *  composition root, not a module singleton). */
+/** The mock workflow node must end with the mandatory outcome block, otherwise
+ *  every mock workflow run fails with MISSING_OUTCOME. Prompt-only runs ignore it. */
+const MOCK_WORKFLOW_OUTCOME = '```json\n{"outcome":"done","summary":"mock run"}\n```'
+
+const MockWorkflowEngineLive = mockEngineLive({ message: MOCK_WORKFLOW_OUTCOME })
+
 export const EngineRouterLive: Layer.Layer<EngineAdapter, never, GuardrailModes | RunsRepository> =
   Layer.unwrap(
     Effect.gen(function* () {
       const guardrails = yield* GuardrailModes
 
       return engineRouterLive({
-        mock: MockEngineLive,
+        mock: MockWorkflowEngineLive,
         omp: OmpEngineLive,
         ompConfig: (runId) =>
           ompConfigForServerRun(runId, guardrails.lookup(runId), {
