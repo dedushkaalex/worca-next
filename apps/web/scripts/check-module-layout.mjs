@@ -75,7 +75,10 @@ const relativeTarget = (file, specifier) => {
   return resolve(dirname(file), specifier)
 }
 
-const isInside = (target, root) => target === root || target.startsWith(`${root}/`)
+const norm = (value) => value.split("\\").join("/")
+
+const isInside = (target, root) =>
+  norm(target) === norm(root) || norm(target).startsWith(`${norm(root)}/`)
 
 const escapesModule = (file, specifier, moduleRoot) => {
   const target = relativeTarget(file, specifier)
@@ -87,7 +90,7 @@ const escapesModule = (file, specifier, moduleRoot) => {
 const importsFolder = (file, specifier, moduleRoot, folder) => {
   const target = relativeTarget(file, specifier)
 
-  return target !== null && target.startsWith(`${join(moduleRoot, folder)}/`)
+  return target !== null && norm(target).startsWith(`${norm(join(moduleRoot, folder))}/`)
 }
 
 // oxlint-disable-next-line complexity, max-statements -- one pass over every layout rule
