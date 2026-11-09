@@ -69,7 +69,7 @@ export const ServerLive = (options: { readonly port: number; readonly pgliteData
   HttpRouter.serve(Layer.mergeAll(ApiFoundationLayer, DocsRoute)).pipe(
     Layer.provide(NodeHttpServer.layer(createServer, { port: options.port })),
     Layer.provide(ExecutionLive),
-    Layer.provide(OmpPreflight.layer),
+    Layer.provide(OmpPreflight.layer()),
     Layer.provide(RunsRepository.layer),
     Layer.provide(ProjectsRepository.layer),
     Layer.provide(WorkflowsRepository.layer),

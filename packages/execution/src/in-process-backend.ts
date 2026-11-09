@@ -21,6 +21,21 @@ import { RunStatusWriter, type RunStatusWriterError } from "./status-writer.ts"
 const claimOn = (active: Ref.Ref<Set<string>>, runId: RunId): Effect.Effect<boolean> =>
   Ref.modify(active, (ids) => (ids.has(runId) ? [false, ids] : [true, new Set(ids).add(runId)]))
 
+const readEnginePin = (
+  runs: RunsRepository["Service"],
+  runId: RunId,
+): Effect.Effect<string | undefined, ExecutionError> =>
+  Effect.map(
+    runs
+      .engineOf(runId)
+      .pipe(
+        Effect.mapError((error) =>
+          failure(runId, "protocol", `cannot read the engine pin: ${error.message}`),
+        ),
+      ),
+    (pin) => Option.getOrUndefined(pin),
+  )
+
 const isStartable = (status: Run["status"]): boolean =>
   status === "waiting" || LIVE_STATUSES.has(status)
 
@@ -141,7 +156,7 @@ export const InProcessExecutionBackendLive = Layer.effect(
           return Option.none()
         }
 
-        const selected = Option.getOrUndefined(yield* runs.engineOf(runId).pipe(Effect.orDie))
+        const selected = yield* readEnginePin(runs, runId)
 
         if (isEngineSelection(selected)) {
           return Option.some(found.value)

@@ -5,7 +5,7 @@ import { join } from "node:path"
 const value = (env: NodeJS.ProcessEnv, key: string): string | undefined => {
   const raw = env[key]
 
-  return raw === undefined || raw.trim().length === 0 ? undefined : raw
+  return raw === undefined || raw.trim().length === 0 ? undefined : raw.trim()
 }
 
 const numberValue = (env: NodeJS.ProcessEnv, key: string): number | undefined => {

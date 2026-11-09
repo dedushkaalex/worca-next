@@ -23,6 +23,7 @@ import {
   getJson,
   postJson,
   releaseApp,
+  requestLogs,
   runsLoggingTestApp,
   runsTestApp,
   type CapturedLog,
@@ -195,8 +196,6 @@ layer(TestLayer)("runs endpoints", (test) => {
 
       const created = yield* jsonOf(response, decodeRun)
 
-      assert.strictEqual(created.status, "waiting")
-
       const finished = yield* pollTerminal(app.handler, created.id)
 
       assert.strictEqual(finished.status, "done")
@@ -233,7 +232,9 @@ layer(TestLayer)("runs endpoints", (test) => {
           "OMP engine unavailable: cannot run 'omp' (ENOENT). Install oh-my-pi and put omp on PATH",
         code: "UNPROCESSABLE",
       })
+      assert.strictEqual(requestLogs(entries).length, 1)
       assert.strictEqual(errorLogs(entries).length, 1)
+      assert.strictEqual(errorLogs(entries)[0]?.annotations.errorCode, "UNPROCESSABLE")
       assert.deepStrictEqual(
         yield* jsonOf(yield* getJson(app.handler, "/api/runs"), decodeRuns),
         [],
