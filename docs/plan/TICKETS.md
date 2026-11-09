@@ -606,7 +606,7 @@ Standards+Spec и 3 BE advisor находки закрыты (см. PR).
 | T5.1b-2 | Transactional outbox: run_commands atomicity + dispatcher (claim/retry/fail) + recovery scan — **in review (PR #47)** | T5.1b-1 | S |
 | T5.2 | OMP adapter (oh-my-pi): spawn, JSONL/RPC stream, resume/restore, model roles — done (PR #39) | T5.1 | L |
 | T5.2b | Wire OMP into the execution path: selection, engine router, per-run config, doctor | T5.2 | M · **done (PR #43)** |
-| T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config | T5.2 | M · **done (PR #50)** |
+| T5.3 | Guardrails compiler: Permissive/Normal/Strict → OMP tools/approval/config — done (PR #50) | T5.2 | M |
 | T5.4 | Доп. адаптеры (Codex/Copilot/Cursor) — deferred, только если понадобятся | T5.2 | L |
 | T5.5a | Workflow-run activation: контракты (вкл. события `step/artifact/approval/loop/warning`) + миграция 0008 (`workflow/project/snapshot/workdir`, `steps.cycle/cancelled`, `artifacts.attempt` — D-M2-6; `project_id/workflow_id` без FK — D-M2-7) + snapshot/preflight + `GET /api/runs/:id/steps` | T3.2, T3.4, T2.4, T5.5b | M |
 | T5.5b | Agent registry v0 + flow ports + registry `portsFn` для `validateGraph` — done (PR #48) | T1.5, T1.6a, T1.7 | S |
