@@ -64,7 +64,7 @@ export const recordStep = (
         payload: {
           nodeId: step.nodeId,
           nodeExecutionId: step.nodeExecutionId,
-          kind: "agent",
+          kind: typeof extra["kind"] === "string" ? extra["kind"] : "node",
           state,
           attempt: step.attempt,
           cycle: step.cycle,

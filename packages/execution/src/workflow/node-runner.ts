@@ -179,6 +179,7 @@ const applyResult = (
       ctx.records.set(step.nodeId ?? step.nodeExecutionId, { ...step, state: "failed" })
 
       yield* recordStep(deps.lifecycle, ctx.runId, step, "failed", {
+        kind: "agent",
         message: result.message,
         reason: result.reason,
         ...(result.outcome === undefined ? {} : { outcome: result.outcome.outcome }),
@@ -234,6 +235,7 @@ const applyResult = (
     }
 
     yield* recordStep(deps.lifecycle, ctx.runId, step, "done", {
+      kind: "agent",
       ...(exec.blocking ? { blocking: true } : {}),
       ...(exec.outcome === undefined ? {} : { outcome: exec.outcome }),
       ...(result.outcome === undefined ? {} : { summary: result.outcome.summary }),
