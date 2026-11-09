@@ -15,10 +15,10 @@ server has an environment default.
 
 ## Exact OMP mapping
 
-> Tool names are OMP's built-in names (`read bash edit ast_grep glob grep find
-> lsp task todo ask web_search write …`). OMP rejects an unknown `--tools` name
-> at startup, so the allowlists are guarded by a test and must stay inside that
-> catalog.
+> Allowlists target OMP's **RPC mode**, not its interactive tool catalog.
+> In OMP 18.16.0, `find` is unavailable and `ask` is interactive-only; either
+> name in `--tools` makes an RPC session fail at startup. File search uses
+> `glob` and `grep`.
 
 The compiler lives in `packages/engines/src/guardrails.ts` (pure:
 `compileGuardrails`, `guardrailsModeOf`, `applyGuardrails`) and produces
@@ -27,14 +27,14 @@ The compiler lives in `packages/engines/src/guardrails.ts` (pure:
 | mode | `tools` | `approvalMode` | `autoApprove` | `extraArgs` |
 |---|---|---|---|---|
 | `permissive` | *(unset: OMP default = all)* | *(unset)* | `true` (`--auto-approve`) | `--no-extensions --no-skills` |
-| `normal` | `read,glob,grep,find,edit,write,bash,task,todo,ask,web_search` | `write` | *(unset)* | `--no-extensions --no-skills` |
-| `strict` | `read,glob,grep,find` | `always-ask` | *(unset)* | `--no-extensions --no-skills` |
+| `normal` | `read,glob,grep,edit,write,bash,task,todo,web_search` | `write` | *(unset)* | `--no-extensions --no-skills` |
+| `strict` | `read,glob,grep` | `always-ask` | *(unset)* | `--no-extensions --no-skills` |
 
 - `normal`'s `write` approval mode follows OMP: file writes/edits are accepted,
   other tool actions (shell, network) still prompt according to OMP's policy.
-- `strict` removes `bash`, `edit`, `write`, `task`, `todo`, `ask` and
-  `web_search` by allowlist; its approval policy is `always-ask` (OMP
-  auto-approves read-only operations, so read-only tools do not prompt).
+- `strict` removes `bash`, `edit`, `write`, `task`, `todo` and `web_search`
+  by allowlist; its approval policy is `always-ask` (OMP auto-approves read-only
+  operations, so read-only tools do not prompt).
 - Every set disables personal extension/skill discovery (`--no-extensions
   --no-skills`): guardrails describe built-in capability, not a user's local
   plugins. Explicit extension paths are never passed by the adapter.
@@ -97,17 +97,18 @@ Use OS/container-level isolation when a real security boundary is required.
 
 ## Verification
 
-- `packages/engines/src/__tests__/guardrails.test.ts`: the compile matrix, the
-  precedence rules, the exact argv per mode (tools/approval/auto-approve/extras)
-  and the "guardrail fields win" property.
-- `apps/server/src/__tests__/omp-run-config.test.ts`: env default, per-run
-  override, argv assertions.
-- `apps/server/src/__tests__/runs-guardrails.test.ts`: the create/GET/list DTO
-  carries the selected mode (the default when omitted), an unknown value is a
-  400, and a marker OMP adapter observes the compiled config delivered through the
-  real `EngineRouter` seam for a strict run.
+- `packages/engines/src/__tests__/guardrails.test.ts`: the compile matrix,
+  precedence, approval policy, config overlays and exclusion of unavailable
+  RPC tools (`find` and `ask`) from `normal`/`strict`.
+- `apps/server/src/__tests__/omp-run-config.test.ts`: environment config,
+  per-run precedence and access to the artifact store.
+- `apps/server/src/__tests__/runs-guardrails.test.ts`: create/GET/list DTOs
+  carry the selected mode; an unknown value returns 400.
 - `apps/cli/src/__tests__/commands-run.test.ts`: the flag maps to the create
   body; an invalid value is exit 2 with no request.
 - `apps/web/src/modules/runs/__tests__/new-run-view.test.tsx`: the selector
   sends the chosen mode.
-No real `omp` binary is executed by any of these.
+No real `omp` binary is executed by these automated tests. A manual smoke with
+OMP 18.16.0 started both `normal` and `strict` using the compiled adapter argv
+and received a successful RPC `get_state` response. It sent no prompt and made
+no model inference request; a full workflow run remains a separate check.

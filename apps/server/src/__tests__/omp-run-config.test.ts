@@ -62,7 +62,6 @@ describe("ompConfigForRun", () => {
       ),
     )
 
-    assert.strictEqual(args[args.indexOf("--tools") + 1], "read,glob,grep,find")
     assert.strictEqual(args[args.indexOf("--approval-mode") + 1], "always-ask")
     assert.notInclude(args, "--auto-approve")
   })
