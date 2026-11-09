@@ -169,7 +169,7 @@ export const runAgentNode = (deps: SessionDeps, input: AgentNodeInput): Effect.E
           const storedFileName = event.path.split("/").at(-1) ?? event.name
 
           yield* storeArtifact(deps, input, {
-            kind: event.kind ?? "engine",
+            kind: "log",
             filename: storedFileName,
             mediaType: null,
             bytes: new Uint8Array(bytes),

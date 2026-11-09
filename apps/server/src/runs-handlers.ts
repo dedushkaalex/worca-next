@@ -7,7 +7,7 @@ import type {
   RunStaleWrite,
   StepDto,
 } from "@worca-next/contracts"
-import { API_ERROR_CODES, apiError } from "@worca-next/contracts"
+import { API_ERROR_CODES, ARTIFACT_KINDS, apiError } from "@worca-next/contracts"
 import {
   ArtifactsRepository,
   ProjectsRepository,
@@ -28,7 +28,7 @@ import {
   RunStatusWriter,
 } from "@worca-next/execution"
 import type { Run, RunTransitionError } from "@worca-next/domain"
-import { Effect, Option, Stream } from "effect"
+import { Effect, Option, Schema, Stream } from "effect"
 import { HttpApiBuilder, HttpApiSchema } from "effect/http-api"
 import { OmpPreflight } from "./omp-preflight-service.ts"
 import { GuardrailModes } from "./guardrail-registry.ts"
@@ -91,11 +91,16 @@ const toStepDto = (step: PipelineStep): StepDto => ({
 const stepsToDtos = (steps: ReadonlyArray<PipelineStep>): ReadonlyArray<StepDto> =>
   steps.map((step) => toStepDto(step))
 
+const ArtifactKindSchema = Schema.Literals(ARTIFACT_KINDS)
+
+const artifactKindOf = (kind: string): ArtifactDto["kind"] =>
+  Option.getOrElse(Schema.decodeUnknownOption(ArtifactKindSchema)(kind), () => "output")
+
 const toArtifactDto = (artifact: Artifact): ArtifactDto => ({
   id: artifact.id,
   runId: artifact.runId,
   nodeExecutionId: artifact.nodeExecutionId,
-  kind: artifact.kind,
+  kind: artifactKindOf(artifact.kind),
   mediaType: artifact.mediaType,
   byteSize: artifact.byteSize,
   sha256: artifact.sha256,

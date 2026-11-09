@@ -1,10 +1,11 @@
 /* eslint-disable max-classes-per-file -- the store port and its typed failure are one unit */
 import { ArtifactIdSchema, type ArtifactId, type RunId } from "@worca-next/contracts"
 import { createHash, randomUUID } from "node:crypto"
+import { createReadStream } from "node:fs"
 import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
 import { homedir } from "node:os"
 import { dirname, isAbsolute, join, resolve, sep } from "node:path"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Schema, Stream } from "effect"
 
 export const ARTIFACT_STORE_ERROR_REASONS = Object.freeze([
   "invalid-ref",
@@ -85,6 +86,7 @@ export class ArtifactStore extends Context.Service<
   {
     readonly write: (input: WriteArtifactInput) => Effect.Effect<StoredArtifact, ArtifactStoreError>
     readonly read: (storageRef: string) => Effect.Effect<Uint8Array, ArtifactStoreError>
+    readonly stream: (storageRef: string) => Stream.Stream<Uint8Array, ArtifactStoreError>
     readonly stat: (
       storageRef: string,
     ) => Effect.Effect<{ readonly byteSize: number }, ArtifactStoreError>
@@ -185,6 +187,26 @@ export class ArtifactStore extends Context.Service<
             }).pipe(Effect.map((buffer) => new Uint8Array(buffer)))
           })
 
+        const streamOf = (storageRef: string): Stream.Stream<Uint8Array, ArtifactStoreError> =>
+          Stream.unwrap(
+            Effect.gen(function* () {
+              const absolute = yield* resolveRef(storageRef)
+
+              yield* Effect.tryPromise({
+                try: () => stat(absolute),
+                catch: (error) =>
+                  String(error).includes("ENOENT")
+                    ? errorOf("not-found", `artifact not found: ${storageRef}`)
+                    : errorOf("io", `artifact stat failed: ${String(error)}`),
+              })
+
+              return Stream.fromAsyncIterable(
+                createReadStream(absolute) as AsyncIterable<Uint8Array>,
+                (cause) => errorOf("io", `artifact stream failed: ${String(cause)}`),
+              )
+            }),
+          )
+
         const statOf = (
           storageRef: string,
         ): Effect.Effect<{ readonly byteSize: number }, ArtifactStoreError> =>
@@ -210,7 +232,7 @@ export class ArtifactStore extends Context.Service<
             })
           })
 
-        return ArtifactStore.of({ write, read, stat: statOf, delete: remove })
+        return ArtifactStore.of({ write, read, stream: streamOf, stat: statOf, delete: remove })
       }),
     )
 
@@ -260,6 +282,18 @@ export class ArtifactStore extends Context.Service<
 
             return new Uint8Array(bytes)
           }),
+        stream: (storageRef) =>
+          Stream.fromEffect(
+            Effect.gen(function* () {
+              const bytes = files.get(storageRef)
+
+              if (bytes === undefined) {
+                return yield* errorOf("not-found", `artifact not found: ${storageRef}`)
+              }
+
+              return new Uint8Array(bytes)
+            }),
+          ),
         stat: (storageRef) =>
           Effect.gen(function* () {
             const bytes = files.get(storageRef)

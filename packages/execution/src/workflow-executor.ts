@@ -89,7 +89,14 @@ const captureDiff = (
             storageRef: stored.storageRef,
             createdAt: at,
           })
-          .pipe(Effect.ignore)
+          .pipe(
+            Effect.tapError((error) =>
+              Effect.logWarning("executor.diff-row-failed").pipe(
+                Effect.annotateLogs({ runId, error: String(error) }),
+              ),
+            ),
+            Effect.ignore,
+          )
       })
 
 const newArtifactId = () => Schema.decodeSync(ArtifactIdSchema)(crypto.randomUUID())

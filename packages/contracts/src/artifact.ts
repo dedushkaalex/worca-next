@@ -31,7 +31,7 @@ export const ArtifactDtoSchema = Schema.Struct({
   id: ArtifactIdSchema,
   runId: RunIdSchema,
   nodeExecutionId: Schema.NullOr(Schema.String),
-  kind: Schema.String,
+  kind: Schema.Literals(ARTIFACT_KINDS),
   mediaType: Schema.NullOr(Schema.String),
   byteSize: Schema.Finite,
   sha256: Schema.String,
